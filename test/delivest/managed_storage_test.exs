@@ -1,6 +1,8 @@
 defmodule Delivest.ManagedStorageTest do
   use ExUnit.Case, async: false
 
+  import ExUnit.CaptureIO
+
   alias Delivest.ManagedStorage
   alias Delivest.ManagedStorageHttpProbe
   alias Delivest.ManagedStorageBadHttpProbe
@@ -44,7 +46,9 @@ defmodule Delivest.ManagedStorageTest do
 
   test "matching HTTP status with wrong object body fails readiness" do
     Application.put_env(:delivest, :managed_storage_http_adapter, ManagedStorageBadHttpProbe)
-    assert_raise RuntimeError, ~r/public media GET failed/, &ManagedStorage.run!/0
+
+    result = capture_io(&Delivest.Release.check_managed_storage/0)
+    assert Jason.decode!(result) == %{"storage_error" => "public_get"}
   end
 
   test "managed bootstrap rejects missing stable admin password before migration" do

@@ -209,6 +209,9 @@ defmodule Delivest.Release do
   def check_managed_storage do
     result = Delivest.ManagedStorage.check!()
     IO.puts(Jason.encode!(result))
+  rescue
+    error in Delivest.ManagedStorage.ProbeError ->
+      IO.puts(Jason.encode!(%{storage_error: error.stage}))
   end
 
   defp managed_storage_setup! do
