@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.OrderLive.Orders do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Couriers, DeliveryMeasurement, Identity, Intake, LocalTime, Money}
+  alias Delivest.{Couriers, DeliveryMeasurement, Identity, LocalTime, Money}
   alias Delivest.Integrations.{Crm, StaffAccess, YandexEda}
   alias Delivest.Oms.{Order, OrderDeadline, Orders}
   alias DelivestWeb.CourierPresence
@@ -9,7 +9,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
 
   alias DelivestWeb.Staff.OrderLive.Components.{
     CancelOrderModal,
-    IntakeControls,
     OrderCardComponent,
     OrderCustomerModal,
     RevertStatusModal,
@@ -29,7 +28,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
 
     if connected?(socket) do
       Orders.subscribe(branch_id)
-      Intake.subscribe(branch_id)
       Couriers.subscribe(branch_id)
       CourierPresence.subscribe(branch_id)
       schedule_orders_refresh()
@@ -114,7 +112,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
           )
           |> assign(receipt_alerts: receipt_alerts(socket.assigns.current_branch.id))
           |> assign(
-            intake: Intake.status(socket.assigns.current_branch.id),
             delivery_minutes: OrderDeadline.delivery_minutes(socket.assigns.current_branch.id)
           )
           |> assign(
@@ -447,10 +444,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
     load(socket)
   end
 
-  def handle_info({:intake_changed, branch_id}, socket) do
-    {:noreply, assign(socket, :intake, Intake.status(branch_id))}
-  end
-
   def handle_info({:deliveries_changed, _branch_id}, socket), do: load(socket)
 
   def handle_info(
@@ -644,11 +637,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
           <span>{gettext("New Order")}</span>
         </.link>
       </.card>
-      <IntakeControls.plate
-        intake={@intake}
-        branch_id={@current_branch.id}
-      />
-
       <DelivestWeb.Staff.IntegrationLive.YandexEdaBusy.plate
         busy={@busy_mode}
         branch_id={@current_branch.id}

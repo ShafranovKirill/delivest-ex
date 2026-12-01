@@ -28,6 +28,9 @@ defmodule DelivestWeb.Staff.BranchLive.WorkingHoursComponent do
       <p class="text-sm text-base-content/70">
         {gettext("Set the usual opening hours for each day of the week.")}
       </p>
+      <p class="text-sm text-base-content/70">
+        {gettext("If set, the order deadline takes precedence over closing and delivery time.")}
+      </p>
       <%= for {day_key, day_label} <- @days do %>
         <% day_key_str = Atom.to_string(day_key) %>
         <% schedule = Map.get(@working_hours, day_key) || Map.get(@working_hours, day_key_str) || %{} %>
@@ -35,14 +38,15 @@ defmodule DelivestWeb.Staff.BranchLive.WorkingHoursComponent do
         <% enabled = Map.get(schedule, :enabled) || Map.get(schedule, "enabled") || false %>
         <% open_at = Map.get(schedule, :open) || Map.get(schedule, "open") || "" %>
         <% close_at = Map.get(schedule, :close) || Map.get(schedule, "close") || "" %>
-        <div class="grid grid-cols-2 gap-2 items-center rounded-box bg-base-200/40 px-2 py-2 sm:grid-cols-[110px_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <% order_until = Map.get(schedule, :order_until) || Map.get(schedule, "order_until") || "" %>
+        <div class="grid grid-cols-3 gap-2 items-center rounded-box bg-base-200/40 px-2 py-2 sm:grid-cols-[110px_repeat(3,minmax(0,1fr))_auto]">
           <div class="text-xs font-semibold uppercase text-base-content/70">{day_label}</div>
 
           <label class={[
             "row-start-2 flex flex-col gap-1 text-[11px] uppercase text-base-content/60 sm:row-auto",
             !enabled && "opacity-40"
           ]}>
-            <span>{gettext("Open")}</span>
+            <span>{gettext("Opening time")}</span>
             <input
               type="time"
               name={"branch_form[working_hours][#{day_key}][open]"}
@@ -55,7 +59,7 @@ defmodule DelivestWeb.Staff.BranchLive.WorkingHoursComponent do
             "row-start-2 flex flex-col gap-1 text-[11px] uppercase text-base-content/60 sm:row-auto",
             !enabled && "opacity-40"
           ]}>
-            <span>{gettext("Close")}</span>
+            <span>{gettext("Closing time")}</span>
             <input
               type="time"
               name={"branch_form[working_hours][#{day_key}][close]"}
@@ -64,7 +68,20 @@ defmodule DelivestWeb.Staff.BranchLive.WorkingHoursComponent do
             />
           </label>
 
-          <label class="col-start-2 row-start-1 flex items-center justify-end gap-2 text-[11px] uppercase text-base-content/60 h-full sm:col-auto sm:row-auto sm:justify-center">
+          <label class={[
+            "row-start-2 flex flex-col gap-1 text-[11px] uppercase text-base-content/60 sm:row-auto",
+            !enabled && "opacity-40"
+          ]}>
+            <span>{gettext("Accept orders until")}</span>
+            <input
+              type="time"
+              name={"branch_form[working_hours][#{day_key}][order_until]"}
+              value={order_until}
+              class="input input-xs w-full"
+            />
+          </label>
+
+          <label class="col-span-2 col-start-2 row-start-1 flex items-center justify-end gap-2 text-[11px] uppercase text-base-content/60 h-full sm:col-span-1 sm:col-start-auto sm:row-auto sm:justify-center">
             <input
               type="hidden"
               name={"branch_form[working_hours][#{day_key}][enabled]"}

@@ -17,7 +17,8 @@ defmodule DelivestWeb.Staff.BranchLive.SpecialHoursComponent do
     attrs = %{
       "enabled" => params["closed"] != "true",
       "open" => params["open"],
-      "close" => params["close"]
+      "close" => params["close"],
+      "order_until" => params["order_until"]
     }
 
     result =
@@ -71,7 +72,12 @@ defmodule DelivestWeb.Staff.BranchLive.SpecialHoursComponent do
           class="flex items-center justify-between gap-2 rounded-box bg-base-200/40 px-3 py-2 text-sm"
         >
           <span class="font-medium">{date}</span>
-          <span :if={day["enabled"]}>{day["open"]}–{day["close"]}</span>
+          <span :if={day["enabled"]}>
+            {day["open"]}–{day["close"]}
+            <small :if={day["order_until"]} class="block text-base-content/70">
+              {gettext("Accept orders until")} {day["order_until"]}
+            </small>
+          </span>
           <span :if={!day["enabled"]} class="text-error">{gettext("Closed")}</span>
           <button
             type="button"
@@ -90,16 +96,26 @@ defmodule DelivestWeb.Staff.BranchLive.SpecialHoursComponent do
         data-staff-dirty
         phx-submit="add"
         phx-target={@myself}
-        class="grid grid-cols-2 items-end gap-2 sm:grid-cols-5"
+        class="grid grid-cols-2 items-end gap-2 sm:grid-cols-6"
       >
         <input type="date" name="date" required class="input input-sm sm:col-span-2" />
-        <input type="time" name="open" class="input input-sm" />
-        <input type="time" name="close" class="input input-sm" />
+        <label class="grid gap-1 text-xs">
+          {gettext("Opening time")}
+          <input type="time" name="open" class="input input-sm w-full" />
+        </label>
+        <label class="grid gap-1 text-xs">
+          {gettext("Closing time")}
+          <input type="time" name="close" class="input input-sm w-full" />
+        </label>
+        <label class="grid gap-1 text-xs">
+          {gettext("Accept orders until")}
+          <input type="time" name="order_until" class="input input-sm w-full" />
+        </label>
         <label class="flex items-center gap-2 text-sm">
           <input type="checkbox" name="closed" value="true" class="checkbox checkbox-sm" />
           {gettext("Closed")}
         </label>
-        <fieldset class="col-span-2 sm:col-span-5 flex flex-wrap gap-3">
+        <fieldset class="col-span-2 sm:col-span-6 flex flex-wrap gap-3">
           <legend class="text-sm font-medium">{gettext("Also apply to branches")}</legend>
           <label
             :for={target <- @targets}
@@ -110,7 +126,7 @@ defmodule DelivestWeb.Staff.BranchLive.SpecialHoursComponent do
             {target.name}
           </label>
         </fieldset>
-        <button type="submit" class="btn btn-sm btn-primary col-span-2 sm:col-span-5">
+        <button type="submit" class="btn btn-sm btn-primary col-span-2 sm:col-span-6">
           {gettext("Add the day")}
         </button>
       </form>

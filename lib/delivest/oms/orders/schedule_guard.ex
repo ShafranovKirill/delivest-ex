@@ -90,10 +90,20 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
     schedule = exception || (hours && Map.get(hours, day_key(day)))
 
     cond do
-      is_nil(schedule) and is_nil(hours) -> {0, 24 * 60}
-      is_nil(schedule) -> nil
-      not enabled?(schedule) -> nil
-      true -> {clock(schedule["open"], 0), clock(schedule["close"], 24 * 60)}
+      is_nil(schedule) and is_nil(hours) ->
+        {0, 24 * 60}
+
+      is_nil(schedule) ->
+        nil
+
+      not enabled?(schedule) ->
+        nil
+
+      true ->
+        cutoff = schedule["order_until"]
+        end_at = if BranchInfo.order_cutoff?(cutoff), do: cutoff, else: schedule["close"]
+        close = clock(end_at, 24 * 60)
+        {clock(schedule["open"], 0), close}
     end
   end
 
