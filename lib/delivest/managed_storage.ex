@@ -16,26 +16,29 @@ defmodule Delivest.ManagedStorage do
     uploaded_body = "delivest-public-upload-probe"
 
     try do
-      request!(ExAws.S3.put_object(public, key, body))
-      request!(ExAws.S3.put_object(private, key, body))
+      request!(ExAws.S3.put_object(public, key, body), "public bucket internal PUT")
+      request!(ExAws.S3.put_object(private, key, body), "private bucket internal PUT")
 
       with {:ok, public_url} <- Media.generate_public_url(public, key),
            {:ok, upload_url} <- Media.generate_upload_url(public, key),
            {:ok, private_url} <- Media.generate_download_url(private, key) do
-        {upload_status, _} = http!(:put, upload_url, uploaded_body)
-        {public_status, public_body} = http!(:get, public_url)
-        {private_status, private_body} = http!(:get, private_url)
-        public_upload = upload_status in 200..299
-        public_read = public_status in 200..299 and public_body == uploaded_body
-        private_signed = private_status in 200..299 and private_body == body
+        {upload_status, _} = http!(:put, upload_url, "public media signed PUT", uploaded_body)
+        unless upload_status in 200..299, do: raise("public media signed PUT failed")
 
-        case http!(:get, strip_signature(private_url)) do
+        {public_status, public_body} = http!(:get, public_url, "public media GET")
+
+        unless public_status in 200..299 and public_body == uploaded_body,
+          do: raise("public media GET failed")
+
+        {private_status, private_body} = http!(:get, private_url, "private media signed GET")
+
+        unless private_status in 200..299 and private_body == body,
+          do: raise("private media signed GET failed")
+
+        case http!(:get, strip_signature(private_url), "private media anonymous GET") do
           {status, _} when status in [401, 403, 404] -> :ok
-          _ -> raise "private media is anonymously accessible"
+          _ -> raise "private media anonymous GET was not denied"
         end
-
-        if not (public_upload and public_read and private_signed),
-          do: raise("public media check failed")
 
         %{
           "public_upload" => true,
@@ -52,14 +55,14 @@ defmodule Delivest.ManagedStorage do
     end
   end
 
-  defp request!(operation) do
+  defp request!(operation, stage) do
     case ExAws.request(operation) do
       {:ok, _} -> :ok
-      _ -> raise "internal S3 request failed"
+      _ -> raise "#{stage} failed"
     end
   end
 
-  defp http!(method, url, body \\ nil) do
+  defp http!(method, url, stage, body \\ nil) do
     if URI.parse(url).scheme != "https", do: raise("public media URL must use HTTPS")
 
     options = [
@@ -78,7 +81,7 @@ defmodule Delivest.ManagedStorage do
 
     case adapter.request(options) do
       {:ok, %{status: status, body: response_body}} -> {status, response_body}
-      _ -> raise "public media HTTPS request failed"
+      _ -> raise "#{stage} HTTPS request failed"
     end
   end
 

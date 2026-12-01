@@ -44,7 +44,7 @@ defmodule Delivest.ManagedStorageTest do
 
   test "matching HTTP status with wrong object body fails readiness" do
     Application.put_env(:delivest, :managed_storage_http_adapter, ManagedStorageBadHttpProbe)
-    assert_raise RuntimeError, ~r/public media check failed/, &ManagedStorage.run!/0
+    assert_raise RuntimeError, ~r/public media GET failed/, &ManagedStorage.run!/0
   end
 
   test "managed bootstrap rejects missing stable admin password before migration" do
