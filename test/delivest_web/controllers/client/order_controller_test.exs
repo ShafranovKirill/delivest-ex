@@ -8,7 +8,7 @@ defmodule DelivestWeb.Client.OrderControllerTest do
   alias Delivest.Integrations.Crm.BranchSettings
   alias Delivest.Integrations.Frontpad
   alias Delivest.Media
-  alias Delivest.Oms.Order
+  alias Delivest.Oms.{Order, OrderItem, OrderItemModifier}
   alias Delivest.OrderFixtures
   alias Delivest.Repo
   alias DelivestWeb.ClientToken
@@ -639,11 +639,26 @@ defmodule DelivestWeb.Client.OrderControllerTest do
     id = order["data"]["id"]
     assert [%{"image_url" => ^image_url}] = order["data"]["items"]
 
+    item = Repo.get_by!(OrderItem, order_id: id)
+    modifier_id = Ecto.UUID.generate()
+
+    %{id: snapshot_id} =
+      Repo.insert!(%OrderItemModifier{
+        order_item_id: item.id,
+        modifier_id: modifier_id,
+        name: "Стандартный"
+      })
+
     assert %{
              "data" => %{
                "id" => ^id,
                "total_amount" => 300,
-               "items" => [%{"image_url" => ^image_url}],
+               "items" => [
+                 %{
+                   "image_url" => ^image_url,
+                   "modifiers" => [%{"id" => ^snapshot_id, "modifier_id" => ^modifier_id}]
+                 }
+               ],
                "inserted_at" => inserted_at
              }
            } =

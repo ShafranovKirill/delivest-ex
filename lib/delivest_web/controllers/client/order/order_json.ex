@@ -162,8 +162,13 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
     }
   end
 
-  defp modifiers(%{modifiers: modifiers}) when is_list(modifiers),
-    do: Enum.map(modifiers, &DelivestWeb.Client.Cart.CartJSON.modifier/1)
+  defp modifiers(%{modifiers: modifiers}) when is_list(modifiers) do
+    Enum.map(modifiers, fn modifier ->
+      modifier
+      |> DelivestWeb.Client.Cart.CartJSON.modifier()
+      |> Map.put(:modifier_id, Map.get(modifier, :modifier_id))
+    end)
+  end
 
   defp modifiers(_item), do: []
 
