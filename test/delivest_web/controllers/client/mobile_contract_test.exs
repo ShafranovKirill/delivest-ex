@@ -214,6 +214,81 @@ defmodule DelivestWeb.Client.MobileContractTest do
     refute_push "order", _
   end
 
+  test "checkout recovery resolves the exact Android app, owner, branch and key", %{
+    app: app,
+    admin: admin
+  } do
+    guest = insert(:client)
+    other = insert(:client)
+    branch = insert(:branch, is_active: true)
+    other_branch = insert(:branch, is_active: true)
+    {:ok, tokens} = Sessions.open(app, guest.id, Ecto.UUID.generate())
+    {:ok, another_device} = Sessions.open(app, guest.id, Ecto.UUID.generate())
+    {:ok, other_tokens} = Sessions.open(app, other.id, Ecto.UUID.generate())
+
+    assert {:ok, other_app} =
+             Registry.save(admin, "production", 0, %{@attrs | application_id: "ru.delivest.live"})
+
+    {:ok, other_app_tokens} = Sessions.open(other_app, guest.id, Ecto.UUID.generate())
+    key = Ecto.UUID.generate()
+    {first, request} = create_recovery_order(app, tokens, branch, key)
+    {second_branch, _} = create_recovery_order(app, tokens, other_branch, key)
+    {latest, _} = create_recovery_order(app, tokens, branch, Ecto.UUID.generate())
+    refute latest == first
+    refute second_branch == first
+
+    conflict =
+      local_conn()
+      |> app_header(app, tokens.access_token)
+      |> put_req_header("idempotency-key", key)
+      |> post(~p"/client/orders", Map.put(request, "comment", "Different body"))
+
+    assert %{"error" => "idempotency_conflict"} = json_response(conflict, 409)
+
+    before_recovery = Repo.aggregate(Order, :count)
+
+    response = recover_checkout(app, another_device, branch.id, key)
+    assert %{"data" => %{"id" => ^first}} = json_response(response, 200)
+    assert get_resp_header(response, "cache-control") == ["no-store"]
+
+    assert %{"data" => %{"id" => ^second_branch}} =
+             app |> recover_checkout(tokens, other_branch.id, key) |> json_response(200)
+
+    missing = %{"error" => "order_not_found", "message" => "Order not found"}
+
+    assert ^missing = app |> recover_checkout(other_tokens, branch.id, key) |> json_response(404)
+
+    assert ^missing =
+             other_app |> recover_checkout(other_app_tokens, branch.id, key) |> json_response(404)
+
+    assert ^missing =
+             app |> recover_checkout(tokens, Ecto.UUID.generate(), key) |> json_response(404)
+
+    assert ^missing =
+             app
+             |> recover_checkout(tokens, branch.id, Ecto.UUID.generate())
+             |> json_response(404)
+
+    assert ^missing = app |> recover_checkout(tokens, "invalid", key) |> json_response(404)
+    assert ^missing = app |> recover_checkout(tokens, branch.id, "invalid") |> json_response(404)
+
+    %{access_token: web_access} = ClientToken.issue(guest.id)
+
+    assert ^missing =
+             local_conn()
+             |> put_req_header("authorization", "Bearer " <> web_access)
+             |> put_req_header("idempotency-key", key)
+             |> get(~p"/client/orders/recovery?branch_id=#{branch.id}")
+             |> json_response(404)
+
+    assert {:ok, :ok} = Sessions.logout(app, another_device.refresh_token)
+
+    assert %{"error" => "unauthorized"} =
+             app |> recover_checkout(another_device, branch.id, key) |> json_response(401)
+
+    assert Repo.aggregate(Order, :count) == before_recovery
+  end
+
   test "Android promotion is priced on device, consumed on checkout and excluded from web", %{
     app: app
   } do
@@ -265,6 +340,45 @@ defmodule DelivestWeb.Client.MobileContractTest do
   end
 
   defp local_conn, do: %{build_conn() | host: "localhost"}
+
+  defp create_recovery_order(app, tokens, branch, key) do
+    product = insert_branch_product(branch.id, price: 500)
+    identity_conn = app_header(local_conn(), app, tokens.access_token)
+    conn = get(identity_conn, ~p"/client/cart?branch_id=#{branch.id}")
+    cart_id = json_response(conn, 200)["data"]["id"]
+
+    conn =
+      conn
+      |> reuse(identity_conn)
+      |> post(~p"/client/cart/#{cart_id}/items/#{product.id}", %{quantity: 1})
+
+    cart = json_response(conn, 200)["data"]
+
+    request = %{
+      "cart_id" => cart_id,
+      "branch_id" => branch.id,
+      "fulfillment_type" => "pickup",
+      "payment_method" => "cash",
+      "cart_revision" => cart["revision"],
+      "expected_total" => cart["total_amount"]
+    }
+
+    assert %{"data" => %{"id" => id}} =
+             conn
+             |> reuse(identity_conn)
+             |> put_req_header("idempotency-key", key)
+             |> post(~p"/client/orders", request)
+             |> json_response(200)
+
+    {id, request}
+  end
+
+  defp recover_checkout(app, tokens, branch_id, key) do
+    local_conn()
+    |> app_header(app, tokens.access_token)
+    |> put_req_header("idempotency-key", key)
+    |> get(~p"/client/orders/recovery?branch_id=#{branch_id}")
+  end
 
   defp reuse(conn, identity_conn) do
     Enum.reduce(identity_conn.req_headers, recycle(conn), fn

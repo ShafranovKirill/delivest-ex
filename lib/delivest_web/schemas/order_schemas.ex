@@ -191,6 +191,23 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
     })
   end
 
+  defmodule OrderRecoveryResponse do
+    require OpenApiSpex
+
+    OpenApiSpex.schema(%{
+      title: "OrderRecoveryResponse",
+      type: :object,
+      properties: %{
+        data: %Schema{
+          type: :object,
+          properties: %{id: %Schema{type: :string, format: :uuid}},
+          required: [:id]
+        }
+      },
+      required: [:data]
+    })
+  end
+
   defmodule OrderResponse do
     require OpenApiSpex
     alias DelivestWeb.Schemas.OrderSchemas.OrderItemResponse

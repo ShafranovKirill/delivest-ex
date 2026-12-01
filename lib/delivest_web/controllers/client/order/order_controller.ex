@@ -4,6 +4,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
 
   require Logger
 
+  alias Delivest.Mobile.Session
   alias Delivest.Oms
   alias Delivest.Oms.{Checkout, Order, Orders}
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
@@ -13,6 +14,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
     ActiveOrdersResponse,
     ClientOrdersResponse,
     CreateOrderRequest,
+    OrderRecoveryResponse,
     OrderResponse,
     PaymentLinkResponse
   }
@@ -144,6 +146,50 @@ defmodule DelivestWeb.Client.Order.OrderController do
   end
 
   defp active_page_size(_), do: 25
+
+  operation(:recovery,
+    summary: "Найти результат оформления в Android",
+    description:
+      "Возвращает ID заказа по исходному ключу оформления и филиалу в действующей Android-сессии владельца. Заказ и оплата не меняются.",
+    tags: ["Orders"],
+    security: [%{"bearer" => []}],
+    parameters: [
+      branch_id: [
+        in: :query,
+        schema: %OpenApiSpex.Schema{type: :string, format: :uuid},
+        required: true
+      ],
+      "x-delivest-app-id": [
+        in: :header,
+        schema: %OpenApiSpex.Schema{type: :string, format: :uuid},
+        required: true
+      ],
+      idempotency_key: [
+        in: :header,
+        name: "Idempotency-Key",
+        schema: %OpenApiSpex.Schema{type: :string, format: :uuid},
+        required: true
+      ]
+    ],
+    responses: [
+      ok: {"Найден исходный заказ", "application/json", OrderRecoveryResponse},
+      unauthorized: {"Недействительная сессия устройства", "application/json", ErrorResponse},
+      not_found: {"Заказ не найден", "application/json", ErrorResponse}
+    ]
+  )
+
+  def recovery(conn, params) do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    with %Session{} = session <- conn.assigns[:mobile_session],
+         branch_id when is_binary(branch_id) and byte_size(branch_id) == 36 <- params["branch_id"],
+         {:ok, key} when is_binary(key) <- idempotency_key(conn),
+         id when is_binary(id) <- Checkout.recover_android_order(session, branch_id, key) do
+      json(conn, %{data: %{id: id}})
+    else
+      _ -> ApiError.send_error(conn, :not_found, :order_not_found, "Order not found")
+    end
+  end
 
   operation(:show,
     summary: "Заказ текущей сессии",
