@@ -170,6 +170,15 @@ defmodule DelivestWeb.Router do
     delete "/devices/:installation_id", MobileDevicesController, :delete
   end
 
+  scope "/client/mobile/account-deletion", DelivestWeb.Client.Auth do
+    pipe_through [:client_api, :client_identity, :client_required, :mobile_auth_rate_limit]
+
+    get "/", AuthController, :account_deletion_status
+    post "/call", AuthController, :start_account_deletion
+    post "/call/:id/confirm", AuthController, :confirm_account_deletion
+    post "/call/:id/complete", AuthController, :complete_account_deletion
+  end
+
   scope "/client", DelivestWeb.Client do
     pipe_through [:client_api, :client_identity, :client_required]
 

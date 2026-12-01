@@ -5,12 +5,35 @@ defmodule DelivestWeb.Client.Auth.AuthController do
   require Logger
 
   alias Delivest.Identity
-  alias Delivest.Identity.PhoneConfirmations
-  alias Delivest.Mobile.{Registry, Sessions}
+  alias Delivest.Identity.{AccountDeletion, PhoneConfirmations}
+  alias Delivest.Mobile.{Registry, Session, Sessions}
   alias DelivestWeb.ClientToken
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
   alias DelivestWeb.Schemas.AuthSchemas
   alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
+  alias OpenApiSpex.Schema
+
+  @deletion_request %Schema{
+    type: :object,
+    nullable: true,
+    properties: %{
+      id: %Schema{type: :string, format: :uuid},
+      status: %Schema{type: :string, enum: ["submitted"]},
+      submitted_at: %Schema{type: :string, format: :"date-time"}
+    },
+    required: [:id, :status, :submitted_at]
+  }
+  @deletion_status %Schema{
+    type: :object,
+    properties: %{data: @deletion_request},
+    required: [:data]
+  }
+  @deletion_auth [
+    "x-delivest-app-id": [in: :header, type: :string, required: true]
+  ]
+  @deletion_auth_and_confirmation [
+                                    id: [in: :path, type: :string, required: true]
+                                  ] ++ @deletion_auth
 
   operation(:start,
     summary: "Запросить подтверждение номера звонком",
@@ -184,6 +207,123 @@ defmodule DelivestWeb.Client.Auth.AuthController do
       _ -> mobile_unauthorized(conn)
     end
   end
+
+  operation(:account_deletion_status,
+    summary: "Read the guest's account deletion request",
+    tags: ["Android"],
+    security: [%{"bearer" => []}],
+    parameters: @deletion_auth,
+    responses: [
+      ok: {"Current request or null", "application/json", @deletion_status},
+      unauthorized: {"Invalid Android session", "application/json", ErrorResponse}
+    ]
+  )
+
+  def account_deletion_status(conn, _params) do
+    with_mobile_session(conn, fn conn, session ->
+      deletion_receipt(conn, AccountDeletion.status(session))
+    end)
+  end
+
+  operation(:start_account_deletion,
+    summary: "Confirm the current phone to request account deletion",
+    tags: ["Android"],
+    security: [%{"bearer" => []}],
+    parameters: @deletion_auth,
+    responses: [
+      ok:
+        {"Phone challenge or an existing request", "application/json",
+         %Schema{oneOf: [AuthSchemas.StartCallResponse, @deletion_status]}},
+      unauthorized: {"Invalid Android session", "application/json", ErrorResponse},
+      service_unavailable: {"Call unavailable", "application/json", ErrorResponse},
+      too_many_requests: {"Rate limited", "application/json", ErrorResponse}
+    ]
+  )
+
+  def start_account_deletion(conn, _params) do
+    with_mobile_session(conn, fn conn, session ->
+      case AccountDeletion.start(session, conn.assigns.current_client) do
+        {:ok, confirmation, call_number} ->
+          expires_at =
+            DateTime.add(confirmation.inserted_at, PhoneConfirmations.ttl_minutes(), :minute)
+
+          expires_in = max(0, DateTime.diff(expires_at, DateTime.utc_now(:second)))
+
+          render(conn, :start,
+            confirmation: confirmation,
+            call_number: call_number,
+            expires_in: expires_in
+          )
+
+        {:submitted, request} ->
+          deletion_receipt(conn, request)
+
+        {:error, reason} ->
+          render_error(conn, reason)
+      end
+    end)
+  end
+
+  operation(:confirm_account_deletion,
+    summary: "Verify a flash-call code for an account deletion request",
+    tags: ["Android"],
+    security: [%{"bearer" => []}],
+    parameters: @deletion_auth_and_confirmation,
+    request_body: {"Code", "application/json", AuthSchemas.ConfirmCodeRequest},
+    responses: [
+      ok: {"Confirmed", "application/json", AuthSchemas.SessionResponse},
+      unauthorized: {"Invalid Android session", "application/json", ErrorResponse},
+      not_found: {"Challenge unavailable", "application/json", ErrorResponse},
+      unprocessable_entity: {"Invalid code", "application/json", ErrorResponse},
+      too_many_requests: {"Rate limited", "application/json", ErrorResponse}
+    ]
+  )
+
+  def confirm_account_deletion(conn, %{"id" => id} = params) do
+    with_mobile_session(conn, fn conn, session ->
+      case AccountDeletion.confirm_code(session, id, params["code"]) do
+        :ok -> render(conn, :confirmed)
+        {:error, reason} -> render_error(conn, reason)
+      end
+    end)
+  end
+
+  operation(:complete_account_deletion,
+    summary: "Submit an account deletion request after confirming the phone",
+    tags: ["Android"],
+    security: [%{"bearer" => []}],
+    parameters: @deletion_auth_and_confirmation,
+    responses: [
+      ok: {"Submitted", "application/json", @deletion_status},
+      accepted: {"Pending call", "application/json", AuthSchemas.SessionResponse},
+      unauthorized: {"Invalid Android session", "application/json", ErrorResponse},
+      not_found: {"Challenge unavailable", "application/json", ErrorResponse}
+    ]
+  )
+
+  def complete_account_deletion(conn, %{"id" => id}) do
+    with_mobile_session(conn, fn conn, session ->
+      case AccountDeletion.complete(session, id) do
+        {:ok, request} -> deletion_receipt(conn, request)
+        {:error, :pending} -> conn |> put_status(:accepted) |> render(:pending)
+        {:error, :unauthorized} -> mobile_unauthorized(conn)
+        {:error, reason} -> render_error(conn, reason)
+      end
+    end)
+  end
+
+  defp with_mobile_session(%{assigns: %{mobile_session: %Session{} = session}} = conn, action),
+    do: action.(no_store(conn), session)
+
+  defp with_mobile_session(conn, _action), do: mobile_unauthorized(conn)
+
+  defp deletion_receipt(conn, nil), do: json(conn, %{data: nil})
+
+  defp deletion_receipt(conn, request),
+    do:
+      json(conn, %{
+        data: %{id: request.id, status: "submitted", submitted_at: request.submitted_at}
+      })
 
   defp no_store(conn), do: put_resp_header(conn, "cache-control", "no-store")
 
