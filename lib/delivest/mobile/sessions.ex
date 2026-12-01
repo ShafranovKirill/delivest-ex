@@ -61,6 +61,20 @@ defmodule Delivest.Mobile.Sessions do
     end
   end
 
+  def order_socket_active?(%{
+        session_id: id,
+        app_id: app_id,
+        client_id: client_id,
+        installation_id: installation_id
+      }) do
+    query =
+      from s in active_query(id, app_id, now()),
+        join: app in assoc(s, :app),
+        where: app.active and s.client_id == ^client_id and s.installation_id == ^installation_id
+
+    Repo.exists?(query) and match?({:ok, _}, Identity.fetch_authenticated_client(client_id))
+  end
+
   def refresh(%Application{app_id: app_id}, refresh_token, rotation_id) do
     with {:ok, id, secret} <- split_token(refresh_token),
          {:ok, rotation_id} <- Ecto.UUID.cast(rotation_id) do

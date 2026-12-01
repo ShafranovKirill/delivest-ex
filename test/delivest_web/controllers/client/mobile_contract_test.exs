@@ -2,10 +2,16 @@ defmodule DelivestWeb.Client.MobileContractTest do
   use DelivestWeb.ConnCase, async: false
 
   import Delivest.Factory
+  import Delivest.OrderFixtures
+
+  import Phoenix.ChannelTest, only: [subscribe_and_join: 3, assert_push: 3, refute_push: 2]
+
+  require Phoenix.ChannelTest
 
   alias Delivest.Mobile.{Devices, Registry, Sessions}
-  alias Delivest.Oms.Order
+  alias Delivest.Oms.{Order, Orders}
   alias Delivest.Repo
+  alias DelivestWeb.{ClientSocket, ClientToken}
 
   @fingerprint List.duplicate("AB", 32) |> Enum.join(":")
   @attrs %{
@@ -144,6 +150,68 @@ defmodule DelivestWeb.Client.MobileContractTest do
     assert [] = Devices.for_client(client.id)
     assert [%{push_token: "after"}] = Devices.for_client(other.id)
     assert {:error, :unauthorized} = Sessions.authenticate(app, tokens.access_token)
+  end
+
+  test "the Android orders socket is private and stops delivering on device logout", %{app: app} do
+    guest = insert(:client)
+    other = insert(:client)
+    branch = insert(:branch, is_active: true)
+    installation = Ecto.UUID.generate()
+    {:ok, tokens} = Sessions.open(app, guest.id, installation)
+
+    assert local_conn() |> app_header(app) |> get(~p"/client/socket_token") |> response(401)
+
+    response =
+      local_conn() |> app_header(app, tokens.access_token) |> get(~p"/client/socket_token")
+
+    assert get_resp_header(response, "cache-control") == ["no-store"]
+    assert %{"data" => %{"token" => token}} = json_response(response, 200)
+    assert {:error, _} = ClientToken.verify_socket(token)
+
+    assert {:ok, %{app_id: app_id, client_id: client_id, installation_id: ^installation}} =
+             ClientToken.verify_mobile_order_socket(token)
+
+    assert app_id == app.app_id
+    assert client_id == guest.id
+
+    assert {:ok, socket} = Phoenix.ChannelTest.connect(ClientSocket, %{"token" => token})
+
+    assert {:error, %{code: "forbidden"}} =
+             subscribe_and_join(socket, "auth:#{Ecto.UUID.generate()}", %{})
+
+    assert {:error, %{code: "forbidden"}} =
+             subscribe_and_join(socket, "storefront:#{branch.id}", %{})
+
+    assert {:ok, _, orders_socket} = subscribe_and_join(socket, "orders", %{})
+
+    foreign_order =
+      branch.id
+      |> order_fixture()
+      |> Ecto.Changeset.change(client_id: other.id)
+      |> Repo.update!()
+
+    assert {:ok, _} = Orders.advance_order(foreign_order, :ready, :system)
+    refute_push "order", _
+
+    order =
+      branch.id
+      |> order_fixture()
+      |> Ecto.Changeset.change(client_id: guest.id)
+      |> Repo.update!()
+
+    assert {:ok, ready} = Orders.advance_order(order, :ready, :system)
+    assert_push "order", %{order: %{id: id, status: :ready}}, 1_000
+    assert id == order.id
+
+    monitor = Process.monitor(orders_socket.channel_pid)
+    assert {:ok, :ok} = Sessions.logout(app, tokens.refresh_token)
+    assert :error = Phoenix.ChannelTest.connect(ClientSocket, %{"token" => token})
+
+    assert {:error, %{code: "unauthorized"}} = subscribe_and_join(socket, "orders", %{})
+
+    assert {:ok, _} = Orders.advance_order(ready, :completed, :system)
+    assert_receive {:DOWN, ^monitor, :process, _, :normal}, 1_000
+    refute_push "order", _
   end
 
   test "Android promotion is priced on device, consumed on checkout and excluded from web", %{

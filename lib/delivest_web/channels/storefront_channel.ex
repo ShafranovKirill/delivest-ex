@@ -6,6 +6,9 @@ defmodule DelivestWeb.StorefrontChannel do
   @heartbeat_ms 15_000
 
   @impl true
+  def join("storefront:" <> _, _params, %{assigns: %{mobile_orders: _}}),
+    do: {:error, %{code: "forbidden"}}
+
   def join("storefront:" <> branch_id, _params, socket) do
     case Storefront.manifest(branch_id) do
       {:ok, _manifest} ->
