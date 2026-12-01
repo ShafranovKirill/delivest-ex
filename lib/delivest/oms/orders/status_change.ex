@@ -15,6 +15,12 @@ defmodule Delivest.Oms.Orders.StatusChange do
   def run(%Order{} = order, to, by, opts \\ []) do
     Multi.new()
     |> Multi.run(:locked, fn repo, _ -> lock_order(repo, order.id) end)
+    |> Multi.run(:precondition, fn repo, %{locked: locked} ->
+      case Keyword.get(opts, :precondition) do
+        nil -> {:ok, :ready}
+        check -> check.(repo, locked)
+      end
+    end)
     |> Multi.run(:change, fn repo, %{locked: locked} -> apply(repo, locked, to, by, opts) end)
     |> Repo.transaction()
     |> case do

@@ -21,6 +21,12 @@ defmodule Delivest.Push.OrderSubscriber do
   defp notify(%{type: "order.created"}, %Order{status: :created} = order),
     do: Push.notify_staff(:order_created, order.id)
 
+  defp notify(
+         %{type: "order.status_changed", id: event_id},
+         %Order{checkout_platform: :android} = order
+       ),
+       do: Delivest.Mobile.OrderPush.enqueue(order, event_id)
+
   defp notify(%{type: "order.status_changed"}, order), do: Push.order_changed(order)
 
   defp notify(%{type: "order.cancelled", actor: %{"kind" => "channel"}}, order),

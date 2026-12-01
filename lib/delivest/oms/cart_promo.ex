@@ -7,7 +7,7 @@ defmodule Delivest.Oms.CartPromo do
 
   def apply_code(cart_id, code), do: apply_code(cart_id, code, :any)
 
-  def apply_code(cart_id, code, session_id) do
+  def apply_code(cart_id, code, session_id, pricing \\ []) do
     view =
       if session_id == :any,
         do: Carts.get_cart_by_id(cart_id),
@@ -15,7 +15,7 @@ defmodule Delivest.Oms.CartPromo do
 
     with %CartView{} = view <- view || {:error, :cart_not_found},
          {:ok, code} <- normalize(code),
-         :ok <- accept(CartPricing.apply(view, code: code).code) do
+         :ok <- accept(CartPricing.apply(view, Keyword.put(pricing, :code, code)).code) do
       change_code(cart_id, code, session_id)
     end
   end
@@ -37,9 +37,9 @@ defmodule Delivest.Oms.CartPromo do
 
   def choose_gifts(cart_id, promotion_id, ids), do: choose_gifts(cart_id, promotion_id, ids, :any)
 
-  def choose_gifts(cart_id, promotion_id, ids, session_id) do
+  def choose_gifts(cart_id, promotion_id, ids, session_id, pricing \\ []) do
     mutate(cart_id, session_id, fn cart ->
-      view = cart |> Carts.build_cart_view() |> CartPricing.apply()
+      view = cart |> Carts.build_cart_view() |> CartPricing.apply(pricing)
       promotion = Enum.find(view.promotions, &(&1.promotion_id == promotion_id))
       choice = promotion && promotion.gift_choice
 

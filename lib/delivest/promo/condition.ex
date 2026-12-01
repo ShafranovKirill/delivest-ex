@@ -80,6 +80,9 @@ defmodule Delivest.Promo.Condition do
   def evaluate({:fulfillment, allowed}, facts, _compiled),
     do: verdict(facts.fulfillment in allowed, %{type: :fulfillment, allowed: allowed})
 
+  def evaluate({:order_channel, allowed}, facts, _compiled),
+    do: verdict(facts.checkout_platform in allowed, %{type: :order_channel})
+
   def evaluate({:time, from, to}, facts, _compiled),
     do: verdict(within?(facts.time, from, to), %{type: :time, from: from, to: to})
 

@@ -2,7 +2,17 @@ defmodule Delivest.Notifications.Dispatch do
   @moduledoc "Bounded planner for durable customer notification delivery."
   import Ecto.Query
   alias Delivest.{Background, Features, Notifications, Repo}
-  alias Delivest.Notifications.{DeliverWorker, Intent, PushDelivery, PushDeliveryWorker}
+
+  alias Delivest.Notifications.{
+    DeliverWorker,
+    Intent,
+    NativeDelivery,
+    NativeDeliveryWorker,
+    PushDelivery,
+    PushDeliveryWorker
+  }
+
+  alias Delivest.Mobile.Devices
   alias Delivest.Push.ClientSubscription
 
   @batch 50
@@ -142,7 +152,7 @@ defmodule Delivest.Notifications.Dispatch do
           left_join: j in Oban.Job,
           on: j.id == i.job_id,
           where:
-            i.status == "queued" and i.channel != "push" and
+            i.status == "queued" and i.channel not in ["push", "native_push"] and
               (is_nil(j.id) or j.state in ^terminal),
           order_by: [asc: i.updated_at, asc: i.id],
           limit: 50,
@@ -195,6 +205,48 @@ defmodule Delivest.Notifications.Dispatch do
       )
 
     Enum.each(Enum.uniq(delivery_ids ++ canceled_intent_ids), &finalize_push/1)
+
+    native_queued_ids =
+      Repo.all(
+        from d in NativeDelivery,
+          join: i in Intent,
+          on: i.id == d.intent_id,
+          left_join: j in Oban.Job,
+          on: j.id == d.job_id,
+          where:
+            d.status == "queued" and
+              (i.status == "canceled" or is_nil(j.id) or j.state in ^terminal),
+          limit: 50,
+          select: d.id
+      )
+
+    {_, native_canceled} =
+      Repo.update_all(
+        from(d in NativeDelivery,
+          where: d.id in ^native_queued_ids and d.status == "queued",
+          select: d.intent_id
+        ),
+        set: [status: "canceled", last_error: "job_terminal_before_claim"]
+      )
+
+    native_stale_ids =
+      Repo.all(
+        from d in NativeDelivery,
+          where: d.status == "inflight" and d.updated_at < ^cutoff,
+          limit: 50,
+          select: d.id
+      )
+
+    {_, native_unknown} =
+      Repo.update_all(
+        from(d in NativeDelivery,
+          where: d.id in ^native_stale_ids and d.status == "inflight",
+          select: d.intent_id
+        ),
+        set: [status: "unknown", last_error: "delivery_interrupted"]
+      )
+
+    Enum.each(Enum.uniq(native_canceled ++ native_unknown), &finalize_native/1)
   end
 
   defp plan(id, context) do
@@ -280,6 +332,9 @@ defmodule Delivest.Notifications.Dispatch do
         intent.channel == "push" ->
           plan_push(intent, generation)
 
+        intent.channel == "native_push" ->
+          plan_native(intent, generation)
+
         true ->
           job =
             %{
@@ -356,6 +411,72 @@ defmodule Delivest.Notifications.Dispatch do
         last_error: if(status == "skipped", do: "no_subscription", else: nil)
       )
     )
+  end
+
+  defp plan_native(intent, generation) do
+    notice = intent.notification
+    devices = Devices.for_client(notice.client_id)
+
+    Enum.each(devices, fn device ->
+      delivery =
+        %NativeDelivery{intent_id: intent.id}
+        |> NativeDelivery.changeset(%{session_id: device.session_id})
+        |> Repo.insert!()
+
+      job =
+        %{
+          delivery_id: delivery.id,
+          optional_feature: "notifications",
+          source_feature: notice.source_feature,
+          scope_key: "branch:" <> notice.branch_id,
+          generation_franchise: generation.franchise,
+          generation_branch: generation.branch
+        }
+        |> NativeDeliveryWorker.new()
+        |> Oban.insert!()
+
+      Repo.update!(Ecto.Changeset.change(delivery, job_id: job.id))
+    end)
+
+    Repo.update!(
+      Ecto.Changeset.change(intent,
+        status: if(devices == [], do: "skipped", else: "queued"),
+        fanout_complete: true,
+        last_error: if(devices == [], do: "no_device", else: nil)
+      )
+    )
+  end
+
+  def finalize_native(intent_id) do
+    Repo.transaction(fn ->
+      intent = Repo.one(from i in Intent, where: i.id == ^intent_id, lock: "FOR UPDATE")
+
+      if intent && intent.channel == "native_push" && intent.status == "queued" do
+        [[pending, unknown, accepted]] =
+          Repo.query!(
+            """
+            SELECT count(*) FILTER (WHERE status IN ('queued','inflight')),
+                   count(*) FILTER (WHERE status='unknown'),
+                   count(*) FILTER (WHERE status='accepted')
+            FROM customer_notification_native_deliveries WHERE intent_id=$1
+            """,
+            [Ecto.UUID.dump!(intent_id)]
+          ).rows
+
+        if pending == 0 do
+          {status, reason} =
+            cond do
+              unknown > 0 -> {"unknown", "push_result_unknown"}
+              accepted > 0 -> {"sent", nil}
+              true -> {"skipped", "no_successful_device"}
+            end
+
+          Repo.update!(Ecto.Changeset.change(intent, status: status, last_error: reason))
+        end
+      end
+    end)
+
+    :ok
   end
 
   def finalize_push(intent_id) do

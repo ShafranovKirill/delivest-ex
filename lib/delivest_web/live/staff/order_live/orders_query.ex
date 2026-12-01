@@ -15,7 +15,8 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
     "date_from",
     "date_to",
     "page",
-    "page_size"
+    "page_size",
+    "cursor"
   ]
   @page_size 25
 
@@ -30,7 +31,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
       problem: Map.get(params, "problem", "") == "true",
       hour: hour_param(params["hour"]),
       sold: params["sold"] == "true",
-      sort: scalar(params, "sort", "urgency"),
+      sort: if(params["period"] == "active", do: "time", else: scalar(params, "sort", "urgency")),
       date_from: scalar(params, "date_from", ""),
       date_to: scalar(params, "date_to", "")
     }
@@ -46,6 +47,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
         branch_id: branch_id,
         search: selected.search,
         status: selected.status,
+        active: selected.period == "active",
         receiving: selected.receiving,
         payment: selected.payment,
         source: selected.source,
@@ -58,7 +60,8 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
       },
       page: %{
         page: page_param(params["page"], 1),
-        page_size: page_param(params["page_size"], @page_size)
+        page_size: min(page_param(params["page_size"], @page_size), 100),
+        cursor: scalar(params, "cursor", "")
       },
       query: clean(params)
     }
@@ -103,6 +106,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
   defp page_param(_value, fallback), do: fallback
 
   defp date_range("today", _from, _to, today), do: {today, today}
+  defp date_range("active", _from, _to, _today), do: {nil, nil}
   defp date_range("tomorrow", _from, _to, today), do: day(today, 1)
   defp date_range("yesterday", _from, _to, today), do: day(today, -1)
   defp date_range("week", _from, _to, today), do: {Date.add(today, -7), nil}

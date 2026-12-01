@@ -6,6 +6,7 @@ defmodule DelivestWeb.Client.Auth.AuthController do
 
   alias Delivest.Identity
   alias Delivest.Identity.PhoneConfirmations
+  alias Delivest.Mobile.{Registry, Sessions}
   alias DelivestWeb.ClientToken
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
   alias DelivestWeb.Schemas.AuthSchemas
@@ -111,6 +112,84 @@ defmodule DelivestWeb.Client.Auth.AuthController do
         render_error(conn, :invalid_refresh_token)
     end
   end
+
+  operation(:mobile_complete,
+    summary: "Complete Android sign-in",
+    tags: ["Android"],
+    parameters: [
+      id: [in: :path, type: :string],
+      "x-delivest-app-id": [in: :header, type: :string]
+    ],
+    request_body: {"Installation", "application/json", AuthSchemas.MobileInstallationRequest},
+    responses: [
+      ok: {"Device session", "application/json", AuthSchemas.SessionResponse},
+      accepted: {"Pending call", "application/json", AuthSchemas.SessionResponse},
+      unauthorized: {"Unknown app or installation", "application/json", ErrorResponse}
+    ]
+  )
+
+  def mobile_complete(conn, %{"id" => id} = params) do
+    with %Delivest.Mobile.Application{} = app <- Registry.lookup(conn),
+         {:ok, installation} <- Ecto.UUID.cast(params["installation_id"]),
+         {:ok, client} <- Identity.complete_client_auth(id, session_id(conn)),
+         {:ok, tokens} <- Sessions.open(app, client.id, installation) do
+      conn |> no_store() |> render(:session, client: client, tokens: tokens)
+    else
+      {:error, :pending} ->
+        conn |> put_status(:accepted) |> render(:pending)
+
+      {:error, reason} when reason in [:not_found, :auth_disabled, :client_blocked] ->
+        render_error(conn, reason)
+
+      _ ->
+        mobile_unauthorized(conn)
+    end
+  end
+
+  operation(:mobile_refresh,
+    summary: "Rotate an Android refresh token",
+    tags: ["Android"],
+    request_body: {"Rotation", "application/json", AuthSchemas.MobileRefreshRequest},
+    responses: [
+      ok: {"Device session", "application/json", AuthSchemas.SessionResponse},
+      unauthorized: {"Invalid token", "application/json", ErrorResponse}
+    ]
+  )
+
+  def mobile_refresh(conn, params) do
+    with %Delivest.Mobile.Application{} = app <- Registry.lookup(conn),
+         {:ok, {client, tokens}} <-
+           Sessions.refresh(app, params["refresh_token"], params["rotation_id"]) do
+      conn |> no_store() |> render(:session, client: client, tokens: tokens)
+    else
+      _ -> mobile_unauthorized(conn)
+    end
+  end
+
+  operation(:mobile_logout,
+    summary: "Revoke an Android device session",
+    tags: ["Android"],
+    request_body: {"Device refresh token", "application/json", AuthSchemas.RefreshRequest},
+    responses: [
+      no_content: "Session revoked",
+      unauthorized: {"Invalid token", "application/json", ErrorResponse}
+    ]
+  )
+
+  def mobile_logout(conn, params) do
+    with %Delivest.Mobile.Application{} = app <- Registry.lookup(conn),
+         {:ok, :ok} <- Sessions.logout(app, params["refresh_token"]) do
+      send_resp(no_store(conn), :no_content, "")
+    else
+      _ -> mobile_unauthorized(conn)
+    end
+  end
+
+  defp no_store(conn), do: put_resp_header(conn, "cache-control", "no-store")
+
+  defp mobile_unauthorized(conn),
+    do:
+      ApiError.send_error(no_store(conn), :unauthorized, :unauthorized, "Invalid Android session")
 
   defp session_id(conn), do: CookieHelper.get_cookie(conn, "session_id")
 

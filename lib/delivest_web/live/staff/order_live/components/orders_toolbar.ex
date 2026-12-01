@@ -177,6 +177,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrdersToolbar do
 
   defp periods do
     [
+      {"active", gettext("Active orders")},
       {"today", gettext("Today")},
       {"tomorrow", gettext("Tomorrow")},
       {"yesterday", gettext("Yesterday")},

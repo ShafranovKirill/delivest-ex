@@ -604,6 +604,15 @@ defmodule Delivest.Marketing.Report do
               AND n.source_id=i.id AND ci.channel='push' AND ci.status='skipped') AS push_skipped,
           EXISTS (SELECT 1 FROM customer_notifications n JOIN customer_notification_intents ci
             ON ci.notification_id=n.id WHERE n.source_type='marketing_reward'
+              AND n.source_id=i.id AND ci.channel='native_push' AND ci.status='sent') AS native_sent,
+          EXISTS (SELECT 1 FROM customer_notifications n JOIN customer_notification_intents ci
+            ON ci.notification_id=n.id WHERE n.source_type='marketing_reward'
+              AND n.source_id=i.id AND ci.channel='native_push' AND ci.status='unknown') AS native_unknown,
+          EXISTS (SELECT 1 FROM customer_notifications n JOIN customer_notification_intents ci
+            ON ci.notification_id=n.id WHERE n.source_type='marketing_reward'
+              AND n.source_id=i.id AND ci.channel='native_push' AND ci.status='skipped') AS native_skipped,
+          EXISTS (SELECT 1 FROM customer_notifications n JOIN customer_notification_intents ci
+            ON ci.notification_id=n.id WHERE n.source_type='marketing_reward'
               AND n.source_id=i.id AND ci.channel='sms' AND ci.status='skipped') AS sms_unavailable,
           EXISTS (SELECT 1 FROM customer_notifications n JOIN customer_notification_events e
             ON e.notification_id=n.id WHERE n.source_type='marketing_reward'
@@ -621,15 +630,20 @@ defmodule Delivest.Marketing.Report do
           count(*) FILTER (WHERE push_sent)::integer AS push_sent,
           count(*) FILTER (WHERE push_unknown)::integer AS push_unknown,
           count(*) FILTER (WHERE push_skipped)::integer AS push_skipped,
+          count(*) FILTER (WHERE native_sent)::integer AS native_sent,
+          count(*) FILTER (WHERE native_unknown)::integer AS native_unknown,
+          count(*) FILTER (WHERE native_skipped)::integer AS native_skipped,
           count(*) FILTER (WHERE sms_unavailable)::integer AS sms_unavailable,
           count(*) FILTER (WHERE clicked)::integer AS clicked,
           sum(promo_count)::integer AS promo_count, sum(promo_discount)::bigint AS promo_discount
         FROM facts GROUP BY day, branch_id
       )
       INSERT INTO marketing_report_daily (request_id,day,branch_id,issued,bonus_points_issued,
-        in_app_available,push_provider_accepted,push_unknown,push_skipped,sms_unavailable,
+        in_app_available,push_provider_accepted,push_unknown,push_skipped,
+        native_push_provider_accepted,native_push_unknown,native_push_skipped,sms_unavailable,
         clicked_notices,promo_redemptions,recorded_promo_discount)
       SELECT $1,day,branch_id,issued,bonus,in_app,push_sent,push_unknown,push_skipped,
+        native_sent,native_unknown,native_skipped,
         sms_unavailable,clicked,promo_count,promo_discount FROM grouped
       ON CONFLICT (request_id,day,branch_id) DO UPDATE SET
         issued=marketing_report_daily.issued+EXCLUDED.issued,
@@ -638,6 +652,9 @@ defmodule Delivest.Marketing.Report do
         push_provider_accepted=marketing_report_daily.push_provider_accepted+EXCLUDED.push_provider_accepted,
         push_unknown=marketing_report_daily.push_unknown+EXCLUDED.push_unknown,
         push_skipped=marketing_report_daily.push_skipped+EXCLUDED.push_skipped,
+        native_push_provider_accepted=marketing_report_daily.native_push_provider_accepted+EXCLUDED.native_push_provider_accepted,
+        native_push_unknown=marketing_report_daily.native_push_unknown+EXCLUDED.native_push_unknown,
+        native_push_skipped=marketing_report_daily.native_push_skipped+EXCLUDED.native_push_skipped,
         sms_unavailable=marketing_report_daily.sms_unavailable+EXCLUDED.sms_unavailable,
         clicked_notices=marketing_report_daily.clicked_notices+EXCLUDED.clicked_notices,
         promo_redemptions=marketing_report_daily.promo_redemptions+EXCLUDED.promo_redemptions,
@@ -652,6 +669,7 @@ defmodule Delivest.Marketing.Report do
       """
       WITH candidates AS (
         SELECT DISTINCT ON (o.id) o.id AS order_id, o.client_id, o.branch_id,
+          COALESCE(o.checkout_platform, 'unknown') AS checkout_platform,
           i.branch_id AS issue_branch_id,
           i.issued_at::date AS issue_day,
           GREATEST(0, o.total_amount - COALESCE((SELECT sum(r.amount) FROM order_refunds r
@@ -668,19 +686,26 @@ defmodule Delivest.Marketing.Report do
         ORDER BY o.id, i.issued_at, i.id
       ), inserted AS (
         INSERT INTO marketing_report_links
-          (request_id,order_id,client_id,branch_id,issue_branch_id,issue_day,net_revenue)
-        SELECT $1,order_id,client_id,branch_id,issue_branch_id,issue_day,net_revenue FROM candidates
+          (request_id,order_id,client_id,branch_id,issue_branch_id,issue_day,net_revenue,checkout_platform)
+        SELECT $1,order_id,client_id,branch_id,issue_branch_id,issue_day,net_revenue,checkout_platform FROM candidates
         ON CONFLICT (request_id,order_id) DO NOTHING
-        RETURNING issue_day,issue_branch_id,net_revenue
+        RETURNING issue_day,issue_branch_id,net_revenue,checkout_platform
       ), grouped AS (
         SELECT issue_day AS day, issue_branch_id, count(*)::integer AS orders,
+          count(*) FILTER (WHERE checkout_platform='web')::integer AS web_orders,
+          count(*) FILTER (WHERE checkout_platform='android')::integer AS android_orders,
+          count(*) FILTER (WHERE checkout_platform='unknown')::integer AS unknown_orders,
           sum(net_revenue)::bigint AS revenue FROM inserted GROUP BY issue_day,issue_branch_id
       )
-      INSERT INTO marketing_report_daily (request_id,day,branch_id,linked_orders,linked_net_revenue)
-      SELECT $1,day,issue_branch_id,orders,revenue FROM grouped
+      INSERT INTO marketing_report_daily (request_id,day,branch_id,linked_orders,linked_net_revenue,
+        linked_web_orders,linked_android_orders,linked_unknown_orders)
+      SELECT $1,day,issue_branch_id,orders,revenue,web_orders,android_orders,unknown_orders FROM grouped
       ON CONFLICT (request_id,day,branch_id) DO UPDATE SET
         linked_orders=marketing_report_daily.linked_orders+EXCLUDED.linked_orders,
-        linked_net_revenue=marketing_report_daily.linked_net_revenue+EXCLUDED.linked_net_revenue
+        linked_net_revenue=marketing_report_daily.linked_net_revenue+EXCLUDED.linked_net_revenue,
+        linked_web_orders=marketing_report_daily.linked_web_orders+EXCLUDED.linked_web_orders,
+        linked_android_orders=marketing_report_daily.linked_android_orders+EXCLUDED.linked_android_orders,
+        linked_unknown_orders=marketing_report_daily.linked_unknown_orders+EXCLUDED.linked_unknown_orders
       """,
       [request_id, issue_id, order_ids, as_of]
     )
@@ -695,10 +720,16 @@ defmodule Delivest.Marketing.Report do
         push_sent,
         push_unknown,
         push_skipped,
+        native_sent,
+        native_unknown,
+        native_skipped,
         sms_unavailable,
         clicked,
         orders,
         revenue,
+        web_orders,
+        android_orders,
+        unknown_orders,
         promo_count,
         promo_discount
       ]
@@ -708,8 +739,12 @@ defmodule Delivest.Marketing.Report do
         SELECT COALESCE(sum(issued),0)::bigint, COALESCE(sum(bonus_points_issued),0)::bigint,
           COALESCE(sum(in_app_available),0), COALESCE(sum(push_provider_accepted),0),
           COALESCE(sum(push_unknown),0), COALESCE(sum(push_skipped),0),
+          COALESCE(sum(native_push_provider_accepted),0), COALESCE(sum(native_push_unknown),0),
+          COALESCE(sum(native_push_skipped),0),
           COALESCE(sum(sms_unavailable),0), COALESCE(sum(clicked_notices),0),
           COALESCE(sum(linked_orders),0)::bigint, COALESCE(sum(linked_net_revenue),0)::bigint,
+          COALESCE(sum(linked_web_orders),0)::bigint, COALESCE(sum(linked_android_orders),0)::bigint,
+          COALESCE(sum(linked_unknown_orders),0)::bigint,
           COALESCE(sum(promo_redemptions),0)::bigint, COALESCE(sum(recorded_promo_discount),0)::bigint
         FROM marketing_report_daily WHERE request_id=$1
         """,
@@ -736,6 +771,8 @@ defmodule Delivest.Marketing.Report do
         [request.policy_id, request.from_on, request.to_on, request.branch_key]
       ).rows
 
+    experiment = experiment_metrics(request)
+
     series =
       Repo.query!(
         """
@@ -756,13 +793,20 @@ defmodule Delivest.Marketing.Report do
     data = %{
       issued: issued,
       excluded: excluded,
+      experiment: experiment,
       in_app_available: in_app,
       push_provider_accepted: push_sent,
       push_unknown: push_unknown,
       push_skipped: push_skipped,
+      native_push_provider_accepted: native_sent,
+      native_push_unknown: native_unknown,
+      native_push_skipped: native_skipped,
       sms_unavailable: sms_unavailable,
       clicked_notices: clicked,
       linked_orders: orders,
+      linked_web_orders: web_orders,
+      linked_android_orders: android_orders,
+      linked_unknown_orders: unknown_orders,
       linked_net_revenue: revenue,
       returned_clients: returned_clients,
       bonus_points_issued: bonus,
@@ -784,6 +828,83 @@ defmodule Delivest.Marketing.Report do
       """,
       [request.id, Jason.encode!(data)]
     )
+  end
+
+  defp experiment_metrics(request) do
+    rows =
+      Repo.query!(
+        """
+        WITH cohort AS (
+          SELECT a.id, a.client_id, a.cycle_order_id, a.arm, a.inserted_at,
+            p.id AS policy_id, p.scope, p.attribution_days
+          FROM marketing_experiment_assignments a
+          JOIN marketing_policies p ON p.id=a.policy_id
+          WHERE a.policy_id=$1 AND a.inserted_at >= $2::date
+            AND a.inserted_at < ($3::date + INTERVAL '1 day')
+            AND a.inserted_at <= $5
+            AND ($4='all' OR p.reward_branch_id=NULLIF($4,'all')::uuid)
+        ), matched AS (
+          SELECT DISTINCT ON (o.id) a.id AS assignment_id, o.id AS order_id,
+            GREATEST(0, o.total_amount - COALESCE((SELECT sum(r.amount)
+              FROM order_refunds r WHERE r.order_id=o.id AND r.status='succeeded'),0))::bigint
+              AS net_revenue
+          FROM cohort a
+          JOIN orders o ON o.client_id=a.client_id AND o.id<>a.cycle_order_id
+            AND o.status='completed' AND o.deleted_at IS NULL
+          JOIN order_transitions t ON t.order_id=o.id AND t.to='completed'
+            AND t.reverted_at IS NULL
+          WHERE t.inserted_at>a.inserted_at
+            AND t.inserted_at<=a.inserted_at + a.attribution_days * INTERVAL '1 day'
+            AND t.inserted_at<=$5
+            AND (a.scope='franchise' OR EXISTS (
+              SELECT 1 FROM marketing_policy_branches b
+              WHERE b.policy_id=a.policy_id AND b.branch_id=o.branch_id))
+          ORDER BY o.id, a.inserted_at, a.id
+        )
+        SELECT a.arm, count(DISTINCT a.client_id)::bigint,
+          count(DISTINCT a.client_id) FILTER (WHERE m.order_id IS NOT NULL)::bigint,
+          COALESCE(sum(m.net_revenue),0)::bigint
+        FROM cohort a LEFT JOIN matched m ON m.assignment_id=a.id
+        GROUP BY a.arm
+        """,
+        [
+          request.policy_id,
+          request.from_on,
+          request.to_on,
+          request.branch_key,
+          request.requested_at
+        ]
+      ).rows
+
+    arms =
+      Map.new(rows, fn [arm, assigned, buyers, revenue] ->
+        {arm, experiment_arm(assigned, buyers, revenue)}
+      end)
+
+    control = Map.get(arms, "control", experiment_arm(0, 0, 0))
+    treatment = Map.get(arms, "treatment", experiment_arm(0, 0, 0))
+
+    %{
+      control: control,
+      treatment: treatment,
+      net_revenue_difference_per_assigned:
+        if(control.assigned > 0 and treatment.assigned > 0,
+          do: treatment.net_revenue_per_assigned - control.net_revenue_per_assigned
+        ),
+      uncertain: control.assigned < 100 or treatment.assigned < 100,
+      small_sample_threshold_per_arm: 100,
+      units: "kopecks"
+    }
+  end
+
+  defp experiment_arm(assigned, buyers, revenue) do
+    %{
+      assigned: assigned,
+      buyers: buyers,
+      conversion_share: if(assigned > 0, do: Float.round(buyers / assigned, 4), else: nil),
+      net_revenue: revenue,
+      net_revenue_per_assigned: if(assigned > 0, do: round(revenue / assigned), else: nil)
+    }
   end
 
   defp process_comparison(comparison, context) do

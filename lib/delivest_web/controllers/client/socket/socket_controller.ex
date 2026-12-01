@@ -14,6 +14,8 @@ defmodule DelivestWeb.Client.Socket.SocketController do
     responses: [ok: {"Токен", "application/json", SocketTokenResponse}]
   )
 
+  def token(%{assigns: %{mobile_session: _}} = conn, _params), do: send_resp(conn, :forbidden, "")
+
   def token(conn, _params) do
     client_id = conn.assigns.current_client && conn.assigns.current_client.id
     token = ClientToken.issue_socket(session_id(conn), client_id)

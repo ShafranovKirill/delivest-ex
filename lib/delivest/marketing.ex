@@ -272,7 +272,11 @@ defmodule Delivest.Marketing do
                 do: Repo.rollback(:stale)
 
              if locked.activated_at &&
-                  (locked.scope != current.scope or locked.initial_mode != current.initial_mode),
+                  (locked.scope != current.scope or locked.initial_mode != current.initial_mode or
+                     locked.experiment_mode !=
+                       Ecto.Changeset.get_field(Policy.changeset(locked, attrs), :experiment_mode) or
+                     locked.holdout_percent !=
+                       Ecto.Changeset.get_field(Policy.changeset(locked, attrs), :holdout_percent)),
                 do: Repo.rollback(:stale)
 
              changeset =
@@ -914,7 +918,10 @@ defmodule Delivest.Marketing do
                    :skipped
 
                  true ->
-                   issue_locked(current, client_id, cycle_id, now, token)
+                   case ensure_assignment(current, client_id, cycle_id, now) do
+                     :control when current.experiment_mode == :offer -> :control
+                     arm -> issue_locked(current, client_id, cycle_id, now, token, arm)
+                   end
                end
              end
            ) do
@@ -1081,7 +1088,42 @@ defmodule Delivest.Marketing do
 
   defp report_branch_allowed?(_, _), do: false
 
-  defp issue_locked(policy, client_id, cycle_id, now, token) do
+  defp ensure_assignment(%Policy{experiment_mode: :none}, _client_id, _cycle_id, _now),
+    do: :treatment
+
+  defp ensure_assignment(policy, client_id, cycle_id, now) do
+    key = Enum.join([policy.id, client_id], ":")
+    <<bucket::unsigned-big-32, _::binary>> = :crypto.hash(:sha256, key)
+    arm = if rem(bucket, 100) < policy.holdout_percent, do: "control", else: "treatment"
+
+    Repo.query!(
+      """
+      INSERT INTO marketing_experiment_assignments
+        (id, policy_id, client_id, cycle_order_id, policy_revision, arm, inserted_at, updated_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$7)
+      ON CONFLICT (policy_id, client_id) DO NOTHING
+      """,
+      [
+        Ecto.UUID.dump!(Ecto.UUID.generate()),
+        Ecto.UUID.dump!(policy.id),
+        Ecto.UUID.dump!(client_id),
+        Ecto.UUID.dump!(cycle_id),
+        policy.revision,
+        arm,
+        now
+      ]
+    )
+
+    [[stored]] =
+      Repo.query!(
+        "SELECT arm FROM marketing_experiment_assignments WHERE policy_id=$1 AND client_id=$2",
+        [Ecto.UUID.dump!(policy.id), Ecto.UUID.dump!(client_id)]
+      ).rows
+
+    String.to_existing_atom(stored)
+  end
+
+  defp issue_locked(policy, client_id, cycle_id, now, token, arm) do
     expires_at = DateTime.add(now, policy.reward_ttl_days, :day)
     until_at = DateTime.add(now, policy.attribution_days, :day)
 
@@ -1158,20 +1200,25 @@ defmodule Delivest.Marketing do
         do: %{type: "apply_promo", value: reward.code},
         else: %{type: "show_bonus", value: Integer.to_string(policy.bonus_amount)}
 
-    case Notifications.publish(
-           client_id,
-           %{title: policy.message_title, body: policy.message_body, cta: cta},
-           idempotency_key: issue.id,
-           source_type: "marketing_reward",
-           source_id: issue.id,
-           branch_id: policy.reward_branch_id,
-           expires_at: expires_at,
-           channels:
-             Enum.map(policy.channels, fn
-               "in_app" -> :in_app
-               "push" -> :push
-               "sms" -> :sms
-             end)
+    case if(arm == :control and policy.experiment_mode == :message,
+           do: {:ok, :suppressed},
+           else:
+             Notifications.publish(
+               client_id,
+               %{title: policy.message_title, body: policy.message_body, cta: cta},
+               idempotency_key: issue.id,
+               source_type: "marketing_reward",
+               source_id: issue.id,
+               branch_id: policy.reward_branch_id,
+               expires_at: expires_at,
+               channels:
+                 Enum.map(policy.channels, fn
+                   "in_app" -> :in_app
+                   "push" -> :push
+                   "native_push" -> :native_push
+                   "sms" -> :sms
+                 end)
+             )
          ) do
       {:ok, _} -> issue
       {:error, reason} -> Repo.rollback(reason)

@@ -29,6 +29,31 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
   end
 
   describe "orders management page" do
+    test "active queue reads old orders with a stable next cursor", %{conn: conn} do
+      branch = insert(:branch)
+      staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+      conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+      old = ~U[2026-10-19 10:00:00Z]
+
+      orders =
+        for _ <- 1..2 do
+          branch.id
+          |> order_fixture()
+          |> Ecto.Changeset.change(inserted_at: old)
+          |> Repo.update!()
+        end
+
+      newest = Enum.max_by(orders, & &1.id)
+      oldest = Enum.min_by(orders, & &1.id)
+      {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/orders?period=active&page_size=1")
+
+      assert has_element?(view, "#orders-#{newest.id}")
+      refute has_element?(view, "#orders-#{oldest.id}")
+      view |> element("a", "Next page") |> render_click()
+      assert has_element?(view, "#orders-#{oldest.id}")
+      refute has_element?(view, "#orders-#{newest.id}")
+    end
+
     test "renders the orders page with filtering controls for the active branch", %{conn: conn} do
       branch = insert(:branch, name: "Delivery Branch")
       admin_role = insert(:role, permissions: ["admin"])

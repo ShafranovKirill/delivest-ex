@@ -10,6 +10,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
   alias Delivest.Integrations.YandexEda.OrderConfirmation
   alias Delivest.Fiscal.Receipt
   alias Delivest.Oms.OrderFlow
+  alias Delivest.Oms.Workers.StaleOrderWorker
   alias DelivestWeb.Staff.OrderLive.{CancelReasons, NextStep, OrderHelpers}
   alias DelivestWeb.Staff.CourierLive.LocationComponents
   alias DelivestWeb.Staff.OrderLive.Components.OrderClock
@@ -48,6 +49,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
     assigns =
       assign(assigns,
         crm_managed: crm_managed,
+        review_due: StaleOrderWorker.review_due?(assigns.order, Map.get(assigns.current_branch, :info)),
         address: address,
         show_customer: customer?,
         show_fulfillment: fulfillment?,
@@ -141,6 +143,14 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
         <span class="order-card-chip badge badge-sm badge-ghost gap-1 font-medium">
           <.icon name={fulfillment_icon(@order.fulfillment_type)} class="size-3.5" />
           {OrderHelpers.fulfillment_label(@order.fulfillment_type)}
+        </span>
+        <span
+          :if={@review_due}
+          id={"order-review-#{@order.id}"}
+          class="order-card-chip badge badge-sm badge-warning gap-1"
+        >
+          <.icon name="hero-exclamation-triangle" class="size-3.5" />
+          Проверить после закрытия
         </span>
         <span class="text-xs text-base-content/50 tabular-nums">
           {OrderHelpers.order_time(@order.inserted_at, @order.branch_id)}

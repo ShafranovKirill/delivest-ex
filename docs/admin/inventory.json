@@ -1676,6 +1676,61 @@
       "target_section": "Finance"
     },
     {
+      "availability": "no inline :if",
+      "confirmation": "no inline confirmation marker",
+      "disposition": "retain control in Settings / Network and brand",
+      "error_state": [
+        "no explicit :error in clause"
+      ],
+      "event": "environment",
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/franchise_live/android.ex:environment:e10c77c1c8ff4cc7:1"
+      ],
+      "id": "control:lib/delivest_web/live/staff/franchise_live/android.ex:environment:signature:e69c81338b092f6b:1",
+      "label": "{label}",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "inline": [],
+        "module_references": [
+          "franchise.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:74",
+      "target_section": "Settings / Network and brand"
+    },
+    {
+      "availability": "conditional :if in source",
+      "confirmation": "no inline confirmation marker",
+      "disposition": "retain control in Settings / Network and brand",
+      "error_state": [
+        "explicit :error branch/reference"
+      ],
+      "event": "save",
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/franchise_live/android.ex:save:9ac03ad52a3b914a:1"
+      ],
+      "id": "control:lib/delivest_web/live/staff/franchise_live/android.ex:save:dom:android-registration-form:1",
+      "label": "unlabelled/icon control at source anchor",
+      "operation": [
+        "Map.update",
+        "Registry.save",
+        "String.split",
+        "String.upcase"
+      ],
+      "result": [
+        "put_flash"
+      ],
+      "rights": {
+        "inline": [],
+        "module_references": [
+          "franchise.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:92",
+      "target_section": "Settings / Network and brand"
+    },
+    {
       "availability": "conditional :if in source",
       "confirmation": "confirmation marker in control",
       "disposition": "retain control in Settings / Network and brand",
@@ -1778,7 +1833,7 @@
           "franchise.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:507",
+      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:514",
       "target_section": "Settings / Network and brand"
     },
     {
@@ -1812,7 +1867,7 @@
           "franchise.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:524",
+      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:531",
       "target_section": "Settings / Network and brand"
     },
     {
@@ -1845,7 +1900,7 @@
           "franchise.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:581",
+      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:588",
       "target_section": "Settings / Network and brand"
     },
     {
@@ -3661,7 +3716,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1580",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1607",
       "target_section": "Marketing"
     },
     {
@@ -3691,7 +3746,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1619",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1646",
       "target_section": "Marketing"
     },
     {
@@ -3720,7 +3775,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1432",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1436",
       "target_section": "Marketing"
     },
     {
@@ -3749,7 +3804,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1488",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1493",
       "target_section": "Marketing"
     },
     {
@@ -3778,7 +3833,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1550",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1577",
       "target_section": "Marketing"
     },
     {
@@ -3807,7 +3862,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1675",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1702",
       "target_section": "Marketing"
     },
     {
@@ -3836,7 +3891,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:2051",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:2165",
       "target_section": "Marketing"
     },
     {
@@ -3871,7 +3926,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1949",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:2063",
       "target_section": "Marketing"
     },
     {
@@ -3908,7 +3963,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:2057",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:2171",
       "target_section": "Marketing"
     },
     {
@@ -3942,7 +3997,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1942",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:2056",
       "target_section": "Marketing"
     },
     {
@@ -3974,7 +4029,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1283",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1287",
       "target_section": "Marketing"
     },
     {
@@ -4006,7 +4061,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1366",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1370",
       "target_section": "Marketing"
     },
     {
@@ -4035,7 +4090,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1323",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1327",
       "target_section": "Marketing"
     },
     {
@@ -4064,7 +4119,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1493",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1498",
       "target_section": "Marketing"
     },
     {
@@ -4093,7 +4148,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1451",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1455",
       "target_section": "Marketing"
     },
     {
@@ -4122,7 +4177,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1401",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1405",
       "target_section": "Marketing"
     },
     {
@@ -4154,7 +4209,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1722",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1749",
       "target_section": "Marketing"
     },
     {
@@ -4189,7 +4244,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1778",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1805",
       "target_section": "Marketing"
     },
     {
@@ -4224,7 +4279,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1200",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1204",
       "target_section": "Marketing"
     },
     {
@@ -4260,7 +4315,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1847",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1874",
       "target_section": "Marketing"
     },
     {
@@ -4290,7 +4345,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1592",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1619",
       "target_section": "Marketing"
     },
     {
@@ -4320,7 +4375,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1631",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1658",
       "target_section": "Marketing"
     },
     {
@@ -4355,7 +4410,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1827",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1854",
       "target_section": "Marketing"
     },
     {
@@ -4395,7 +4450,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1676",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1703",
       "target_section": "Marketing"
     },
     {
@@ -4428,7 +4483,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1562",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1589",
       "target_section": "Marketing"
     },
     {
@@ -4461,7 +4516,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1604",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1631",
       "target_section": "Marketing"
     },
     {
@@ -4493,7 +4548,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1436",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1440",
       "target_section": "Marketing"
     },
     {
@@ -4529,7 +4584,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1788",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1815",
       "target_section": "Marketing"
     },
     {
@@ -4565,7 +4620,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1795",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1822",
       "target_section": "Marketing"
     },
     {
@@ -4595,7 +4650,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1376",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1380",
       "target_section": "Marketing"
     },
     {
@@ -4609,7 +4664,7 @@
       "handler_clauses": [
         "event:lib/delivest_web/live/staff/marketing_live/index.ex:toggle_channel:f6e817554037e173:1"
       ],
-      "id": "control:lib/delivest_web/live/staff/marketing_live/index.ex:toggle_channel:signature:046468f435a62b59:1",
+      "id": "control:lib/delivest_web/live/staff/marketing_live/index.ex:toggle_channel:signature:d0bf5f8c793788b3:1",
       "label": "{title}",
       "operation": [],
       "result": [],
@@ -4624,7 +4679,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1463",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1467",
       "target_section": "Marketing"
     },
     {
@@ -4655,7 +4710,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1929",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:2043",
       "target_section": "Marketing"
     },
     {
@@ -4685,7 +4740,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1729",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1756",
       "target_section": "Marketing"
     },
     {
@@ -5449,7 +5504,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:295",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:305",
       "target_section": "Orders"
     },
     {
@@ -5478,7 +5533,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:981",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:991",
       "target_section": "Orders"
     },
     {
@@ -5504,7 +5559,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1011",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1021",
       "target_section": "Orders"
     },
     {
@@ -5539,7 +5594,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:225",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:235",
       "target_section": "Orders"
     },
     {
@@ -5569,7 +5624,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:996",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1006",
       "target_section": "Orders"
     },
     {
@@ -5598,7 +5653,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1088",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1098",
       "target_section": "Orders"
     },
     {
@@ -5624,7 +5679,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:692",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:702",
       "target_section": "Orders"
     },
     {
@@ -5655,7 +5710,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:843",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:853",
       "target_section": "Orders"
     },
     {
@@ -5688,7 +5743,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:384",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:394",
       "target_section": "Orders"
     },
     {
@@ -5721,7 +5776,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:340",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:350",
       "target_section": "Orders"
     },
     {
@@ -5756,7 +5811,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:397",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:407",
       "target_section": "Orders"
     },
     {
@@ -5789,7 +5844,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:358",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:368",
       "target_section": "Orders"
     },
     {
@@ -5817,7 +5872,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:498",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:508",
       "target_section": "Orders"
     },
     {
@@ -5848,7 +5903,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1118",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1128",
       "target_section": "Orders"
     },
     {
@@ -5877,7 +5932,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1108",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1118",
       "target_section": "Orders"
     },
     {
@@ -5905,7 +5960,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:707",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:717",
       "target_section": "Orders"
     },
     {
@@ -5933,7 +5988,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:680",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:690",
       "target_section": "Orders"
     },
     {
@@ -5959,7 +6014,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1021",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1031",
       "target_section": "Orders"
     },
     {
@@ -5988,7 +6043,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1154",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1164",
       "target_section": "Orders"
     },
     {
@@ -6074,12 +6129,12 @@
       ],
       "event": "sort",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/order_live/orders.ex:sort:0e2f87a805261a0b:1"
+        "event:lib/delivest_web/live/staff/order_live/orders.ex:sort:943ede88c4e56c5f:1"
       ],
       "id": "control:lib/delivest_web/live/staff/order_live/components/orders_toolbar.ex:sort:signature:e6986bc4844f346c:1",
       "label": "{label}",
       "operation": [
-        "Map.delete",
+        "Map.drop",
         "Map.put"
       ],
       "result": [],
@@ -8224,7 +8279,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:720",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:722",
       "target_section": "Marketing"
     },
     {
@@ -8248,7 +8303,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:571",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:573",
       "target_section": "Marketing"
     },
     {
@@ -8273,7 +8328,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1112",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1125",
       "target_section": "Marketing"
     },
     {
@@ -8298,7 +8353,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1201",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1214",
       "target_section": "Marketing"
     },
     {
@@ -8324,7 +8379,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:454",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:456",
       "target_section": "Marketing"
     },
     {
@@ -12014,6 +12069,51 @@
       "confirmation": "no confirmation marker found in module",
       "disposition": "retain operation; move control with Settings / Network and brand",
       "error_state": "no explicit :error in clause",
+      "event": "environment",
+      "id": "event:lib/delivest_web/live/staff/franchise_live/android.ex:environment:e10c77c1c8ff4cc7:1",
+      "label": "{label}",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "franchise.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:21",
+      "target_section": "Settings / Network and brand"
+    },
+    {
+      "availability": "conditional branch in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Settings / Network and brand",
+      "error_state": "explicit :error branch/reference",
+      "event": "save",
+      "id": "event:lib/delivest_web/live/staff/franchise_live/android.ex:save:9ac03ad52a3b914a:1",
+      "label": "event: save",
+      "operation": [
+        "Map.update",
+        "Registry.save",
+        "String.split",
+        "String.upcase"
+      ],
+      "result": [
+        "put_flash"
+      ],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "franchise.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:25",
+      "target_section": "Settings / Network and brand"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Settings / Network and brand",
+      "error_state": "no explicit :error in clause",
       "event": "reset",
       "id": "event:lib/delivest_web/live/staff/franchise_live/document_form_component.ex:reset:237e7788bd532238:1",
       "label": "{gettext(\"Restore template\")}",
@@ -14381,7 +14481,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:424",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:426",
       "target_section": "Marketing"
     },
     {
@@ -14405,7 +14505,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:392",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:394",
       "target_section": "Marketing"
     },
     {
@@ -14429,7 +14529,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:400",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:402",
       "target_section": "Marketing"
     },
     {
@@ -14453,7 +14553,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:424",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:426",
       "target_section": "Marketing"
     },
     {
@@ -14477,7 +14577,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:342",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:344",
       "target_section": "Marketing"
     },
     {
@@ -14501,7 +14601,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:546",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:548",
       "target_section": "Marketing"
     },
     {
@@ -14525,7 +14625,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:303",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:305",
       "target_section": "Marketing"
     },
     {
@@ -14549,7 +14649,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:737",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:739",
       "target_section": "Marketing"
     },
     {
@@ -14573,7 +14673,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:716",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:718",
       "target_section": "Marketing"
     },
     {
@@ -14601,7 +14701,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:281",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:283",
       "target_section": "Marketing"
     },
     {
@@ -14625,7 +14725,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:814",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:816",
       "target_section": "Marketing"
     },
     {
@@ -14653,7 +14753,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:788",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:790",
       "target_section": "Marketing"
     },
     {
@@ -14677,7 +14777,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:596",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:598",
       "target_section": "Marketing"
     },
     {
@@ -14707,7 +14807,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:549",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:551",
       "target_section": "Marketing"
     },
     {
@@ -14735,7 +14835,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:766",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:768",
       "target_section": "Marketing"
     },
     {
@@ -14759,7 +14859,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:786",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:788",
       "target_section": "Marketing"
     },
     {
@@ -14786,7 +14886,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:445",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:447",
       "target_section": "Marketing"
     },
     {
@@ -14813,7 +14913,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:428",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:430",
       "target_section": "Marketing"
     },
     {
@@ -14837,7 +14937,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:307",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:309",
       "target_section": "Marketing"
     },
     {
@@ -14861,7 +14961,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:544",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:546",
       "target_section": "Marketing"
     },
     {
@@ -14887,7 +14987,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:522",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:524",
       "target_section": "Marketing"
     },
     {
@@ -14915,7 +15015,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:598",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:600",
       "target_section": "Marketing"
     },
     {
@@ -14939,7 +15039,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:618",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:620",
       "target_section": "Marketing"
     },
     {
@@ -14963,7 +15063,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:635",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:637",
       "target_section": "Marketing"
     },
     {
@@ -14991,7 +15091,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:620",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:622",
       "target_section": "Marketing"
     },
     {
@@ -15015,7 +15115,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:714",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:716",
       "target_section": "Marketing"
     },
     {
@@ -15044,7 +15144,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:689",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:691",
       "target_section": "Marketing"
     },
     {
@@ -15068,7 +15168,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:424",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:426",
       "target_section": "Marketing"
     },
     {
@@ -15092,7 +15192,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:408",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:410",
       "target_section": "Marketing"
     },
     {
@@ -15116,7 +15216,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:424",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:426",
       "target_section": "Marketing"
     },
     {
@@ -15140,7 +15240,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:416",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:418",
       "target_section": "Marketing"
     },
     {
@@ -15164,7 +15264,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:687",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:689",
       "target_section": "Marketing"
     },
     {
@@ -15192,7 +15292,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:664",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:666",
       "target_section": "Marketing"
     },
     {
@@ -15225,7 +15325,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:479",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:481",
       "target_section": "Marketing"
     },
     {
@@ -15249,7 +15349,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:520",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:522",
       "target_section": "Marketing"
     },
     {
@@ -15276,7 +15376,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:345",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:347",
       "target_section": "Marketing"
     },
     {
@@ -15300,7 +15400,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:424",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:426",
       "target_section": "Marketing"
     },
     {
@@ -15327,7 +15427,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:369",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:371",
       "target_section": "Marketing"
     },
     {
@@ -15351,7 +15451,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:424",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:426",
       "target_section": "Marketing"
     },
     {
@@ -15378,7 +15478,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:321",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:323",
       "target_section": "Marketing"
     },
     {
@@ -15402,7 +15502,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:662",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:664",
       "target_section": "Marketing"
     },
     {
@@ -15431,7 +15531,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:637",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:639",
       "target_section": "Marketing"
     },
     {
@@ -15455,7 +15555,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:472",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:474",
       "target_section": "Marketing"
     },
     {
@@ -15479,7 +15579,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:461",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:463",
       "target_section": "Marketing"
     },
     {
@@ -15503,7 +15603,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:474",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:476",
       "target_section": "Marketing"
     },
     {
@@ -15529,7 +15629,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:757",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:759",
       "target_section": "Marketing"
     },
     {
@@ -15553,7 +15653,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:755",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:757",
       "target_section": "Marketing"
     },
     {
@@ -15577,7 +15677,7 @@
           "segments.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:739",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:741",
       "target_section": "Marketing"
     },
     {
@@ -16165,7 +16265,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:177",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:203",
       "target_section": "Orders"
     },
     {
@@ -16187,7 +16287,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:262",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:288",
       "target_section": "Orders"
     },
     {
@@ -16206,7 +16306,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:282",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:308",
       "target_section": "Orders"
     },
     {
@@ -16225,7 +16325,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:401",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:427",
       "target_section": "Orders"
     },
     {
@@ -16246,7 +16346,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:289",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:315",
       "target_section": "Orders"
     },
     {
@@ -16265,7 +16365,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:399",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:425",
       "target_section": "Orders"
     },
     {
@@ -16289,7 +16389,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:381",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:407",
       "target_section": "Orders"
     },
     {
@@ -16315,7 +16415,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:207",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:233",
       "target_section": "Orders"
     },
     {
@@ -16338,7 +16438,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:187",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:213",
       "target_section": "Orders"
     },
     {
@@ -16360,7 +16460,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:252",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:278",
       "target_section": "Orders"
     },
     {
@@ -16382,7 +16482,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:310",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:336",
       "target_section": "Orders"
     },
     {
@@ -16401,7 +16501,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:345",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:371",
       "target_section": "Orders"
     },
     {
@@ -16425,7 +16525,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:351",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:377",
       "target_section": "Orders"
     },
     {
@@ -16446,7 +16546,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:374",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:400",
       "target_section": "Orders"
     },
     {
@@ -16465,7 +16565,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:300",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:326",
       "target_section": "Orders"
     },
     {
@@ -16484,7 +16584,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:324",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:350",
       "target_section": "Orders"
     },
     {
@@ -16508,7 +16608,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:242",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:268",
       "target_section": "Orders"
     },
     {
@@ -16531,7 +16631,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:142",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:165",
       "target_section": "Orders"
     },
     {
@@ -16553,7 +16653,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:232",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:258",
       "target_section": "Orders"
     },
     {
@@ -16572,7 +16672,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:174",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:200",
       "target_section": "Orders"
     },
     {
@@ -16591,7 +16691,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:348",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:374",
       "target_section": "Orders"
     },
     {
@@ -16610,7 +16710,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:342",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:368",
       "target_section": "Orders"
     },
     {
@@ -16629,7 +16729,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:303",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:329",
       "target_section": "Orders"
     },
     {
@@ -16656,7 +16756,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:157",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:183",
       "target_section": "Orders"
     },
     {
@@ -16665,10 +16765,10 @@
       "disposition": "retain operation; move control with Orders",
       "error_state": "no explicit :error in clause",
       "event": "sort",
-      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:sort:0e2f87a805261a0b:1",
+      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:sort:943ede88c4e56c5f:1",
       "label": "event: sort",
       "operation": [
-        "Map.delete",
+        "Map.drop",
         "Map.put"
       ],
       "result": [],
@@ -16678,7 +16778,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:149",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:172",
       "target_section": "Orders"
     },
     {
@@ -16700,7 +16800,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:272",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:298",
       "target_section": "Orders"
     },
     {
@@ -16709,10 +16809,10 @@
       "disposition": "retain operation; move control with Orders",
       "error_state": "no explicit :error in clause",
       "event": "update_page_size",
-      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:update_page_size:73130782b4f0fd63:1",
+      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:update_page_size:5c6950c9b67e90d1:1",
       "label": "event: update_page_size",
       "operation": [
-        "Map.delete",
+        "Map.drop",
         "Map.put"
       ],
       "result": [],
@@ -16722,7 +16822,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:153",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:176",
       "target_section": "Orders"
     },
     {
@@ -16745,7 +16845,7 @@
           "orders.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:327",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:353",
       "target_section": "Orders"
     },
     {
@@ -21156,11 +21256,11 @@
     },
     {
       "disposition": "retain; review job-specific gate",
-      "enable_gate": "Past-day/order status query, no feature gate",
-      "external_call": "No direct provider call; advances stale orders",
+      "enable_gate": "Checks branch closing time and rechecks order and payment state under lock",
+      "external_call": "No direct provider call; cancels expired, unaccepted and unpaid local orders",
       "frequency": "5 * * * *",
       "id": "cron:Delivest.Oms.Workers.StaleOrderWorker::5 * * * *",
-      "in_flight_obligation": "Completion/cancellation triggers order lifecycle effects; no silent loss of in-flight orders",
+      "in_flight_obligation": "Preorders, active payment attempts and centrally managed orders retain their lifecycle",
       "on_disable": "No feature disable callback",
       "producer_scheduler": "Oban cron at config/config.exs",
       "source": "config/config.exs:35",
@@ -21811,6 +21911,20 @@
     },
     {
       "disposition": "retain; review job-specific gate",
+      "enable_gate": "Checks active app and current device session, ownership, permissions and server-side provider configuration",
+      "external_call": "RuStore data-only push for a status event on the checkout device",
+      "frequency": "event-driven",
+      "id": "worker:Delivest.Mobile.OrderPush",
+      "in_flight_obligation": "One durable row per event. Unknown outcomes are retained, rate-limit retries are bounded",
+      "on_disable": "Unavailable device or service token skips delivery while order reads continue",
+      "producer_scheduler": [
+        "lib/delivest/push/order_subscriber.ex:28"
+      ],
+      "source": "lib/delivest/mobile/order_push.ex",
+      "worker_process": "Delivest.Mobile.OrderPush"
+    },
+    {
+      "disposition": "retain; review job-specific gate",
       "enable_gate": "Features.with_enabled_many and generation/current_source/consent checks",
       "external_call": "Delivery transport for queued notification intent",
       "frequency": "event-driven",
@@ -21818,10 +21932,24 @@
       "in_flight_obligation": "In-flight send reserves intent; external success must be recorded without claiming canceled delivery",
       "on_disable": "Disabled/source-inactive intent marked canceled; no external send after gate loss",
       "producer_scheduler": [
-        "lib/delivest/notifications/dispatch.ex:293"
+        "lib/delivest/notifications/dispatch.ex:348"
       ],
       "source": "lib/delivest/notifications/deliver_worker.ex",
       "worker_process": "Delivest.Notifications.DeliverWorker"
+    },
+    {
+      "disposition": "retain; review job-specific gate",
+      "enable_gate": "Checks current source and notification generation, device binding, and the shared marketing limit",
+      "external_call": "RuStore data-only marketing push to one registered device",
+      "frequency": "event-driven",
+      "id": "worker:Delivest.Notifications.NativeDeliveryWorker",
+      "in_flight_obligation": "Provider acceptance and unknown are separate outcomes, and opening is recorded on an authenticated route",
+      "on_disable": "Dispatch cancels queued deliveries on feature disable",
+      "producer_scheduler": [
+        "lib/delivest/notifications/dispatch.ex:435"
+      ],
+      "source": "lib/delivest/notifications/native_delivery_worker.ex",
+      "worker_process": "Delivest.Notifications.NativeDeliveryWorker"
     },
     {
       "disposition": "retain; review job-specific gate",
@@ -21832,7 +21960,7 @@
       "in_flight_obligation": "Unknown push outcome retained in delivery row; limiter/reservation must settle",
       "on_disable": "Disabled/source-inactive delivery canceled; Dispatch.on_disable cancels queued state",
       "producer_scheduler": [
-        "lib/delivest/notifications/dispatch.ex:336"
+        "lib/delivest/notifications/dispatch.ex:391"
       ],
       "source": "lib/delivest/notifications/push_delivery_worker.ex",
       "worker_process": "Delivest.Notifications.PushDeliveryWorker"
@@ -21909,11 +22037,11 @@
     },
     {
       "disposition": "retain; review job-specific gate",
-      "enable_gate": "Past-day/order status query, no feature gate",
-      "external_call": "No direct provider call; advances stale orders",
+      "enable_gate": "Checks branch closing time and rechecks order and payment state under lock",
+      "external_call": "No direct provider call; cancels expired, unaccepted and unpaid local orders",
       "frequency": "5 * * * *",
       "id": "worker:Delivest.Oms.Workers.StaleOrderWorker",
-      "in_flight_obligation": "Completion/cancellation triggers order lifecycle effects; no silent loss of in-flight orders",
+      "in_flight_obligation": "Preorders, active payment attempts and centrally managed orders retain their lifecycle",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
         "config/config.exs Oban cron"
@@ -24447,6 +24575,214 @@
       "validation": "form operation; no direct schema field"
     },
     {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/franchise_live/android.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/franchise_live/android.ex"
+      ],
+      "default": "true",
+      "disposition": "retain canonical editor in Settings / Network and brand / Android",
+      "expression": null,
+      "field": "active",
+      "id": "form:lib/delivest_web/live/staff/franchise_live/android.ex:@form:active",
+      "name_template": null,
+      "owner": "lib/delivest/mobile/application.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "active",
+      "schema_field": "schema:lib/delivest/mobile/application.ex:active",
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:132",
+      "target_section": "Settings / Network and brand / Android",
+      "type": "literal staff form control",
+      "validation": []
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/franchise_live/android.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/franchise_live/android.ex"
+      ],
+      "default": "not declared",
+      "disposition": "retain canonical editor in Settings / Network and brand / Android",
+      "expression": null,
+      "field": "api_domain",
+      "id": "form:lib/delivest_web/live/staff/franchise_live/android.ex:@form:api_domain",
+      "name_template": null,
+      "owner": "lib/delivest/mobile/application.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "api_domain",
+      "schema_field": "schema:lib/delivest/mobile/application.ex:api_domain",
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:103",
+      "target_section": "Settings / Network and brand / Android",
+      "type": "literal staff form control",
+      "validation": [
+        "validate_inclusion"
+      ]
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/franchise_live/android.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/franchise_live/android.ex"
+      ],
+      "default": "not declared",
+      "disposition": "retain canonical editor in Settings / Network and brand / Android",
+      "expression": null,
+      "field": "application_id",
+      "id": "form:lib/delivest_web/live/staff/franchise_live/android.ex:@form:application_id",
+      "name_template": null,
+      "owner": "lib/delivest/mobile/application.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "application_id",
+      "schema_field": "schema:lib/delivest/mobile/application.ex:application_id",
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:101",
+      "target_section": "Settings / Network and brand / Android",
+      "type": "literal staff form control",
+      "validation": [
+        "unique_constraint",
+        "validate_format",
+        "validate_length"
+      ]
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/franchise_live/android.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/franchise_live/android.ex"
+      ],
+      "default": "not declared",
+      "disposition": "retain canonical editor in Settings / Network and brand / Android",
+      "expression": null,
+      "field": "brand",
+      "id": "form:lib/delivest_web/live/staff/franchise_live/android.ex:@form:brand",
+      "name_template": null,
+      "owner": "lib/delivest/mobile/application.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "brand",
+      "schema_field": "schema:lib/delivest/mobile/application.ex:brand",
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:100",
+      "target_section": "Settings / Network and brand / Android",
+      "type": "literal staff form control",
+      "validation": [
+        "validate_length"
+      ]
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/franchise_live/android.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/franchise_live/android.ex"
+      ],
+      "default": "[]",
+      "disposition": "retain canonical editor in Settings / Network and brand / Android",
+      "expression": null,
+      "field": "certificate_fingerprints",
+      "id": "form:lib/delivest_web/live/staff/franchise_live/android.ex:@form:certificate_fingerprints",
+      "name_template": null,
+      "owner": "lib/delivest/mobile/application.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "certificate_fingerprints",
+      "schema_field": "schema:lib/delivest/mobile/application.ex:certificate_fingerprints",
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:117",
+      "target_section": "Settings / Network and brand / Android",
+      "type": "literal staff form control",
+      "validation": [
+        "validate_change"
+      ]
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/franchise_live/android.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/franchise_live/android.ex"
+      ],
+      "default": "not declared",
+      "disposition": "retain canonical editor in Settings / Network and brand / Android",
+      "expression": null,
+      "field": "links_domain",
+      "id": "form:lib/delivest_web/live/staff/franchise_live/android.ex:@form:links_domain",
+      "name_template": null,
+      "owner": "lib/delivest/mobile/application.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "links_domain",
+      "schema_field": "schema:lib/delivest/mobile/application.ex:links_domain",
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:110",
+      "target_section": "Settings / Network and brand / Android",
+      "type": "literal staff form control",
+      "validation": [
+        "validate_inclusion"
+      ]
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/franchise_live/android.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/franchise_live/android.ex"
+      ],
+      "default": "not declared",
+      "disposition": "retain canonical editor in Settings / Network and brand / Android",
+      "expression": null,
+      "field": "published_version",
+      "id": "form:lib/delivest_web/live/staff/franchise_live/android.ex:@form:published_version",
+      "name_template": null,
+      "owner": "lib/delivest/mobile/application.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "published_version",
+      "schema_field": "schema:lib/delivest/mobile/application.ex:published_version",
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:128",
+      "target_section": "Settings / Network and brand / Android",
+      "type": "literal staff form control",
+      "validation": [
+        "validate_length"
+      ]
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/franchise_live/android.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/franchise_live/android.ex"
+      ],
+      "default": "not declared",
+      "disposition": "retain canonical editor in Settings / Network and brand / Android",
+      "expression": null,
+      "field": "push_project_id",
+      "id": "form:lib/delivest_web/live/staff/franchise_live/android.ex:@form:push_project_id",
+      "name_template": null,
+      "owner": "lib/delivest/mobile/application.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "push_project_id",
+      "schema_field": "schema:lib/delivest/mobile/application.ex:push_project_id",
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:123",
+      "target_section": "Settings / Network and brand / Android",
+      "type": "literal staff form control",
+      "validation": [
+        "validate_length"
+      ]
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/franchise_live/android.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/franchise_live/android.ex"
+      ],
+      "default": "not declared",
+      "disposition": "retain canonical editor in Settings / Network and brand / Android",
+      "expression": null,
+      "field": "rustore_url",
+      "id": "form:lib/delivest_web/live/staff/franchise_live/android.ex:@form:rustore_url",
+      "name_template": null,
+      "owner": "lib/delivest/mobile/application.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "rustore_url",
+      "schema_field": "schema:lib/delivest/mobile/application.ex:rustore_url",
+      "source": "lib/delivest_web/live/staff/franchise_live/android.ex:126",
+      "target_section": "Settings / Network and brand / Android",
+      "type": "literal staff form control",
+      "validation": [
+        "validate_change",
+        "validate_length"
+      ]
+    },
+    {
       "binding": "name:document[body]",
       "canonical_form": "lib/delivest_web/live/staff/franchise_live/document_form_component.ex",
       "current_forms": [
@@ -24483,7 +24819,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "confirm",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:553",
+      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:560",
       "target_section": "Settings / Network and brand",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24504,7 +24840,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "target",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:565",
+      "source": "lib/delivest_web/live/staff/franchise_live/index.ex:572",
       "target_section": "Settings / Network and brand",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -27893,7 +28229,7 @@
       "required": "not applicable: transient search/query input",
       "resolved_field": "query",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1569",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1596",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -27914,7 +28250,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "attribution_days",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:attribution_days",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1518",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1523",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -27938,7 +28274,51 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "bonus_amount",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:bonus_amount",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1417",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1421",
+      "target_section": "Marketing / Policies",
+      "type": "literal staff form control",
+      "validation": [
+        "validate_number"
+      ]
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/marketing_live/index.ex"
+      ],
+      "default": ":none",
+      "disposition": "retain canonical editor in Marketing / Policies",
+      "expression": null,
+      "field": "experiment_mode",
+      "id": "form:lib/delivest_web/live/staff/marketing_live/index.ex:@form:experiment_mode",
+      "name_template": null,
+      "owner": "lib/delivest/marketing/policy.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "experiment_mode",
+      "schema_field": "schema:lib/delivest/marketing/policy.ex:experiment_mode",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1531",
+      "target_section": "Marketing / Policies",
+      "type": "literal staff form control",
+      "validation": []
+    },
+    {
+      "binding": "@form",
+      "canonical_form": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/marketing_live/index.ex"
+      ],
+      "default": "0",
+      "disposition": "retain canonical editor in Marketing / Policies",
+      "expression": null,
+      "field": "holdout_percent",
+      "id": "form:lib/delivest_web/live/staff/marketing_live/index.ex:@form:holdout_percent",
+      "name_template": null,
+      "owner": "lib/delivest/marketing/policy.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "holdout_percent",
+      "schema_field": "schema:lib/delivest/marketing/policy.ex:holdout_percent",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1542",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -27961,7 +28341,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "inactivity_days",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:inactivity_days",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1504",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1509",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -27985,7 +28365,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "initial_mode",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:initial_mode",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1526",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1553",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -28008,7 +28388,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "max_issues",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:max_issues",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1544",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1571",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -28031,7 +28411,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "message_body",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:message_body",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1482",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1487",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -28055,7 +28435,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "message_title",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:message_title",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1480",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1485",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -28079,7 +28459,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "name",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:name",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1333",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1337",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -28103,7 +28483,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "promotion_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1423",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1427",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28124,7 +28504,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "reward_branch_id",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:reward_branch_id",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1411",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1415",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -28147,7 +28527,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "reward_ttl_days",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:reward_ttl_days",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1511",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1516",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -28171,7 +28551,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "scope",
       "schema_field": "schema:lib/delivest/marketing/policy.ex:scope",
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1336",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1340",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": [
@@ -28194,7 +28574,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "segment_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1354",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1358",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28215,7 +28595,7 @@
       "required": "not applicable: transient search/query input",
       "resolved_field": "query",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1443",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1447",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28236,7 +28616,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "branch_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1837",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1864",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28257,7 +28637,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "from",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1834",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1861",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28278,7 +28658,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "to",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1835",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1862",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28299,7 +28679,7 @@
       "required": "not applicable: transient search/query input",
       "resolved_field": "query",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1611",
+      "source": "lib/delivest_web/live/staff/marketing_live/index.ex:1638",
       "target_section": "Marketing / Policies",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28904,7 +29284,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "at",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:234",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:244",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28925,7 +29305,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "reason",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:241",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:251",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28946,7 +29326,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "action",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:347",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:357",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28967,7 +29347,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "code",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:850",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:860",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -28988,7 +29368,7 @@
       "required": "HTML required attribute; server validation must be checked",
       "resolved_field": "confirmed",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:367",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:377",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -29009,7 +29389,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "courier_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1137",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1147",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -29030,7 +29410,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "delivery_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1002",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1012",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -29051,7 +29431,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "number",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:348",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:358",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -29072,7 +29452,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "order-id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:849",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:859",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -29093,7 +29473,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "order_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:232",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:242",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -29114,7 +29494,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "payment_method",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:456",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:466",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -29135,7 +29515,7 @@
       "required": "HTML required attribute; server validation must be checked",
       "resolved_field": "reason",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1006",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1016",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -29156,7 +29536,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "to",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1003",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1013",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30902,7 +31282,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "code",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:code",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:504",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:506",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -30926,7 +31306,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "combinable",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:combinable",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:787",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:789",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": []
@@ -30947,7 +31327,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "description",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:description",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:515",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:517",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -30970,7 +31350,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "enabled",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:enabled",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:791",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:793",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": []
@@ -30991,7 +31371,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "ends_at",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:ends_at",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:756",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:758",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": []
@@ -31012,7 +31392,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "kind",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:kind",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:474",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:476",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -31035,7 +31415,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "name",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:name",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:501",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:503",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -31059,7 +31439,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "per_client_limit",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:per_client_limit",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:769",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:771",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -31082,7 +31462,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "priority",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:priority",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:785",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:787",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -31105,7 +31485,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "rules",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:rules",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:709",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:711",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -31129,7 +31509,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "starts_at",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:starts_at",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:750",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:752",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": []
@@ -31150,7 +31530,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "usage_limit",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:usage_limit",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:763",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:765",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -31173,7 +31553,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"#{@prefix}[count]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1259",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1272",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31194,7 +31574,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"#{@prefix}[product]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1247",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1260",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31215,7 +31595,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{@index}][from]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1024",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1037",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31236,7 +31616,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{@index}][op]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:943",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:945",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31257,7 +31637,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{@index}][to]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1032",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1045",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31278,7 +31658,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{@index}][value]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:951",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:953",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31299,7 +31679,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{index}][type]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:644",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:646",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31320,7 +31700,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][cap]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1090",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1103",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31341,7 +31721,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][price]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1172",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1185",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31362,7 +31742,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][product]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1161",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1174",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31383,7 +31763,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][products][]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1110",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1123",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31404,7 +31784,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][target]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1077",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1090",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31425,7 +31805,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][value]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1051",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1064",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31446,7 +31826,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{index}][type]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:678",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:680",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31467,7 +31847,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "kind",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:kind",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:482",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:484",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -31490,7 +31870,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:@name",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1280",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1293",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31511,7 +31891,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:@prefix <> \"[count]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1223",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1236",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31532,7 +31912,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:@prefix <> \"[products][]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1199",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1212",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31553,7 +31933,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "builder[match]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:610",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:612",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31574,7 +31954,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "certificate[code]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:560",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:562",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31595,7 +31975,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "certificate[provider]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:546",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:548",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -36768,7 +37148,7 @@
       "field": "activated_at",
       "id": "schema:lib/delivest/marketing/policy.ex:activated_at",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:17",
+      "source": "lib/delivest/marketing/policy.ex:19",
       "type": ":utc_datetime"
     },
     {
@@ -36784,7 +37164,7 @@
       "field": "baseline_complete",
       "id": "schema:lib/delivest/marketing/policy.ex:baseline_complete",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:19",
+      "source": "lib/delivest/marketing/policy.ex:21",
       "type": ":boolean"
     },
     {
@@ -36792,7 +37172,7 @@
       "field": "baseline_snapshot_id",
       "id": "schema:lib/delivest/marketing/policy.ex:baseline_snapshot_id",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:18",
+      "source": "lib/delivest/marketing/policy.ex:20",
       "type": ":binary_id"
     },
     {
@@ -36808,7 +37188,7 @@
       "field": "channels",
       "id": "schema:lib/delivest/marketing/policy.ex:channels",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:22",
+      "source": "lib/delivest/marketing/policy.ex:24",
       "type": "{:array, :string}"
     },
     {
@@ -36816,7 +37196,7 @@
       "field": "cursor_client_id",
       "id": "schema:lib/delivest/marketing/policy.ex:cursor_client_id",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:29",
+      "source": "lib/delivest/marketing/policy.ex:31",
       "type": ":binary_id"
     },
     {
@@ -36824,7 +37204,7 @@
       "field": "deleted_at",
       "id": "schema:lib/delivest/marketing/policy.ex:deleted_at",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:30",
+      "source": "lib/delivest/marketing/policy.ex:32",
       "type": ":utc_datetime"
     },
     {
@@ -36832,8 +37212,24 @@
       "field": "evaluated_run_id",
       "id": "schema:lib/delivest/marketing/policy.ex:evaluated_run_id",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:20",
+      "source": "lib/delivest/marketing/policy.ex:22",
       "type": ":binary_id"
+    },
+    {
+      "default": ":none",
+      "field": "experiment_mode",
+      "id": "schema:lib/delivest/marketing/policy.ex:experiment_mode",
+      "owner": "lib/delivest/marketing/policy.ex",
+      "source": "lib/delivest/marketing/policy.ex:16",
+      "type": "Ecto.Enum"
+    },
+    {
+      "default": "0",
+      "field": "holdout_percent",
+      "id": "schema:lib/delivest/marketing/policy.ex:holdout_percent",
+      "owner": "lib/delivest/marketing/policy.ex",
+      "source": "lib/delivest/marketing/policy.ex:17",
+      "type": ":integer"
     },
     {
       "default": "not declared",
@@ -36848,7 +37244,7 @@
       "field": "initial_mode",
       "id": "schema:lib/delivest/marketing/policy.ex:initial_mode",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:16",
+      "source": "lib/delivest/marketing/policy.ex:18",
       "type": "Ecto.Enum"
     },
     {
@@ -36856,7 +37252,7 @@
       "field": "issued_count",
       "id": "schema:lib/delivest/marketing/policy.ex:issued_count",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:26",
+      "source": "lib/delivest/marketing/policy.ex:28",
       "type": ":integer"
     },
     {
@@ -36864,7 +37260,7 @@
       "field": "last_error",
       "id": "schema:lib/delivest/marketing/policy.ex:last_error",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:27",
+      "source": "lib/delivest/marketing/policy.ex:29",
       "type": ":string"
     },
     {
@@ -36872,7 +37268,7 @@
       "field": "max_issues",
       "id": "schema:lib/delivest/marketing/policy.ex:max_issues",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:25",
+      "source": "lib/delivest/marketing/policy.ex:27",
       "type": ":integer"
     },
     {
@@ -36880,7 +37276,7 @@
       "field": "message_body",
       "id": "schema:lib/delivest/marketing/policy.ex:message_body",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:24",
+      "source": "lib/delivest/marketing/policy.ex:26",
       "type": ":string"
     },
     {
@@ -36888,7 +37284,7 @@
       "field": "message_title",
       "id": "schema:lib/delivest/marketing/policy.ex:message_title",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:23",
+      "source": "lib/delivest/marketing/policy.ex:25",
       "type": ":string"
     },
     {
@@ -36904,7 +37300,7 @@
       "field": "revision",
       "id": "schema:lib/delivest/marketing/policy.ex:revision",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:28",
+      "source": "lib/delivest/marketing/policy.ex:30",
       "type": ":integer"
     },
     {
@@ -36936,7 +37332,7 @@
       "field": "status",
       "id": "schema:lib/delivest/marketing/policy.ex:status",
       "owner": "lib/delivest/marketing/policy.ex",
-      "source": "lib/delivest/marketing/policy.ex:21",
+      "source": "lib/delivest/marketing/policy.ex:23",
       "type": "Ecto.Enum"
     },
     {
@@ -37018,6 +37414,222 @@
       "owner": "lib/delivest/media/file.ex",
       "source": "lib/delivest/media/file.ex:22",
       "type": ":map"
+    },
+    {
+      "default": "true",
+      "field": "active",
+      "id": "schema:lib/delivest/mobile/application.ex:active",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:19",
+      "type": ":boolean"
+    },
+    {
+      "default": "not declared",
+      "field": "api_domain",
+      "id": "schema:lib/delivest/mobile/application.ex:api_domain",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:13",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "application_id",
+      "id": "schema:lib/delivest/mobile/application.ex:application_id",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:10",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "brand",
+      "id": "schema:lib/delivest/mobile/application.ex:brand",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:11",
+      "type": ":string"
+    },
+    {
+      "default": "[]",
+      "field": "certificate_fingerprints",
+      "id": "schema:lib/delivest/mobile/application.ex:certificate_fingerprints",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:15",
+      "type": "{:array, :string}"
+    },
+    {
+      "default": "not declared",
+      "field": "environment",
+      "id": "schema:lib/delivest/mobile/application.ex:environment",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:12",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "links_domain",
+      "id": "schema:lib/delivest/mobile/application.ex:links_domain",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:14",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "published_version",
+      "id": "schema:lib/delivest/mobile/application.ex:published_version",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:18",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "push_project_id",
+      "id": "schema:lib/delivest/mobile/application.ex:push_project_id",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:16",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "registry_revision",
+      "id": "schema:lib/delivest/mobile/application.ex:registry_revision",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:20",
+      "type": ":integer"
+    },
+    {
+      "default": "not declared",
+      "field": "rustore_url",
+      "id": "schema:lib/delivest/mobile/application.ex:rustore_url",
+      "owner": "lib/delivest/mobile/application.ex",
+      "source": "lib/delivest/mobile/application.ex:17",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "branch_id",
+      "id": "schema:lib/delivest/mobile/campaign_open.ex:branch_id",
+      "owner": "lib/delivest/mobile/campaign_open.ex",
+      "source": "lib/delivest/mobile/campaign_open.ex:7",
+      "type": ":binary_id"
+    },
+    {
+      "default": "not declared",
+      "field": "client_id",
+      "id": "schema:lib/delivest/mobile/campaign_open.ex:client_id",
+      "owner": "lib/delivest/mobile/campaign_open.ex",
+      "source": "lib/delivest/mobile/campaign_open.ex:6",
+      "type": ":binary_id"
+    },
+    {
+      "default": "not declared",
+      "field": "expires_at",
+      "id": "schema:lib/delivest/mobile/campaign_open.ex:expires_at",
+      "owner": "lib/delivest/mobile/campaign_open.ex",
+      "source": "lib/delivest/mobile/campaign_open.ex:9",
+      "type": ":utc_datetime_usec"
+    },
+    {
+      "default": "not declared",
+      "field": "opened_at",
+      "id": "schema:lib/delivest/mobile/campaign_open.ex:opened_at",
+      "owner": "lib/delivest/mobile/campaign_open.ex",
+      "source": "lib/delivest/mobile/campaign_open.ex:8",
+      "type": ":utc_datetime_usec"
+    },
+    {
+      "default": "not declared",
+      "field": "allowed",
+      "id": "schema:lib/delivest/mobile/device.ex:allowed",
+      "owner": "lib/delivest/mobile/device.ex",
+      "source": "lib/delivest/mobile/device.ex:11",
+      "type": ":boolean"
+    },
+    {
+      "default": "not declared",
+      "field": "project_id",
+      "id": "schema:lib/delivest/mobile/device.ex:project_id",
+      "owner": "lib/delivest/mobile/device.ex",
+      "source": "lib/delivest/mobile/device.ex:8",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "push_token",
+      "id": "schema:lib/delivest/mobile/device.ex:push_token",
+      "owner": "lib/delivest/mobile/device.ex",
+      "source": "lib/delivest/mobile/device.ex:9",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "token_hash",
+      "id": "schema:lib/delivest/mobile/device.ex:token_hash",
+      "owner": "lib/delivest/mobile/device.ex",
+      "source": "lib/delivest/mobile/device.ex:10",
+      "type": ":binary"
+    },
+    {
+      "default": "\"queued\"",
+      "field": "status",
+      "id": "schema:lib/delivest/mobile/order_push_delivery.ex:status",
+      "owner": "lib/delivest/mobile/order_push_delivery.ex",
+      "source": "lib/delivest/mobile/order_push_delivery.ex:9",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "expires_at",
+      "id": "schema:lib/delivest/mobile/session.ex:expires_at",
+      "owner": "lib/delivest/mobile/session.ex",
+      "source": "lib/delivest/mobile/session.ex:15",
+      "type": ":utc_datetime"
+    },
+    {
+      "default": "not declared",
+      "field": "installation_id",
+      "id": "schema:lib/delivest/mobile/session.ex:installation_id",
+      "owner": "lib/delivest/mobile/session.ex",
+      "source": "lib/delivest/mobile/session.ex:10",
+      "type": ":binary_id"
+    },
+    {
+      "default": "not declared",
+      "field": "previous_hash",
+      "id": "schema:lib/delivest/mobile/session.ex:previous_hash",
+      "owner": "lib/delivest/mobile/session.ex",
+      "source": "lib/delivest/mobile/session.ex:12",
+      "type": ":binary"
+    },
+    {
+      "default": "not declared",
+      "field": "refresh_hash",
+      "id": "schema:lib/delivest/mobile/session.ex:refresh_hash",
+      "owner": "lib/delivest/mobile/session.ex",
+      "source": "lib/delivest/mobile/session.ex:11",
+      "type": ":binary"
+    },
+    {
+      "default": "not declared",
+      "field": "revoked_at",
+      "id": "schema:lib/delivest/mobile/session.ex:revoked_at",
+      "owner": "lib/delivest/mobile/session.ex",
+      "source": "lib/delivest/mobile/session.ex:16",
+      "type": ":utc_datetime"
+    },
+    {
+      "default": "not declared",
+      "field": "rotated_at",
+      "id": "schema:lib/delivest/mobile/session.ex:rotated_at",
+      "owner": "lib/delivest/mobile/session.ex",
+      "source": "lib/delivest/mobile/session.ex:14",
+      "type": ":utc_datetime"
+    },
+    {
+      "default": "not declared",
+      "field": "rotation_id",
+      "id": "schema:lib/delivest/mobile/session.ex:rotation_id",
+      "owner": "lib/delivest/mobile/session.ex",
+      "source": "lib/delivest/mobile/session.ex:13",
+      "type": ":binary_id"
     },
     {
       "default": "not declared",
@@ -37589,6 +38201,38 @@
     },
     {
       "default": "not declared",
+      "field": "job_id",
+      "id": "schema:lib/delivest/notifications/native_delivery.ex:job_id",
+      "owner": "lib/delivest/notifications/native_delivery.ex",
+      "source": "lib/delivest/notifications/native_delivery.ex:11",
+      "type": ":integer"
+    },
+    {
+      "default": "not declared",
+      "field": "last_error",
+      "id": "schema:lib/delivest/notifications/native_delivery.ex:last_error",
+      "owner": "lib/delivest/notifications/native_delivery.ex",
+      "source": "lib/delivest/notifications/native_delivery.ex:13",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "session_id",
+      "id": "schema:lib/delivest/notifications/native_delivery.ex:session_id",
+      "owner": "lib/delivest/notifications/native_delivery.ex",
+      "source": "lib/delivest/notifications/native_delivery.ex:10",
+      "type": "Ecto.UUID"
+    },
+    {
+      "default": "\"queued\"",
+      "field": "status",
+      "id": "schema:lib/delivest/notifications/native_delivery.ex:status",
+      "owner": "lib/delivest/notifications/native_delivery.ex",
+      "source": "lib/delivest/notifications/native_delivery.ex:12",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
       "field": "body",
       "id": "schema:lib/delivest/notifications/notification.ex:body",
       "owner": "lib/delivest/notifications/notification.ex",
@@ -37824,7 +38468,7 @@
       "field": "address_by_operator",
       "id": "schema:lib/delivest/oms/order.ex:address_by_operator",
       "owner": "lib/delivest/oms/order.ex",
-      "source": "lib/delivest/oms/order.ex:93",
+      "source": "lib/delivest/oms/order.ex:97",
       "type": ":boolean"
     },
     {
@@ -37832,7 +38476,7 @@
       "field": "awaiting_payment",
       "id": "schema:lib/delivest/oms/order.ex:awaiting_payment",
       "owner": "lib/delivest/oms/order.ex",
-      "source": "lib/delivest/oms/order.ex:92",
+      "source": "lib/delivest/oms/order.ex:96",
       "type": ":boolean"
     },
     {
@@ -37873,6 +38517,14 @@
       "id": "schema:lib/delivest/oms/order.ex:cancel_reason",
       "owner": "lib/delivest/oms/order.ex",
       "source": "lib/delivest/oms/order.ex:88",
+      "type": "Ecto.Enum"
+    },
+    {
+      "default": "not declared",
+      "field": "checkout_platform",
+      "id": "schema:lib/delivest/oms/order.ex:checkout_platform",
+      "owner": "lib/delivest/oms/order.ex",
+      "source": "lib/delivest/oms/order.ex:92",
       "type": "Ecto.Enum"
     },
     {
@@ -38042,6 +38694,30 @@
       "owner": "lib/delivest/oms/order.ex",
       "source": "lib/delivest/oms/order.ex:82",
       "type": ":utc_datetime"
+    },
+    {
+      "default": "not declared",
+      "field": "mobile_app_id",
+      "id": "schema:lib/delivest/oms/order.ex:mobile_app_id",
+      "owner": "lib/delivest/oms/order.ex",
+      "source": "lib/delivest/oms/order.ex:93",
+      "type": ":binary_id"
+    },
+    {
+      "default": "not declared",
+      "field": "mobile_campaign_notification_id",
+      "id": "schema:lib/delivest/oms/order.ex:mobile_campaign_notification_id",
+      "owner": "lib/delivest/oms/order.ex",
+      "source": "lib/delivest/oms/order.ex:94",
+      "type": ":binary_id"
+    },
+    {
+      "default": "not declared",
+      "field": "mobile_session_id",
+      "id": "schema:lib/delivest/oms/order.ex:mobile_session_id",
+      "owner": "lib/delivest/oms/order.ex",
+      "source": "lib/delivest/oms/order.ex:95",
+      "type": ":binary_id"
     },
     {
       "default": "not declared",
@@ -39698,7 +40374,7 @@
         ]
       },
       "route": "LIVE /staff/analytics/:section",
-      "source": "lib/delivest_web/router.ex:448",
+      "source": "lib/delivest_web/router.ex:475",
       "target_section": "Analytics",
       "variant": "analytics"
     },
@@ -39731,7 +40407,7 @@
         ]
       },
       "route": "LIVE /staff/analytics/advertising",
-      "source": "lib/delivest_web/router.ex:447",
+      "source": "lib/delivest_web/router.ex:474",
       "target_section": "Marketing",
       "variant": "analytics"
     },
@@ -39762,7 +40438,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/advertising-links",
-      "source": "lib/delivest_web/router.ex:514",
+      "source": "lib/delivest_web/router.ex:541",
       "target_section": "Marketing",
       "variant": null
     },
@@ -39795,7 +40471,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/analytics/:section",
-      "source": "lib/delivest_web/router.ex:513",
+      "source": "lib/delivest_web/router.ex:540",
       "target_section": "Analytics",
       "variant": "analytics"
     },
@@ -39830,7 +40506,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/categories/:id/edit",
-      "source": "lib/delivest_web/router.ex:544",
+      "source": "lib/delivest_web/router.ex:571",
       "target_section": "Menu",
       "variant": null
     },
@@ -39865,7 +40541,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/categories/:id/products",
-      "source": "lib/delivest_web/router.ex:545",
+      "source": "lib/delivest_web/router.ex:572",
       "target_section": "Menu",
       "variant": null
     },
@@ -39900,7 +40576,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/categories/new",
-      "source": "lib/delivest_web/router.ex:546",
+      "source": "lib/delivest_web/router.ex:573",
       "target_section": "Menu",
       "variant": null
     },
@@ -39935,7 +40611,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/categories",
-      "source": "lib/delivest_web/router.ex:543",
+      "source": "lib/delivest_web/router.ex:570",
       "target_section": "Menu",
       "variant": null
     },
@@ -39966,7 +40642,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/couriers",
-      "source": "lib/delivest_web/router.ex:520",
+      "source": "lib/delivest_web/router.ex:547",
       "target_section": "Delivery",
       "variant": null
     },
@@ -40005,7 +40681,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/dashboard",
-      "source": "lib/delivest_web/router.ex:511",
+      "source": "lib/delivest_web/router.ex:538",
       "target_section": "Overview",
       "variant": "overview"
     },
@@ -40036,7 +40712,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/deliveries",
-      "source": "lib/delivest_web/router.ex:519",
+      "source": "lib/delivest_web/router.ex:546",
       "target_section": "Delivery",
       "variant": null
     },
@@ -40068,7 +40744,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/delivery/address",
-      "source": "lib/delivest_web/router.ex:516",
+      "source": "lib/delivest_web/router.ex:543",
       "target_section": "Settings / Delivery",
       "variant": null
     },
@@ -40100,7 +40776,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/delivery/couriers",
-      "source": "lib/delivest_web/router.ex:518",
+      "source": "lib/delivest_web/router.ex:545",
       "target_section": "Delivery",
       "variant": null
     },
@@ -40132,7 +40808,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/delivery/zones",
-      "source": "lib/delivest_web/router.ex:517",
+      "source": "lib/delivest_web/router.ex:544",
       "target_section": "Settings / Delivery",
       "variant": null
     },
@@ -40163,7 +40839,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/delivery",
-      "source": "lib/delivest_web/router.ex:515",
+      "source": "lib/delivest_web/router.ex:542",
       "target_section": "Delivery",
       "variant": "hub"
     },
@@ -40196,7 +40872,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/finance/payments",
-      "source": "lib/delivest_web/router.ex:521",
+      "source": "lib/delivest_web/router.ex:548",
       "target_section": "Finance",
       "variant": null
     },
@@ -40227,7 +40903,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/finance/receipts",
-      "source": "lib/delivest_web/router.ex:523",
+      "source": "lib/delivest_web/router.ex:550",
       "target_section": "Finance",
       "variant": null
     },
@@ -40259,7 +40935,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/finance/transactions",
-      "source": "lib/delivest_web/router.ex:522",
+      "source": "lib/delivest_web/router.ex:549",
       "target_section": "Finance",
       "variant": null
     },
@@ -40290,7 +40966,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/dadata",
-      "source": "lib/delivest_web/router.ex:535",
+      "source": "lib/delivest_web/router.ex:562",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40323,7 +40999,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/fiscal",
-      "source": "lib/delivest_web/router.ex:539",
+      "source": "lib/delivest_web/router.ex:566",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40356,7 +41032,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/frontpad",
-      "source": "lib/delivest_web/router.ex:528",
+      "source": "lib/delivest_web/router.ex:555",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40388,7 +41064,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/iiko",
-      "source": "lib/delivest_web/router.ex:531",
+      "source": "lib/delivest_web/router.ex:558",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40419,7 +41095,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/recovery",
-      "source": "lib/delivest_web/router.ex:527",
+      "source": "lib/delivest_web/router.ex:554",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40451,7 +41127,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/rkeeper",
-      "source": "lib/delivest_web/router.ex:532",
+      "source": "lib/delivest_web/router.ex:559",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40483,7 +41159,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/routes",
-      "source": "lib/delivest_web/router.ex:533",
+      "source": "lib/delivest_web/router.ex:560",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40515,7 +41191,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/vk-ads",
-      "source": "lib/delivest_web/router.ex:530",
+      "source": "lib/delivest_web/router.ex:557",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40547,7 +41223,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/yandex-delivery",
-      "source": "lib/delivest_web/router.ex:538",
+      "source": "lib/delivest_web/router.ex:565",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40583,7 +41259,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/yandex-eda",
-      "source": "lib/delivest_web/router.ex:537",
+      "source": "lib/delivest_web/router.ex:564",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40615,7 +41291,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/ycart",
-      "source": "lib/delivest_web/router.ex:529",
+      "source": "lib/delivest_web/router.ex:556",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40646,7 +41322,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/yookassa",
-      "source": "lib/delivest_web/router.ex:536",
+      "source": "lib/delivest_web/router.ex:563",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40677,7 +41353,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/zvonok",
-      "source": "lib/delivest_web/router.ex:534",
+      "source": "lib/delivest_web/router.ex:561",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40710,7 +41386,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations",
-      "source": "lib/delivest_web/router.ex:526",
+      "source": "lib/delivest_web/router.ex:553",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -40738,7 +41414,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/kitchen",
-      "source": "lib/delivest_web/router.ex:480",
+      "source": "lib/delivest_web/router.ex:507",
       "target_section": "Orders",
       "variant": "fullscreen kitchen"
     },
@@ -40771,7 +41447,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/loyalty",
-      "source": "lib/delivest_web/router.ex:575",
+      "source": "lib/delivest_web/router.ex:602",
       "target_section": "Settings / Loyalty",
       "variant": null
     },
@@ -40803,7 +41479,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/menu/popular",
-      "source": "lib/delivest_web/router.ex:566",
+      "source": "lib/delivest_web/router.ex:593",
       "target_section": "Menu",
       "variant": null
     },
@@ -40835,7 +41511,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/orders/:id/edit",
-      "source": "lib/delivest_web/router.ex:590",
+      "source": "lib/delivest_web/router.ex:617",
       "target_section": "Orders",
       "variant": null
     },
@@ -40866,7 +41542,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/orders/:id",
-      "source": "lib/delivest_web/router.ex:591",
+      "source": "lib/delivest_web/router.ex:618",
       "target_section": "Orders",
       "variant": null
     },
@@ -40898,7 +41574,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/orders/new",
-      "source": "lib/delivest_web/router.ex:589",
+      "source": "lib/delivest_web/router.ex:616",
       "target_section": "Orders",
       "variant": null
     },
@@ -40929,7 +41605,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/orders",
-      "source": "lib/delivest_web/router.ex:588",
+      "source": "lib/delivest_web/router.ex:615",
       "target_section": "Orders",
       "variant": null
     },
@@ -40957,7 +41633,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/pos",
-      "source": "lib/delivest_web/router.ex:495",
+      "source": "lib/delivest_web/router.ex:522",
       "target_section": "Orders",
       "variant": "fullscreen POS"
     },
@@ -40992,7 +41668,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/:id/edit",
-      "source": "lib/delivest_web/router.ex:560",
+      "source": "lib/delivest_web/router.ex:587",
       "target_section": "Menu",
       "variant": null
     },
@@ -41027,7 +41703,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/:id",
-      "source": "lib/delivest_web/router.ex:562",
+      "source": "lib/delivest_web/router.ex:589",
       "target_section": "Menu",
       "variant": null
     },
@@ -41058,7 +41734,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/bulk",
-      "source": "lib/delivest_web/router.ex:551",
+      "source": "lib/delivest_web/router.ex:578",
       "target_section": "Menu",
       "variant": null
     },
@@ -41089,7 +41765,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/collections",
-      "source": "lib/delivest_web/router.ex:555",
+      "source": "lib/delivest_web/router.ex:582",
       "target_section": "Menu",
       "variant": null
     },
@@ -41123,7 +41799,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/modifiers",
-      "source": "lib/delivest_web/router.ex:554",
+      "source": "lib/delivest_web/router.ex:581",
       "target_section": "Menu",
       "variant": null
     },
@@ -41158,7 +41834,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/new",
-      "source": "lib/delivest_web/router.ex:561",
+      "source": "lib/delivest_web/router.ex:588",
       "target_section": "Menu",
       "variant": null
     },
@@ -41189,7 +41865,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/operations",
-      "source": "lib/delivest_web/router.ex:552",
+      "source": "lib/delivest_web/router.ex:579",
       "target_section": "Menu",
       "variant": null
     },
@@ -41221,7 +41897,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/stops",
-      "source": "lib/delivest_web/router.ex:553",
+      "source": "lib/delivest_web/router.ex:580",
       "target_section": "Menu",
       "variant": null
     },
@@ -41253,7 +41929,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/suggested",
-      "source": "lib/delivest_web/router.ex:556",
+      "source": "lib/delivest_web/router.ex:583",
       "target_section": "Menu",
       "variant": null
     },
@@ -41285,7 +41961,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/tags/:id/edit",
-      "source": "lib/delivest_web/router.ex:559",
+      "source": "lib/delivest_web/router.ex:586",
       "target_section": "Menu",
       "variant": null
     },
@@ -41317,7 +41993,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/tags/new",
-      "source": "lib/delivest_web/router.ex:558",
+      "source": "lib/delivest_web/router.ex:585",
       "target_section": "Menu",
       "variant": null
     },
@@ -41349,7 +42025,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/tags",
-      "source": "lib/delivest_web/router.ex:557",
+      "source": "lib/delivest_web/router.ex:584",
       "target_section": "Menu",
       "variant": null
     },
@@ -41384,7 +42060,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products",
-      "source": "lib/delivest_web/router.ex:550",
+      "source": "lib/delivest_web/router.ex:577",
       "target_section": "Menu",
       "variant": null
     },
@@ -41418,7 +42094,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/:id/codes",
-      "source": "lib/delivest_web/router.ex:584",
+      "source": "lib/delivest_web/router.ex:611",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41452,7 +42128,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/:id/edit",
-      "source": "lib/delivest_web/router.ex:583",
+      "source": "lib/delivest_web/router.ex:610",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41486,7 +42162,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/new/first-order",
-      "source": "lib/delivest_web/router.ex:581",
+      "source": "lib/delivest_web/router.ex:608",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41520,7 +42196,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/new/full",
-      "source": "lib/delivest_web/router.ex:580",
+      "source": "lib/delivest_web/router.ex:607",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41554,7 +42230,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/new",
-      "source": "lib/delivest_web/router.ex:579",
+      "source": "lib/delivest_web/router.ex:606",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41588,7 +42264,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/sale",
-      "source": "lib/delivest_web/router.ex:582",
+      "source": "lib/delivest_web/router.ex:609",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41622,7 +42298,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions",
-      "source": "lib/delivest_web/router.ex:578",
+      "source": "lib/delivest_web/router.ex:605",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41655,7 +42331,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/statistics",
-      "source": "lib/delivest_web/router.ex:512",
+      "source": "lib/delivest_web/router.ex:539",
       "target_section": "Analytics",
       "variant": "analytics"
     },
@@ -41690,7 +42366,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/stocks/:id/edit",
-      "source": "lib/delivest_web/router.ex:571",
+      "source": "lib/delivest_web/router.ex:598",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41725,7 +42401,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/stocks/new",
-      "source": "lib/delivest_web/router.ex:572",
+      "source": "lib/delivest_web/router.ex:599",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41760,7 +42436,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/stocks",
-      "source": "lib/delivest_web/router.ex:570",
+      "source": "lib/delivest_web/router.ex:597",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41798,7 +42474,7 @@
         ]
       },
       "route": "LIVE /staff/branches/:slug/edit/:section",
-      "source": "lib/delivest_web/router.ex:403",
+      "source": "lib/delivest_web/router.ex:429",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -41836,7 +42512,7 @@
         ]
       },
       "route": "LIVE /staff/branches/:slug/edit",
-      "source": "lib/delivest_web/router.ex:402",
+      "source": "lib/delivest_web/router.ex:428",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -41874,7 +42550,7 @@
         ]
       },
       "route": "LIVE /staff/branches/new",
-      "source": "lib/delivest_web/router.ex:401",
+      "source": "lib/delivest_web/router.ex:427",
       "target_section": "Settings / Branches",
       "variant": "branch creation"
     },
@@ -41906,7 +42582,7 @@
         ]
       },
       "route": "LIVE /staff/branches/select",
-      "source": "lib/delivest_web/router.ex:397",
+      "source": "lib/delivest_web/router.ex:423",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -41941,7 +42617,7 @@
         ]
       },
       "route": "LIVE /staff/branches",
-      "source": "lib/delivest_web/router.ex:400",
+      "source": "lib/delivest_web/router.ex:426",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -41975,7 +42651,7 @@
         ]
       },
       "route": "LIVE /staff/clients/:id/edit",
-      "source": "lib/delivest_web/router.ex:428",
+      "source": "lib/delivest_web/router.ex:455",
       "target_section": "Clients",
       "variant": null
     },
@@ -42012,7 +42688,7 @@
         ]
       },
       "route": "LIVE /staff/clients/:id",
-      "source": "lib/delivest_web/router.ex:427",
+      "source": "lib/delivest_web/router.ex:454",
       "target_section": "Clients",
       "variant": null
     },
@@ -42046,7 +42722,7 @@
         ]
       },
       "route": "LIVE /staff/clients/new",
-      "source": "lib/delivest_web/router.ex:426",
+      "source": "lib/delivest_web/router.ex:453",
       "target_section": "Clients",
       "variant": null
     },
@@ -42080,7 +42756,7 @@
         ]
       },
       "route": "LIVE /staff/clients",
-      "source": "lib/delivest_web/router.ex:425",
+      "source": "lib/delivest_web/router.ex:452",
       "target_section": "Clients",
       "variant": null
     },
@@ -42117,7 +42793,7 @@
         ]
       },
       "route": "LIVE /staff/dashboard",
-      "source": "lib/delivest_web/router.ex:370",
+      "source": "lib/delivest_web/router.ex:396",
       "target_section": "Overview",
       "variant": "overview"
     },
@@ -42148,7 +42824,7 @@
         ]
       },
       "route": "LIVE /staff/diagnostics",
-      "source": "lib/delivest_web/router.ex:449",
+      "source": "lib/delivest_web/router.ex:476",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -42182,7 +42858,7 @@
         ]
       },
       "route": "LIVE /staff/employee/:id/edit",
-      "source": "lib/delivest_web/router.ex:408",
+      "source": "lib/delivest_web/router.ex:434",
       "target_section": "Settings / Team and access",
       "variant": null
     },
@@ -42216,7 +42892,7 @@
         ]
       },
       "route": "LIVE /staff/employee/new",
-      "source": "lib/delivest_web/router.ex:409",
+      "source": "lib/delivest_web/router.ex:435",
       "target_section": "Settings / Team and access",
       "variant": null
     },
@@ -42250,7 +42926,7 @@
         ]
       },
       "route": "LIVE /staff/employee",
-      "source": "lib/delivest_web/router.ex:407",
+      "source": "lib/delivest_web/router.ex:433",
       "target_section": "Settings / Team and access",
       "variant": null
     },
@@ -42282,7 +42958,38 @@
         ]
       },
       "route": "LIVE /staff/franchise/:section",
-      "source": "lib/delivest_web/router.ex:415",
+      "source": "lib/delivest_web/router.ex:442",
+      "target_section": "Settings / Network and brand",
+      "variant": null
+    },
+    {
+      "branch_switch": "network setting stays network-scoped; branch selection is explicit navigation",
+      "data_scope": "network or all accessible branches; handler decides",
+      "disposition": "move to Settings / Network and brand",
+      "feature_dependency": "no registry key established at route declaration",
+      "handler": "Android::index",
+      "id": "route:live:/staff/franchise/android:Android::index",
+      "page_type": "settings",
+      "rights": {
+        "handler_permissions": [
+          "franchise.update"
+        ],
+        "handler_source": "lib/delivest_web/live/staff/franchise_live/android.ex",
+        "interpretation": "literal handler permission references; branch authorization may further restrict",
+        "session_hooks": [
+          "{DelivestWeb.Hooks.StaffAuth, :default}",
+          "{DelivestWeb.Hooks.StaffAuth, :require_authenticated_staff}",
+          "{DelivestWeb.Hooks.StaffActiveBranch, :optional}",
+          "{DelivestWeb.Hooks.NewOrders, :default}",
+          "{DelivestWeb.Hooks.StaffBranches, :default}",
+          "{DelivestWeb.Hooks.CommandPalette, :default}",
+          "{DelivestWeb.Hooks.IntegrationAccess, :default}",
+          "{DelivestWeb.Hooks.FeatureAccess, :default}",
+          "{DelivestWeb.Hooks.StaffPath, :default}"
+        ]
+      },
+      "route": "LIVE /staff/franchise/android",
+      "source": "lib/delivest_web/router.ex:439",
       "target_section": "Settings / Network and brand",
       "variant": null
     },
@@ -42314,7 +43021,7 @@
         ]
       },
       "route": "LIVE /staff/franchise/documents/:kind",
-      "source": "lib/delivest_web/router.ex:414",
+      "source": "lib/delivest_web/router.ex:441",
       "target_section": "Settings / Network and brand",
       "variant": null
     },
@@ -42345,7 +43052,7 @@
         ]
       },
       "route": "LIVE /staff/franchise/printing/:type",
-      "source": "lib/delivest_web/router.ex:390",
+      "source": "lib/delivest_web/router.ex:416",
       "target_section": "Settings / Network and brand",
       "variant": null
     },
@@ -42376,7 +43083,7 @@
         ]
       },
       "route": "LIVE /staff/franchise/printing",
-      "source": "lib/delivest_web/router.ex:389",
+      "source": "lib/delivest_web/router.ex:415",
       "target_section": "Settings / Network and brand",
       "variant": null
     },
@@ -42408,7 +43115,7 @@
         ]
       },
       "route": "LIVE /staff/franchise",
-      "source": "lib/delivest_web/router.ex:413",
+      "source": "lib/delivest_web/router.ex:440",
       "target_section": "Settings / Network and brand",
       "variant": null
     },
@@ -42439,7 +43146,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/dadata",
-      "source": "lib/delivest_web/router.ex:454",
+      "source": "lib/delivest_web/router.ex:481",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42470,7 +43177,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/yandex-ads",
-      "source": "lib/delivest_web/router.ex:457",
+      "source": "lib/delivest_web/router.ex:484",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42501,7 +43208,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/yandex-eda",
-      "source": "lib/delivest_web/router.ex:456",
+      "source": "lib/delivest_web/router.ex:483",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42532,7 +43239,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/yookassa",
-      "source": "lib/delivest_web/router.ex:455",
+      "source": "lib/delivest_web/router.ex:482",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42563,7 +43270,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/zvonok",
-      "source": "lib/delivest_web/router.ex:453",
+      "source": "lib/delivest_web/router.ex:480",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42596,7 +43303,7 @@
         ]
       },
       "route": "LIVE /staff/integrations",
-      "source": "lib/delivest_web/router.ex:452",
+      "source": "lib/delivest_web/router.ex:479",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42627,7 +43334,7 @@
         ]
       },
       "route": "LIVE /staff/logs/errors",
-      "source": "lib/delivest_web/router.ex:463",
+      "source": "lib/delivest_web/router.ex:490",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -42658,7 +43365,7 @@
         ]
       },
       "route": "LIVE /staff/logs/raw",
-      "source": "lib/delivest_web/router.ex:462",
+      "source": "lib/delivest_web/router.ex:489",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -42689,7 +43396,7 @@
         ]
       },
       "route": "LIVE /staff/logs",
-      "source": "lib/delivest_web/router.ex:461",
+      "source": "lib/delivest_web/router.ex:488",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -42725,7 +43432,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/:id/edit",
-      "source": "lib/delivest_web/router.ex:443",
+      "source": "lib/delivest_web/router.ex:470",
       "target_section": "Marketing",
       "variant": null
     },
@@ -42761,7 +43468,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/:id",
-      "source": "lib/delivest_web/router.ex:442",
+      "source": "lib/delivest_web/router.ex:469",
       "target_section": "Marketing",
       "variant": null
     },
@@ -42793,7 +43500,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/bonuses",
-      "source": "lib/delivest_web/router.ex:396",
+      "source": "lib/delivest_web/router.ex:422",
       "target_section": "Settings / Loyalty",
       "variant": null
     },
@@ -42829,7 +43536,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/new",
-      "source": "lib/delivest_web/router.ex:441",
+      "source": "lib/delivest_web/router.ex:468",
       "target_section": "Marketing",
       "variant": null
     },
@@ -42865,7 +43572,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/policies",
-      "source": "lib/delivest_web/router.ex:440",
+      "source": "lib/delivest_web/router.ex:467",
       "target_section": "Marketing",
       "variant": null
     },
@@ -42896,7 +43603,7 @@
         ]
       },
       "route": "LIVE /staff/marketing",
-      "source": "lib/delivest_web/router.ex:439",
+      "source": "lib/delivest_web/router.ex:466",
       "target_section": "Marketing",
       "variant": null
     },
@@ -42931,7 +43638,7 @@
         ]
       },
       "route": "LIVE /staff/roles/:id/edit",
-      "source": "lib/delivest_web/router.ex:420",
+      "source": "lib/delivest_web/router.ex:447",
       "target_section": "Settings / Team and access",
       "variant": null
     },
@@ -42966,7 +43673,7 @@
         ]
       },
       "route": "LIVE /staff/roles/new",
-      "source": "lib/delivest_web/router.ex:421",
+      "source": "lib/delivest_web/router.ex:448",
       "target_section": "Settings / Team and access",
       "variant": null
     },
@@ -43001,7 +43708,7 @@
         ]
       },
       "route": "LIVE /staff/roles",
-      "source": "lib/delivest_web/router.ex:419",
+      "source": "lib/delivest_web/router.ex:446",
       "target_section": "Settings / Team and access",
       "variant": null
     },
@@ -43035,7 +43742,7 @@
         ]
       },
       "route": "LIVE /staff/segments/:id/edit",
-      "source": "lib/delivest_web/router.ex:434",
+      "source": "lib/delivest_web/router.ex:461",
       "target_section": "Clients",
       "variant": null
     },
@@ -43069,7 +43776,7 @@
         ]
       },
       "route": "LIVE /staff/segments/:id",
-      "source": "lib/delivest_web/router.ex:435",
+      "source": "lib/delivest_web/router.ex:462",
       "target_section": "Clients",
       "variant": null
     },
@@ -43103,7 +43810,7 @@
         ]
       },
       "route": "LIVE /staff/segments/new",
-      "source": "lib/delivest_web/router.ex:433",
+      "source": "lib/delivest_web/router.ex:460",
       "target_section": "Clients",
       "variant": null
     },
@@ -43137,7 +43844,7 @@
         ]
       },
       "route": "LIVE /staff/segments",
-      "source": "lib/delivest_web/router.ex:432",
+      "source": "lib/delivest_web/router.ex:459",
       "target_section": "Clients",
       "variant": null
     },
@@ -43168,7 +43875,7 @@
         ]
       },
       "route": "LIVE /staff/settings/data-system",
-      "source": "lib/delivest_web/router.ex:388",
+      "source": "lib/delivest_web/router.ex:414",
       "target_section": "Settings",
       "variant": null
     },
@@ -43201,7 +43908,7 @@
         ]
       },
       "route": "LIVE /staff/settings/data-transfer",
-      "source": "lib/delivest_web/router.ex:387",
+      "source": "lib/delivest_web/router.ex:413",
       "target_section": "Settings",
       "variant": null
     },
@@ -43230,7 +43937,7 @@
         ]
       },
       "route": "LIVE /staff/settings",
-      "source": "lib/delivest_web/router.ex:386",
+      "source": "lib/delivest_web/router.ex:412",
       "target_section": "Settings",
       "variant": null
     },
@@ -43263,7 +43970,7 @@
         ]
       },
       "route": "LIVE /staff/statistics",
-      "source": "lib/delivest_web/router.ex:446",
+      "source": "lib/delivest_web/router.ex:473",
       "target_section": "Analytics",
       "variant": "analytics"
     }
@@ -43284,7 +43991,7 @@
         "session_hooks": []
       },
       "route": "DELETE /staff/auth/log_out",
-      "source": "lib/delivest_web/router.ex:326",
+      "source": "lib/delivest_web/router.ex:352",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43303,7 +44010,7 @@
         "session_hooks": []
       },
       "route": "DELETE /staff/push/subscriptions",
-      "source": "lib/delivest_web/router.ex:319",
+      "source": "lib/delivest_web/router.ex:345",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43324,7 +44031,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/finance/printing",
-      "source": "lib/delivest_web/router.ex:336",
+      "source": "lib/delivest_web/router.ex:362",
       "target_section": "Finance",
       "variant": null
     },
@@ -43345,7 +44052,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/printing/:type/:order_id/print",
-      "source": "lib/delivest_web/router.ex:335",
+      "source": "lib/delivest_web/router.ex:361",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43366,7 +44073,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/printing/:type/:order_id",
-      "source": "lib/delivest_web/router.ex:334",
+      "source": "lib/delivest_web/router.ex:360",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43385,7 +44092,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/products/export",
-      "source": "lib/delivest_web/router.ex:332",
+      "source": "lib/delivest_web/router.ex:358",
       "target_section": "Menu",
       "variant": null
     },
@@ -43404,7 +44111,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/products/workbook",
-      "source": "lib/delivest_web/router.ex:333",
+      "source": "lib/delivest_web/router.ex:359",
       "target_section": "Menu",
       "variant": null
     },
@@ -43423,7 +44130,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/site-snapshot",
-      "source": "lib/delivest_web/router.ex:337",
+      "source": "lib/delivest_web/router.ex:363",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -43442,7 +44149,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/branches/all",
-      "source": "lib/delivest_web/router.ex:329",
+      "source": "lib/delivest_web/router.ex:355",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -43461,7 +44168,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/branches/select/:branch_id",
-      "source": "lib/delivest_web/router.ex:328",
+      "source": "lib/delivest_web/router.ex:354",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -43480,7 +44187,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/franchise/instance-backup/:id",
-      "source": "lib/delivest_web/router.ex:339",
+      "source": "lib/delivest_web/router.ex:365",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -43499,7 +44206,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/franchise/site-snapshot",
-      "source": "lib/delivest_web/router.ex:338",
+      "source": "lib/delivest_web/router.ex:364",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -43520,7 +44227,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/integrations/yandex-ads/callback",
-      "source": "lib/delivest_web/router.ex:331",
+      "source": "lib/delivest_web/router.ex:357",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -43541,7 +44248,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/integrations/yandex-ads/connect",
-      "source": "lib/delivest_web/router.ex:330",
+      "source": "lib/delivest_web/router.ex:356",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -43560,7 +44267,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/manifest.webmanifest",
-      "source": "lib/delivest_web/router.ex:311",
+      "source": "lib/delivest_web/router.ex:337",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43579,7 +44286,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/sw.js",
-      "source": "lib/delivest_web/router.ex:312",
+      "source": "lib/delivest_web/router.ex:338",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43602,7 +44309,7 @@
         "session_hooks": []
       },
       "route": "GET /staff",
-      "source": "lib/delivest_web/router.ex:327",
+      "source": "lib/delivest_web/router.ex:353",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43623,7 +44330,7 @@
         ]
       },
       "route": "LIVE /staff/auth/login",
-      "source": "lib/delivest_web/router.ex:355",
+      "source": "lib/delivest_web/router.ex:381",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43652,7 +44359,7 @@
         ]
       },
       "route": "LIVE /staff/foundation-gallery",
-      "source": "lib/delivest_web/router.ex:393",
+      "source": "lib/delivest_web/router.ex:419",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43671,7 +44378,7 @@
         "session_hooks": []
       },
       "route": "POST /staff/auth/log_in",
-      "source": "lib/delivest_web/router.ex:323",
+      "source": "lib/delivest_web/router.ex:349",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -43690,7 +44397,7 @@
         "session_hooks": []
       },
       "route": "POST /staff/push/subscriptions",
-      "source": "lib/delivest_web/router.ex:318",
+      "source": "lib/delivest_web/router.ex:344",
       "target_section": "System / staff service",
       "variant": null
     }

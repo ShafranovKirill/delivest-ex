@@ -15,20 +15,50 @@ defmodule Delivest.Oms.Orders.Filter do
 
   def apply_filters(query, params) do
     Enum.reduce(params, query, fn
-      {_key, val}, q when val in [nil, ""] -> q
-      {"branch_id", val}, q -> where(q, [o], o.branch_id == ^val)
-      {"status", val}, q -> filter_status(q, val)
-      {"receiving", val}, q -> filter_receiving(q, val)
-      {"payment", val}, q -> filter_payment(q, val)
-      {"source", val}, q -> filter_source(q, val)
-      {"date_from", val}, q -> filter_date_from(q, val, zone(params))
-      {"date_to", val}, q -> filter_date_to(q, val, zone(params))
-      {"search", val}, q -> Search.apply(q, val)
-      {"problem", val}, q when val in [true, "true", "on"] -> problem(q, params["branch_id"])
-      {"sold", val}, q when val in [true, "true", "on"] -> OrderScopes.sold(q)
-      {"hour", val}, q -> filter_hour(q, val, zone(params))
-      {"sort_by", val}, q -> apply_sort(q, val, params["sort_dir"])
-      _, q -> q
+      {_key, val}, q when val in [nil, ""] ->
+        q
+
+      {"branch_id", val}, q ->
+        where(q, [o], o.branch_id == ^val)
+
+      {"status", val}, q ->
+        filter_status(q, val)
+
+      {"active", val}, q when val in [true, "true"] ->
+        where(q, [o], o.status not in [:completed, :cancelled])
+
+      {"receiving", val}, q ->
+        filter_receiving(q, val)
+
+      {"payment", val}, q ->
+        filter_payment(q, val)
+
+      {"source", val}, q ->
+        filter_source(q, val)
+
+      {"date_from", val}, q ->
+        filter_date_from(q, val, zone(params))
+
+      {"date_to", val}, q ->
+        filter_date_to(q, val, zone(params))
+
+      {"search", val}, q ->
+        Search.apply(q, val)
+
+      {"problem", val}, q when val in [true, "true", "on"] ->
+        problem(q, params["branch_id"])
+
+      {"sold", val}, q when val in [true, "true", "on"] ->
+        OrderScopes.sold(q)
+
+      {"hour", val}, q ->
+        filter_hour(q, val, zone(params))
+
+      {"sort_by", val}, q ->
+        apply_sort(q, val, params["sort_dir"])
+
+      _, q ->
+        q
     end)
   end
 

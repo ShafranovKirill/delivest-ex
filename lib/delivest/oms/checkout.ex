@@ -13,7 +13,7 @@ defmodule Delivest.Oms.Checkout do
                     payment_method cook_by comment persons cash_given address expected_total spend_points cart_revision
                     address_by_operator save_payment_method saved_payment_method_id confirmed_payment_total)
 
-  def create(params, client, session_id, key, analytics_guest_id \\ nil) do
+  def create(params, client, session_id, key, analytics_guest_id \\ nil, mobile_session \\ nil) do
     request_attrs = Map.take(params, @public_fields)
 
     order_attrs =
@@ -35,6 +35,7 @@ defmodule Delivest.Oms.Checkout do
              session_id,
              key,
              analytics_guest_id,
+             mobile_session,
              payment_context
            ),
          {:ok, confirmation_url} <- begin_payment(order, not is_nil(key), payment_context) do
@@ -50,6 +51,7 @@ defmodule Delivest.Oms.Checkout do
          session_id,
          key,
          analytics_guest_id,
+         mobile_session,
          payment_context
        ) do
     opts = [
@@ -62,6 +64,7 @@ defmodule Delivest.Oms.Checkout do
       analytics_guest_id: analytics_guest_id,
       cart_revision: attrs["cart_revision"],
       public_checkout: true,
+      mobile_session: mobile_session,
       payment_context: payment_context,
       confirmed_payment_total:
         if(payment_context && payment_context["saved_payment_method_id"],
