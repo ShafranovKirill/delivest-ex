@@ -3,11 +3,13 @@ defmodule DelivestWeb.Client.MobileContractTest do
 
   import Delivest.Factory
   import Delivest.OrderFixtures
+  import Phoenix.LiveViewTest
 
   import Phoenix.ChannelTest, only: [subscribe_and_join: 3, assert_push: 3, refute_push: 2]
 
   require Phoenix.ChannelTest
 
+  alias Delivest.Delivery
   alias Delivest.Mobile.{Devices, Registry, Sessions}
   alias Delivest.Oms.{Order, Orders}
   alias Delivest.Repo
@@ -72,6 +74,155 @@ defmodule DelivestWeb.Client.MobileContractTest do
              android["android"]
 
     assert id == app.app_id
+  end
+
+  test "an active profile cannot reuse the other environment's hosts or push project", %{
+    admin: admin,
+    app: test_app
+  } do
+    attrs = %{
+      @attrs
+      | application_id: "ru.delivest.live",
+        api_domain: " LOCALHOST. ",
+        links_domain: "LOCALHOST.",
+        push_project_id: " local-project "
+    }
+
+    assert {:error, rejected} = Registry.save(admin, "production", 0, attrs)
+
+    assert Keyword.keys(rejected.errors) |> Enum.sort() ==
+             [:api_domain, :links_domain, :push_project_id]
+
+    assert Registry.get_registration("test") == test_app
+    assert Registry.get_registration("production").app_id == nil
+
+    assert {:ok, inactive} = Registry.save(admin, "production", 0, Map.put(attrs, :active, false))
+    assert inactive.links_domain == "localhost"
+
+    assert {:error, rejected} =
+             Registry.save(admin, "production", inactive.registry_revision, %{active: true})
+
+    assert Keyword.has_key?(rejected.errors, :links_domain)
+
+    assert {:ok, live} =
+             Registry.save(admin, "production", inactive.registry_revision, production_profile())
+
+    assert Registry.asset_links("LOCALHOST.") == Registry.asset_links("localhost")
+    assert [%{target: %{package_name: "ru.delivest.test"}}] = Registry.asset_links("localhost")
+
+    assert [%{target: %{package_name: "ru.delivest.live"}}] =
+             Registry.asset_links(live.links_domain)
+
+    assert {:error, rejected} =
+             Registry.save(admin, "test", test_app.registry_revision, %{
+               links_domain: live.api_domain
+             })
+
+    assert Keyword.has_key?(rejected.errors, :links_domain)
+  end
+
+  test "the registration form identifies conflicts and keeps the existing profile active", %{
+    admin: admin,
+    app: test_app
+  } do
+    conn = init_test_session(local_conn(), %{"staff_id" => admin.id})
+    {:ok, view, _} = live(conn, ~p"/staff/franchise/android")
+
+    view
+    |> form("#android-registration-form",
+      application: %{
+        brand: "Production",
+        application_id: "ru.delivest.live",
+        api_domain: "localhost",
+        links_domain: "localhost",
+        certificate_fingerprints: @fingerprint,
+        push_project_id: "local-project"
+      }
+    )
+    |> render_submit()
+
+    assert has_element?(view, "#android-registration-form", "используется тестовым профилем")
+    assert Registry.get_registration("production").app_id == nil
+    assert [%{app_id: app_id}] = Registry.snapshot().applications
+    assert app_id == test_app.app_id
+  end
+
+  test "an Android cash checkout rejects a changed delivery tariff before creating an order", %{
+    app: app,
+    admin: admin
+  } do
+    branch = insert(:branch, is_active: true)
+    guest = insert(:client)
+    product = insert_branch_product(branch.id, price: 500)
+    {:ok, tokens} = Sessions.open(app, guest.id, Ecto.UUID.generate())
+
+    assert {:ok, _settings} = Delivery.update_settings(admin, branch.id, %{"mode" => "zones"})
+
+    assert {:ok, zone} =
+             Delivery.create_zone(admin, branch.id, %{
+               "type" => "Polygon",
+               "coordinates" => [
+                 [[37.0, 55.0], [38.0, 55.0], [38.0, 56.0], [37.0, 56.0], [37.0, 55.0]]
+               ]
+             })
+
+    assert {:ok, _} =
+             Delivery.update_zone(admin, branch.id, zone.id, %{
+               "thresholds" => [%{"order_from" => 0, "price" => 150}]
+             })
+
+    identity_conn =
+      local_conn()
+      |> app_header(app, tokens.access_token)
+      |> put_req_header("x-forwarded-for", "mobile-amount-#{System.unique_integer([:positive])}")
+
+    conn = get(identity_conn, ~p"/client/cart?branch_id=#{branch.id}")
+    cart_id = json_response(conn, 200)["data"]["id"]
+
+    conn =
+      conn
+      |> reuse(identity_conn)
+      |> post(~p"/client/cart/#{cart_id}/items/#{product.id}", %{quantity: 1})
+
+    cart = json_response(conn, 200)["data"]
+    checkout_conn = reuse(conn, identity_conn)
+
+    assert {:ok, %{price: quoted_tariff}} = Delivery.quote(branch.id, {55.5, 37.5}, 500)
+
+    assert {:ok, _} =
+             Delivery.update_zone(admin, branch.id, zone.id, %{
+               "thresholds" => [%{"order_from" => 0, "price" => 200}]
+             })
+
+    params = %{
+      branch_id: branch.id,
+      cart_id: cart_id,
+      cart_revision: cart["revision"],
+      expected_total: 500,
+      confirmed_payment_total: 500 + quoted_tariff,
+      fulfillment_type: "delivery",
+      payment_method: "cash",
+      address: %{street: "Ленина", house: "1", latitude: 55.5, longitude: 37.5}
+    }
+
+    key = Ecto.UUID.generate()
+
+    assert %{"error" => "payment_amount_changed"} =
+             checkout_conn
+             |> put_req_header("idempotency-key", key)
+             |> post(~p"/client/orders", params)
+             |> json_response(422)
+
+    assert recover_checkout(app, tokens, branch.id, key).status == 404
+    refute Repo.get_by(Order, cart_id: cart_id)
+
+    assert %{"data" => %{"id" => order_id, "total_amount" => 700, "delivery_amount" => 200}} =
+             checkout_conn
+             |> put_req_header("idempotency-key", Ecto.UUID.generate())
+             |> post(~p"/client/orders", %{params | confirmed_payment_total: 700})
+             |> json_response(200)
+
+    assert Repo.get_by!(Order, cart_id: cart_id).id == order_id
   end
 
   test "rotation replay and logout are scoped to one device", %{app: app} do
@@ -227,7 +378,7 @@ defmodule DelivestWeb.Client.MobileContractTest do
     {:ok, other_tokens} = Sessions.open(app, other.id, Ecto.UUID.generate())
 
     assert {:ok, other_app} =
-             Registry.save(admin, "production", 0, %{@attrs | application_id: "ru.delivest.live"})
+             Registry.save(admin, "production", 0, production_profile())
 
     {:ok, other_app_tokens} = Sessions.open(other_app, guest.id, Ecto.UUID.generate())
     key = Ecto.UUID.generate()
@@ -341,6 +492,27 @@ defmodule DelivestWeb.Client.MobileContractTest do
 
   defp local_conn, do: %{build_conn() | host: "localhost"}
 
+  defp production_profile do
+    previous = Application.fetch_env(:delivest, :client_origin)
+    Application.put_env(:delivest, :client_origin, "https://live.example.test")
+
+    on_exit(fn ->
+      case previous do
+        {:ok, value} -> Application.put_env(:delivest, :client_origin, value)
+        :error -> Application.delete_env(:delivest, :client_origin)
+      end
+    end)
+
+    %{
+      @attrs
+      | application_id: "ru.delivest.live",
+        api_domain: "live.example.test",
+        links_domain: "live.example.test",
+        push_project_id: "live-project"
+    }
+    |> Map.put(:active, true)
+  end
+
   defp create_recovery_order(app, tokens, branch, key) do
     product = insert_branch_product(branch.id, price: 500)
     identity_conn = app_header(local_conn(), app, tokens.access_token)
@@ -374,7 +546,7 @@ defmodule DelivestWeb.Client.MobileContractTest do
   end
 
   defp recover_checkout(app, tokens, branch_id, key) do
-    local_conn()
+    %{local_conn() | host: app.api_domain}
     |> app_header(app, tokens.access_token)
     |> put_req_header("idempotency-key", key)
     |> get(~p"/client/orders/recovery?branch_id=#{branch_id}")
@@ -382,7 +554,8 @@ defmodule DelivestWeb.Client.MobileContractTest do
 
   defp reuse(conn, identity_conn) do
     Enum.reduce(identity_conn.req_headers, recycle(conn), fn
-      {name, value}, conn when name in ["authorization", "x-delivest-app-id"] ->
+      {name, value}, conn
+      when name in ["authorization", "x-delivest-app-id", "x-forwarded-for"] ->
         put_req_header(conn, name, value)
 
       _, conn ->

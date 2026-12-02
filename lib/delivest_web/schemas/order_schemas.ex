@@ -126,7 +126,8 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         confirmed_payment_total: %Schema{
           type: :integer,
           nullable: true,
-          description: "Подтверждённая итоговая сумма онлайн-оплаты, в копейках"
+          description:
+            "Подтверждённая итоговая сумма с доставкой, в копейках. Проверяется при заказе из Android и при оплате сохранённым способом"
         },
         expected_total: %Schema{
           type: :integer,

@@ -3,6 +3,7 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
 
   import Ecto.Query
   import Delivest.Factory
+  import Delivest.OrderFixtures
 
   alias Delivest.Integrations.{Health, Yookassa}
   alias Delivest.Identity.Branch.{BranchInfo, PaymentSettings}
@@ -130,7 +131,7 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
     assert %{"error" => "saved_payment_method_not_found"} =
              conn |> post(~p"/client/orders", attrs) |> json_response(422)
 
-    assert Repo.aggregate(Order, :count) == 0
+    refute Repo.get_by(Order, cart_id: context.cart_id)
 
     own = method(context.client.id)
 
@@ -142,10 +143,11 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
     assert %{"error" => "payment_amount_changed"} =
              conn |> post(~p"/client/orders", attrs) |> json_response(422)
 
-    assert Repo.aggregate(Order, :count) == 0
+    refute Repo.get_by(Order, cart_id: context.cart_id)
   end
 
   test "canceled saved attempt can use ordinary payment on the same order", context do
+    order_fixture(insert(:branch).id)
     saved = method(context.client.id)
     test_pid = self()
 
@@ -197,11 +199,14 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
       |> json_response(200)
 
     assert response["data"]["confirmation_url"] == "https://yoomoney.ru/pay"
-    assert Repo.aggregate(Order, :count) == 1
-    assert Repo.aggregate(Payment, :count) == 2
+    assert Repo.get_by!(Order, cart_id: context.cart_id).id == order_id
+    assert Repo.aggregate(from(p in Payment, where: p.order_id == ^order_id), :count) == 2
 
     assert [%Payment{details: %{"saved_method_fallback" => true, "shop_id" => "506751"}}] =
-             Repo.all(from p in Payment, where: p.external_id == "ordinary-attempt")
+             Repo.all(
+               from p in Payment,
+                 where: p.order_id == ^order_id and p.external_id == "ordinary-attempt"
+             )
 
     assert_receive {:provider, "POST", "/v3/payments", body}
     refute Map.has_key?(body, "payment_method_id")
@@ -225,7 +230,7 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
              )
              |> json_response(422)
 
-    assert Repo.aggregate(Order, :count) == 0
+    refute Repo.get_by(Order, cart_id: context.cart_id)
   end
 
   test "save requires provider confirmation and matching recipient", context do
@@ -296,7 +301,10 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
              |> json_response(502)
 
     assert SavedMethods.list(context.client.id) == []
-    assert [%Payment{external_id: nil}] = Repo.all(Payment)
+    order = Repo.get_by!(Order, cart_id: context.cart_id)
+
+    assert [%Payment{external_id: nil}] =
+             Repo.all(from p in Payment, where: p.order_id == ^order.id)
   end
 
   test "saved method supports immediate authorization without redirect", context do
@@ -329,6 +337,7 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
   end
 
   test "timeout followed by deletion does not permit another charge", context do
+    order_fixture(insert(:branch).id)
     saved = method(context.client.id)
     Req.Test.stub(Delivest.HTTP.Client, &Req.Test.transport_error(&1, :timeout))
     attrs = attrs(context) |> Map.put("saved_payment_method_id", saved.id)
@@ -338,8 +347,11 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
     assert %{"error" => "payment_unavailable"} =
              conn |> post(~p"/client/orders", attrs) |> json_response(502)
 
+    order = Repo.get_by!(Order, cart_id: context.cart_id, idempotency_key: key)
+    payments = from p in Payment, where: p.order_id == ^order.id
+
     assert [%Payment{external_id: nil, details: %{"provider_attempted_at" => _}}] =
-             Repo.all(Payment)
+             Repo.all(payments)
 
     assert {:ok, _} = SavedMethods.delete(context.client.id, saved.id)
 
@@ -350,8 +362,8 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
              |> post(~p"/client/orders", attrs)
              |> json_response(502)
 
-    assert [%Payment{status: :pending, external_id: nil}] = Repo.all(Payment)
-    assert Repo.aggregate(Order, :count) == 1
+    assert [%Payment{status: :pending, external_id: nil}] = Repo.all(payments)
+    assert Repo.get_by!(Order, cart_id: context.cart_id).id == order.id
   end
 
   test "deletion before first attempt opens fallback without provider call", context do
@@ -387,7 +399,7 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
                external_id: nil,
                details: %{"no_remote_attempt" => true}
              }
-           ] = Repo.all(Payment)
+           ] = Repo.all(from p in Payment, where: p.order_id == ^order.id)
 
     assert SavedMethods.fallback_available?(order.id)
 
