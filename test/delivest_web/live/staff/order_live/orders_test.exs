@@ -506,6 +506,37 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       assert Delivest.Repo.reload!(order).status == :accepted
     end
 
+    test "staff can distinguish storefront platforms and identify the checkout operation", %{
+      conn: conn,
+      branch: branch,
+      order: order
+    } do
+      key = Ecto.UUID.generate()
+
+      order
+      |> Ecto.Changeset.change(
+        checkout_platform: :android,
+        idempotency_key: key,
+        idempotency_owner: "fixture",
+        idempotency_fingerprint: "fixture"
+      )
+      |> Repo.update!()
+
+      web_order =
+        branch.id
+        |> order_fixture()
+        |> Ecto.Changeset.change(checkout_platform: :web)
+        |> Repo.update!()
+
+      {:ok, view, _} = live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders")
+      assert has_element?(view, "#order-source-#{order.id}", "Android")
+      assert has_element?(view, "#order-source-#{web_order.id}", "Веб")
+      refute has_element?(view, "#order-operation-#{order.id}")
+
+      view |> element("#order-view-#{order.id}") |> render_click()
+      assert has_element?(view, "#shown-order #order-operation-#{order.id}", key)
+    end
+
     test "the card previews three items and opens the complete order with the same filters", %{
       conn: conn,
       branch: branch,
