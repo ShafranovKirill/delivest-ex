@@ -48,6 +48,11 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesText do
         types: Enum.map_join(types, ", ", &OrderHelpers.fulfillment_label/1)
       )
 
+  defp condition({:order_channel, platforms}, _names) do
+    labels = %{android: "Android-приложение", web: "Веб-витрина"}
+    Enum.map_join(platforms, ", ", &Map.fetch!(labels, &1))
+  end
+
   defp condition({:time, from, to}, _names),
     do: gettext("from %{from} to %{to}", from: clock(from), to: clock(to))
 

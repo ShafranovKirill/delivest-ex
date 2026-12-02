@@ -4,6 +4,8 @@ defmodule DelivestWeb.Staff.SettingsComponents do
   import DelivestWeb.CoreComponents, only: [icon: 1]
   alias DelivestWeb.Staff.SubsectionNavigation
 
+  @settings_card_class "card bg-base-100 border border-base-300 hover:border-primary transition-colors"
+
   attr :staff, :any, required: true
   attr :branches, :list, required: true
   attr :selected, :any, default: nil
@@ -73,28 +75,50 @@ defmodule DelivestWeb.Staff.SettingsComponents do
   end
 
   attr :id, :string, required: true
-  attr :navigate, :string, required: true
+  attr :navigate, :string, default: nil
+  attr :on_click, Phoenix.LiveView.JS, default: nil
+  attr :dialog_id, :string, default: nil
   attr :icon, :string, required: true
   attr :title, :string, required: true
   attr :description, :string, default: nil
 
   def settings_card(assigns) do
+    assigns = assign(assigns, :card_class, @settings_card_class)
+
     ~H"""
     <.link
+      :if={@navigate}
       id={@id}
       navigate={@navigate}
-      class="card bg-base-100 border border-base-300 hover:border-primary transition-colors"
+      class={@card_class}
     >
-      <div class="card-body flex-row items-start gap-3">
-        <div class="bg-primary/10 text-primary rounded-field p-2 shrink-0">
-          <.icon name={@icon} class="size-5" />
-        </div>
-        <div class="min-w-0 space-y-1">
-          <h3 class="font-bold">{@title}</h3>
-          <p :if={@description} class="text-sm text-base-content/60">{@description}</p>
-        </div>
-      </div>
+      <.settings_card_body icon={@icon} title={@title} description={@description} />
     </.link>
+    <button
+      :if={@on_click}
+      id={@id}
+      type="button"
+      phx-click={@on_click}
+      aria-haspopup={@dialog_id && "dialog"}
+      aria-controls={@dialog_id}
+      class={[@card_class, "cursor-pointer text-left"]}
+    >
+      <.settings_card_body icon={@icon} title={@title} description={@description} />
+    </button>
+    """
+  end
+
+  defp settings_card_body(assigns) do
+    ~H"""
+    <span class="card-body flex-row items-start gap-3">
+      <span class="bg-primary/10 text-primary rounded-field p-2 shrink-0">
+        <.icon name={@icon} class="size-5" />
+      </span>
+      <span class="min-w-0 space-y-1">
+        <span class="block font-bold">{@title}</span>
+        <span :if={@description} class="block text-sm text-base-content/60">{@description}</span>
+      </span>
+    </span>
     """
   end
 end

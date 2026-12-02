@@ -18,6 +18,13 @@ defmodule Delivest.Release do
     end
   end
 
+  @doc "Exports the public Android registry from this installation to the local Node."
+  def export_mobile_registry do
+    load_app()
+
+    IO.puts("DELIVEST_MOBILE_REGISTRY=" <> Jason.encode!(Delivest.Mobile.Registry.snapshot()))
+  end
+
   def rollback(repo, version) do
     load_app()
 
@@ -209,6 +216,9 @@ defmodule Delivest.Release do
   def check_managed_storage do
     result = Delivest.ManagedStorage.check!()
     IO.puts(Jason.encode!(result))
+  rescue
+    error in Delivest.ManagedStorage.ProbeError ->
+      IO.puts(Jason.encode!(%{storage_error: error.stage}))
   end
 
   defp managed_storage_setup! do

@@ -8107,6 +8107,15 @@ msgstr ""
 msgid "Order intake"
 msgstr ""
 
+msgid "Pause new orders or add preparation time when the branch is busy."
+msgstr ""
+
+msgid "Pause new orders"
+msgstr ""
+
+msgid "Additional preparation time"
+msgstr ""
+
 #: lib/delivest_web/live/staff/order_live/components/intake_controls.ex:21
 #, elixir-autogen, elixir-format
 msgid "Orders are paused until %{time}"
@@ -13628,4 +13637,19 @@ msgstr ""
 
 #, elixir-autogen, elixir-format
 msgid "Not connected"
+msgstr ""
+
+msgid "Accept orders until"
+msgstr ""
+
+msgid "If set, the order deadline takes precedence over closing and delivery time."
+msgstr ""
+
+msgid "Enter the order deadline as HH:MM"
+msgstr ""
+
+msgid "Opening time"
+msgstr ""
+
+msgid "Closing time"
 msgstr ""

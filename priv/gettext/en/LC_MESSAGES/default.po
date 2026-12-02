@@ -8103,6 +8103,15 @@ msgstr ""
 msgid "Order intake"
 msgstr ""
 
+msgid "Pause new orders or add preparation time when the branch is busy."
+msgstr ""
+
+msgid "Pause new orders"
+msgstr ""
+
+msgid "Additional preparation time"
+msgstr ""
+
 #: lib/delivest_web/live/staff/order_live/components/intake_controls.ex:21
 #, elixir-autogen, elixir-format
 msgid "Orders are paused until %{time}"
@@ -13239,3 +13248,18 @@ msgstr "Refund the YooKassa payment first. The receipt is issued after confirmat
 #: lib/delivest_web/live/staff/order_live/status_errors.ex
 msgid "The YooKassa payment amount differs from the order total. Check the payment and refunds in the order."
 msgstr "The YooKassa payment amount differs from the order total. Check the payment and refunds in the order."
+
+msgid "Accept orders until"
+msgstr ""
+
+msgid "If set, the order deadline takes precedence over closing and delivery time."
+msgstr ""
+
+msgid "Enter the order deadline as HH:MM"
+msgstr ""
+
+msgid "Opening time"
+msgstr ""
+
+msgid "Closing time"
+msgstr ""

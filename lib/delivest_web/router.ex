@@ -41,6 +41,10 @@ defmodule DelivestWeb.Router do
     plug DelivestWeb.Plugs.RateLimit, bucket: :client_auth, limit: 5, period: :timer.minutes(1)
   end
 
+  pipeline :mobile_auth_rate_limit do
+    plug DelivestWeb.Plugs.RateLimit, bucket: :mobile_auth, limit: 60, period: :timer.minutes(1)
+  end
+
   pipeline :order_rate_limit do
     plug DelivestWeb.Plugs.RateLimit, bucket: :orders, limit: 10, period: :timer.minutes(1)
   end
@@ -86,6 +90,12 @@ defmodule DelivestWeb.Router do
     get "/ready", HealthController, :ready
   end
 
+  scope "/", DelivestWeb.Client do
+    get "/.well-known/assetlinks.json", MobileLinksController, :asset_links
+    get "/mobile/orders/:branch/:id", MobileLinksController, :order
+    get "/mobile/campaign/:id", MobileLinksController, :campaign
+  end
+
   scope "/r", DelivestWeb.Advertising do
     pipe_through :advertising_redirect
     get "/:token", RedirectController, :show
@@ -103,6 +113,14 @@ defmodule DelivestWeb.Router do
 
       post "/call", AuthController, :start
     end
+  end
+
+  scope "/client/mobile/auth", DelivestWeb.Client.Auth do
+    pipe_through [:client_api, :mobile_auth_rate_limit]
+
+    post "/call/:id/complete", AuthController, :mobile_complete
+    post "/refresh", AuthController, :mobile_refresh
+    post "/logout", AuthController, :mobile_logout
   end
 
   scope "/client/geo", DelivestWeb.Client.Geo do
@@ -142,6 +160,23 @@ defmodule DelivestWeb.Router do
   scope "/client/session", DelivestWeb.Client.Session do
     pipe_through [:client_api, :client_identity]
     get "/bootstrap", BootstrapController, :show
+  end
+
+  scope "/client/mobile", DelivestWeb.Client do
+    pipe_through [:client_api, :client_identity, :client_required, :mobile_auth_rate_limit]
+
+    post "/campaigns/:id/open", MobileCampaignController, :open
+    put "/devices/:installation_id", MobileDevicesController, :upsert
+    delete "/devices/:installation_id", MobileDevicesController, :delete
+  end
+
+  scope "/client/mobile/account-deletion", DelivestWeb.Client.Auth do
+    pipe_through [:client_api, :client_identity, :client_required, :mobile_auth_rate_limit]
+
+    get "/", AuthController, :account_deletion_status
+    post "/call", AuthController, :start_account_deletion
+    post "/call/:id/confirm", AuthController, :confirm_account_deletion
+    post "/call/:id/complete", AuthController, :complete_account_deletion
   end
 
   scope "/client", DelivestWeb.Client do
@@ -216,6 +251,7 @@ defmodule DelivestWeb.Router do
 
     scope "/orders", Order do
       get "/active", OrderController, :active
+      get "/recovery", OrderController, :recovery
       get "/:id", OrderController, :show
       post "/:id/cancel", OrderController, :cancel
       post "/:id/pay", OrderController, :pay
@@ -410,6 +446,7 @@ defmodule DelivestWeb.Router do
       end
 
       scope "/franchise", FranchiseLive do
+        live "/android", Android, :index
         live "/", Index, :index
         live "/documents/:kind", Index, :document
         live "/:section", Index, :section

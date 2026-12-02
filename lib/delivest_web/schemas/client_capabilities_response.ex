@@ -20,6 +20,17 @@ defmodule DelivestWeb.Schemas.ClientCapabilitiesResponse do
         },
         required: [:web_push, :apns_fcm]
       },
+      android: %Schema{
+        type: :object,
+        properties: %{
+          app_id: %Schema{type: :string, format: :uuid},
+          contract_version: %Schema{type: :integer, enum: [1]},
+          device_sessions: %Schema{type: :boolean},
+          rustore_push: %Schema{type: :boolean},
+          update_url: %Schema{type: :string, nullable: true}
+        },
+        required: [:app_id, :contract_version, :device_sessions, :rustore_push]
+      },
       deprecation: %Schema{type: :string, nullable: true}
     },
     required: [

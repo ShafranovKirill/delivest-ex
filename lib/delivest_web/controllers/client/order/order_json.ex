@@ -61,6 +61,7 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
       can_cancel: Delivest.Oms.Orders.client_cancellable?(order, enabled?),
       items: Enum.map(order.items, &item_data/1)
     }
+    |> with_android_payment(order)
   end
 
   defp courier_data(order) do
@@ -132,7 +133,14 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
       address: serialize_address(order.address),
       items: Enum.map(items, &item_data(&1, products))
     }
+    |> with_android_payment(order)
   end
+
+  defp with_android_payment(data, %Order{checkout_platform: :android} = order) do
+    Map.put(data, :payment_retry_available, Delivest.Payments.Online.retry_available?(order))
+  end
+
+  defp with_android_payment(data, _order), do: data
 
   defp item_data(item, products \\ %{}) do
     image_url =
@@ -154,8 +162,13 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
     }
   end
 
-  defp modifiers(%{modifiers: modifiers}) when is_list(modifiers),
-    do: Enum.map(modifiers, &DelivestWeb.Client.Cart.CartJSON.modifier/1)
+  defp modifiers(%{modifiers: modifiers}) when is_list(modifiers) do
+    Enum.map(modifiers, fn modifier ->
+      modifier
+      |> DelivestWeb.Client.Cart.CartJSON.modifier()
+      |> Map.put(:modifier_id, Map.get(modifier, :modifier_id))
+    end)
+  end
 
   defp modifiers(_item), do: []
 

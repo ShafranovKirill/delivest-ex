@@ -89,6 +89,10 @@ defmodule Delivest.Oms.Order do
     field :cancel_note, :string
     field :cancel_acknowledged_at, :utc_datetime
     field :deleted_at, :utc_datetime
+    field :checkout_platform, Ecto.Enum, values: [:web, :android]
+    field :mobile_app_id, :binary_id
+    field :mobile_campaign_notification_id, :binary_id
+    field :mobile_session_id, :binary_id
     field :awaiting_payment, :boolean, default: false
     field :address_by_operator, :boolean, default: false
 
@@ -163,6 +167,19 @@ defmodule Delivest.Oms.Order do
   def courier_leg?(%__MODULE__{fulfillment_type: :delivery}), do: true
   def courier_leg?(%__MODULE__{channel: %{delivery: "yandex"}}), do: true
   def courier_leg?(%__MODULE__{}), do: false
+
+  def checkout_platform_changeset(changeset, %Delivest.Mobile.Session{} = session, true) do
+    change(changeset,
+      checkout_platform: :android,
+      mobile_app_id: session.app_id,
+      mobile_session_id: session.id
+    )
+  end
+
+  def checkout_platform_changeset(changeset, nil, true),
+    do: put_change(changeset, :checkout_platform, :web)
+
+  def checkout_platform_changeset(changeset, _session, _public), do: changeset
 
   def source_changeset(changeset, source) do
     changeset

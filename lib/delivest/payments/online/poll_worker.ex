@@ -64,6 +64,8 @@ defmodule Delivest.Payments.Online.PollWorker do
       on: p.order_id == o.id,
       where: o.awaiting_payment and o.status == :created and is_nil(o.deleted_at),
       where: p.method == :online and p.status == :pending and p.inserted_at < ^cutoff,
+      where:
+        is_nil(o.checkout_platform) or o.checkout_platform != :android or is_nil(p.external_id),
       distinct: o.id,
       limit: @limit
     )

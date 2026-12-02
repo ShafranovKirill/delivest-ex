@@ -11,6 +11,7 @@ defmodule Delivest.Promo.Strategy do
           | {:has, slug(), pos_integer()}
           | {:has_any, [slug()], pos_integer()}
           | {:fulfillment, [atom()]}
+          | {:order_channel, [:android | :web]}
           | {:time, Time.t(), Time.t()}
           | {:weekday, [1..7]}
           | :first_order

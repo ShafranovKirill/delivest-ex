@@ -8,7 +8,7 @@ defmodule DelivestWeb.Client.OrderControllerTest do
   alias Delivest.Integrations.Crm.BranchSettings
   alias Delivest.Integrations.Frontpad
   alias Delivest.Media
-  alias Delivest.Oms.Order
+  alias Delivest.Oms.{Order, OrderItem, OrderItemModifier}
   alias Delivest.OrderFixtures
   alias Delivest.Repo
   alias DelivestWeb.ClientToken
@@ -639,11 +639,26 @@ defmodule DelivestWeb.Client.OrderControllerTest do
     id = order["data"]["id"]
     assert [%{"image_url" => ^image_url}] = order["data"]["items"]
 
+    item = Repo.get_by!(OrderItem, order_id: id)
+    modifier_id = Ecto.UUID.generate()
+
+    %{id: snapshot_id} =
+      Repo.insert!(%OrderItemModifier{
+        order_item_id: item.id,
+        modifier_id: modifier_id,
+        name: "Стандартный"
+      })
+
     assert %{
              "data" => %{
                "id" => ^id,
                "total_amount" => 300,
-               "items" => [%{"image_url" => ^image_url}],
+               "items" => [
+                 %{
+                   "image_url" => ^image_url,
+                   "modifiers" => [%{"id" => ^snapshot_id, "modifier_id" => ^modifier_id}]
+                 }
+               ],
                "inserted_at" => inserted_at
              }
            } =
@@ -777,6 +792,32 @@ defmodule DelivestWeb.Client.OrderControllerTest do
   end
 
   describe "active orders" do
+    test "all scope pages old active orders without changing the web response", %{
+      conn: conn,
+      branch: branch,
+      product: product
+    } do
+      conn = start_session(conn, branch)
+      {conn, cart_id} = cart_with_product(conn, branch, product)
+      conn = post(conn, ~p"/client/orders", order_params(branch, cart_id))
+      order = Repo.get!(Order, json_response(conn, 200)["data"]["id"])
+      stale = DateTime.add(DateTime.utc_now(:second), -8, :hour)
+      order |> Ecto.Changeset.change(inserted_at: stale) |> Repo.update!()
+
+      web = conn |> recycle_with_headers() |> get(~p"/client/orders/active") |> json_response(200)
+      assert web == %{"data" => []}
+
+      mobile =
+        conn
+        |> recycle_with_headers()
+        |> get(~p"/client/orders/active?scope=all&limit=1")
+        |> json_response(200)
+
+      assert [%{"id" => id}] = mobile["data"]
+      assert id == order.id
+      assert mobile["next_cursor"] == nil
+    end
+
     test "lists orders of the current session only", %{
       conn: conn,
       branch: branch,

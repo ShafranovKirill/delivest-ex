@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.BranchLive.BranchForm do
   use Ecto.Schema
   import Ecto.Changeset
-  alias Delivest.Identity.Branch.{FulfillmentSettings, KitchenSettings}
+  alias Delivest.Identity.Branch.{BranchInfo, FulfillmentSettings, KitchenSettings}
   alias Delivest.Identity
   alias Delivest.Repo
 
@@ -57,6 +57,17 @@ defmodule DelivestWeb.Staff.BranchLive.BranchForm do
     ])
     |> cast_embed(:fulfillment, with: &Delivest.Identity.Branch.FulfillmentSettings.changeset/2)
     |> cast_embed(:kitchen, with: &KitchenSettings.changeset/2)
+    |> validate_change(:working_hours, fn :working_hours, hours ->
+      if Enum.all?(hours, fn
+           {_day, %{"order_until" => cutoff}} ->
+             is_nil(cutoff) or BranchInfo.order_cutoff?(cutoff)
+
+           _day ->
+             true
+         end),
+         do: [],
+         else: [working_hours: gettext("Enter the order deadline as HH:MM")]
+    end)
     |> validate_number(:manual_rating, greater_than_or_equal_to: 1, less_than_or_equal_to: 5)
     |> validate_format(:phone_number, Identity.phone_regex(),
       message:

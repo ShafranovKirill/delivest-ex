@@ -30,9 +30,9 @@ defmodule DelivestWeb.Client.Session.BootstrapController do
           orders = Oms.list_active_orders(session_id, client_id)
 
           json(conn, %{
-            cart: CartJSON.show(%{cart: bound_cart}).data,
+            cart: cart_data(conn, bound_cart),
             active_orders: OrderJSON.active(%{orders: orders}).data,
-            socket_token: ClientToken.issue_socket(session_id, client_id)
+            socket_token: socket_token(conn, session_id, client_id)
           })
 
         _ ->
@@ -49,6 +49,19 @@ defmodule DelivestWeb.Client.Session.BootstrapController do
     |> put_status(:bad_request)
     |> json(%{error: "branch_id_required"})
   end
+
+  defp cart_data(_conn, nil), do: nil
+
+  defp cart_data(conn, cart) do
+    platform = if conn.assigns[:mobile_session], do: :android, else: :web
+    view = Delivest.Oms.CartPricing.apply(cart, checkout_platform: platform)
+    CartJSON.show(%{cart: view}).data
+  end
+
+  defp socket_token(%{assigns: %{mobile_session: _}}, _session_id, _client_id), do: nil
+
+  defp socket_token(_conn, session_id, client_id),
+    do: ClientToken.issue_socket(session_id, client_id)
 
   defp session_id(conn) do
     case conn.resp_cookies do

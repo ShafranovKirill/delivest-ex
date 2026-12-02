@@ -135,6 +135,16 @@
      "Features.with_enabled_many and generation/current_source/consent checks",
      "Disabled/source-inactive intent marked canceled; no external send after gate loss",
      "In-flight send reserves intent; external success must be recorded without claiming canceled delivery"},
+  "worker:Delivest.Mobile.OrderPush" =>
+    {"RuStore data-only push for a status event on the checkout device",
+     "Checks active app and current device session, ownership, permissions and server-side provider configuration",
+     "Unavailable device or service token skips delivery while order reads continue",
+     "One durable row per event. Unknown outcomes are retained, rate-limit retries are bounded"},
+  "worker:Delivest.Notifications.NativeDeliveryWorker" =>
+    {"RuStore data-only marketing push to one registered device",
+     "Checks current source and notification generation, device binding, and the shared marketing limit",
+     "Dispatch cancels queued deliveries on feature disable",
+     "Provider acceptance and unknown are separate outcomes, and opening is recorded on an authenticated route"},
   "worker:Delivest.Notifications.PushDeliveryWorker" =>
     {"Web push delivery for notification",
      "Features.with_enabled_many, generation and current source checks",
@@ -163,9 +173,10 @@
      "No feature disable callback",
      "Deletion is irreversible; active checkout must be excluded by query and transaction"},
   "worker:Delivest.Oms.Workers.StaleOrderWorker" =>
-    {"No direct provider call; advances stale orders",
-     "Past-day/order status query, no feature gate", "No feature disable callback",
-     "Completion/cancellation triggers order lifecycle effects; no silent loss of in-flight orders"},
+    {"No direct provider call; cancels expired, unaccepted and unpaid local orders",
+     "Checks branch closing time and rechecks order and payment state under lock",
+     "No feature disable callback",
+     "Preorders, active payment attempts and centrally managed orders retain their lifecycle"},
   "worker:Delivest.Payments.Online.PollWorker" =>
     {"Yookassa payment status query through Online", "Yookassa.configured? before polling",
      "Unconfigured path skips new poll, no cancellation callback",

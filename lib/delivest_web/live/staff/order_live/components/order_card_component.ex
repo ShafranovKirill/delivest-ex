@@ -10,6 +10,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
   alias Delivest.Integrations.YandexEda.OrderConfirmation
   alias Delivest.Fiscal.Receipt
   alias Delivest.Oms.OrderFlow
+  alias Delivest.Oms.Workers.StaleOrderWorker
   alias DelivestWeb.Staff.OrderLive.{CancelReasons, NextStep, OrderHelpers}
   alias DelivestWeb.Staff.CourierLive.LocationComponents
   alias DelivestWeb.Staff.OrderLive.Components.OrderClock
@@ -48,6 +49,8 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
     assigns =
       assign(assigns,
         crm_managed: crm_managed,
+        review_due:
+          StaleOrderWorker.review_due?(assigns.order, Map.get(assigns.current_branch, :info)),
         address: address,
         show_customer: customer?,
         show_fulfillment: fulfillment?,
@@ -141,6 +144,13 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
         <span class="order-card-chip badge badge-sm badge-ghost gap-1 font-medium">
           <.icon name={fulfillment_icon(@order.fulfillment_type)} class="size-3.5" />
           {OrderHelpers.fulfillment_label(@order.fulfillment_type)}
+        </span>
+        <span
+          :if={@review_due}
+          id={"order-review-#{@order.id}"}
+          class="order-card-chip badge badge-sm badge-warning gap-1"
+        >
+          <.icon name="hero-exclamation-triangle" class="size-3.5" /> Проверить после закрытия
         </span>
         <span class="text-xs text-base-content/50 tabular-nums">
           {OrderHelpers.order_time(@order.inserted_at, @order.branch_id)}
@@ -415,11 +425,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
 
       <footer class="order-card-footer px-3 sm:px-4 py-2.5 border-t border-base-200 flex flex-wrap items-center gap-2">
         <span
-          :if={@order.source != "app"}
+          :if={@order.checkout_platform || @order.source != "app"}
           id={"order-source-#{@order.id}"}
           class="order-card-chip badge badge-sm badge-outline"
         >
-          {source_label(@order.source)}
+          {source_label(@order)}
         </span>
         <span
           :if={@status == :created and accept_by(@order)}
@@ -507,6 +517,14 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
         </div>
       </footer>
 
+      <div
+        :if={@expanded && @order.idempotency_key}
+        id={"order-operation-#{@order.id}"}
+        class="order-card-detail-section px-3 sm:px-4 py-2 text-sm"
+      >
+        <span class="font-medium">Идентификатор операции</span>
+        <code class="break-all font-mono">{@order.idempotency_key}</code>
+      </div>
       <.payments :if={@expanded} order={@order} />
       <.receipts order={@order} current_staff={@current_staff} expanded={@expanded} />
 
@@ -1416,9 +1434,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
 
   defp overdue?(datetime), do: DateTime.compare(datetime, DateTime.utc_now()) == :lt
 
-  defp source_label("staff"), do: gettext("Admin")
-  defp source_label("pos"), do: gettext("POS")
-  defp source_label(source), do: Channels.name(source)
+  defp source_label(%{checkout_platform: :android}), do: "Android"
+  defp source_label(%{checkout_platform: :web}), do: "Веб"
+  defp source_label(%{source: "staff"}), do: gettext("Admin")
+  defp source_label(%{source: "pos"}), do: gettext("POS")
+  defp source_label(%{source: source}), do: Channels.name(source)
 
   defp crm_name(%{crm: %{provider: provider}}) do
     case Crm.provider_name(provider) do

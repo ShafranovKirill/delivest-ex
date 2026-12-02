@@ -216,11 +216,18 @@ defmodule Delivest.Identity.Branches do
   defp special_day(%{"enabled" => false}),
     do: {:ok, %{"enabled" => false, "open" => nil, "close" => nil}}
 
-  defp special_day(%{"enabled" => true, "open" => open, "close" => close})
+  defp special_day(%{"enabled" => true, "open" => open, "close" => close} = attrs)
        when is_binary(open) and is_binary(close) do
-    if open =~ @time and close =~ @time,
-      do: {:ok, %{"enabled" => true, "open" => open, "close" => close}},
-      else: {:error, :invalid_time}
+    cutoff = attrs["order_until"]
+
+    if open =~ @time and close =~ @time and
+         (cutoff in [nil, ""] or BranchInfo.order_cutoff?(cutoff)) do
+      day = %{"enabled" => true, "open" => open, "close" => close}
+      day = if cutoff in [nil, ""], do: day, else: Map.put(day, "order_until", cutoff)
+      {:ok, day}
+    else
+      {:error, :invalid_time}
+    end
   end
 
   defp special_day(_attrs), do: {:error, :invalid_time}

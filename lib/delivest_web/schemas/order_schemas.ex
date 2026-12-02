@@ -126,7 +126,8 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         confirmed_payment_total: %Schema{
           type: :integer,
           nullable: true,
-          description: "Подтверждённая итоговая сумма онлайн-оплаты, в копейках"
+          description:
+            "Подтверждённая итоговая сумма с доставкой, в копейках. Проверяется при заказе из Android и при оплате сохранённым способом"
         },
         expected_total: %Schema{
           type: :integer,
@@ -170,7 +171,10 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         },
         gift: %Schema{type: :boolean, example: false},
         quantity: %Schema{type: :integer, example: 2},
-        modifiers: %Schema{type: :array, items: DelivestWeb.Schemas.CartSchemas.ItemModifier}
+        modifiers: %Schema{
+          type: :array,
+          items: DelivestWeb.Schemas.CartSchemas.ItemModifier
+        }
       },
       required: [:product_id, :title, :price, :base_price, :gift, :quantity]
     })
@@ -188,6 +192,23 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         discount: %Schema{type: :integer, example: 15_000}
       },
       required: [:name, :discount]
+    })
+  end
+
+  defmodule OrderRecoveryResponse do
+    require OpenApiSpex
+
+    OpenApiSpex.schema(%{
+      title: "OrderRecoveryResponse",
+      type: :object,
+      properties: %{
+        data: %Schema{
+          type: :object,
+          properties: %{id: %Schema{type: :string, format: :uuid}},
+          required: [:id]
+        }
+      },
+      required: [:data]
     })
   end
 
@@ -224,6 +245,7 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
             },
             fulfillment_type: %Schema{type: :string, enum: ["dine_in", "delivery", "pickup"]},
             payment_method: %Schema{type: :string, enum: ["cash", "card_offline", "online"]},
+            payment_retry_available: %Schema{type: :boolean},
             awaiting_payment: %Schema{
               type: :boolean,
               description: "Заказ ждёт онлайн-оплаты и ещё не принят в работу"
@@ -372,6 +394,7 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         },
         fulfillment_type: %Schema{type: :string, enum: ["dine_in", "delivery", "pickup"]},
         payment_method: %Schema{type: :string, enum: ["cash", "card_offline", "online"]},
+        payment_retry_available: %Schema{type: :boolean},
         awaiting_payment: %Schema{
           type: :boolean,
           description: "Заказ ждёт онлайн-оплаты и ещё не принят в работу"
@@ -441,7 +464,10 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
     OpenApiSpex.schema(%{
       title: "ActiveOrdersResponse",
       type: :object,
-      properties: %{data: %Schema{type: :array, items: ActiveOrder}},
+      properties: %{
+        data: %Schema{type: :array, items: ActiveOrder},
+        next_cursor: %Schema{type: :string, nullable: true}
+      },
       required: [:data]
     })
   end

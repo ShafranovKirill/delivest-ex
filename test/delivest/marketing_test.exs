@@ -107,6 +107,53 @@ defmodule Delivest.MarketingTest do
     assert {:ok, %{state: :queued}} = Marketing.calculation_status(manager)
   end
 
+  test "control assignment persists before reward and distinguishes offer from message", ctx do
+    completed_order(ctx, 31)
+
+    {:ok, segment} =
+      Segments.create(
+        ctx.staff,
+        %{name: "Experiment audience", kind: :manual, scope: :branches},
+        [
+          ctx.branch.id
+        ]
+      )
+
+    assert :ok = Segments.add_member(ctx.staff, segment.id, ctx.client.id)
+    context = issue_context()
+
+    offer = control_policy(ctx, segment, "offer")
+    assert {:ok, :control} = Marketing.issue(offer, ctx.client.id, context)
+    assert {:ok, :control} = Marketing.issue(offer, ctx.client.id, context)
+    assert Repo.aggregate(Issue, :count) == 0
+
+    message = control_policy(ctx, segment, "message")
+    assert {:ok, %Issue{}} = Marketing.issue(message, ctx.client.id, context)
+    assert Repo.aggregate(Issue, :count) == 1
+    assert Repo.aggregate(Delivest.Notifications.Notification, :count) == 0
+
+    assert [["control"], ["control"]] =
+             Repo.query!("SELECT arm FROM marketing_experiment_assignments ORDER BY policy_id").rows
+  end
+
+  defp control_policy(ctx, segment, mode) do
+    Enum.find_value(1..20, fn _ ->
+      {:ok, policy} =
+        Marketing.create(
+          ctx.staff,
+          attrs(ctx, segment, "all_current")
+          |> Map.merge(%{"experiment_mode" => mode, "holdout_percent" => 50}),
+          [ctx.branch.id]
+        )
+
+      key = Enum.join([policy.id, ctx.client.id], ":")
+      <<bucket::unsigned-big-32, _::binary>> = :crypto.hash(:sha256, key)
+
+      if rem(bucket, 100) < 50,
+        do: policy |> Ecto.Changeset.change(status: :active) |> Repo.update!()
+    end) || flunk("could not find a control assignment")
+  end
+
   test "preview is async, activation requires it, and a unique issue owns reward and notice",
        ctx do
     old_order = completed_order(ctx, 31)

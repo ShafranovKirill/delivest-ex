@@ -4,6 +4,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
 
   require Logger
 
+  alias Delivest.Mobile.Session
   alias Delivest.Oms
   alias Delivest.Oms.{Checkout, Order, Orders}
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
@@ -13,6 +14,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
     ActiveOrdersResponse,
     ClientOrdersResponse,
     CreateOrderRequest,
+    OrderRecoveryResponse,
     OrderResponse,
     PaymentLinkResponse
   }
@@ -52,19 +54,32 @@ defmodule DelivestWeb.Client.Order.OrderController do
         :error -> nil
       end
 
+    mobile_session = conn.assigns[:mobile_session]
+
     with {:ok, key} <- idempotency_key(conn),
+         :ok <- validate_android_checkout(conn, mobile_session, key),
          {:ok, order, confirmation_url} <-
            Checkout.create(
              params,
              conn.assigns.current_client,
              session_id,
              key,
-             analytics_guest_id
+             analytics_guest_id,
+             mobile_session
            ) do
       render(conn, :create, order: order, confirmation_url: confirmation_url)
     else
       {:error, reason} -> render_error(conn, reason)
       {:error, _step, reason} -> render_error(conn, reason)
+    end
+  end
+
+  defp validate_android_checkout(conn, session, key) do
+    cond do
+      get_req_header(conn, "x-delivest-app-id") == [] -> :ok
+      is_nil(session) -> {:error, :client_auth_required}
+      is_nil(key) -> {:error, :invalid_idempotency_key}
+      true -> :ok
     end
   end
 
@@ -91,16 +106,89 @@ defmodule DelivestWeb.Client.Order.OrderController do
   operation(:active,
     summary: "Активные заказы",
     description:
-      "Заказы текущей сессии, которые ещё не завершены и созданы не раньше нескольких часов назад. " <>
-        "Статус берётся из CRM, если заказ обрабатывается в ней.",
+      "Без scope сохраняется прежняя выборка недавних заказов. " <>
+        "scope=all возвращает страницу всех незавершённых заказов владельца.",
     tags: ["Orders"],
+    parameters: [
+      scope: [in: :query, type: :string, description: "all включает выборку по состоянию"],
+      limit: [in: :query, type: :integer, description: "Размер страницы 1–100, по умолчанию 25"],
+      cursor: [in: :query, type: :string, description: "next_cursor предыдущей страницы"]
+    ],
     responses: [ok: {"Активные заказы", "application/json", ActiveOrdersResponse}]
   )
+
+  def active(conn, %{"scope" => "all"} = params) do
+    session_id = CookieHelper.get_cookie(conn, "session_id")
+    limit = active_page_size(params["limit"])
+
+    page =
+      Orders.list_active_orders_page(
+        session_id,
+        client_id(conn.assigns.current_client),
+        limit,
+        params["cursor"]
+      )
+
+    render(conn, :index, page: page)
+  end
 
   def active(conn, _params) do
     session_id = CookieHelper.get_cookie(conn, "session_id")
     orders = Oms.list_active_orders(session_id, client_id(conn.assigns.current_client))
     render(conn, :active, orders: orders)
+  end
+
+  defp active_page_size(value) when is_binary(value) do
+    case Integer.parse(value) do
+      {size, ""} when size in 1..100 -> size
+      _ -> 25
+    end
+  end
+
+  defp active_page_size(_), do: 25
+
+  operation(:recovery,
+    summary: "Найти результат оформления в Android",
+    description:
+      "Возвращает ID заказа по исходному ключу оформления и филиалу в действующей Android-сессии владельца. Заказ и оплата не меняются.",
+    tags: ["Orders"],
+    security: [%{"bearer" => []}],
+    parameters: [
+      branch_id: [
+        in: :query,
+        schema: %OpenApiSpex.Schema{type: :string, format: :uuid},
+        required: true
+      ],
+      "x-delivest-app-id": [
+        in: :header,
+        schema: %OpenApiSpex.Schema{type: :string, format: :uuid},
+        required: true
+      ],
+      idempotency_key: [
+        in: :header,
+        name: "Idempotency-Key",
+        schema: %OpenApiSpex.Schema{type: :string, format: :uuid},
+        required: true
+      ]
+    ],
+    responses: [
+      ok: {"Найден исходный заказ", "application/json", OrderRecoveryResponse},
+      unauthorized: {"Недействительная сессия устройства", "application/json", ErrorResponse},
+      not_found: {"Заказ не найден", "application/json", ErrorResponse}
+    ]
+  )
+
+  def recovery(conn, params) do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    with %Session{} = session <- conn.assigns[:mobile_session],
+         branch_id when is_binary(branch_id) and byte_size(branch_id) == 36 <- params["branch_id"],
+         {:ok, key} when is_binary(key) <- idempotency_key(conn),
+         id when is_binary(id) <- Checkout.recover_android_order(session, branch_id, key) do
+      json(conn, %{data: %{id: id}})
+    else
+      _ -> ApiError.send_error(conn, :not_found, :order_not_found, "Order not found")
+    end
   end
 
   operation(:show,
@@ -168,7 +256,10 @@ defmodule DelivestWeb.Client.Order.OrderController do
        "application/json",
        %OpenApiSpex.Schema{
          type: :object,
-         properties: %{fallback_to_new_method: %OpenApiSpex.Schema{type: :boolean}}
+         properties: %{
+           fallback_to_new_method: %OpenApiSpex.Schema{type: :boolean},
+           retry_payment: %OpenApiSpex.Schema{type: :boolean}
+         }
        }},
     parameters: [id: [in: :path, type: :string, description: "ID заказа"]],
     responses: [
@@ -186,7 +277,10 @@ defmodule DelivestWeb.Client.Order.OrderController do
            session_id,
            client_id(conn.assigns.current_client),
            id,
-           params["fallback_to_new_method"] == true
+           if(params["retry_payment"] == true,
+             do: :retry,
+             else: params["fallback_to_new_method"] == true
+           )
          ) do
       {:ok, nil} ->
         send_resp(conn, :no_content, "")
@@ -196,6 +290,14 @@ defmodule DelivestWeb.Client.Order.OrderController do
 
       {:error, :not_found} ->
         ApiError.send_error(conn, :not_found, :order_not_found, "Order not found")
+
+      {:error, :payment_retry_unavailable} ->
+        ApiError.send_error(
+          conn,
+          :unprocessable_entity,
+          :payment_retry_unavailable,
+          "Payment retry is unavailable"
+        )
 
       {:error, :not_awaiting} ->
         ApiError.send_error(

@@ -339,6 +339,13 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
             id="working-hours-editor"
             working_hours={Ecto.Changeset.get_field(@form.source, :working_hours) || %{}}
           />
+          <p
+            :for={error <- @form[:working_hours].errors}
+            :if={@section.id == :hours}
+            class="text-sm text-error"
+          >
+            {translate_error(error)}
+          </p>
 
           <.inputs_for :let={kitchen} :if={@section.id == :kitchen} field={@form[:kitchen]}>
             <.input field={kitchen[:enabled]} type="checkbox" label={gettext("Kitchen works")} />

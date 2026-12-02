@@ -1,9 +1,11 @@
 defmodule Delivest.Oms.Checkout do
   @moduledoc false
 
+  import Ecto.Query
   require Logger
 
   alias Delivest.{Delivery, Identity, Oms}
+  alias Delivest.Mobile.Session
   alias Delivest.Payments.SavedMethods
   alias Delivest.Integrations.Yookassa
   alias Delivest.Oms.Order
@@ -13,7 +15,7 @@ defmodule Delivest.Oms.Checkout do
                     payment_method cook_by comment persons cash_given address expected_total spend_points cart_revision
                     address_by_operator save_payment_method saved_payment_method_id confirmed_payment_total)
 
-  def create(params, client, session_id, key, analytics_guest_id \\ nil) do
+  def create(params, client, session_id, key, analytics_guest_id \\ nil, mobile_session \\ nil) do
     request_attrs = Map.take(params, @public_fields)
 
     order_attrs =
@@ -35,11 +37,32 @@ defmodule Delivest.Oms.Checkout do
              session_id,
              key,
              analytics_guest_id,
+             mobile_session,
              payment_context
            ),
          {:ok, confirmation_url} <- begin_payment(order, not is_nil(key), payment_context) do
       unless replay?, do: remember_address(client, order)
       {:ok, order, confirmation_url}
+    end
+  end
+
+  def recover_android_order(%Session{client_id: client_id, app_id: app_id}, branch_id, key) do
+    case cast_branch_id(branch_id) do
+      {:ok, branch_id} ->
+        owner = idempotency_owner(client_id, nil)
+
+        Repo.one(
+          from order in Order,
+            where:
+              order.client_id == ^client_id and order.mobile_app_id == ^app_id and
+                order.checkout_platform == :android and is_nil(order.deleted_at) and
+                order.idempotency_owner == ^owner and order.branch_id == ^branch_id and
+                order.idempotency_key == ^key,
+            select: order.id
+        )
+
+      {:error, _} ->
+        nil
     end
   end
 
@@ -50,6 +73,7 @@ defmodule Delivest.Oms.Checkout do
          session_id,
          key,
          analytics_guest_id,
+         mobile_session,
          payment_context
        ) do
     opts = [
@@ -62,9 +86,10 @@ defmodule Delivest.Oms.Checkout do
       analytics_guest_id: analytics_guest_id,
       cart_revision: attrs["cart_revision"],
       public_checkout: true,
+      mobile_session: mobile_session,
       payment_context: payment_context,
       confirmed_payment_total:
-        if(payment_context && payment_context["saved_payment_method_id"],
+        if(mobile_session || (payment_context && payment_context["saved_payment_method_id"]),
           do: attrs["confirmed_payment_total"]
         )
     ]
@@ -82,7 +107,7 @@ defmodule Delivest.Oms.Checkout do
       if key do
         with :ok <- ensure_keyed_session(client, session_id),
              {:ok, branch_id} <- cast_branch_id(attrs["branch_id"]) do
-          owner = if client, do: "client:#{client.id}", else: "guest:#{digest(session_id)}"
+          owner = idempotency_owner(client && client.id, session_id)
           idempotency = %{owner: owner, key: key, fingerprint: fingerprint(request_attrs, client)}
 
           Oms.create_order(
@@ -168,7 +193,7 @@ defmodule Delivest.Oms.Checkout do
            Repo.get_by(Order,
              branch_id: branch_id,
              idempotency_key: key,
-             idempotency_owner: "client:#{client.id}"
+             idempotency_owner: idempotency_owner(client.id, nil)
            ) do
       order.idempotency_fingerprint == fingerprint(params, client)
     else
@@ -224,6 +249,9 @@ defmodule Delivest.Oms.Checkout do
 
   defp ensure_keyed_session(nil, nil), do: {:error, :cart_not_found}
   defp ensure_keyed_session(_client, _session_id), do: :ok
+
+  defp idempotency_owner(nil, session_id), do: "guest:#{digest(session_id)}"
+  defp idempotency_owner(client_id, _session_id), do: "client:#{client_id}"
 
   defp cast_branch_id(nil), do: {:error, :branch_id_required}
 

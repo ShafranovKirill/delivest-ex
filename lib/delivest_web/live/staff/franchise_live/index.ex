@@ -420,6 +420,13 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
         </h2>
         <.settings_cards>
           <.settings_card
+            id="franchise-section-android"
+            navigate={~p"/staff/franchise/android"}
+            icon="hero-device-phone-mobile"
+            title="Android-приложение"
+            description="Профили приложения, домены и публикация в RuStore."
+          />
+          <.settings_card
             id="franchise-section-printing"
             navigate={~p"/staff/franchise/printing"}
             icon="hero-printer"

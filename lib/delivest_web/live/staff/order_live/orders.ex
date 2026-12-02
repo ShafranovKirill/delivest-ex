@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.OrderLive.Orders do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Couriers, DeliveryMeasurement, Identity, Intake, LocalTime, Money}
+  alias Delivest.{Couriers, DeliveryMeasurement, Identity, LocalTime, Money}
   alias Delivest.Integrations.{Crm, StaffAccess, YandexEda}
   alias Delivest.Oms.{Order, OrderDeadline, Orders}
   alias DelivestWeb.CourierPresence
@@ -9,7 +9,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
 
   alias DelivestWeb.Staff.OrderLive.Components.{
     CancelOrderModal,
-    IntakeControls,
     OrderCardComponent,
     OrderCustomerModal,
     RevertStatusModal,
@@ -29,7 +28,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
 
     if connected?(socket) do
       Orders.subscribe(branch_id)
-      Intake.subscribe(branch_id)
       Couriers.subscribe(branch_id)
       CourierPresence.subscribe(branch_id)
       schedule_orders_refresh()
@@ -82,16 +80,38 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   defp load(socket) do
     %{filters: filters, page: page} = socket.assigns
 
-    case Orders.paginate_orders(filters, page) do
-      {:ok, {orders, meta}} ->
+    result =
+      if socket.assigns.selected.period == "active" do
+        active =
+          Orders.list_active_queue_page(
+            [socket.assigns.current_branch.id],
+            page.page_size,
+            page.cursor,
+            filters
+          )
+
+        {:ok, {active.orders, nil, active.next_cursor}}
+      else
+        case Orders.paginate_orders(filters, Map.take(page, [:page, :page_size])) do
+          {:ok, {orders, meta}} -> {:ok, {orders, meta, nil}}
+          error -> error
+        end
+      end
+
+    case result do
+      {:ok, {orders, meta, next_cursor}} ->
         counts = Orders.count_by_status(filters)
 
         socket =
           socket
-          |> assign(meta: meta, counts: counts, page_title: gettext("Orders"))
+          |> assign(
+            meta: meta,
+            active_next_cursor: next_cursor,
+            counts: counts,
+            page_title: gettext("Orders")
+          )
           |> assign(receipt_alerts: receipt_alerts(socket.assigns.current_branch.id))
           |> assign(
-            intake: Intake.status(socket.assigns.current_branch.id),
             delivery_minutes: OrderDeadline.delivery_minutes(socket.assigns.current_branch.id)
           )
           |> assign(
@@ -147,11 +167,14 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   end
 
   def handle_event("sort", %{"sort" => sort}, socket) do
-    socket.assigns.query |> Map.put("sort", sort) |> Map.delete("page") |> patch(socket)
+    socket.assigns.query |> Map.put("sort", sort) |> Map.drop(["page", "cursor"]) |> patch(socket)
   end
 
   def handle_event("update_page_size", %{"page_size" => size}, socket) do
-    socket.assigns.query |> Map.put("page_size", size) |> Map.delete("page") |> patch(socket)
+    socket.assigns.query
+    |> Map.put("page_size", size)
+    |> Map.drop(["page", "cursor"])
+    |> patch(socket)
   end
 
   def handle_event("show_customer", %{"id" => id}, socket) do
@@ -421,10 +444,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
     load(socket)
   end
 
-  def handle_info({:intake_changed, branch_id}, socket) do
-    {:noreply, assign(socket, :intake, Intake.status(branch_id))}
-  end
-
   def handle_info({:deliveries_changed, _branch_id}, socket), do: load(socket)
 
   def handle_info(
@@ -572,7 +591,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   defp tab_path(branch, query, change) do
     query
     |> Map.merge(change)
-    |> Map.delete("page")
+    |> Map.drop(["page", "cursor"])
     |> OrdersQuery.clean()
     |> then(&orders_path(branch, &1))
   end
@@ -618,11 +637,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
           <span>{gettext("New Order")}</span>
         </.link>
       </.card>
-      <IntakeControls.plate
-        intake={@intake}
-        branch_id={@current_branch.id}
-      />
-
       <DelivestWeb.Staff.IntegrationLive.YandexEdaBusy.plate
         busy={@busy_mode}
         branch_id={@current_branch.id}
@@ -666,10 +680,23 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
       </div>
 
       <.pagination
+        :if={@selected.period != "active"}
         meta={@meta}
         path_fn={&orders_path(@current_branch, Map.merge(@query, &1))}
         page_sizes={[25, 50, 100]}
       />
+      <div :if={@selected.period == "active"} class="flex justify-end gap-2 py-3">
+        <.link
+          :if={Map.has_key?(@query, "cursor")}
+          patch={orders_path(@current_branch, Map.delete(@query, "cursor"))}
+          class="btn btn-sm btn-outline"
+        >{gettext("First page")}</.link>
+        <.link
+          :if={@active_next_cursor}
+          patch={orders_path(@current_branch, Map.put(@query, "cursor", @active_next_cursor))}
+          class="btn btn-sm btn-outline"
+        >{gettext("Next page")}</.link>
+      </div>
 
       <.slide_over
         id="order-slideover"
