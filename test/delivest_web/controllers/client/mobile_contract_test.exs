@@ -381,16 +381,24 @@ defmodule DelivestWeb.Client.MobileContractTest do
              Registry.save(admin, "production", 0, production_profile())
 
     {:ok, other_app_tokens} = Sessions.open(other_app, guest.id, Ecto.UUID.generate())
+
+    identity_conn =
+      local_conn()
+      |> app_header(app, tokens.access_token)
+      |> put_req_header(
+        "x-forwarded-for",
+        "mobile-recovery-#{System.unique_integer([:positive])}"
+      )
+
     key = Ecto.UUID.generate()
-    {first, request} = create_recovery_order(app, tokens, branch, key)
-    {second_branch, _} = create_recovery_order(app, tokens, other_branch, key)
-    {latest, _} = create_recovery_order(app, tokens, branch, Ecto.UUID.generate())
+    {first, request} = create_recovery_order(identity_conn, branch, key)
+    {second_branch, _} = create_recovery_order(identity_conn, other_branch, key)
+    {latest, _} = create_recovery_order(identity_conn, branch, Ecto.UUID.generate())
     refute latest == first
     refute second_branch == first
 
     conflict =
-      local_conn()
-      |> app_header(app, tokens.access_token)
+      identity_conn
       |> put_req_header("idempotency-key", key)
       |> post(~p"/client/orders", Map.put(request, "comment", "Different body"))
 
@@ -513,9 +521,8 @@ defmodule DelivestWeb.Client.MobileContractTest do
     |> Map.put(:active, true)
   end
 
-  defp create_recovery_order(app, tokens, branch, key) do
+  defp create_recovery_order(identity_conn, branch, key) do
     product = insert_branch_product(branch.id, price: 500)
-    identity_conn = app_header(local_conn(), app, tokens.access_token)
     conn = get(identity_conn, ~p"/client/cart?branch_id=#{branch.id}")
     cart_id = json_response(conn, 200)["data"]["id"]
 
