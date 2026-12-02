@@ -22,7 +22,11 @@ defmodule DelivestWeb.ApiCatalogTest do
       assert get_in(scalar, ["paths", path, method]), "missing Scalar #{method} #{path}"
     end
 
-    assert length(ApiCatalog.routes()) == 84
+    assert length(ApiCatalog.routes()) == 95
+    assert {"get", "/client/orders/recovery"} in ApiCatalog.routes()
+    assert {"post", "/client/mobile/auth/refresh"} in ApiCatalog.routes()
+    assert {"delete", "/client/mobile/devices/{installation_id}"} in ApiCatalog.routes()
+    assert {"get", "/client/mobile/account-deletion"} in ApiCatalog.routes()
     assert {"get", "/client/payment-methods"} in ApiCatalog.routes()
     assert {"delete", "/client/payment-methods/{id}"} in ApiCatalog.routes()
     assert ApiCatalog.missing() == []

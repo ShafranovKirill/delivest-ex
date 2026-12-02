@@ -28,9 +28,13 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
   end
 
   defp order_at(branch, inserted_at, changes \\ []) do
+    # Place the fixture during branch hours before moving it into the worker's fixed timeline.
+    midday = DateTime.new!(Date.add(Date.utc_today(), 1), ~T[09:00:00], "Etc/UTC")
+    snapshot = [inserted_at: inserted_at, business_date: ~D[2026-10-19], cook_by: nil]
+
     branch.id
-    |> order_fixture()
-    |> Ecto.Changeset.change([inserted_at: inserted_at, business_date: ~D[2026-10-19]] ++ changes)
+    |> order_fixture(attrs: %{"cook_by" => DateTime.to_iso8601(midday)})
+    |> Ecto.Changeset.change(Keyword.merge(snapshot, changes))
     |> Repo.update!()
   end
 

@@ -140,28 +140,6 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
     })
   end
 
-  defmodule OrderItemModifierResponse do
-    require OpenApiSpex
-
-    OpenApiSpex.schema(%{
-      title: "OrderItemModifierResponse",
-      allOf: [
-        DelivestWeb.Schemas.CartSchemas.ItemModifier,
-        %Schema{
-          type: :object,
-          properties: %{
-            modifier_id: %Schema{
-              type: :string,
-              format: :uuid,
-              nullable: true,
-              description: "Идентификатор модификатора в каталоге"
-            }
-          }
-        }
-      ]
-    })
-  end
-
   defmodule OrderItemResponse do
     require OpenApiSpex
 
@@ -194,7 +172,7 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         quantity: %Schema{type: :integer, example: 2},
         modifiers: %Schema{
           type: :array,
-          items: DelivestWeb.Schemas.OrderSchemas.OrderItemModifierResponse
+          items: DelivestWeb.Schemas.CartSchemas.ItemModifier
         }
       },
       required: [:product_id, :title, :price, :base_price, :gift, :quantity]

@@ -18,6 +18,19 @@ defmodule DelivestWeb.Client.V1ContractTest do
     assert_contract!(old, current)
   end
 
+  test "order modifiers expose the catalog identifier as an optional field on the v1 DTO" do
+    current = DelivestWeb.OpenApi.spec() |> Jason.encode!() |> Jason.decode!()
+    schemas = current["components"]["schemas"]
+
+    assert get_in(schemas, ["OrderItemResponse", "properties", "modifiers", "items", "$ref"]) ==
+             "#/components/schemas/ItemModifier"
+
+    assert %{"type" => "string", "format" => "uuid", "nullable" => true} =
+             get_in(schemas, ["ItemModifier", "properties", "modifier_id"])
+
+    refute "modifier_id" in schemas["ItemModifier"]["required"]
+  end
+
   test "the gate rejects removed fields, new request requirements, widened response values and nullable output" do
     old = @fixture |> File.read!() |> Jason.decode!()
     current = DelivestWeb.OpenApi.spec() |> Jason.encode!() |> Jason.decode!()

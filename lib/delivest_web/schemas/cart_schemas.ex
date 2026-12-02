@@ -43,6 +43,12 @@ defmodule DelivestWeb.Schemas.CartSchemas do
       type: :object,
       properties: %{
         id: %Schema{type: :string, format: :uuid, nullable: true},
+        modifier_id: %Schema{
+          type: :string,
+          format: :uuid,
+          nullable: true,
+          description: "Идентификатор модификатора в каталоге для позиции заказа"
+        },
         group_name: %Schema{type: :string, nullable: true, example: "Размер"},
         name: %Schema{type: :string, example: "35 см"},
         price: %Schema{type: :integer, example: 20_000, description: "Цена за единицу, копейки"},
