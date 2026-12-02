@@ -24,6 +24,9 @@ defmodule Delivest.Mobile.Application do
   def changeset(app, attrs, trusted_domains) do
     app
     |> cast(attrs, @fields)
+    |> update_change(:api_domain, &normalize_domain/1)
+    |> update_change(:links_domain, &normalize_domain/1)
+    |> update_change(:push_project_id, &normalize_project/1)
     |> validate_required(
       ~w(application_id brand environment api_domain links_domain certificate_fingerprints active)a
     )
@@ -42,6 +45,17 @@ defmodule Delivest.Mobile.Application do
     |> unique_constraint(:environment)
     |> unique_constraint(:application_id)
   end
+
+  def normalize_domain(nil), do: nil
+
+  def normalize_domain(value),
+    do: value |> String.trim() |> String.downcase() |> String.replace_suffix(".", "")
+
+  def normalize_project(nil), do: nil
+  def normalize_project(value), do: value |> String.trim() |> nil_if_empty()
+
+  defp nil_if_empty(""), do: nil
+  defp nil_if_empty(value), do: value
 
   defp validate_fingerprints(field, values) do
     if length(values) in 1..4 and Enum.uniq(values) == values and

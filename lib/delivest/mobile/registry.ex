@@ -10,7 +10,11 @@ defmodule Delivest.Mobile.Registry do
   def trusted_domains do
     endpoint = Application.get_env(:delivest, DelivestWeb.Endpoint, [])[:url] || []
     hosts = Enum.map(PublicSite.origins(), &URI.parse(&1).host)
-    [endpoint[:host] | hosts] |> Enum.filter(&is_binary/1) |> Enum.uniq()
+
+    [endpoint[:host] | hosts]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.map(&MobileApp.normalize_domain/1)
+    |> Enum.uniq()
   end
 
   def editing_allowed?(staff), do: Identity.can?(Identity.fresh_staff(staff), "admin")
@@ -23,7 +27,8 @@ defmodule Delivest.Mobile.Registry do
     with [id] <- Plug.Conn.get_req_header(conn, "x-delivest-app-id"),
          {:ok, id} <- Ecto.UUID.cast(id),
          %MobileApp{} = app <- Repo.get_by(MobileApp, app_id: id, active: true),
-         true <- app.api_domain == conn.host do
+         true <-
+           MobileApp.normalize_domain(app.api_domain) == MobileApp.normalize_domain(conn.host) do
       app
     else
       _ -> nil
@@ -31,7 +36,10 @@ defmodule Delivest.Mobile.Registry do
   end
 
   def asset_links(host) do
-    Repo.all(from app in MobileApp, where: app.links_domain == ^host and app.active == true)
+    host = MobileApp.normalize_domain(host)
+
+    Repo.all(from app in MobileApp, where: app.active == true)
+    |> Enum.filter(&(MobileApp.normalize_domain(&1.links_domain) == host))
     |> Enum.map(fn app ->
       %{
         relation: ["delegate_permission/common.handle_all_urls"],
@@ -59,6 +67,31 @@ defmodule Delivest.Mobile.Registry do
 
   def change(app, attrs \\ %{}), do: MobileApp.changeset(app, attrs, trusted_domains())
 
+  def isolation_conflicts(%MobileApp{active: false}), do: []
+
+  def isolation_conflicts(%MobileApp{} = app) do
+    case Repo.get_by(MobileApp, environment: other_environment(app.environment), active: true) do
+      nil ->
+        []
+
+      other ->
+        hosts = Enum.map([other.api_domain, other.links_domain], &MobileApp.normalize_domain/1)
+        project = MobileApp.normalize_project(other.push_project_id)
+
+        for {field, value, conflicting_values} <- [
+              {:api_domain, MobileApp.normalize_domain(app.api_domain), hosts},
+              {:links_domain, MobileApp.normalize_domain(app.links_domain), hosts},
+              {:push_project_id, MobileApp.normalize_project(app.push_project_id), [project]}
+            ],
+            value not in [nil, ""],
+            value in conflicting_values,
+            do: {field, other.environment}
+    end
+  end
+
+  defp other_environment("production"), do: "test"
+  defp other_environment("test"), do: "production"
+
   def save(staff, environment, expected_revision, attrs)
       when environment in ["test", "production"] do
     if editing_allowed?(staff) do
@@ -69,6 +102,25 @@ defmodule Delivest.Mobile.Registry do
           if (app.registry_revision || 0) != expected_revision, do: Repo.rollback(:stale)
 
           changeset = change(app, attrs)
+
+          changeset =
+            if changeset.valid? do
+              changeset
+              |> Ecto.Changeset.apply_changes()
+              |> isolation_conflicts()
+              |> Enum.reduce(changeset, fn {field, other}, acc ->
+                label = if other == "production", do: "рабочим", else: "тестовым"
+
+                Ecto.Changeset.add_error(
+                  acc,
+                  field,
+                  "это значение уже используется #{label} профилем"
+                )
+              end)
+            else
+              changeset
+            end
+
           revision = (Repo.aggregate(MobileApp, :max, :registry_revision) || 0) + 1
 
           if map_size(changeset.changes) == 0 and changeset.valid? and app.app_id do

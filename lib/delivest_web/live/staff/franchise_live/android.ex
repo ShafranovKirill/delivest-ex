@@ -52,7 +52,10 @@ defmodule DelivestWeb.Staff.FranchiseLive.Android do
 
   defp load(socket, environment) do
     app = Registry.get_registration(environment)
-    socket |> assign(:app, app) |> assign_form(Registry.change(app))
+
+    socket
+    |> assign(app: app, conflicts: Registry.isolation_conflicts(app))
+    |> assign_form(Registry.change(app))
   end
 
   defp assign_form(socket, changeset) do
@@ -88,6 +91,25 @@ defmodule DelivestWeb.Staff.FranchiseLive.Android do
         App ID {@app.app_id} · ревизия {@app.registry_revision}
       </p>
       <p :if={!@app.app_id && !@can_edit}>Регистрация отсутствует.</p>
+      <div
+        :if={@conflicts != []}
+        id="android-registration-conflicts"
+        role="alert"
+        class="alert alert-warning"
+      >
+        <div>
+          <p>
+            Для изоляции окружений измените совпадающие значения или отключите конфликтующий профиль.
+          </p>
+          <ul class="list-disc ps-5">
+            <li :for={{field, environment} <- @conflicts}>
+              {conflict_field(field)} совпадает с {if environment == "production",
+                do: "рабочим",
+                else: "тестовым"} профилем.
+            </li>
+          </ul>
+        </div>
+      </div>
 
       <.form
         :if={@app.app_id || @can_edit}
@@ -139,4 +161,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.Android do
     </section>
     """
   end
+
+  defp conflict_field(:api_domain), do: "Домен API"
+  defp conflict_field(:links_domain), do: "Домен ссылок"
+  defp conflict_field(:push_project_id), do: "ID проекта RuStore Push"
 end
