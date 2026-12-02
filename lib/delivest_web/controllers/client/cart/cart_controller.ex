@@ -46,7 +46,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
     with {:ok, cart_view} <- Carts.get_or_create_cart(cart_opts),
          {:ok, cart_view} <- Oms.bind_cart_client(cart_view, current_client_id(conn)) do
-      render(conn, :show, cart: cart_view)
+      render_cart(conn, cart_view)
     else
       {:error, _changeset} ->
         ApiError.send_error(conn, :unprocessable_entity, :bad_request, "Failed to create cart")
@@ -73,8 +73,14 @@ defmodule DelivestWeb.Client.Cart.CartController do
   )
 
   def apply_promo_code(conn, %{"cart_id" => cart_id} = params) do
-    with {:ok, cart_view} <- Oms.apply_promo_code(cart_id, params["code"], session_id(conn)) do
-      render(conn, :show, cart: cart_view)
+    with {:ok, cart_view} <-
+           Delivest.Oms.CartPromo.apply_code(
+             cart_id,
+             params["code"],
+             session_id(conn),
+             pricing_context(conn)
+           ) do
+      render_cart(conn, cart_view)
     else
       {:error, {:promo, reason}} -> promo_error(conn, reason)
       _ -> cart_not_found(conn)
@@ -101,13 +107,14 @@ defmodule DelivestWeb.Client.Cart.CartController do
         %{"cart_id" => cart_id, "promotion_id" => promotion_id} = params
       ) do
     with {:ok, view} <-
-           Oms.choose_promotion_gifts(
+           Delivest.Oms.CartPromo.choose_gifts(
              cart_id,
              promotion_id,
              params["product_ids"],
-             session_id(conn)
+             session_id(conn),
+             pricing_context(conn)
            ) do
-      render(conn, :show, cart: view)
+      render_cart(conn, view)
     else
       {:error, {:promo, :gift_not_available}} ->
         ApiError.send_error(conn, :not_found, :promo_gift_not_available, "Gift is unavailable")
@@ -134,7 +141,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
   def remove_promo_code(conn, %{"cart_id" => cart_id}) do
     with {:ok, cart_view} <- Oms.remove_promo_code(cart_id, session_id(conn)) do
-      render(conn, :show, cart: cart_view)
+      render_cart(conn, cart_view)
     else
       _ -> cart_not_found(conn)
     end
@@ -158,7 +165,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
   def update_context(conn, %{"cart_id" => cart_id} = params) do
     with {:ok, cart_view} <-
            Oms.set_cart_fulfillment(cart_id, params["fulfillment_type"], session_id(conn)) do
-      render(conn, :show, cart: cart_view)
+      render_cart(conn, cart_view)
     else
       {:error, %Ecto.Changeset{} = changeset} ->
         ApiError.send_error(
@@ -241,7 +248,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
              current_client_id(conn),
              order_id
            ) do
-      render(conn, :show, cart: cart_view)
+      render_cart(conn, cart_view)
     else
       {:error, :order_not_found} ->
         ApiError.send_error(conn, :not_found, :order_not_found, "Order not found")
@@ -253,7 +260,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
   def clear(conn, %{"cart_id" => cart_id}) do
     with {:ok, cart_view} <- Carts.clear_cart_for_session(cart_id, session_id(conn)) do
-      render(conn, :show, cart: cart_view)
+      render_cart(conn, cart_view)
     else
       _ -> cart_not_found(conn)
     end
@@ -287,7 +294,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
     with {:ok, _item, cart_view} <-
            add_cart_item(conn, cart_id, product_id, quantity, params) do
-      render(conn, :show, cart: cart_view)
+      render_cart(conn, cart_view)
     else
       {:error, :cart_not_found} ->
         cart_not_found(conn)
@@ -352,7 +359,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
   def replace_item(conn, %{"cart_id" => cart_id, "product_id" => key} = params) do
     with {:ok, cart_view} <-
            Carts.replace_item_for_session(cart_id, key, params["modifiers"], session_id(conn)) do
-      render(conn, :show, cart: cart_view)
+      render_cart(conn, cart_view)
     else
       {:error, :cart_not_found} ->
         cart_not_found(conn)
@@ -430,7 +437,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
     with {:ok, _status, cart_view} <-
            Carts.remove_item_for_session(cart_id, product_id, opts, session_id(conn)) do
-      render(conn, :show, cart: cart_view)
+      render_cart(conn, cart_view)
     else
       {:error, :cart_not_found} ->
         cart_not_found(conn)
@@ -453,6 +460,16 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
   defp current_client_id(%{assigns: %{current_client: %{id: id}}}), do: id
   defp current_client_id(_conn), do: nil
+
+  defp render_cart(conn, %Delivest.Oms.CartView{} = view) do
+    render(conn, :show, cart: Delivest.Oms.CartPricing.apply(view, pricing_context(conn)))
+  end
+
+  defp render_cart(conn, nil), do: render(conn, :show, cart: nil)
+
+  defp pricing_context(conn) do
+    [checkout_platform: if(conn.assigns[:mobile_session], do: :android, else: :web)]
+  end
 
   defp build_cart_opts(conn, params) do
     session_id = CookieHelper.get_cookie(conn, "session_id")

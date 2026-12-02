@@ -13,6 +13,8 @@ defmodule Delivest.Marketing.Policy do
     field :inactivity_days, :integer
     field :reward_ttl_days, :integer
     field :attribution_days, :integer, default: 7
+    field :experiment_mode, Ecto.Enum, values: [:none, :message, :offer], default: :none
+    field :holdout_percent, :integer, default: 0
     field :initial_mode, Ecto.Enum, values: [:all_current, :future_only], default: :future_only
     field :activated_at, :utc_datetime
     field :baseline_snapshot_id, :binary_id
@@ -46,6 +48,8 @@ defmodule Delivest.Marketing.Policy do
       :inactivity_days,
       :reward_ttl_days,
       :attribution_days,
+      :experiment_mode,
+      :holdout_percent,
       :initial_mode,
       :channels,
       :message_title,
@@ -71,10 +75,12 @@ defmodule Delivest.Marketing.Policy do
     |> validate_number(:inactivity_days, greater_than: 0)
     |> validate_number(:reward_ttl_days, greater_than: 0)
     |> validate_number(:attribution_days, greater_than: 0)
+    |> validate_number(:holdout_percent, greater_than_or_equal_to: 0, less_than_or_equal_to: 50)
+    |> validate_experiment()
     |> validate_number(:max_issues, greater_than: 0)
     |> validate_number(:bonus_amount, greater_than: 0)
     |> validate_change(:channels, fn _, channels ->
-      if channels != [] and Enum.all?(channels, &(&1 in ~w(in_app push sms))),
+      if channels != [] and Enum.all?(channels, &(&1 in ~w(in_app push native_push sms))),
         do: [],
         else: [channels: "invalid channels"]
     end)
@@ -87,6 +93,15 @@ defmodule Delivest.Marketing.Policy do
       {nil, _} -> changeset
       {_, nil} -> changeset
       {_, _} -> add_error(changeset, :promotion_id, "choose one reward")
+    end
+  end
+
+  defp validate_experiment(changeset) do
+    case {get_field(changeset, :experiment_mode), get_field(changeset, :holdout_percent)} do
+      {:none, 0} -> changeset
+      {:none, _} -> add_error(changeset, :holdout_percent, "requires an experiment")
+      {_, percent} when is_integer(percent) and percent > 0 -> changeset
+      _ -> add_error(changeset, :holdout_percent, "must be greater than zero")
     end
   end
 end

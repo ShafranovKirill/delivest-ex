@@ -29,6 +29,13 @@ config :delivest, :version, System.get_env("APP_VERSION") || "dev"
 config :delivest, :env, config_env()
 config :delivest, :public_site_config_path, System.get_env("DELIVEST_PUBLIC_CONFIG_PATH")
 
+if tokens = System.get_env("DELIVEST_RUSTORE_SERVICE_TOKENS") do
+  case Jason.decode(tokens) do
+    {:ok, tokens} when is_map(tokens) -> config :delivest, :rustore_service_tokens, tokens
+    _ -> raise "DELIVEST_RUSTORE_SERVICE_TOKENS must be a JSON object"
+  end
+end
+
 backup_dir =
   case System.get_env("INSTANCE_BACKUP_DIR") do
     nil -> if(config_env() == :dev, do: Path.expand("../.instance-backups", __DIR__))

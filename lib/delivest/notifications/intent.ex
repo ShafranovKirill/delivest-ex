@@ -31,7 +31,7 @@ defmodule Delivest.Notifications.Intent do
       :last_error
     ])
     |> validate_required([:channel, :status, :due_at])
-    |> validate_inclusion(:channel, ~w(in_app push sms))
+    |> validate_inclusion(:channel, ~w(in_app push native_push sms))
     |> validate_inclusion(
       :status,
       ~w(pending queued inflight sent delivered unknown failed skipped canceled)

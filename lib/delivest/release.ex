@@ -18,6 +18,13 @@ defmodule Delivest.Release do
     end
   end
 
+  @doc "Exports the public Android registry from this installation to the local Node."
+  def export_mobile_registry do
+    load_app()
+
+    IO.puts("DELIVEST_MOBILE_REGISTRY=" <> Jason.encode!(Delivest.Mobile.Registry.snapshot()))
+  end
+
   def rollback(repo, version) do
     load_app()
 

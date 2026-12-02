@@ -27,7 +27,9 @@ defmodule Delivest.Payments.Online do
       end
     else
       nil ->
-        if SavedMethods.fallback_available?(order.id), do: {:ok, nil}, else: {:error, :no_payment}
+        if SavedMethods.fallback_available?(order.id) or retry_available?(order),
+          do: {:ok, nil},
+          else: {:error, :no_payment}
     end
   end
 
@@ -51,6 +53,75 @@ defmodule Delivest.Payments.Online do
   end
 
   def fallback(_order), do: {:error, :fallback_unavailable}
+
+  def retry_available?(
+        %Order{checkout_platform: :android, awaiting_payment: true, status: :created} = order
+      ) do
+    not is_nil(retryable_payment(order.id)) and is_nil(pending(order.id))
+  end
+
+  def retry_available?(_order), do: false
+
+  def retry(%Order{checkout_platform: :android, client_id: client_id} = order)
+      when not is_nil(client_id) do
+    with true <- Yookassa.ready?() || {:error, :online_unavailable},
+         {:ok, branch} <- Delivest.Identity.get_branch(order.branch_id),
+         true <- :online in Payments.enabled_methods(branch) || {:error, :payment_method_disabled},
+         %Payment{} = previous <- retryable_payment(order.id),
+         :ok <- verify_previous_attempt(previous),
+         {:ok, payment} <- new_retry_payment(order, previous.id) do
+      create(order, payment)
+    else
+      nil -> {:error, :payment_retry_unavailable}
+      error -> error
+    end
+  end
+
+  def retry(_order), do: {:error, :payment_retry_unavailable}
+
+  defp retryable_payment(order_id) do
+    Repo.one(
+      from p in Payment,
+        where:
+          p.order_id == ^order_id and p.method == :online and not is_nil(p.external_id) and
+            p.status == :cancelled and
+            fragment("(?->>'saved_payment_method_id') IS NULL", p.details),
+        order_by: [desc: p.inserted_at, desc: p.id],
+        limit: 1
+    )
+  end
+
+  defp new_retry_payment(order, previous_id) do
+    Repo.transaction(fn ->
+      current = locked_order(order.id) || Repo.rollback(:not_awaiting)
+
+      unless current.awaiting_payment and current.status == :created do
+        Repo.rollback(:not_awaiting)
+      end
+
+      case pending(order.id) do
+        %Payment{} = payment ->
+          payment
+
+        nil ->
+          unless match?(%Payment{id: ^previous_id}, retryable_payment(order.id)) do
+            Repo.rollback(:payment_outcome_unknown)
+          end
+
+          %Payment{
+            order_id: current.id,
+            branch_id: current.branch_id,
+            method: :online,
+            amount: current.total_amount,
+            status: :pending,
+            provider: "yookassa",
+            details: %{"android_retry" => true}
+          }
+          |> Payment.changeset(%{})
+          |> Repo.insert!()
+      end
+    end)
+  end
 
   defp verify_previous_attempt(%Payment{
          external_id: nil,
@@ -381,6 +452,18 @@ defmodule Delivest.Payments.Online do
     end
   end
 
+  defp move(
+         %Order{checkout_platform: :android} = order,
+         %Payment{status: :cancelled} = payment,
+         "succeeded",
+         amount
+       ) do
+    with {:ok, payment} <- record_capture(order, payment, amount),
+         {:ok, _refund} <- refund_cancelled(payment) do
+      {:ok, :refunded_paid}
+    end
+  end
+
   defp move(order, %Payment{status: status} = payment, "succeeded", amount)
        when status in [:pending, :authorized] do
     with {:ok, payment} <- payment |> Ecto.Changeset.change(amount: amount) |> Repo.update(),
@@ -397,11 +480,22 @@ defmodule Delivest.Payments.Online do
   defp move(order, %Payment{status: status} = payment, "canceled", _amount)
        when status in [:pending, :authorized] do
     with {:ok, _payment} <- Payments.advance(Repo, order, payment, :cancelled, :system) do
-      {:ok,
-       if(order.awaiting_payment and payment.details["saved_payment_method_id"],
-         do: :saved_method_canceled,
-         else: if(order.awaiting_payment, do: :abandoned, else: :cancelled)
-       )}
+      result =
+        cond do
+          order.awaiting_payment and payment.details["saved_payment_method_id"] ->
+            :saved_method_canceled
+
+          order.awaiting_payment and order.checkout_platform == :android ->
+            :attempt_declined
+
+          order.awaiting_payment ->
+            :abandoned
+
+          true ->
+            :cancelled
+        end
+
+      {:ok, result}
     end
   end
 
@@ -588,7 +682,7 @@ defmodule Delivest.Payments.Online do
            else
              with :ok <- same_shop?(settings, context),
                   :ok <- saved_method_gate(context),
-                  :ok <- retry_window(locked_payment, context),
+                  :ok <- retry_window(locked_payment, context, order.checkout_platform),
                   {:ok, provider_method_id} <- provider_method(order, context) do
                create_with_method(
                  order,
@@ -731,8 +825,9 @@ defmodule Delivest.Payments.Online do
 
   defp check_create_recipient(remote, _context, shop_id), do: check_recipient(remote, shop_id)
 
-  defp retry_window(payment, context) do
-    if context["save_payment_method"] == true or not is_nil(context["saved_payment_method_id"]) or
+  defp retry_window(payment, context, platform) do
+    if platform == :android or context["save_payment_method"] == true or
+         not is_nil(context["saved_payment_method_id"]) or
          context["saved_method_fallback"] == true do
       if DateTime.diff(DateTime.utc_now(), payment.inserted_at, :second) < 82_800,
         do: :ok,
@@ -777,7 +872,14 @@ defmodule Delivest.Payments.Online do
 
   defp return_url(order) do
     slug = Repo.one(from(b in Branch, where: b.id == ^order.branch_id, select: b.slug))
-    Delivest.PublicSite.primary_url() <> "/#{slug}?order=" <> order.id
+
+    case order.mobile_app_id && Repo.get(Delivest.Mobile.Application, order.mobile_app_id) do
+      %Delivest.Mobile.Application{active: true} = app ->
+        "https://#{app.links_domain}/mobile/orders/#{slug}/#{order.id}"
+
+      _ ->
+        Delivest.PublicSite.primary_url() <> "/#{slug}?order=" <> order.id
+    end
   end
 
   defp pending(order_id) do

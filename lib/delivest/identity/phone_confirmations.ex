@@ -15,29 +15,55 @@ defmodule Delivest.Identity.PhoneConfirmations do
     |> Repo.insert()
   end
 
-  def reserve(phone, session_id) do
-    create(%{phone: phone, session_id: session_id, call_id: "pending:" <> Ecto.UUID.generate()})
+  def reserve(phone, session_id, purpose \\ :login) do
+    %PhoneConfirmation{purpose: purpose}
+    |> PhoneConfirmation.changeset(%{
+      phone: phone,
+      session_id: session_id,
+      call_id: "pending:" <> Ecto.UUID.generate()
+    })
+    |> Repo.insert()
   end
 
   def finish_request(%PhoneConfirmation{} = confirmation, call) do
-    confirmation
-    |> PhoneConfirmation.changeset(call)
-    |> Repo.update()
+    reused =
+      from(c in PhoneConfirmation,
+        where:
+          c.call_id == ^call.call_id and c.phone == ^confirmation.phone and
+            c.purpose != ^confirmation.purpose
+      )
+
+    if Repo.exists?(reused) do
+      {:error, :call_reused_across_purposes}
+    else
+      confirmation
+      |> PhoneConfirmation.changeset(call)
+      |> Repo.update()
+    end
   end
 
-  @spec reusable(String.t(), String.t() | nil) :: PhoneConfirmation.t() | nil
-  def reusable(phone, session_id) when is_binary(session_id) do
+  @spec reusable(String.t(), String.t() | nil, atom()) :: PhoneConfirmation.t() | nil
+  def reusable(phone, session_id, purpose \\ :login)
+
+  def reusable(phone, session_id, purpose) when is_binary(session_id) do
     PhoneConfirmation
     |> fresh()
-    |> where([c], c.phone == ^phone and c.session_id == ^session_id)
-    |> where([c], is_nil(c.confirmed_at) and is_nil(c.consumed_at))
+    |> where([c], c.phone == ^phone and c.session_id == ^session_id and c.purpose == ^purpose)
+    |> where([c], is_nil(c.consumed_at))
     |> where([c], not is_nil(c.call_number) or not is_nil(c.code))
+    |> resumable(purpose)
     |> order_by([c], desc: c.inserted_at)
     |> limit(1)
     |> Repo.one()
   end
 
-  def reusable(_phone, _session_id), do: nil
+  def reusable(_phone, _session_id, _purpose), do: nil
+
+  defp resumable(query, :login), do: where(query, [c], is_nil(c.confirmed_at))
+
+  defp resumable(query, :account_deletion) do
+    where(query, [c], not is_nil(c.confirmed_at) or c.attempts < @max_attempts)
+  end
 
   @spec throttle(String.t(), String.t() | nil) :: :ok | {:error, {:rate_limited, pos_integer()}}
   def throttle(phone, session_id) do
@@ -81,6 +107,7 @@ defmodule Delivest.Identity.PhoneConfirmations do
     PhoneConfirmation
     |> fresh()
     |> where([c], c.call_id == ^call_id and c.phone == ^phone and is_nil(c.confirmed_at))
+    |> where([c], c.purpose == :login or c.mode == :inbound)
     |> select([c], c.id)
     |> Repo.update_all(set: [confirmed_at: now()])
     |> case do
@@ -89,20 +116,44 @@ defmodule Delivest.Identity.PhoneConfirmations do
     end
   end
 
-  @spec verify_code(String.t(), String.t() | nil, String.t()) ::
+  @spec verify_code(String.t(), String.t() | nil, String.t(), atom()) ::
           {:ok, String.t()}
           | {:error, :not_found | :attempts_exhausted | {:invalid_code, non_neg_integer()}}
-  def verify_code(id, session_id, code) when is_binary(session_id) and is_binary(code) do
-    with {:ok, id} <- Ecto.UUID.cast(id),
-         %PhoneConfirmation{mode: :flash} = confirmation <-
-           id |> owned(session_id) |> where([c], is_nil(c.confirmed_at)) |> Repo.one() do
-      check_code(confirmation, String.trim(code))
-    else
-      _ -> {:error, :not_found}
+  def verify_code(id, session_id, code, purpose \\ :login)
+
+  def verify_code(id, session_id, code, purpose) when is_binary(session_id) and is_binary(code) do
+    case Ecto.UUID.cast(id) do
+      {:ok, id} ->
+        {:ok, result} =
+          Repo.transaction(fn ->
+            confirmation =
+              id
+              |> owned(session_id, purpose)
+              |> where([c], c.mode == :flash and not is_nil(c.code))
+              |> verifiable(purpose)
+              |> lock("FOR UPDATE")
+              |> Repo.one()
+
+            if confirmation,
+              do: check_code(confirmation, String.trim(code)),
+              else: {:error, :not_found}
+          end)
+
+        result
+
+      :error ->
+        {:error, :not_found}
     end
   end
 
-  def verify_code(_id, _session_id, _code), do: {:error, :not_found}
+  def verify_code(_id, _session_id, _code, _purpose), do: {:error, :not_found}
+
+  defp verifiable(query, :login), do: where(query, [c], is_nil(c.confirmed_at))
+  defp verifiable(query, :account_deletion), do: query
+
+  defp check_code(%PhoneConfirmation{confirmed_at: %DateTime{}, id: id, code: expected}, code) do
+    if Plug.Crypto.secure_compare(expected, code), do: {:ok, id}, else: {:error, :not_found}
+  end
 
   defp check_code(%PhoneConfirmation{attempts: attempts}, _code) when attempts >= @max_attempts,
     do: {:error, :attempts_exhausted}
@@ -162,6 +213,22 @@ defmodule Delivest.Identity.PhoneConfirmations do
 
   def consume(_id, _session_id), do: {:error, :not_found}
 
+  def consume_for_account_deletion(id, session_id, phone) do
+    with {:ok, id} <- Ecto.UUID.cast(id) do
+      query =
+        id
+        |> owned(session_id, :account_deletion)
+        |> where([c], c.phone == ^phone)
+
+      case take_confirmed(query) do
+        {1, [_phone]} -> :ok
+        _ -> if Repo.exists?(query), do: {:error, :pending}, else: {:error, :not_found}
+      end
+    else
+      :error -> {:error, :not_found}
+    end
+  end
+
   @spec prune(pos_integer()) :: non_neg_integer()
   def prune(days) do
     before = DateTime.add(now(), -days, :day)
@@ -188,7 +255,7 @@ defmodule Delivest.Identity.PhoneConfirmations do
     retry =
       PhoneConfirmation
       |> fresh()
-      |> where([c], c.id == ^id and c.session_id == ^session_id)
+      |> where([c], c.id == ^id and c.session_id == ^session_id and c.purpose == :login)
       |> where([c], not is_nil(c.confirmed_at) and c.consumed_at >= ^retry_since)
       |> select([c], c.phone)
       |> Repo.one()
@@ -200,10 +267,14 @@ defmodule Delivest.Identity.PhoneConfirmations do
     end
   end
 
-  defp owned(id, session_id) do
+  defp owned(id, session_id, purpose \\ :login) do
     PhoneConfirmation
     |> fresh()
-    |> where([c], c.id == ^id and c.session_id == ^session_id and is_nil(c.consumed_at))
+    |> where(
+      [c],
+      c.id == ^id and c.session_id == ^session_id and c.purpose == ^purpose and
+        is_nil(c.consumed_at)
+    )
   end
 
   defp fresh(query) do

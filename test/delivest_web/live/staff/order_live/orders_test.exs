@@ -29,6 +29,31 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
   end
 
   describe "orders management page" do
+    test "active queue reads old orders with a stable next cursor", %{conn: conn} do
+      branch = insert(:branch)
+      staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+      conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+      old = ~U[2026-10-19 10:00:00Z]
+
+      orders =
+        for _ <- 1..2 do
+          branch.id
+          |> order_fixture()
+          |> Ecto.Changeset.change(inserted_at: old)
+          |> Repo.update!()
+        end
+
+      newest = Enum.max_by(orders, & &1.id)
+      oldest = Enum.min_by(orders, & &1.id)
+      {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/orders?period=active&page_size=1")
+
+      assert has_element?(view, "#orders-#{newest.id}")
+      refute has_element?(view, "#orders-#{oldest.id}")
+      view |> element("a", "Next page") |> render_click()
+      assert has_element?(view, "#orders-#{oldest.id}")
+      refute has_element?(view, "#orders-#{newest.id}")
+    end
+
     test "renders the orders page with filtering controls for the active branch", %{conn: conn} do
       branch = insert(:branch, name: "Delivery Branch")
       admin_role = insert(:role, permissions: ["admin"])
@@ -479,6 +504,37 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
 
       lv |> element("#order-next-#{order.id}") |> render_click()
       assert Delivest.Repo.reload!(order).status == :accepted
+    end
+
+    test "staff can distinguish storefront platforms and identify the checkout operation", %{
+      conn: conn,
+      branch: branch,
+      order: order
+    } do
+      key = Ecto.UUID.generate()
+
+      order
+      |> Ecto.Changeset.change(
+        checkout_platform: :android,
+        idempotency_key: key,
+        idempotency_owner: "fixture",
+        idempotency_fingerprint: "fixture"
+      )
+      |> Repo.update!()
+
+      web_order =
+        branch.id
+        |> order_fixture()
+        |> Ecto.Changeset.change(checkout_platform: :web)
+        |> Repo.update!()
+
+      {:ok, view, _} = live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders")
+      assert has_element?(view, "#order-source-#{order.id}", "Android")
+      assert has_element?(view, "#order-source-#{web_order.id}", "Веб")
+      refute has_element?(view, "#order-operation-#{order.id}")
+
+      view |> element("#order-view-#{order.id}") |> render_click()
+      assert has_element?(view, "#shown-order #order-operation-#{order.id}", key)
     end
 
     test "the card previews three items and opens the complete order with the same filters", %{

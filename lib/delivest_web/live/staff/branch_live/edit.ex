@@ -488,14 +488,16 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   def render(%{section: nil} = assigns) do
     ~H"""
     <div class="space-y-6">
-      <div :if={@can_manage_intake} id="branch-intake-settings" class="space-y-3">
-        <IntakeControls.menu
-          can_manage={@can_manage_intake}
-          branches={Enum.reject(@settings_branches, &(&1.id == @branch.id))}
-        />
-        <IntakeControls.plate intake={@intake} branch_id={@branch.id} can_manage={true} />
-      </div>
       <.settings_cards>
+        <.settings_card
+          :if={@can_manage_intake}
+          id="intake-menu"
+          on_click={JS.dispatch("delivest:show-intake", to: "#intake-dialog")}
+          dialog_id="intake-dialog"
+          icon="hero-adjustments-horizontal"
+          title={gettext("Order intake")}
+          description={gettext("Pause new orders or add preparation time when the branch is busy.")}
+        />
         <.settings_card
           :for={
             section <-
@@ -527,6 +529,12 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           description={gettext("Configure available payment methods for this branch.")}
         />
       </.settings_cards>
+      <IntakeControls.dialog
+        :if={@can_manage_intake}
+        intake={@intake}
+        branch_id={@branch.id}
+        branches={Enum.reject(@settings_branches, &(&1.id == @branch.id))}
+      />
     </div>
     """
   end

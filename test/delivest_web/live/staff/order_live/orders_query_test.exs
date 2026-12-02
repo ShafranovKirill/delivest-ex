@@ -23,4 +23,16 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQueryTest do
     refute Map.has_key?(invalid.query, "hour")
     refute Map.has_key?(invalid.query, "sold")
   end
+
+  test "active period spans all dates and filters final states" do
+    branch = insert(:branch)
+    parsed = OrdersQuery.parse(%{"period" => "active", "cursor" => "opaque"}, branch.id)
+
+    assert parsed.filters.active
+    assert parsed.filters.date_from == nil
+    assert parsed.filters.date_to == nil
+    assert parsed.query["period"] == "active"
+    assert parsed.page.cursor == "opaque"
+    assert parsed.query["cursor"] == "opaque"
+  end
 end

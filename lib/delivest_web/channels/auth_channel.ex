@@ -4,6 +4,9 @@ defmodule DelivestWeb.AuthChannel do
   alias Delivest.Identity.{ClientAuth, PhoneConfirmations}
 
   @impl true
+  def join("auth:" <> _, _params, %{assigns: %{mobile_orders: _}}),
+    do: {:error, %{code: "forbidden"}}
+
   def join("auth:" <> confirmation_id, _params, socket) do
     if PhoneConfirmations.pending?(confirmation_id, socket.assigns.session_id) do
       ClientAuth.subscribe(confirmation_id)

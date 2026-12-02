@@ -19,6 +19,7 @@ defmodule Delivest.Identity.Branch.BranchInfo do
   use Gettext, backend: DelivestWeb.Gettext
 
   @type t :: %__MODULE__{}
+  @order_clock ~r/\A(?:[01]\d|2[0-3]):[0-5]\d\z/
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
@@ -72,6 +73,8 @@ defmodule Delivest.Identity.Branch.BranchInfo do
   def special_hours_changeset(branch_info, special_hours) do
     change(branch_info, special_hours: special_hours)
   end
+
+  def order_cutoff?(value), do: is_binary(value) and value =~ @order_clock
 
   def board_token_changeset(branch_info, token) do
     branch_info

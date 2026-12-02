@@ -294,11 +294,18 @@ defmodule DelivestWeb.ApiContracts do
     orders = OrderSchemas.ActiveOrdersResponse.schema().properties.data
 
     schema =
-      obj(%{cart: %{cart | nullable: true}, active_orders: orders, socket_token: text()}, [
-        :cart,
-        :active_orders,
-        :socket_token
-      ])
+      obj(
+        %{
+          cart: %{cart | nullable: true},
+          active_orders: orders,
+          socket_token: %{text() | nullable: true}
+        },
+        [
+          :cart,
+          :active_orders,
+          :socket_token
+        ]
+      )
 
     operation(
       "ClientSession.bootstrap",

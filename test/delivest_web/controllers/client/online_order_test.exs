@@ -89,6 +89,63 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
     end)
   end
 
+  test "Android retries a confirmed decline with one new attempt on the same order", ctx do
+    alias Delivest.Payments.Online
+    stub_yookassa(self())
+    client = insert(:client)
+
+    first =
+      ctx.conn
+      |> post(~p"/client/orders", params(ctx.branch, ctx.cart_id))
+      |> json_response(200)
+      |> Map.fetch!("data")
+
+    order =
+      Repo.get!(Order, first["id"])
+      |> Ecto.Changeset.change(checkout_platform: :android, client_id: client.id)
+      |> Repo.update!()
+
+    [payment] = Payments.list(order.id)
+
+    canceled = %{
+      "id" => payment.external_id,
+      "status" => "canceled",
+      "amount" => %{"value" => "3.00", "currency" => "RUB"}
+    }
+
+    assert {:ok, :attempt_declined} = Online.apply_remote(canceled)
+    assert %{status: :created, awaiting_payment: true} = Repo.get!(Order, order.id)
+    assert Online.retry_available?(order)
+
+    replacement = "2d9c4d8e-000f-5000-9000-1f9a3b7c1e12"
+    url = "https://yoomoney.ru/checkout/retry"
+
+    Req.Test.stub(Delivest.HTTP.Client, fn
+      %{method: "GET"} = conn ->
+        Req.Test.json(conn, canceled)
+
+      %{method: "POST"} = conn ->
+        send(self(), :created_replacement)
+
+        Req.Test.json(conn, %{
+          "id" => replacement,
+          "status" => "pending",
+          "confirmation" => %{"type" => "redirect", "confirmation_url" => url}
+        })
+    end)
+
+    assert {:ok, ^url} = Online.retry(order)
+    assert {:ok, ^url} = Online.retry(order)
+    assert_received :created_replacement
+    refute_received :created_replacement
+
+    assert [%{status: :cancelled}, %{external_id: ^replacement, status: :pending}] =
+             Enum.sort_by(Payments.list(order.id), & &1.status)
+
+    refute Online.retry_available?(order)
+    assert Repo.get!(Order, order.id).id == first["id"]
+  end
+
   test "an online order waits for the hold and returns the payment page", %{
     conn: conn,
     branch: branch,

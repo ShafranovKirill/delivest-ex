@@ -19,6 +19,8 @@ defmodule Delivest.Oms.Orders.Pricing do
             else: attrs["_authenticated_client_id"]
           ),
         source: (order && order.source) || attrs["source"] || "app",
+        checkout_platform:
+          if(order, do: order.checkout_platform, else: attrs["_checkout_platform"]),
         fulfillment_type: fulfillment(attrs, order),
         code: cart.promo_code,
         promo_gifts: cart.promo_gifts,

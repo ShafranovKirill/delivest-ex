@@ -106,6 +106,7 @@ defmodule Delivest.Oms.Orders.Create do
         cart,
         attrs
         |> Map.put("source", Keyword.get(opts, :source, "app"))
+        |> Map.put("_checkout_platform", checkout_platform(opts))
         |> Map.put("_authenticated_client_id", Keyword.get(opts, :authenticated_client_id)),
         id
       )
@@ -237,6 +238,8 @@ defmodule Delivest.Oms.Orders.Create do
     %Order{guest_session_access: opts[:guest_session_access] == true}
     |> Assembler.changeset(own_attrs(attrs, changes), changes)
     |> Order.source_changeset(Keyword.get(opts, :source, "app"))
+    |> Order.checkout_platform_changeset(opts[:mobile_session], opts[:public_checkout])
+    |> Ecto.Changeset.put_change(:mobile_campaign_notification_id, mobile_campaign(changes, opts))
     |> then(&if(opts[:customer], do: Order.customer_changeset(&1, opts[:customer]), else: &1))
     |> then(&if(opts[:channel], do: Order.channel_changeset(&1, opts[:channel]), else: &1))
     |> then(&if(opts[:crm], do: Order.crm_changeset(&1, opts[:crm]), else: &1))
@@ -245,6 +248,20 @@ defmodule Delivest.Oms.Orders.Create do
     |> then(
       &if(opts[:idempotency], do: Order.idempotency_changeset(&1, opts[:idempotency]), else: &1)
     )
+  end
+
+  defp mobile_campaign(%{cart: cart, analytics_cutoff: at}, opts) do
+    if opts[:public_checkout] do
+      Delivest.Mobile.Campaigns.recent_open(opts[:authenticated_client_id], cart.branch_id, at)
+    end
+  end
+
+  defp checkout_platform(opts) do
+    cond do
+      match?(%Delivest.Mobile.Session{}, opts[:mobile_session]) -> :android
+      opts[:public_checkout] -> :web
+      true -> nil
+    end
   end
 
   defp cash_given(%{"cash_given" => value}) when is_integer(value) and value > 0, do: value

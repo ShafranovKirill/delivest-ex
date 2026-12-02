@@ -42,6 +42,41 @@ defmodule Delivest.Oms.Orders.ScheduleGuardTest do
     assert {:error, :cook_by_outside_hours} = ScheduleGuard.check(branch.id, at)
   end
 
+  test "an explicit intake cutoff can extend beyond physical closing and ends on the exact minute" do
+    hours =
+      Map.new(every_day("09:00", "10:00"), fn {day, schedule} ->
+        {day, Map.put(schedule, "order_until", "12:00")}
+      end)
+
+    branch = branch_with(zone: "Europe/Moscow", hours: hours)
+
+    assert :ok = ScheduleGuard.check(branch.id, tomorrow_at("11:59", "Europe/Moscow"))
+
+    assert {:error, :cook_by_outside_hours} =
+             ScheduleGuard.check(branch.id, tomorrow_at("12:00", "Europe/Moscow"))
+  end
+
+  test "a date exception cutoff can end intake before the branch closes" do
+    zone = "Europe/Moscow"
+    cutoff = tomorrow_at("11:00", zone)
+    date = cutoff |> DateTime.shift_zone!(zone) |> Date.to_iso8601()
+    branch = branch_with(zone: zone, hours: full_week())
+
+    update_info(branch, %{
+      special_hours: %{
+        date => %{
+          "enabled" => true,
+          "open" => "09:00",
+          "close" => "20:00",
+          "order_until" => "11:00"
+        }
+      }
+    })
+
+    assert :ok = ScheduleGuard.check(branch.id, DateTime.add(cutoff, -1, :minute))
+    assert {:error, :cook_by_outside_hours} = ScheduleGuard.check(branch.id, cutoff)
+  end
+
   test "a manual pause rejects an otherwise valid future slot" do
     branch = branch_with(zone: "Europe/Moscow", hours: full_week())
     at = tomorrow_at("12:00", "Europe/Moscow")

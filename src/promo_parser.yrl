@@ -4,7 +4,7 @@ program condition conj neg atom amount sum effects effect target cap strings ide
 Terminals
 'when' 'then' 'and' 'or' 'not' 'in' 'on' 'max' 'rub' 'x'
 'has' 'subtotal' 'quantity' 'fulfillment' 'time' 'weekday'
-'first_order'
+'first_order' 'order_channel'
 'discount' 'gift' 'price'
 '(' ')' ',' '%' '..'
 int money string ident clock cmp times.
@@ -32,6 +32,7 @@ atom -> 'fulfillment' 'in' '(' idents ')' : {fulfillment, '$4'}.
 atom -> 'time' clock '..' clock : {time, located('$2'), located('$4')}.
 atom -> 'weekday' 'in' '(' idents ')' : {weekday, '$4'}.
 atom -> 'first_order' : first_order.
+atom -> 'order_channel' 'in' '(' idents ')' : {order_channel, '$4'}.
 
 amount -> '$empty' : 1.
 amount -> times : value('$1').

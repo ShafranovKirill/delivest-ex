@@ -1,10 +1,13 @@
 defmodule DelivestWeb.ClientToken do
+  alias Delivest.Mobile.Session
   alias DelivestWeb.Endpoint
 
   @access_salt "client access"
   @refresh_salt "client refresh"
   @socket_salt "client socket"
   @socket_ttl 24 * 60 * 60
+  @mobile_order_socket_salt "android order socket v1"
+  @mobile_order_socket_ttl 60
   @access_ttl 15 * 60
   @refresh_ttl 60 * 24 * 60 * 60
 
@@ -29,6 +32,21 @@ defmodule DelivestWeb.ClientToken do
   @spec verify_socket(String.t()) :: {:ok, map()} | {:error, atom()}
   def verify_socket(token),
     do: Phoenix.Token.verify(Endpoint, @socket_salt, token, max_age: @socket_ttl)
+
+  def issue_mobile_order_socket(%Session{} = session) do
+    Phoenix.Token.sign(Endpoint, @mobile_order_socket_salt, %{
+      session_id: session.id,
+      app_id: session.app_id,
+      client_id: session.client_id,
+      installation_id: session.installation_id
+    })
+  end
+
+  def verify_mobile_order_socket(token) do
+    Phoenix.Token.verify(Endpoint, @mobile_order_socket_salt, token,
+      max_age: @mobile_order_socket_ttl
+    )
+  end
 
   @spec verify_refresh(String.t()) :: {:ok, String.t()} | {:error, atom()}
   def verify_refresh(token),

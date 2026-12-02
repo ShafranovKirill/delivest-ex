@@ -8108,7 +8108,16 @@ msgstr "Увеличить время"
 #: lib/delivest_web/live/staff/order_live/components/intake_controls.ex:47
 #, elixir-autogen, elixir-format
 msgid "Order intake"
-msgstr "Приём заказа"
+msgstr "Приём заказов"
+
+msgid "Pause new orders or add preparation time when the branch is busy."
+msgstr "Пауза приёма заказов и дополнительное время на готовку при высокой загрузке."
+
+msgid "Pause new orders"
+msgstr "Пауза приёма заказов"
+
+msgid "Additional preparation time"
+msgstr "Дополнительное время на готовку"
 
 #: lib/delivest_web/live/staff/order_live/components/intake_controls.ex:21
 #, elixir-autogen, elixir-format
@@ -14259,3 +14268,18 @@ msgstr "На главную"
 
 msgid "Clear the check"
 msgstr "Очистить чек"
+
+msgid "Accept orders until"
+msgstr "Приём заказов до"
+
+msgid "If set, the order deadline takes precedence over closing and delivery time."
+msgstr "Если указать время приёма заказов, оно действует независимо от времени закрытия и длительности доставки."
+
+msgid "Enter the order deadline as HH:MM"
+msgstr "Укажите время приёма заказов в формате ЧЧ:ММ"
+
+msgid "Opening time"
+msgstr "Открытие"
+
+msgid "Closing time"
+msgstr "Закрытие"

@@ -36,16 +36,19 @@ defmodule Delivest.Oms.Orders do
            |> filtered()
            |> sorted(Filter.normalize_params(params))
            |> Flop.validate_and_run(page_params, for: Order) do
-      {:ok,
-       {Repo.preload(orders, [
-          :client,
-          :receipts,
-          payments: :refunds,
-          items: :modifiers,
-          transitions: [:staff],
-          deliveries: [:courier]
-        ]), meta}}
+      {:ok, {preload_staff_orders(orders), meta}}
     end
+  end
+
+  defp preload_staff_orders(orders) do
+    Repo.preload(orders, [
+      :client,
+      :receipts,
+      payments: :refunds,
+      items: :modifiers,
+      transitions: [:staff],
+      deliveries: [:courier]
+    ])
   end
 
   def list_latest_orders(params, limit) do
@@ -198,6 +201,81 @@ defmodule Delivest.Oms.Orders do
     |> Repo.all()
   end
 
+  def list_active_orders_page(nil, nil, _limit, _cursor), do: %{orders: [], next_cursor: nil}
+
+  def list_active_orders_page(session_id, client_id, limit, cursor)
+      when is_integer(limit) and limit in 1..100 do
+    query =
+      Order
+      |> where(^owner_filter(session_id, client_id))
+      |> where([o], is_nil(o.deleted_at) and o.status not in ^OrderFlow.final())
+      |> order_by([o], desc: o.inserted_at, desc: o.id)
+      |> limit(^(limit + 1))
+
+    query =
+      case decode_client_order_cursor(cursor) do
+        nil ->
+          query
+
+        {at, id} ->
+          where(query, [o], o.inserted_at < ^at or (o.inserted_at == ^at and o.id < ^id))
+      end
+
+    orders = query |> preload(items: :modifiers, deliveries: :courier) |> Repo.all()
+    page = Enum.take(orders, limit)
+
+    next_cursor =
+      if length(orders) > limit, do: encode_client_order_cursor(List.last(page)), else: nil
+
+    %{orders: page, next_cursor: next_cursor}
+  end
+
+  def list_active_queue_page(branch_ids, limit, cursor, filters \\ %{})
+
+  def list_active_queue_page(branch_ids, limit, cursor, filters)
+      when is_list(branch_ids) and is_integer(limit) and limit in 1..100 do
+    query =
+      filters
+      |> Map.put(:active, true)
+      |> filtered()
+      |> where([o], o.branch_id in ^branch_ids)
+      |> where([o], o.status not in ^OrderFlow.final())
+      |> order_by([o], desc: o.inserted_at, desc: o.id)
+      |> limit(^(limit + 1))
+
+    query =
+      case decode_client_order_cursor(cursor) do
+        nil ->
+          query
+
+        {at, id} ->
+          where(query, [o], o.inserted_at < ^at or (o.inserted_at == ^at and o.id < ^id))
+      end
+
+    orders = Repo.all(query)
+    page = orders |> Enum.take(limit) |> preload_staff_orders()
+
+    next_cursor =
+      if length(orders) > limit, do: encode_client_order_cursor(List.last(page)), else: nil
+
+    %{orders: page, next_cursor: next_cursor}
+  end
+
+  defp decode_client_order_cursor(nil), do: nil
+
+  defp decode_client_order_cursor(cursor) when is_binary(cursor) do
+    with {:ok, decoded} <- Base.url_decode64(cursor, padding: false),
+         [at, id] <- String.split(decoded, "|", parts: 2),
+         {:ok, datetime, _} <- DateTime.from_iso8601(at),
+         {:ok, uuid} <- Ecto.UUID.cast(id) do
+      {datetime, uuid}
+    else
+      _ -> nil
+    end
+  end
+
+  defp decode_client_order_cursor(_), do: nil
+
   def get_order(id) do
     Order
     |> Repo.get(id)
@@ -253,9 +331,12 @@ defmodule Delivest.Oms.Orders do
            |> where([o], o.id == ^id and is_nil(o.deleted_at))
            |> where(^owner_filter(session_id, client_id))
            |> Repo.one() || {:error, :not_found} do
-      if fallback?,
-        do: Delivest.Payments.Online.fallback(order),
-        else: Delivest.Payments.Online.start(order)
+      case fallback? do
+        :retry when is_binary(client_id) -> Delivest.Payments.Online.retry(order)
+        :retry -> {:error, :not_found}
+        true -> Delivest.Payments.Online.fallback(order)
+        false -> Delivest.Payments.Online.start(order)
+      end
     else
       %Order{} -> {:error, :not_awaiting}
       :error -> {:error, :not_found}

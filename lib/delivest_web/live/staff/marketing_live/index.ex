@@ -19,6 +19,8 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
     "inactivity_days" => "30",
     "reward_ttl_days" => "14",
     "attribution_days" => "7",
+    "experiment_mode" => "none",
+    "holdout_percent" => "0",
     "initial_mode" => "future_only",
     "message_title" => "",
     "message_body" => "",
@@ -1170,6 +1172,8 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       "inactivity_days" => to_string(policy.inactivity_days),
       "reward_ttl_days" => to_string(policy.reward_ttl_days),
       "attribution_days" => to_string(policy.attribution_days),
+      "experiment_mode" => Atom.to_string(policy.experiment_mode),
+      "holdout_percent" => to_string(policy.holdout_percent),
       "initial_mode" => Atom.to_string(policy.initial_mode),
       "message_title" => policy.message_title,
       "message_body" => policy.message_body,
@@ -1464,7 +1468,8 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               :for={
                 {id, title} <- [
                   {"in_app", gettext("On site")},
-                  {"push", "Push"},
+                  {"push", gettext("Browser push")},
+                  {"native_push", gettext("Android push")},
                   {"sms", gettext("SMS (unavailable)")}
                 ]
               }
@@ -1521,6 +1526,28 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             label={gettext("Observation window, days")}
             required
           />
+          <.input
+            :if={@live_action == :new or is_nil(@policy.activated_at)}
+            field={@form[:experiment_mode]}
+            type="select"
+            label={gettext("Control group goal")}
+            options={[
+              {gettext("No control group"), "none"},
+              {gettext("Measure message effect"), "message"},
+              {gettext("Measure offer effect"), "offer"}
+            ]}
+          />
+          <.input
+            :if={@live_action == :new or is_nil(@policy.activated_at)}
+            field={@form[:holdout_percent]}
+            type="number"
+            min="0"
+            max="50"
+            label={gettext("Control share, %")}
+          />
+          <p :if={@live_action == :edit and not is_nil(@policy.activated_at)} class="text-sm">
+            {gettext("Control group")}: {@policy.experiment_mode}, {@policy.holdout_percent}%
+          </p>
           <.input
             :if={@live_action == :new or is_nil(@policy.activated_at)}
             field={@form[:initial_mode]}
@@ -1873,6 +1900,78 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                 {gettext("Exclusions: %{value}", value: @report.data["excluded"])}
               </p>
               <p>{gettext("Linked orders: %{value}", value: @report.data["linked_orders"])}</p>
+              <p>{gettext("Web orders: %{value}", value: @report.data["linked_web_orders"])}</p>
+              <p>
+                {gettext("Android orders: %{value}", value: @report.data["linked_android_orders"])}
+              </p>
+              <p>
+                {gettext("Platform unknown: %{value}", value: @report.data["linked_unknown_orders"])}
+              </p>
+              <p>
+                {gettext("Control assigned: %{value}",
+                  value: get_in(@report.data, ["experiment", "control", "assigned"])
+                )}
+              </p>
+              <p>
+                {gettext("Treatment assigned: %{value}",
+                  value: get_in(@report.data, ["experiment", "treatment", "assigned"])
+                )}
+              </p>
+              <p>
+                {gettext("Control buyers: %{value}",
+                  value: get_in(@report.data, ["experiment", "control", "buyers"])
+                )}
+              </p>
+              <p>
+                {gettext("Treatment buyers: %{value}",
+                  value: get_in(@report.data, ["experiment", "treatment", "buyers"])
+                )}
+              </p>
+              <p>
+                {gettext("Control conversion: %{value}%",
+                  value:
+                    round(
+                      100 * (get_in(@report.data, ["experiment", "control", "conversion_share"]) || 0)
+                    )
+                )}
+              </p>
+              <p>
+                {gettext("Treatment conversion: %{value}%",
+                  value:
+                    round(
+                      100 *
+                        (get_in(@report.data, ["experiment", "treatment", "conversion_share"]) || 0)
+                    )
+                )}
+              </p>
+              <p>
+                {gettext("Control net revenue per guest: %{value}",
+                  value:
+                    OrderHelpers.money(
+                      get_in(@report.data, ["experiment", "control", "net_revenue_per_assigned"]) || 0
+                    )
+                )}
+              </p>
+              <p>
+                {gettext("Treatment net revenue per guest: %{value}",
+                  value:
+                    OrderHelpers.money(
+                      get_in(@report.data, ["experiment", "treatment", "net_revenue_per_assigned"]) ||
+                        0
+                    )
+                )}
+              </p>
+              <p>
+                {gettext("Net revenue difference per assigned guest: %{value}",
+                  value:
+                    OrderHelpers.money(
+                      get_in(@report.data, ["experiment", "net_revenue_difference_per_assigned"]) || 0
+                    )
+                )}
+              </p>
+              <p :if={get_in(@report.data, ["experiment", "uncertain"])}>
+                {gettext("Small sample: the effect is uncertain")}
+              </p>
               <p>
                 {gettext("Returning customers: %{value}", value: @report.data["returned_clients"])}
               </p>
@@ -1900,6 +1999,21 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               </p>
               <p>{gettext("Push outcome unknown: %{value}", value: @report.data["push_unknown"])}</p>
               <p>{gettext("Push skipped: %{value}", value: @report.data["push_skipped"])}</p>
+              <p>
+                {gettext("Android push accepted by provider: %{value}",
+                  value: @report.data["native_push_provider_accepted"]
+                )}
+              </p>
+              <p>
+                {gettext("Android push outcome unknown: %{value}",
+                  value: @report.data["native_push_unknown"]
+                )}
+              </p>
+              <p>
+                {gettext("Android push skipped: %{value}",
+                  value: @report.data["native_push_skipped"]
+                )}
+              </p>
               <p>{gettext("SMS unavailable: %{value}", value: @report.data["sms_unavailable"])}</p>
             </div>
             <table id="marketing-report-daily" class="w-full text-left text-sm">

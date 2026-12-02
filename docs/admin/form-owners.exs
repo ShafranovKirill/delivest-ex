@@ -57,6 +57,9 @@
   "franchise_live/document_form_component.ex" =>
     {"Franchise document body operation", "Settings / Network and brand / Documents",
      "franchise_live/document_form_component.ex"},
+  "franchise_live/android.ex" =>
+    {"lib/delivest/mobile/application.ex", "Settings / Network and brand / Android",
+     "franchise_live/android.ex"},
   "franchise_live/index.ex" =>
     {"franchise dangerous-action confirmation parameter", "Settings / Network and brand",
      "franchise_live/index.ex"},

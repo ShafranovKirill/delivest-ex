@@ -398,6 +398,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp condition_label("fulfillment"), do: gettext("Fulfillment method")
   defp condition_label("time"), do: gettext("Time of day")
   defp condition_label("weekday"), do: gettext("Days of week")
+  defp condition_label("order_channel"), do: "Канал заказа"
   defp condition_label("first_order"), do: gettext("First website order")
 
   defp condition_icon("subtotal"), do: "hero-banknotes"
@@ -407,6 +408,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp condition_icon("fulfillment"), do: "hero-truck"
   defp condition_icon("time"), do: "hero-clock"
   defp condition_icon("weekday"), do: "hero-calendar-days"
+  defp condition_icon("order_channel"), do: "hero-device-phone-mobile"
   defp condition_icon("first_order"), do: "hero-sparkles"
 
   defp effect_label("percent"), do: gettext("Percentage discount")
@@ -1002,6 +1004,17 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       id={"builder-c#{@index}"}
       selected={@row["values"]}
       options={Enum.map(RulesBuilder.fulfillments(), &{OrderHelpers.fulfillment_label(&1), &1})}
+    />
+    """
+  end
+
+  defp condition_fields(%{row: %{"type" => "order_channel"}} = assigns) do
+    ~H"""
+    <.pills
+      name={"builder[conditions][#{@index}][values][]"}
+      id={"builder-c#{@index}"}
+      selected={@row["values"]}
+      options={[{"Android-приложение", "android"}, {"Веб-витрина", "web"}]}
     />
     """
   end

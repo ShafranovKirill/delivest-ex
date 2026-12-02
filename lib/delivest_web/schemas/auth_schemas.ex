@@ -117,4 +117,27 @@ defmodule DelivestWeb.Schemas.AuthSchemas do
       required: [:refresh_token]
     })
   end
+
+  defmodule MobileInstallationRequest do
+    require OpenApiSpex
+
+    OpenApiSpex.schema(%{
+      type: :object,
+      properties: %{installation_id: %Schema{type: :string, format: :uuid}},
+      required: [:installation_id]
+    })
+  end
+
+  defmodule MobileRefreshRequest do
+    require OpenApiSpex
+
+    OpenApiSpex.schema(%{
+      type: :object,
+      properties: %{
+        refresh_token: %Schema{type: :string},
+        rotation_id: %Schema{type: :string, format: :uuid}
+      },
+      required: [:refresh_token, :rotation_id]
+    })
+  end
 end

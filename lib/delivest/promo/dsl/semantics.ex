@@ -6,6 +6,7 @@ defmodule Delivest.Promo.Dsl.Semantics do
 
   @fulfillments %{"delivery" => :delivery, "pickup" => :pickup, "dine_in" => :dine_in}
   @weekdays %{"mon" => 1, "tue" => 2, "wed" => 3, "thu" => 4, "fri" => 5, "sat" => 6, "sun" => 7}
+  @order_channels %{"android" => :android, "web" => :web}
   @max_quantity 99
 
   def build({condition, effects}) do
@@ -43,6 +44,9 @@ defmodule Delivest.Promo.Dsl.Semantics do
 
   defp condition({:fulfillment, idents}),
     do: map(all(idents, &lookup(&1, @fulfillments, gettext("fulfillment"))), &{:fulfillment, &1})
+
+  defp condition({:order_channel, idents}),
+    do: map(all(idents, &lookup(&1, @order_channels, "канал заказа")), &{:order_channel, &1})
 
   defp condition({:weekday, idents}),
     do: map(all(idents, &lookup(&1, @weekdays, gettext("weekday"))), &{:weekday, &1})

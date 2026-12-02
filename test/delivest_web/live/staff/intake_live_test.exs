@@ -22,24 +22,26 @@ defmodule DelivestWeb.Staff.IntakeLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/staff/branches/#{branch.slug}/edit")
     {:ok, second_settings, _html} = live(conn, ~p"/staff/branches/#{branch.slug}/edit")
     refute has_element?(orders, "#intake-menu")
+    assert has_element?(lv, "#intake-menu[aria-controls='intake-dialog']")
 
     assert has_element?(
              lv,
              "#intake-dialog #intake-pause-form[phx-submit*='intake_pause']"
            )
 
-    render_submit(lv, "intake_pause", %{"duration" => "30", "reason" => "поломка"})
+    lv
+    |> form("#intake-pause-form", %{"duration" => "30", "reason" => "поломка"})
+    |> render_submit()
 
-    assert render(lv) =~ "поломка"
     refute Intake.accepting?(branch.id)
-    assert render(orders) =~ "поломка"
-    assert has_element?(second_settings, "#intake-resume")
+    refute has_element?(orders, "#intake-plate")
+    assert has_element?(lv, "#intake-dialog #intake-status", "поломка")
+    assert has_element?(second_settings, "#intake-dialog #intake-resume")
     refute has_element?(orders, "#intake-resume")
 
     lv |> element("#intake-resume") |> render_click()
-    refute has_element?(lv, "#intake-plate")
+    refute has_element?(lv, "#intake-status")
     assert Intake.accepting?(branch.id)
-    refute has_element?(orders, "#intake-plate")
-    refute has_element?(second_settings, "#intake-plate")
+    refute has_element?(second_settings, "#intake-status")
   end
 end
