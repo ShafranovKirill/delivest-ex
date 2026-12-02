@@ -33,7 +33,7 @@ defmodule Delivest.Oms.Orders.ActivePageTest do
     assert Enum.sort(Enum.map(first.orders ++ second.orders, & &1.id)) ==
              Enum.sort(Enum.map(orders, & &1.id))
 
-    assert length(Orders.list_active_orders(session)) == 0
+    assert Orders.list_active_orders(session) == []
   end
 
   test "staff queue is scoped to allowed branches and excludes finished orders" do
