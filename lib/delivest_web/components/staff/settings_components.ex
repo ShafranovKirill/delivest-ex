@@ -4,7 +4,7 @@ defmodule DelivestWeb.Staff.SettingsComponents do
   import DelivestWeb.CoreComponents, only: [icon: 1]
   alias DelivestWeb.Staff.SubsectionNavigation
 
-  @settings_card_class "card bg-base-100 border border-base-300 hover:border-primary transition-colors"
+  @settings_card_class "staff-card bg-base-100 border border-base-300 hover:border-primary transition-colors"
 
   attr :staff, :any, required: true
   attr :branches, :list, required: true
@@ -110,7 +110,7 @@ defmodule DelivestWeb.Staff.SettingsComponents do
 
   defp settings_card_body(assigns) do
     ~H"""
-    <span class="card-body flex-row items-start gap-3">
+    <span class="staff-card-body flex-row items-start gap-3">
       <span class="bg-primary/10 text-primary rounded-field p-2 shrink-0">
         <.icon name={@icon} class="size-5" />
       </span>

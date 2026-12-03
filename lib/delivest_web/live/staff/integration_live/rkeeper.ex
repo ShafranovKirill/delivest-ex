@@ -120,7 +120,9 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
       subtitle={gettext("Orders go to the restaurant r_keeper POS through the White Server gateway.")}
     >
       <:actions :if={@can_edit and @tab == :settings}>
-        <button type="submit" form="rkeeper-settings" class="btn btn-primary">{gettext("Save")}</button>
+        <button type="submit" form="rkeeper-settings" class="staff-button staff-button-primary">{gettext(
+          "Save"
+        )}</button>
       </:actions>
     </.page_header>
     """
@@ -130,7 +132,13 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
-      <div :if={!@token?} id="rkeeper-no-token" class="alert alert-warning">
+      <div
+        :if={!@token?}
+        id="rkeeper-no-token"
+        data-slot="alert"
+        role="alert"
+        class="staff-alert staff-alert-warning"
+      >
         <.icon name="hero-exclamation-triangle" class="size-5" />
         <span>{gettext("The aggregator token RKEEPER_TOKEN is not set on the server.")}</span>
       </div>
@@ -161,7 +169,13 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
         class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
         <fieldset disabled={!@can_edit} class="space-y-4">
-          <.input field={@form[:enabled]} type="checkbox" label={gettext("Send orders to r_keeper")} />
+          <.input
+            field={@form[:enabled]}
+            type="checkbox"
+            role="switch"
+            class="staff-switch"
+            label={gettext("Send orders to r_keeper")}
+          />
           <p
             :if={@active_provider && @active_provider != :rkeeper}
             id="rkeeper-provider-switch"
@@ -233,7 +247,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
               :if={ready?(@crm) and @crm.rkeeper.sync_stops}
               type="button"
               phx-click="sync_stops"
-              class="btn"
+              class="staff-button"
             >
               {gettext("Update the stop list")}
             </button>

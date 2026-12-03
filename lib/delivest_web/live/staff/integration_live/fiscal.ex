@@ -110,7 +110,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
         <button
           type="submit"
           form="fiscal-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save")}
@@ -144,6 +144,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
         <.input
           field={@form[:enabled]}
           type="checkbox"
+          role="switch"
+          class="staff-switch"
           label="Выпуск новых фискальных чеков в этом филиале"
           disabled={not @can_edit}
         />
@@ -152,7 +154,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
           <.link
             :if={Identity.can?(@current_staff, "franchise.update")}
             navigate={~p"/staff/franchise/printing"}
-            class="link"
+            class="staff-link"
           >Чеки и печать</.link>
         </p>
         <.input
@@ -176,6 +178,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
                 field={atol[:password]}
                 type="password"
                 value=""
+                autocomplete="new-password"
                 label={gettext("Password")}
                 placeholder={
                   if @settings.atol.password, do: gettext("Saved, enter a new one to replace it")

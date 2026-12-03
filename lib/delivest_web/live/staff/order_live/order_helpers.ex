@@ -90,13 +90,23 @@ defmodule DelivestWeb.Staff.OrderLive.OrderHelpers do
   end
 
   def order_time(%DateTime{} = dt, branch_id) do
-    local = Delivest.LocalTime.local(dt, branch_id)
-    today = Delivest.LocalTime.local(DateTime.utc_now(), branch_id) |> DateTime.to_date()
+    order_time_in_zone(dt, Delivest.LocalTime.timezone(branch_id))
+  end
+
+  def order_time_in_zone(%DateTime{} = dt, timezone) do
+    local = DateTime.shift_zone!(dt, timezone)
+    today = Delivest.LocalTime.today(timezone)
     format = if DateTime.to_date(local) == today, do: "%H:%M", else: "%d.%m.%Y %H:%M"
     Calendar.strftime(local, format)
   end
 
   def local_time(%DateTime{} = dt) do
     dt |> DateTime.shift_zone!(Delivest.LocalTime.timezone()) |> Calendar.strftime("%H:%M")
+  end
+
+  def local_time(%DateTime{} = dt, timezone) do
+    dt
+    |> DateTime.shift_zone!(timezone || Delivest.LocalTime.timezone())
+    |> Calendar.strftime("%H:%M")
   end
 end

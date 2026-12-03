@@ -127,28 +127,37 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
   def render(assigns) do
     ~H"""
     <div id="courier-page" class="space-y-6">
-      <p
+      <div
         id="courier-location"
         phx-hook="CourierLocation"
         phx-update="ignore"
-        class="group -mt-4 text-sm"
+        class="group text-sm"
       >
-        <span class="hidden items-center gap-1 text-success group-data-[state=on]:flex">
+        <span
+          role="status"
+          class="hidden items-center gap-2 rounded-box border border-success/30 bg-success/10 p-3 text-success group-data-[state=on]:flex"
+        >
           <.icon name="hero-map-pin" class="size-4" /> {gettext("The operator sees you on the map")}
         </span>
-        <span class="hidden items-center gap-1 text-error group-data-[state=denied]:flex">
+        <span
+          role="alert"
+          class="hidden items-center gap-2 rounded-box border border-error/30 bg-error/10 p-3 text-error group-data-[state=denied]:flex"
+        >
           <.icon name="hero-exclamation-triangle" class="size-4" />
           {gettext("Allow access to the location so the operator sees you on the map")}
         </span>
-        <span class="hidden items-center gap-1 text-warning group-data-[state=unavailable]:flex group-data-[state=unsupported]:flex">
+        <span
+          role="alert"
+          class="hidden items-center gap-2 rounded-box border border-warning/30 bg-warning/10 p-3 group-data-[state=unavailable]:flex group-data-[state=unsupported]:flex"
+        >
           <.icon name="hero-exclamation-triangle" class="size-4" />
           {gettext("The location is not available on this device")}
         </span>
-      </p>
+      </div>
 
       <DelivestWeb.StaffPushToggle.staff_push_toggle
         id="courier-push-toggle"
-        class="btn btn-outline btn-block justify-center data-[state=on]:btn-ghost data-[state=on]:btn-sm data-[state=on]:text-success"
+        class="staff-button staff-button-outline w-full justify-center data-[state=on]:staff-button-ghost data-[state=on]:staff-button-sm data-[state=on]:text-success"
       />
 
       <.receipt_panel :if={@handed} order={@handed} receipt={@receipt} />
@@ -157,9 +166,12 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
 
       <section id="courier-mine" class="space-y-3">
         <h2 class="text-sm font-bold uppercase text-base-content/60">{gettext("My orders")}</h2>
-        <p :if={@mine == []} id="courier-mine-empty" class="text-base-content/50">
-          {gettext("You have no orders")}
-        </p>
+        <.empty_state
+          :if={@mine == []}
+          id="courier-mine-empty"
+          class="py-3"
+          title={gettext("You have no orders")}
+        />
         <.delivery_card
           :for={delivery <- @mine}
           delivery={delivery}
@@ -171,9 +183,12 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
 
       <section id="courier-open" class="space-y-3">
         <h2 class="text-sm font-bold uppercase text-base-content/60">{gettext("New requests")}</h2>
-        <p :if={@open == []} id="courier-open-empty" class="text-base-content/50">
-          {gettext("No new requests")}
-        </p>
+        <.empty_state
+          :if={@open == []}
+          id="courier-open-empty"
+          class="py-3"
+          title={gettext("No new requests")}
+        />
         <.delivery_card
           :for={delivery <- @open}
           delivery={delivery}
@@ -200,13 +215,22 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
         <h2 class="font-bold">
           {gettext("Receipt for order #%{number}", number: Order.short_number(@order))}
         </h2>
-        <button type="button" phx-click="close_receipt" class="btn btn-ghost btn-sm btn-square">
+        <button
+          type="button"
+          phx-click="close_receipt"
+          class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+        >
           <.icon name="hero-x-mark" class="size-5" />
         </button>
       </div>
       <div :if={@url} id="courier-receipt-qr" class="space-y-2">
         <div class="mx-auto w-56 bg-white p-2">{Phoenix.HTML.raw(Fiscal.qr_svg(@url))}</div>
-        <a href={@url} target="_blank" rel="noopener" class="link link-primary break-all text-sm">
+        <a
+          href={@url}
+          target="_blank"
+          rel="noopener"
+          class="staff-link staff-link-primary break-all text-sm"
+        >
           {gettext("Open the receipt")}
         </a>
       </div>
@@ -218,9 +242,7 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
         id="courier-receipt-wait"
         class="text-base-content/70"
       >
-        <span class="loading loading-spinner loading-sm"></span> {gettext(
-          "The receipt is being issued"
-        )}
+        <span class="staff-spinner staff-spinner-sm"></span> {gettext("The receipt is being issued")}
       </p>
     </section>
     """
@@ -270,7 +292,8 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
       assign(assigns,
         order: order,
         address: order.address,
-        client: order.client,
+        customer_name: order.customer_name || (order.client && order.client.name),
+        customer_phone: order.customer_phone || (order.client && order.client.phone),
         collect: if(order.payment_method == :online, do: 0, else: order.total_amount)
       )
 
@@ -279,111 +302,37 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
       id={"delivery-#{@delivery.id}"}
       class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm"
     >
-      <header class="flex items-center justify-between gap-2 border-b border-base-200 bg-base-200/40 px-4 py-3">
-        <div class="flex items-center gap-2">
-          <span class="font-mono text-xl font-black">#{Order.short_number(@order)}</span>
-          <span class={["badge badge-sm border font-medium", OrderHelpers.status_color(@order.status)]}>
-            {OrderHelpers.status_label(@order.status)}
-          </span>
+      <header class="grid gap-1 px-3 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3 sm:px-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-mono font-bold">#{Order.short_number(@order)}</h3>
+            <span class={[
+              "staff-badge staff-badge-sm border font-medium",
+              OrderHelpers.status_color(@order.status)
+            ]}>
+              {OrderHelpers.status_label(@order.status)}
+            </span>
+          </div>
+          <p class="mt-1 break-words text-sm font-medium">{street_line(@address)}</p>
         </div>
-        <span class="flex items-center gap-1 font-mono text-lg font-bold">
-          <.icon name="hero-clock" class="size-4 text-base-content/50" />
-          {OrderHelpers.local_time(@deadline)}
-        </span>
+        <div class="flex flex-wrap items-center gap-x-2 text-sm sm:justify-end">
+          <time class="font-mono">{OrderHelpers.local_time(@deadline)}</time>
+          <span class="text-base-content/70">{OrderHelpers.payment_label(@order.payment_method)}</span>
+          <strong id={"delivery-collect-#{@delivery.id}"} class="font-mono">
+            {if @collect > 0, do: OrderHelpers.money(@collect), else: gettext("Paid")}
+          </strong>
+        </div>
       </header>
 
-      <div class="space-y-3 p-4">
-        <div :if={@pickup} class="flex gap-2">
-          <.icon name="hero-building-storefront" class="size-5 shrink-0 text-base-content/40" />
-          <div>
-            <p class="text-xs uppercase text-base-content/50">{gettext("Pick up")}</p>
-            <p>{@pickup.address || "—"}</p>
-          </div>
-        </div>
-
-        <div class="flex gap-2">
-          <.icon name="hero-map-pin" class="size-5 shrink-0 text-primary" />
-          <div class="min-w-0">
-            <p class="text-xs uppercase text-base-content/50">{gettext("Deliver to")}</p>
-            <p class="text-lg font-semibold break-words">
-              {street_line(@address)}
-            </p>
-            <p :if={@address} class="flex flex-wrap gap-x-3 text-base-content/80">
-              <span :if={present?(@address.entrance)}>
-                {gettext("entrance")} <b>{@address.entrance}</b>
-              </span>
-              <span :if={present?(@address.floor)}>
-                {gettext("floor")} <b>{@address.floor}</b>
-              </span>
-              <span :if={present?(@address.apartment)}>
-                {gettext("apartment")} <b>{@address.apartment}</b>
-              </span>
-              <span :if={present?(@address.intercom)}>
-                {gettext("intercom")} <b>{@address.intercom}</b>
-              </span>
-            </p>
-            <p :if={@address && present?(@address.comment)} class="text-base-content/70">
-              {@address.comment}
-            </p>
-          </div>
-        </div>
-
-        <div :if={@mine and @client} class="flex items-center gap-2">
-          <.icon name="hero-user" class="size-5 shrink-0 text-base-content/40" />
-          <span>{@client.name}</span>
-          <a
-            :if={@client.phone}
-            href={"tel:#{@client.phone}"}
-            class="btn btn-sm btn-outline ml-auto font-mono"
-          >
-            <.icon name="hero-phone" class="size-4" /> {@client.phone}
-          </a>
-        </div>
-
-        <p
-          :if={present?(@order.comment)}
-          class="rounded-box bg-warning/15 px-3 py-2 text-base-content"
-        >
-          {@order.comment}
-        </p>
-
-        <div class="flex items-center justify-between rounded-box bg-base-200/60 px-3 py-2">
-          <span class="text-base-content/70">{OrderHelpers.payment_label(@order.payment_method)}</span>
-          <span id={"delivery-collect-#{@delivery.id}"} class="font-mono text-xl font-black">
-            {if @collect > 0, do: OrderHelpers.money(@collect), else: gettext("Paid")}
-          </span>
-        </div>
-
-        <div
-          :if={@mine and located?(@address)}
-          id={"delivery-map-#{@delivery.id}"}
-          phx-hook="CourierMap"
-          phx-update="ignore"
-          data-from-lat={@pickup && @pickup.latitude}
-          data-from-lng={@pickup && @pickup.longitude}
-          data-to-lat={@address.latitude}
-          data-to-lng={@address.longitude}
-          class="h-48 overflow-hidden rounded-box border border-base-200"
-        />
-
-        <div :if={@mine} class="grid grid-cols-2 gap-2">
-          <a href={navigator_url(@address)} class="btn btn-outline">
-            <.icon name="hero-map" class="size-4" /> {gettext("Navigator")}
-          </a>
-          <a href={maps_url(@pickup, @address)} target="_blank" rel="noopener" class="btn btn-outline">
-            <.icon name="hero-globe-europe-africa" class="size-4" /> {gettext("Yandex Maps")}
-          </a>
-        </div>
-      </div>
-
-      <footer class="border-t border-base-200 p-3">
+      <footer class="px-3 pb-3 sm:px-4">
         <button
           :if={!@mine}
           id={"take-#{@delivery.id}"}
           type="button"
           phx-click="take"
+          phx-disable-with={gettext("Saving...")}
           phx-value-id={@delivery.id}
-          class="btn btn-primary btn-lg w-full"
+          class="staff-button staff-button-primary staff-button-sm w-full"
         >
           {gettext("Take")}
         </button>
@@ -395,7 +344,7 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
             phx-click="refuse"
             phx-value-id={@delivery.id}
             data-confirm={gettext("Refuse this order?")}
-            class="btn btn-ghost btn-lg text-error"
+            class="staff-button staff-button-ghost staff-button-sm text-error"
           >
             {gettext("Refuse")}
           </button>
@@ -403,9 +352,10 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
             id={"pick-up-#{@delivery.id}"}
             type="button"
             phx-click="pick_up"
+            phx-disable-with={gettext("Saving...")}
             phx-value-id={@delivery.id}
             disabled={@order.status != :ready}
-            class="btn btn-primary btn-lg flex-1"
+            class="staff-button staff-button-primary staff-button-sm flex-1"
           >
             {if @order.status == :ready, do: gettext("Picked up"), else: gettext("Still cooking")}
           </button>
@@ -416,15 +366,106 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
           id={"hand-over-#{@delivery.id}"}
           type="button"
           phx-click="hand_over"
+          phx-disable-with={gettext("Saving...")}
           phx-value-id={@delivery.id}
           data-confirm={@collect > 0 && gettext("Payment received from the customer?")}
-          class="btn btn-success btn-lg w-full"
+          class="staff-button staff-button-success staff-button-sm w-full"
         >
           {if @collect > 0,
             do: gettext("Delivered, payment received"),
             else: gettext("Handed to the customer")}
         </button>
       </footer>
+
+      <details class="border-t border-base-300">
+        <summary class="cursor-pointer px-3 py-2 text-sm font-medium hover:bg-base-200/60 sm:px-4">
+          {gettext("More details")}
+        </summary>
+        <div class="space-y-3 p-4">
+          <div :if={@pickup} class="flex gap-2">
+            <.icon name="hero-building-storefront" class="size-5 shrink-0 text-base-content/40" />
+            <div>
+              <p class="text-xs uppercase text-base-content/50">{gettext("Pick up")}</p>
+              <p>{@pickup.address || "—"}</p>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <.icon name="hero-map-pin" class="size-5 shrink-0 text-primary" />
+            <div class="min-w-0">
+              <p class="text-xs uppercase text-base-content/50">{gettext("Deliver to")}</p>
+              <p class="text-lg font-semibold break-words">
+                {street_line(@address)}
+              </p>
+              <p :if={@address} class="flex flex-wrap gap-x-3 text-base-content/80">
+                <span :if={present?(@address.entrance)}>
+                  {gettext("entrance")} <b>{@address.entrance}</b>
+                </span>
+                <span :if={present?(@address.floor)}>
+                  {gettext("floor")} <b>{@address.floor}</b>
+                </span>
+                <span :if={present?(@address.apartment)}>
+                  {gettext("apartment")} <b>{@address.apartment}</b>
+                </span>
+                <span :if={present?(@address.intercom)}>
+                  {gettext("intercom")} <b>{@address.intercom}</b>
+                </span>
+              </p>
+              <p :if={@address && present?(@address.comment)} class="text-base-content/70">
+                {@address.comment}
+              </p>
+            </div>
+          </div>
+
+          <div
+            :if={@mine and (@customer_name || @customer_phone)}
+            class="flex flex-wrap items-center gap-2"
+          >
+            <.icon name="hero-user" class="size-5 shrink-0 text-base-content/40" />
+            <span>{@customer_name}</span>
+            <a
+              :if={@customer_phone}
+              href={"tel:#{@customer_phone}"}
+              class="staff-button staff-button-sm staff-button-outline ml-auto font-mono"
+            >
+              <.icon name="hero-phone" class="size-4" /> {@customer_phone}
+            </a>
+          </div>
+
+          <p
+            :if={present?(@order.comment)}
+            class="rounded-box bg-warning/15 px-3 py-2 text-base-content"
+          >
+            {@order.comment}
+          </p>
+
+          <div
+            :if={@mine and located?(@address)}
+            id={"delivery-map-#{@delivery.id}"}
+            phx-hook="CourierMap"
+            phx-update="ignore"
+            data-from-lat={@pickup && @pickup.latitude}
+            data-from-lng={@pickup && @pickup.longitude}
+            data-to-lat={@address.latitude}
+            data-to-lng={@address.longitude}
+            class="h-48 overflow-hidden rounded-box border border-base-200"
+          />
+
+          <div :if={@mine} class="grid grid-cols-2 gap-2">
+            <a href={navigator_url(@address)} class="staff-button staff-button-outline">
+              <.icon name="hero-map" class="size-4" /> {gettext("Navigator")}
+            </a>
+            <a
+              href={maps_url(@pickup, @address)}
+              target="_blank"
+              rel="noopener"
+              class="staff-button staff-button-outline"
+            >
+              <.icon name="hero-globe-europe-africa" class="size-4" /> {gettext("Yandex Maps")}
+            </a>
+          </div>
+        </div>
+      </details>
     </article>
     """
   end

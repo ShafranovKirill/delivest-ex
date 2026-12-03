@@ -3,6 +3,8 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
 
   alias Delivest.Identity
 
+  import DelivestWeb.Staff.FoundationComponents, only: [status_badge: 1]
+
   @impl true
   def mount(_params, _session, socket) do
     staff = socket.assigns.current_staff
@@ -38,7 +40,7 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
           }
           id="create-branch"
           navigate={~p"/staff/branches/new"}
-          class="btn btn-primary btn-sm"
+          class="staff-button staff-button-primary staff-button-sm"
         >
           {gettext("Create Branch")}
         </.link>
@@ -59,10 +61,20 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
       >
         <:col :let={branch} label={gettext("Branch")}>
           <span class="font-medium">{branch.name}</span>
-          <span
+          <.status_badge
             :if={Identity.can?(@current_staff, "branches.read") and !branch.is_active}
-            class="ml-2 badge badge-error badge-soft"
-          >{gettext("Branch is not active")}</span>
+            id={"branch-status-#{branch.id}"}
+            tone={:error}
+            label={gettext("Branch is not active")}
+            class="ml-2"
+          />
+        </:col>
+        <:col
+          :let={branch}
+          :if={Identity.can?(@current_staff, "branches.read")}
+          label={gettext("Address")}
+        >
+          {branch_address(branch.info)}
         </:col>
         <:action :let={branch}>
           <.link
@@ -74,12 +86,21 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
             }
             id={"branch-edit-#{branch.id}"}
             navigate={~p"/staff/branches/#{branch.slug}/edit"}
-            class="btn btn-sm btn-outline"
+            class="staff-button staff-button-sm staff-button-outline"
           >{gettext("Settings")}</.link>
         </:action>
       </.table>
       <.empty_state :if={@branches == []} title={gettext("No results")} />
     </div>
     """
+  end
+
+  defp branch_address(nil), do: "—"
+
+  defp branch_address(info) do
+    case Enum.reject([info.city, info.address], &(&1 in [nil, ""])) do
+      [] -> "—"
+      address -> Enum.join(address, ", ")
+    end
   end
 end

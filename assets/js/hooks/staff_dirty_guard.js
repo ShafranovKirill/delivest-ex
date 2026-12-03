@@ -13,7 +13,7 @@ export const StaffDirtyGuard = {
     this.dialog = this.el.querySelector('#staff-unsaved-dialog');
     this.baselines = new WeakMap();
     this.pending = null;
-    this.saving = null;
+    this.saving = new WeakSet();
     this.lastSubmittedForm = null;
     this.bypass = false;
     this.currentUrl = urlHere();
@@ -22,12 +22,15 @@ export const StaffDirtyGuard = {
       if (button.dataset.staffSave === 'create') return;
       const form = button.form || (button.getAttribute('form') && document.getElementById(button.getAttribute('form')));
       if (!form || !this.baselines.has(form)) return;
-      button.disabled = form === this.saving || values(form) === this.baselines.get(form);
+      button.disabled = this.saving.has(form) || values(form) === this.baselines.get(form);
     });
     this.capture = () => this.forms().forEach((form) => {
       if (!this.baselines.has(form)) this.baselines.set(form, values(form));
     });
-    this.dirty = () => this.forms().some((form) => {
+    this.dirty = (container = null) => [...document.querySelectorAll('[data-staff-pending="true"]')].some(
+      (element) => !container || container.contains(element)
+    ) || this.forms().some((form) => {
+      if (container && !container.contains(form)) return false;
       if (!this.baselines.has(form)) return false;
       return values(form) !== this.baselines.get(form);
     });
@@ -42,26 +45,48 @@ export const StaffDirtyGuard = {
     };
     this.onSubmit = (event) => {
       if (this.forms().includes(event.target)) {
-        this.saving = event.target;
+        this.saving.add(event.target);
         this.lastSubmittedForm = event.target;
         this.refreshSaveButtons();
       }
     };
     this.onSaved = (event) => {
+      if (event.detail?.group) {
+        const container = document.getElementById(event.detail.group);
+        for (const form of this.forms().filter((candidate) => container?.contains(candidate))) {
+          this.baselines.set(form, values(form));
+          this.saving.delete(form);
+          if (this.lastSubmittedForm === form) this.lastSubmittedForm = null;
+        }
+        this.refreshSaveButtons();
+        return;
+      }
       const id = event.detail?.id;
-      const form = id ? this.forms().find((candidate) => candidate.id === id) : (this.saving || this.lastSubmittedForm);
-      this.saving = null;
-      this.lastSubmittedForm = null;
-      if (form) this.baselines.set(form, values(form));
+      const form = id ? this.forms().find((candidate) => candidate.id === id) : this.lastSubmittedForm;
+      if (form) {
+        this.saving.delete(form);
+        if (this.lastSubmittedForm === form) this.lastSubmittedForm = null;
+        this.baselines.set(form, values(form));
+      }
       this.refreshSaveButtons();
     };
     this.onFailed = (event) => {
       const form = this.forms().find((candidate) => candidate.id === event.detail?.id);
-      if (form && this.saving === form) this.saving = null;
+      if (form) this.saving.delete(form);
       if (form && this.lastSubmittedForm === form) this.lastSubmittedForm = null;
       this.refreshSaveButtons();
     };
-    this.onPageLoaded = () => { this.currentUrl = urlHere(); this.saving = null; this.capture(); this.refreshSaveButtons(); };
+    this.onPageLoaded = (event) => {
+      this.currentUrl = urlHere();
+      if (event?.detail?.kind === 'element') {
+        const target = event.detail.target;
+        this.saving.delete(target?.form || target);
+      } else {
+        this.saving = new WeakSet();
+      }
+      this.capture();
+      this.refreshSaveButtons();
+    };
     this.onPatch = () => { this.capture(); this.refreshSaveButtons(); };
     this.onClick = (event) => {
       if (this.bypass || !this.dirty() || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -71,7 +96,9 @@ export const StaffDirtyGuard = {
       if (!to || sameDocument(to, this.currentUrl)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      this.pending = to;
+      const sheetPatch = link.matches('.staff-stage-four [data-phx-link="patch"]') &&
+        document.querySelector('.staff-stage-four [data-slot="sheet-content"][data-open="true"]');
+      this.pending = sheetPatch ? () => link.click() : to;
       this.dialog.showModal();
     };
     this.onPopState = (event) => {
@@ -84,6 +111,13 @@ export const StaffDirtyGuard = {
       this.pending = to;
       this.dialog.showModal();
     };
+    this.onRequestClose = (event) => {
+      const {container, close} = event.detail;
+      if (this.bypass || !this.dirty(container)) return;
+      event.preventDefault();
+      this.pending = close;
+      if (!this.dialog.open) this.dialog.showModal();
+    };
     this.onUnload = (event) => {
       if (!this.dirty() || this.bypass) return;
       event.preventDefault();
@@ -95,13 +129,19 @@ export const StaffDirtyGuard = {
       this.pending = null;
       this.bypass = true;
       this.dialog.close();
-      if (to) window.location.assign(to);
+      if (typeof to === "function") {
+        to();
+        this.bypass = false;
+      } else if (to) {
+        window.location.assign(to);
+      }
     };
     document.addEventListener('input', this.onInput, true);
     document.addEventListener('change', this.onInput, true);
     document.addEventListener('submit', this.onSubmit, true);
     document.addEventListener('click', this.onClick, true);
     document.addEventListener('phx:update', this.onPatch);
+    document.addEventListener('staff:request-close', this.onRequestClose);
     window.addEventListener('popstate', this.onPopState, true);
     window.addEventListener('beforeunload', this.onUnload);
     window.addEventListener('phx:page-loading-stop', this.onPageLoaded);
@@ -118,6 +158,7 @@ export const StaffDirtyGuard = {
     document.removeEventListener('submit', this.onSubmit, true);
     document.removeEventListener('click', this.onClick, true);
     document.removeEventListener('phx:update', this.onPatch);
+    document.removeEventListener('staff:request-close', this.onRequestClose);
     window.removeEventListener('popstate', this.onPopState, true);
     window.removeEventListener('beforeunload', this.onUnload);
     window.removeEventListener('phx:page-loading-stop', this.onPageLoaded);

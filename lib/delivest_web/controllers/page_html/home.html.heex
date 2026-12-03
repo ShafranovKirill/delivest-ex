@@ -11,26 +11,27 @@
       <% current_locale = Gettext.get_locale(DelivestWeb.Gettext) %>
       <.link
         href={if current_locale == "ru", do: ~p"/locale/en", else: ~p"/locale/ru"}
-        class="btn btn-ghost btn-sm font-medium"
+        class="staff-button staff-button-ghost staff-button-sm font-medium"
       >
         {if current_locale == "ru", do: "EN", else: "RU"}
       </.link>
 
-      <label class="btn btn-ghost btn-sm btn-square swap swap-rotate">
+      <label class="staff-button staff-button-ghost staff-button-sm staff-icon-button staff-theme-icons">
         <input
           type="checkbox"
           id="theme-toggle"
           phx-hook="ThemeToggle"
-          class="theme-controller hidden"
+          class="sr-only"
+          aria-label={gettext("Theme")}
           value="dark"
         />
-        <.icon name="hero-sun" class="swap-off size-5" />
-        <.icon name="hero-moon" class="swap-on size-5" />
+        <.icon name="hero-sun" class="staff-theme-icon-light size-5" />
+        <.icon name="hero-moon" class="staff-theme-icon-dark size-5" />
       </label>
 
       <.link
         href={if @current_staff, do: ~p"/staff", else: ~p"/staff/auth/login"}
-        class="btn btn-primary btn-sm sm:btn-md"
+        class="staff-button staff-button-primary staff-button-sm sm:staff-button-md"
       >
         <.icon name="hero-arrow-right-end-on-rectangle" class="size-5" />
         {if @current_staff, do: gettext("Open control panel"), else: gettext("Sign In")}
@@ -57,14 +58,16 @@
           <div class="mt-8 flex flex-wrap gap-3">
             <.link
               href={if @current_staff, do: ~p"/staff", else: ~p"/staff/auth/login"}
-              class="btn btn-primary btn-lg"
+              class="staff-button staff-button-primary staff-button-lg"
             >
               {if @current_staff,
                 do: gettext("Open control panel"),
                 else: gettext("Sign in to the control panel")}
               <.icon name="hero-arrow-right" class="size-5" />
             </.link>
-            <a href="#features" class="btn btn-ghost btn-lg">{gettext("What it can do")}</a>
+            <a href="#features" class="staff-button staff-button-ghost staff-button-lg">{gettext(
+              "What it can do"
+            )}</a>
           </div>
 
           <p :if={@current_staff} class="mt-4 text-sm text-base-content/60">
@@ -83,7 +86,7 @@
                 </p>
                 <p class="text-lg font-bold">#A042</p>
               </div>
-              <span class="badge badge-primary">{gettext("Preparing")}</span>
+              <span class="staff-badge staff-badge-primary">{gettext("Preparing")}</span>
             </div>
 
             <ol class="space-y-3">
@@ -237,7 +240,7 @@
         </p>
         <.link
           href={if @current_staff, do: ~p"/staff", else: ~p"/staff/auth/login"}
-          class="btn btn-lg bg-base-100 text-base-content hover:bg-base-200 border-0"
+          class="staff-button staff-button-lg bg-base-100 text-base-content hover:bg-base-200 border-0"
         >
           {if @current_staff,
             do: gettext("Open control panel"),
@@ -251,7 +254,9 @@
   <footer class="border-t border-base-300 py-8">
     <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-sm text-base-content/60 sm:px-6">
       <p>Delivest © 2026. {gettext("All rights reserved.")}</p>
-      <.link href={~p"/staff/auth/login"} class="link link-hover">{gettext("Staff sign in")}</.link>
+      <.link href={~p"/staff/auth/login"} class="staff-link staff-link-hover">{gettext(
+        "Staff sign in"
+      )}</.link>
     </div>
   </footer>
 </div>

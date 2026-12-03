@@ -9,12 +9,9 @@ defmodule DelivestWeb.CommandPalette do
       id="command-palette-trigger"
       type="button"
       phx-click={JS.dispatch("command-palette:open")}
-      class={
-        if @icon_only,
-          do: "btn btn-ghost btn-square btn-sm",
-          else:
-            "btn btn-ghost btn-sm btn-square sm:w-64 sm:justify-start sm:gap-2 sm:px-3 sm:border-base-300 sm:bg-base-200/60 sm:font-normal sm:text-base-content/60"
-      }
+      class={["staff-button staff-command-trigger", @icon_only && "staff-icon-button"]}
+      aria-haspopup="dialog"
+      aria-controls="command-palette"
       aria-label={gettext("Search")}
       title={gettext("Search")}
     >
@@ -23,7 +20,7 @@ defmodule DelivestWeb.CommandPalette do
       <kbd
         id="command-palette-shortcut"
         phx-update="ignore"
-        class={if @icon_only, do: "hidden", else: "kbd kbd-sm ml-auto hidden sm:inline-flex"}
+        class={if @icon_only, do: "hidden", else: "staff-kbd ml-auto hidden sm:inline-flex"}
       >Ctrl K</kbd>
     </button>
     """
@@ -36,47 +33,38 @@ defmodule DelivestWeb.CommandPalette do
 
   def command_palette(assigns) do
     ~H"""
-    <div
+    <dialog
       id="command-palette"
       phx-hook=".CommandPalette"
-      data-open={show()}
-      data-close={hide()}
-      class="fixed inset-0 z-[60] hidden"
-      role="dialog"
-      aria-modal="true"
+      phx-mounted={JS.ignore_attributes(["open", "data-enhanced"])}
+      data-slot="dialog-content"
+      class="staff-command-dialog group/command-dialog"
+      data-module={~p"/assets/js/staff_command.js"}
+      data-empty={gettext("Nothing found")}
+      data-close={gettext("Close")}
       aria-label={gettext("Search")}
     >
-      <div class="absolute inset-0 bg-black/40" phx-click={hide()} aria-hidden="true"></div>
-
-      <div class="relative mx-auto mt-[10vh] flex max-h-[70vh] w-[calc(100%-2rem)] max-w-xl flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-2xl">
-        <.form
-          for={nil}
-          id="command-palette-form"
-          phx-change="command_search"
-          class="flex items-center gap-3 border-b border-base-300 px-4"
-        >
-          <.icon name="hero-magnifying-glass" class="size-5 shrink-0 text-base-content/50" />
+      <div id="command-widget" phx-update="ignore"></div>
+      <div id="command-fallback" class="group-data-[enhanced]/command-dialog:hidden">
+        <.form for={nil} id="command-palette-form" phx-change="command_search" class="p-2">
           <input
-            id="command-palette-input"
-            type="text"
+            id="command-query-source"
+            type="search"
             name="query"
             value={@query}
             phx-debounce="200"
             autocomplete="off"
             placeholder={gettext("Pages, orders, clients, products")}
-            class="h-14 w-full bg-transparent outline-none placeholder:text-base-content/40"
+            aria-label={gettext("Search")}
+            class="staff-input w-full"
           />
-          <kbd class="kbd kbd-sm shrink-0">Esc</kbd>
         </.form>
-
-        <div id="command-palette-results" class="overflow-y-auto overscroll-contain p-2">
-          <div :for={group <- @groups} id={"command-group-#{group.id}"} class="pb-2">
-            <p class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-base-content/50">
-              {group.label}
-            </p>
+        <div class="max-h-72 overflow-y-auto p-2" data-query={@query}>
+          <div :for={group <- @groups} data-command-group={group.id} data-label={group.label}>
+            <p class="px-2 text-sm staff-muted">{group.label}</p>
             <.link
               :for={item <- group.items}
-              id={"command-item-#{item.id}"}
+              id={"command-source-#{item.id}"}
               navigate={
                 if(group.id == :pages,
                   do:
@@ -88,25 +76,23 @@ defmodule DelivestWeb.CommandPalette do
                   else: item.path
                 )
               }
-              data-command-item
-              class="flex items-center gap-3 rounded-field px-3 py-2 data-active:bg-base-200 hover:bg-base-200"
+              data-command-item={item.id}
+              class="flex items-center gap-2 rounded-field p-2 hover:bg-base-200"
             >
               <.icon name={item.icon} class="size-5 shrink-0 text-base-content/60" />
-              <span class="truncate font-medium">{item.label}</span>
-              <span :if={item.hint} class="ml-auto truncate text-sm text-base-content/50">
-                {item.hint}
-              </span>
+              <span data-label>{item.label}</span>
+              <span :if={item.hint} data-hint class="ml-auto text-sm staff-muted">{item.hint}</span>
             </.link>
           </div>
-
-          <.empty_state
-            :if={@groups == []}
-            icon="hero-magnifying-glass"
-            title={gettext("Nothing found")}
-          />
+          <p :if={@groups == []} class="p-6 text-center text-sm staff-muted">
+            {gettext("Nothing found")}
+          </p>
         </div>
+        <button type="button" class="staff-button staff-button-ghost" data-command-close>
+          {gettext("Close")}
+        </button>
       </div>
-    </div>
+    </dialog>
 
     <script :type={Phoenix.LiveView.ColocatedHook} name=".CommandPalette">
       export default {
@@ -120,61 +106,51 @@ defmodule DelivestWeb.CommandPalette do
           this.onOpen = () => this.open()
           window.addEventListener("keydown", this.onShortcut)
           window.addEventListener("command-palette:open", this.onOpen)
-          this.el.addEventListener("keydown", (event) => this.navigate(event))
-          this.el.addEventListener("click", (event) => {
-            if (event.target.closest("[data-command-item]")) this.close()
+          this.el.addEventListener("click", event => {
+            if (event.target === this.el || event.target.closest("[data-command-close], [data-command-item]")) this.el.close()
           })
-          this.highlight(0)
+          this.el.addEventListener("close", () => {
+            document.documentElement.classList.remove("staff-command-open")
+            this.release()
+          })
           if (/Mac|iPhone|iPad/.test(navigator.platform))
             document.getElementById("command-palette-shortcut").textContent = "⌘K"
         },
         updated() {
-          this.highlight(0)
+          this.widget?.update()
         },
         destroyed() {
+          clearTimeout(this.searchTimer)
           window.removeEventListener("keydown", this.onShortcut)
           window.removeEventListener("command-palette:open", this.onOpen)
+          document.documentElement.classList.remove("staff-command-open")
+          this.release()
         },
-        open() {
-          this.liveSocket.execJS(this.el, this.el.dataset.open)
-          requestAnimationFrame(() => this.el.querySelector("input").select())
+        release() {
+          this.widget?.unmount()
+          this.widget = null
+          this.el.removeAttribute("data-enhanced")
         },
-        close() {
-          this.liveSocket.execJS(this.el, this.el.dataset.close)
-        },
-        items() {
-          return [...this.el.querySelectorAll("[data-command-item]")]
-        },
-        highlight(index) {
-          const items = this.items()
-          this.index = Math.max(0, Math.min(index, items.length - 1))
-          items.forEach((item, i) => item.toggleAttribute("data-active", i === this.index))
-          items[this.index]?.scrollIntoView({ block: "nearest" })
-        },
-        navigate(event) {
-          if (event.key === "Escape") return this.close()
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault()
-            return this.highlight(this.index + (event.key === "ArrowDown" ? 1 : -1))
-          }
-          if (event.key === "Enter") {
-            event.preventDefault()
-            this.items()[this.index]?.click()
+        async open() {
+          if (!this.el.open) this.el.showModal()
+          document.documentElement.classList.add("staff-command-open")
+          const input = this.el.querySelector("[cmdk-input]") || this.el.querySelector("[name=query]")
+          input.select()
+          if (this.widget) return
+          try {
+            const {mountCommand} = await import(this.el.dataset.module)
+            if (this.widget || !this.el.isConnected || !this.el.open) return
+            this.widget = mountCommand(this.el, query => {
+              clearTimeout(this.searchTimer)
+              this.searchTimer = setTimeout(() => this.pushEvent("command_search", {query}), 200)
+            })
+            this.el.setAttribute("data-enhanced", "")
+          } catch {
+            // The server-rendered form and authorized navigation links remain available.
           }
         }
       }
     </script>
     """
   end
-
-  defp show,
-    do:
-      JS.show(to: "#command-palette", display: "block")
-      |> JS.focus(to: "#command-palette-input")
-      |> JS.add_class("overflow-hidden", to: "body")
-
-  defp hide,
-    do:
-      JS.hide(to: "#command-palette")
-      |> JS.remove_class("overflow-hidden", to: "body")
 end

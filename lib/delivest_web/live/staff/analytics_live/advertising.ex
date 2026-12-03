@@ -254,24 +254,30 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
           for={@period}
           id="advertising-period"
           phx-submit="filter"
-          class="flex min-w-0 flex-wrap items-end gap-2 [&>fieldset]:mb-0 [&>fieldset]:w-36 [&_input]:input-sm [&_.label-text]:text-xs"
+          class="flex min-w-0 flex-wrap items-end gap-2 [&>fieldset]:mb-0 [&>fieldset]:w-36 [&_input]:staff-input-sm [&_.staff-label-text]:text-xs"
         >
-          <.input field={@period[:from]} type="date" label={gettext("From")} />
-          <.input field={@period[:to]} type="date" label={gettext("To")} />
-          <button type="submit" class="btn btn-sm btn-primary">{gettext("Apply")}</button>
+          <.input field={@period[:from]} type="date" calendar={false} label={gettext("From")} />
+          <.input field={@period[:to]} type="date" calendar={false} label={gettext("To")} />
+          <.calendar_control
+            id="advertising-calendar"
+            fields={[@period[:from].name, @period[:to].name]}
+          />
+          <button type="submit" class="staff-button staff-button-sm staff-button-primary">{gettext(
+            "Apply"
+          )}</button>
           <button
             :if={@can_import}
             type="button"
             phx-click="import"
             id="advertising-import"
-            class="btn btn-sm btn-outline"
+            class="staff-button staff-button-sm staff-button-outline"
           >{gettext("Import costs")}</button>
         </.form>
         <button
           type="button"
           phx-click="refresh"
           id="advertising-refresh"
-          class="btn btn-sm btn-ghost"
+          class="staff-button staff-button-sm staff-button-ghost"
         >{gettext("Refresh")}</button>
       </div>
     </div>
@@ -283,13 +289,13 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
     ~H"""
     <nav
       id="sources-advertising-tabs"
-      class="tabs tabs-box tabs-sm mb-3 max-w-full flex-nowrap overflow-x-auto"
+      class="staff-tabs staff-tabs-box staff-tabs-sm mb-3 max-w-full flex-nowrap overflow-x-auto"
     >
       <.link
         navigate={"/staff/analytics/sources?" <> URI.encode_query(%{"period" => "custom", "from" => @from, "to" => @to})}
-        class="tab"
+        class="staff-tab"
       >{gettext("Sources")}</.link>
-      <span class="tab tab-active" aria-current="page">{gettext("Campaigns")}</span>
+      <span class="staff-tab staff-tab-active" aria-current="page">{gettext("Campaigns")}</span>
     </nav>
 
     <div class="space-y-3">
@@ -350,26 +356,23 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
           <p :if={@campaign_report.truncated} class="text-sm text-warning">
             {gettext("The campaign table is limited. Shorten the period for more detail.")}
           </p>
-          <table class="table">
-            <thead>
-              <tr>
-                <th>{gettext("Campaign")}</th><th>{gettext("Cost")}</th><th>
-                  {gettext("Completed orders")}
-                </th><th>{gettext("Net completed revenue")}</th><th>ROAS</th><th>CPA</th>
-              </tr>
-            </thead>
-            <tbody id="advertising-campaigns" phx-update="stream">
-              <tr :for={{id, row} <- @streams.campaigns} id={id}>
-                <td>
-                  {row.campaign_name}
-                  <span class="text-xs text-base-content/50">{row.campaign_id}</span>
-                </td>
-                <td>{money(row.cost_micros, 1_000_000)} ₽</td>
-                <td>{row.completed_orders || "—"}</td><td>{money(row.net_revenue, 100)} ₽</td>
-                <td>{ratio(row.roas)}</td><td>{money(row.cpa_micros, 1_000_000)} ₽</td>
-              </tr>
-            </tbody>
-          </table>
+          <.table id="advertising-campaigns" rows={@streams.campaigns}>
+            <:col :let={{_id, row}} label={gettext("Campaign")}>
+              {row.campaign_name}
+              <span class="text-xs text-base-content/50">{row.campaign_id}</span>
+            </:col>
+            <:col :let={{_id, row}} label={gettext("Cost")} numeric>
+              {money(row.cost_micros, 1_000_000)} ₽
+            </:col>
+            <:col :let={{_id, row}} label={gettext("Completed orders")} numeric>
+              {row.completed_orders || "—"}
+            </:col>
+            <:col :let={{_id, row}} label={gettext("Net completed revenue")} numeric>
+              {money(row.net_revenue, 100)} ₽
+            </:col>
+            <:col :let={{_id, row}} label="ROAS" numeric>{ratio(row.roas)}</:col>
+            <:col :let={{_id, row}} label="CPA" numeric>{money(row.cpa_micros, 1_000_000)} ₽</:col>
+          </.table>
           <h3 class="font-bold">{gettext("Current campaign mappings")}</h3>
           <div id="advertising-bindings" phx-update="stream" class="space-y-2">
             <div :for={{id, binding} <- @streams.bindings} id={id} class="text-sm">
@@ -380,7 +383,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
             :if={@can_import}
             id="advertising-mapping-settings"
             navigate={~p"/staff/integrations/yandex-ads#yandex-campaign-mappings"}
-            class="link"
+            class="staff-link"
           >
             {gettext("Manage campaign mappings in integration settings")}
           </.link>
@@ -418,7 +421,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
               navigate={
                 ~p"/staff/analytics/comparison?#{%{period: "custom", from: Date.to_iso8601(@from), to: Date.to_iso8601(@to)}}"
               }
-              class="link"
+              class="staff-link"
             >{gettext("Branch comparison")}</.link>
           </p>
           <p>
@@ -440,26 +443,18 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
               "No imported costs for this period. This does not mean the advertising spend was zero."
             )}
           </p>
-          <table :if={!@costs_empty} class="table">
-            <thead>
-              <tr>
-                <th>{gettext("Date")}</th><th>{gettext("Campaign")}</th><th>
-                  {gettext("Impressions")}
-                </th><th>{gettext("Clicks")}</th><th>{gettext("Cost")}</th>
-              </tr>
-            </thead>
-            <tbody id="advertising-costs" phx-update="stream">
-              <tr :for={{id, row} <- @streams.costs} id={id}>
-                <td>{row.day}</td><td>
-                  {row.campaign_name}
-                  <span class="text-xs text-base-content/50">{row.campaign_id}</span>
-                </td>
-                <td>{row.impressions}</td><td>{row.clicks}</td><td>
-                  {money(row.cost_micros, 1_000_000)} {row.currency}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <.table :if={!@costs_empty} id="advertising-costs" rows={@streams.costs}>
+            <:col :let={{_id, row}} label={gettext("Date")}>{row.day}</:col>
+            <:col :let={{_id, row}} label={gettext("Campaign")}>
+              {row.campaign_name}
+              <span class="text-xs text-base-content/50">{row.campaign_id}</span>
+            </:col>
+            <:col :let={{_id, row}} label={gettext("Impressions")} numeric>{row.impressions}</:col>
+            <:col :let={{_id, row}} label={gettext("Clicks")} numeric>{row.clicks}</:col>
+            <:col :let={{_id, row}} label={gettext("Cost")} numeric>
+              {money(row.cost_micros, 1_000_000)} {row.currency}
+            </:col>
+          </.table>
         </section>
 
         <section
@@ -472,7 +467,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
             :if={@can_import}
             id="advertising-diagnostics-settings"
             navigate={~p"/staff/integrations/yandex-ads#yandex-delivery-diagnostics"}
-            class="link"
+            class="staff-link"
           >
             {gettext("Review delivery diagnostics in integration settings")}
           </.link>

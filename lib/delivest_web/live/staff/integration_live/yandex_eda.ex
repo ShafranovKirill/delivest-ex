@@ -32,6 +32,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEda do
        push_available: YandexEda.push_available?(),
        can_reconcile: Identity.can?(staff, "orders.read"),
        can_pause: Identity.can?(staff, "stops.update"),
+       pause_dialog?: false,
+       pause_error: nil,
        reconcile_date: LocalTime.today(LocalTime.timezone(socket.assigns.current_branch.id)),
        reconciliation: nil,
        busy_mode: YandexEda.busy_mode(socket.assigns.current_branch.id)
@@ -74,11 +76,40 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEda do
     end
   end
 
-  def handle_event("pause", %{"minutes" => minutes, "tag" => tag}, socket) do
-    socket.assigns.current_staff
-    |> YandexEda.pause(socket.assigns.current_branch.id, parse_minutes(minutes), tag)
-    |> pause_result(socket, gettext("The branch is paused in Yandex Eda"))
+  def handle_event("open_pause", _params, socket) do
+    %{can_pause: allowed?, branch_settings: settings, push_available: push?} = socket.assigns
+
+    {:noreply,
+     assign(socket, pause_dialog?: allowed? and settings.enabled and push?, pause_error: nil)}
   end
+
+  def handle_event("close_pause", _params, socket),
+    do: {:noreply, assign(socket, pause_dialog?: false, pause_error: nil)}
+
+  def handle_event(
+        "pause",
+        %{"minutes" => minutes, "tag" => tag},
+        %{assigns: %{pause_dialog?: true}} = socket
+      ) do
+    case YandexEda.pause(
+           socket.assigns.current_staff,
+           socket.assigns.current_branch.id,
+           parse_minutes(minutes),
+           tag
+         ) do
+      {:ok, _body} ->
+        socket = assign(socket, pause_dialog?: false, pause_error: nil)
+        pause_result({:ok, nil}, socket, gettext("The branch is paused in Yandex Eda"))
+
+      {:error, :forbidden} ->
+        {:noreply, assign(socket, pause_error: error_message(:forbidden))}
+
+      {:error, _reason} ->
+        {:noreply, assign(socket, pause_error: gettext("Yandex Eda did not accept the request"))}
+    end
+  end
+
+  def handle_event("pause", _params, socket), do: {:noreply, socket}
 
   def handle_event("resume", %{"id" => id}, socket) do
     socket.assigns.current_staff
@@ -192,7 +223,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEda do
         <button
           type="submit"
           form="yandex-eda-branch"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -216,7 +247,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEda do
       <.link
         :if={@can_edit_shared}
         navigate={~p"/staff/integrations/yandex-eda"}
-        class="btn btn-sm btn-outline"
+        class="staff-button staff-button-sm staff-button-outline"
       >
         {gettext("Shared Yandex Eda access settings")}
       </.link>
@@ -241,6 +272,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEda do
         <.input
           field={@form[:enabled]}
           type="checkbox"
+          role="switch"
+          class="staff-switch"
           label={gettext("Take orders from Yandex Eda")}
           disabled={not @can_edit_branch}
         />
@@ -296,10 +329,13 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEda do
         :if={@push_available and @branch_settings.enabled}
         pauses={@pauses}
         can_edit={@can_pause}
+        dialog_open={@pause_dialog?}
+        error={@pause_error}
       />
 
       <YandexEdaReconciliation.reconciliation
         :if={@push_available and @can_reconcile}
+        branch={@current_branch}
         date={@reconcile_date}
         result={@reconciliation}
       />

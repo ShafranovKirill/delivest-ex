@@ -78,7 +78,7 @@ defmodule DelivestWeb.Staff.ProductLive.BulkTest do
     |> form("#bulk-products", rows: %{"1" => %{name: "Борщ", price: "дорого"}})
     |> render_submit()
 
-    assert has_element?(lv, "#bulk-1-price.input-error")
+    assert has_element?(lv, "#bulk-1-price.staff-input-error")
     assert has_element?(lv, "#bulk-errors")
     assert Net.list_branch_products(branch.id) == []
   end

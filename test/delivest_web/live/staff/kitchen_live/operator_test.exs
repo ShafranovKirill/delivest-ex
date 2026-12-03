@@ -87,6 +87,7 @@ defmodule DelivestWeb.Staff.KitchenLive.OperatorTest do
     lv |> element("#order-next-#{order.id}") |> render_click()
 
     assert Repo.reload!(order).status == :preparing
+    lv |> element("#order-open-#{order.id}") |> render_click()
     assert has_element?(lv, "#order-kitchen-clock-#{order.id}")
   end
 

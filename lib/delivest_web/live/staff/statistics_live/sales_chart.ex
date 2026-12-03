@@ -79,7 +79,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.SalesChart do
         <details class="mt-2 text-xs">
           <summary class="cursor-pointer">{gettext("Chart data")}</summary>
           <div class="max-h-64 overflow-auto">
-            <table class="table table-xs w-full">
+            <table class="staff-table staff-table-xs w-full">
               <thead>
                 <tr>
                   <th>{gettext("Selected period")}</th><th :if={@comparison}>

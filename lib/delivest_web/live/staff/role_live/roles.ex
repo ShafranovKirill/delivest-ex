@@ -4,6 +4,8 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
   alias Delivest.Identity
   alias Delivest.Identity.{Role, RolePresets}
 
+  import DelivestWeb.Staff.FoundationComponents, only: [confirm_dialog: 1]
+
   on_mount {DelivestWeb.Hooks.Permission, "roles.read"}
 
   @impl true
@@ -66,7 +68,7 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
          [role | roles]
        end
      end)
-     |> push_navigate(to: role_list_path(role.id))}
+     |> push_patch(to: role_list_path(role.id))}
   end
 
   @impl true
@@ -113,7 +115,7 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
     end
   end
 
-  def handle_event("confirm_delete", _, %{assigns: %{role_to_delete: role}} = socket) do
+  def handle_event("confirm_delete", _, %{assigns: %{role_to_delete: %Role{} = role}} = socket) do
     case Identity.delete_role(socket.assigns.current_staff, role) do
       {:ok, deleted_role} ->
         roles = Enum.reject(socket.assigns.roles, &(&1.id == deleted_role.id))
@@ -140,6 +142,8 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
     end
   end
 
+  def handle_event("confirm_delete", _, socket), do: {:noreply, socket}
+
   @impl true
   def handle_event("cancel_delete", _, socket) do
     {:noreply, assign(socket, role_to_delete: nil)}
@@ -159,14 +163,15 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
             id="seed-roles"
             type="button"
             phx-click="seed_roles"
-            class="btn btn-ghost btn-sm justify-start"
+            class="staff-button staff-button-ghost staff-button-sm justify-start"
           >{gettext("Create Base Roles")}</button>
         </:more_actions>
         <:primary_action>
           <.link
             :if={Identity.can?(@current_staff, "roles.create")}
-            navigate={~p"/staff/roles/new"}
-            class="btn btn-primary btn-sm"
+            id="role-create"
+            patch={~p"/staff/roles/new"}
+            class="staff-button staff-button-primary staff-button-sm"
           >{gettext("Create Role")}</.link>
         </:primary_action>
       </.page_toolbar>
@@ -176,16 +181,9 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
           <.link
             :if={@live_action in [:new, :edit]}
             id="role-back-to-list"
-            navigate={role_list_path(@role.id)}
-            class="btn btn-ghost"
+            patch={role_list_path(@role.id)}
+            class="staff-button staff-button-ghost"
           >{gettext("Back to roles")}</.link>
-          <button
-            :if={@live_action in [:new, :edit]}
-            type="submit"
-            form="role-form"
-            class="btn btn-primary"
-            data-staff-save={if @live_action == :new, do: "create", else: "edit"}
-          >{gettext("Save")}</button>
         </:actions>
       </.page_header>
     <% end %>
@@ -196,22 +194,7 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
-      <%= if @live_action in [:new, :edit] do %>
-        <div
-          id="role-edit-page"
-          class="mx-auto max-w-4xl rounded-box border border-base-300 bg-base-100"
-        >
-          <.live_component
-            :if={@role}
-            module={DelivestWeb.Staff.RoleLive.RoleFormComponent}
-            id={@role.id || :new}
-            action={@live_action}
-            role={@role}
-            current_staff={@current_staff}
-            patch={role_list_path(@role.id)}
-          />
-        </div>
-      <% else %>
+      <div inert={@live_action in [:new, :edit]} class="space-y-6">
         <.empty_state :if={@roles == []} title={gettext("No roles")} />
         <.table id="roles" rows={@roles} row_id={fn role -> "role-card-#{role.id}" end}>
           <:col :let={role} label={gettext("Role")}>
@@ -220,7 +203,8 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
                 Identity.can?(@current_staff, "roles.update") and
                   Identity.manages_role?(@current_staff, role)
               }
-              navigate={~p"/staff/roles/#{role.id}/edit"}
+              id={"role-edit-#{role.id}"}
+              patch={~p"/staff/roles/#{role.id}/edit"}
               class="font-semibold hover:text-primary"
             >{role.name}</.link>
             <span
@@ -237,8 +221,8 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
                 Identity.can?(@current_staff, "roles.update") and
                   Identity.manages_role?(@current_staff, role)
               }
-              navigate={~p"/staff/roles/#{role.id}/edit"}
-              class="btn btn-ghost btn-sm btn-square"
+              patch={~p"/staff/roles/#{role.id}/edit"}
+              class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
               title={gettext("Edit")}
               aria-label={gettext("Edit")}
             ><.icon name="hero-pencil-square" class="size-4" /></.link>
@@ -250,26 +234,49 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
               type="button"
               phx-click="delete_click"
               phx-value-id={role.id}
-              class="btn btn-ghost btn-sm btn-square text-error"
+              class="staff-button staff-button-ghost staff-button-sm staff-icon-button text-error"
               title={gettext("Delete")}
               aria-label={gettext("Delete")}
             ><.icon name="hero-trash" class="size-4" /></button>
           </:action>
         </.table>
 
-        <.modal
+        <.confirm_dialog
+          :if={@role_to_delete}
           id="delete-modal"
-          show={@role_to_delete != nil}
           title={gettext("Delete Role")}
-          description={
-            gettext("Are you sure you want to delete this role? This action cannot be undone.")
+          message={
+            gettext("Delete the role %{name}? This action cannot be undone.",
+              name: @role_to_delete.name
+            )
           }
-          confirm_label={gettext("Delete")}
-          danger={true}
-          on_cancel={JS.push("cancel_delete")}
-          on_confirm={JS.push("confirm_delete")}
+          action={gettext("Delete")}
+          stay_event="cancel_delete"
+          action_event="confirm_delete"
         />
-      <% end %>
+      </div>
+
+      <.slide_over
+        :if={@live_action in [:new, :edit] and @role}
+        id="role-editor"
+        title={@page_title}
+        show
+        wide
+        return_focus_id={if(@role.id, do: "role-edit-#{@role.id}", else: "role-create")}
+        on_close={JS.patch(role_list_path(@role.id))}
+      >
+        <div id="role-edit-page">
+          <.live_component
+            :if={@role}
+            module={DelivestWeb.Staff.RoleLive.RoleFormComponent}
+            id={@role.id || :new}
+            action={@live_action}
+            role={@role}
+            current_staff={@current_staff}
+            patch={role_list_path(@role.id)}
+          />
+        </div>
+      </.slide_over>
     </div>
     """
   end

@@ -28,13 +28,56 @@ defmodule DelivestWeb.KitchenControl do
   end
 
   attr :orders, :list, default: []
+  attr :variant, :atom, default: :fixed
+  attr :branch, :any, default: nil
+
+  def kitchen_late_alert(%{variant: :header} = assigns) do
+    assigns = assign(assigns, :timezone, Delivest.LocalTime.timezone(assigns.branch))
+
+    ~H"""
+    <details
+      :if={@orders != []}
+      id="kitchen-late-disclosure"
+      class="kitchen-late-disclosure"
+      name="staff-header-menu"
+      phx-mounted={JS.ignore_attributes("open")}
+    >
+      <summary
+        id="kitchen-late-trigger"
+        class="staff-button staff-button-sm staff-button-ghost"
+        aria-label={"#{gettext("The kitchen is late")} · #{length(@orders)}"}
+        aria-controls="kitchen-late-orders"
+        title={gettext("The kitchen is late")}
+      >
+        <.icon name="hero-fire" class="size-4 shrink-0" />
+        <span>{length(@orders)}</span>
+      </summary>
+      <div id="kitchen-late-orders" class="kitchen-late-panel">
+        <h3 class="font-semibold">{gettext("The kitchen is late")}</h3>
+        <ul>
+          <li :for={order <- @orders} id={"kitchen-late-#{order.id}"}>
+            <.link
+              patch={~p"/staff/b/#{@branch}/orders/#{order.id}"}
+              class="staff-link font-mono"
+            >#{Order.short_number(order)}</.link>
+            <span class="tabular-nums staff-muted">
+              {gettext("due %{time}",
+                time: DelivestWeb.Staff.OrderLive.OrderHelpers.local_time(order.cook_by, @timezone)
+              )}
+            </span>
+          </li>
+        </ul>
+      </div>
+    </details>
+    """
+  end
 
   def kitchen_late_alert(assigns) do
     ~H"""
     <div
       :if={@orders != []}
       id="kitchen-late-orders"
-      class="fixed bottom-4 right-4 z-40 w-80 rounded-box border border-error bg-base-100 p-4 shadow-xl"
+      class="fixed inset-x-4 bottom-4 z-40 w-auto rounded-box border border-error bg-base-100 p-4 shadow-xl sm:left-auto sm:w-80"
     >
       <h3 class="flex items-center gap-2 font-bold text-error">
         <.icon name="hero-fire" class="size-5" /> {gettext("The kitchen is late")}

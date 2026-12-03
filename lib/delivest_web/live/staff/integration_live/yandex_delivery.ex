@@ -91,7 +91,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
         <button
           type="submit"
           form="yandex-delivery-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -106,18 +106,20 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
       <div
         :if={match?(%CourierSettings{source: :staff}, @couriers)}
         id="yandex-delivery-source"
-        class="alert alert-warning text-sm"
+        data-slot="alert"
+        role="alert"
+        class="staff-alert staff-alert-warning text-sm"
       >
         <.icon name="hero-exclamation-triangle" class="size-5" />
         <span>
           {gettext("The branch uses its own couriers. Choose Yandex Delivery in the branch couriers.")}
-          <.link navigate={~p"/staff/b/#{@current_branch}/delivery/couriers"} class="link">
+          <.link navigate={~p"/staff/b/#{@current_branch}/delivery/couriers"} class="staff-link">
             {gettext("Branch couriers")}
           </.link>
         </span>
       </div>
 
-      <div :if={not @automatic} id="yandex-delivery-crm" class="alert alert-info text-sm">
+      <div :if={not @automatic} id="yandex-delivery-crm" class="staff-alert staff-alert-info text-sm">
         <.icon name="hero-information-circle" class="size-5" />
         <span>
           {gettext(
@@ -147,6 +149,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
           field={@form[:token]}
           type="password"
           value=""
+          autocomplete="new-password"
           label={gettext("OAuth token")}
           placeholder={if @settings.token, do: gettext("Saved, enter a new one to replace it")}
           disabled={not @can_edit}

@@ -27,20 +27,21 @@ defmodule DelivestWeb.Staff.IntegrationLive.JournalComponent do
   @impl true
   def render(assigns) do
     ~H"""
-    <section id={@id} class="card bg-base-100 border border-base-300">
-      <div class="card-body gap-4">
+    <section id={@id} data-slot="card" class="staff-card bg-base-100 border border-base-300">
+      <div class="staff-card-body gap-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="card-title text-base">{gettext("Request journal")}</h2>
+            <h2 class="staff-card-title text-base">{gettext("Request journal")}</h2>
             <p class="text-sm text-base-content/60">
               {gettext("The last requests to and from the service. Secrets are hidden.")}
             </p>
           </div>
           <div class="flex items-center gap-2">
-            <label class="label cursor-pointer gap-2 text-sm">
+            <label class="staff-field-label cursor-pointer gap-2 text-sm">
               <input
                 type="checkbox"
-                class="toggle toggle-sm"
+                class="staff-switch staff-switch-sm"
+                role="switch"
                 checked={@failed}
                 phx-click="failed"
                 phx-target={@myself}
@@ -49,55 +50,58 @@ defmodule DelivestWeb.Staff.IntegrationLive.JournalComponent do
             </label>
             <button
               type="button"
-              class="btn btn-sm btn-ghost"
+              class="staff-button staff-button-sm staff-button-ghost"
               phx-click="refresh"
               phx-target={@myself}
               title={gettext("Refresh")}
+              aria-label={gettext("Refresh")}
             >
               <.icon name="hero-arrow-path" class="size-4" />
             </button>
           </div>
         </div>
 
-        <p :if={@requests == []} class="text-sm text-base-content/60">
-          {gettext("No requests yet.")}
-        </p>
-
-        <div :if={@requests != []} class="divide-y divide-base-300">
-          <details :for={request <- @requests} id={"journal-#{request.id}"} class="group py-2">
-            <summary class="flex cursor-pointer list-none items-center gap-3 text-sm">
-              <span class={[
-                "badge badge-sm tabular-nums",
-                if(Request.failed?(request), do: "badge-error", else: "badge-ghost")
-              ]}>
-                {request.status || gettext("no response")}
-              </span>
-              <span class="text-base-content/60">
+        <.table id={"#{@id}-rows"} rows={@requests} empty_title={gettext("No requests yet.")}>
+          <:col :let={request} label={gettext("Status")}>
+            <span class={[
+              "staff-badge staff-badge-sm tabular-nums",
+              if(Request.failed?(request), do: "staff-badge-error", else: "staff-badge-ghost")
+            ]}>
+              {request.status || gettext("no response")}
+            </span>
+          </:col>
+          <:col :let={request} label={gettext("Request")}>
+            <details id={"journal-#{request.id}"} data-slot="collapsible" class="group min-w-0">
+              <summary class="cursor-pointer break-all font-mono text-xs">
+                <span class="sr-only">
+                  {if request.direction == :in, do: gettext("Incoming"), else: gettext("Outgoing")}
+                </span>
                 <.icon
                   name={
                     if request.direction == :in,
                       do: "hero-arrow-down-left",
                       else: "hero-arrow-up-right"
                   }
-                  class="size-4"
+                  class="size-4 align-middle text-base-content/60"
                 />
-              </span>
-              <span class="font-mono text-xs">{request.method}</span>
-              <span class="min-w-0 flex-1 truncate font-mono text-xs">{request.url}</span>
-              <span :if={request.duration_ms} class="text-xs text-base-content/50 tabular-nums">
-                {request.duration_ms} {gettext("ms")}
-              </span>
-              <span class="text-xs text-base-content/50 whitespace-nowrap">
-                {OrderHelpers.local_datetime(request.inserted_at)}
-              </span>
-            </summary>
-            <div class="mt-2 space-y-2 text-xs">
-              <p :if={request.error} class="text-error">{request.error}</p>
-              <.body :if={request.request} title={gettext("Request")} body={request.request} />
-              <.body :if={request.response} title={gettext("Response")} body={request.response} />
-            </div>
-          </details>
-        </div>
+                {request.method} {request.url}
+              </summary>
+              <div class="mt-2 space-y-2 text-xs">
+                <p :if={request.error} class="text-error">{request.error}</p>
+                <.body :if={request.request} title={gettext("Request")} body={request.request} />
+                <.body :if={request.response} title={gettext("Response")} body={request.response} />
+              </div>
+            </details>
+          </:col>
+          <:col :let={request} label={gettext("Duration")} numeric>
+            {if request.duration_ms,
+              do: gettext("%{duration} ms", duration: request.duration_ms),
+              else: "—"}
+          </:col>
+          <:col :let={request} label={gettext("Date")}>
+            <span class="whitespace-nowrap">{OrderHelpers.local_datetime(request.inserted_at)}</span>
+          </:col>
+        </.table>
       </div>
     </section>
     """

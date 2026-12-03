@@ -335,7 +335,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
           type="submit"
           form="delivery-settings"
           data-staff-save="edit"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -372,7 +372,8 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
                 name="order_timing[mode]"
                 value="fixed"
                 checked={@timing_params["mode"] == "fixed"}
-                class="radio radio-primary radio-sm"
+                data-slot="radio-group-item"
+                class="size-4 accent-primary"
                 disabled={not @can_edit}
               />
               {gettext("One delivery time")}
@@ -384,7 +385,8 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
                 name="order_timing[mode]"
                 value="calculated"
                 checked={@timing_params["mode"] == "calculated"}
-                class="radio radio-primary radio-sm"
+                data-slot="radio-group-item"
+                class="size-4 accent-primary"
                 disabled={not @can_edit}
               />
               {gettext("Calculated time")}
@@ -419,7 +421,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
             id="delivery-timing-save"
             type="submit"
             data-staff-save="edit"
-            class="btn btn-primary"
+            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >{gettext("Save")}</button>
         </div>
@@ -430,7 +432,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
         phx-change="mode"
         data-staff-dirty
         phx-submit="save_settings"
-        class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6 [&_fieldset]:min-w-0 [&_.label]:whitespace-normal [&_.label-text]:whitespace-normal"
+        class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6 [&_fieldset]:min-w-0 [&_.staff-field-label]:whitespace-normal [&_.staff-label-text]:whitespace-normal"
       >
         <.form_section id="delivery-price-section" title={gettext("Settings")}>
           <div class="flex flex-wrap gap-2">
@@ -443,7 +445,8 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
                 name="delivery[mode]"
                 value={value}
                 checked={to_string(@mode) == value}
-                class="radio radio-primary radio-sm"
+                data-slot="radio-group-item"
+                class="size-4 accent-primary"
                 disabled={not @can_edit}
               />
               <span>{label}</span>
@@ -498,7 +501,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
           <div
             :if={@mode == :zones and not @manual_address and not @address_map}
             role="alert"
-            class="alert alert-warning text-sm"
+            class="staff-alert staff-alert-warning text-sm"
           >
             <.icon name="hero-exclamation-triangle" class="size-5" />
             <span>
@@ -513,7 +516,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
       <section
         :if={@mode == :zones}
         id="delivery-zones"
-        class="grid gap-4 lg:grid-cols-[1fr_22rem]"
+        class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(30rem,1fr)]"
       >
         <div class="space-y-2">
           <div
@@ -527,6 +530,9 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
             data-zones={Jason.encode!(Enum.map(@zones, &zone_json/1))}
             class="h-[32rem] overflow-hidden rounded-box border border-base-300"
           />
+          <p data-zone-map-fallback hidden role="status" class="text-xs text-base-content/70">
+            {gettext("Map tiles are unavailable. You can still view and edit zone boundaries.")}
+          </p>
           <p :if={@can_edit} class="text-xs text-base-content/60">
             {gettext(
               "Click a zone to edit its points: drag a point, drag a midpoint to add one, right click a point to delete it."

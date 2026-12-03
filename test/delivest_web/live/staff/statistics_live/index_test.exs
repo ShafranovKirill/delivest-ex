@@ -72,14 +72,15 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
   end
 
   test "sales heatmap filters independent complete weeks and opens a cell detail", %{conn: conn} do
-    {conn, branch} = login(conn, ["statistics.read"])
+    {conn, branch} = login(conn, ["statistics.read", "orders.read"])
     {_, to} = Delivest.Analytics.OrderHeatmap.default_period({:branch, branch.id})
+    from = Date.add(to, -55) |> Date.to_iso8601()
     {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/statistics")
 
     view
     |> element("#statistics-heatmap-filter")
     |> render_change(%{
-      "heatmap_from" => Date.to_iso8601(Date.add(to, -55)),
+      "heatmap_from" => from,
       "heatmap_to" => Date.to_iso8601(to),
       "fulfillment" => "pickup"
     })
@@ -93,7 +94,17 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
            )
 
     view |> element("#statistics-heatmap-data tbody tr:first-child button") |> render_click()
-    assert has_element?(view, "#statistics-heatmap-detail tbody tr")
+
+    query = %{
+      "period" => "custom",
+      "date_from" => from,
+      "date_to" => from,
+      "hour" => "0",
+      "receiving" => "pickup"
+    }
+
+    path = ~p"/staff/b/#{branch}/orders?#{query}"
+    assert has_element?(view, "#statistics-heatmap-detail tbody a[href='#{path}']", from)
   end
 
   test "overview heatmap changes fulfillment and lazily opens zero-date details", %{conn: conn} do
@@ -121,6 +132,40 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
 
     view |> element("#statistics-heatmap-data tbody tr:first-child button") |> render_click()
     assert has_element?(view, "#statistics-heatmap-detail tbody tr")
+    refute has_element?(view, "#statistics-heatmap-detail tbody a")
+  end
+
+  test "network heatmap links only to an explicitly selected accessible branch", %{conn: conn} do
+    {conn, _active_branch} = login(conn, ["statistics.read", "statistics.network", "orders.read"])
+    branch = insert(:branch)
+    inaccessible_branch = insert(:branch)
+    staff = Delivest.Repo.get!(Delivest.Identity.Staff, Plug.Conn.get_session(conn, "staff_id"))
+    insert(:staff_branch, staff: staff, branch: branch)
+
+    {from, _to} = Delivest.Analytics.OrderHeatmap.default_period(:network)
+    date = Date.to_iso8601(from)
+    cell = %{"day" => "1", "hour" => "12"}
+
+    {:ok, view, _} = live(conn, ~p"/staff/statistics?tab=overview")
+    render_hook(view, "heatmap_detail", cell)
+    assert has_element?(view, "#statistics-heatmap-detail tbody tr")
+    refute has_element?(view, "#statistics-heatmap-detail tbody a")
+
+    render_patch(view, ~p"/staff/statistics?tab=overview&heatmap_branch=#{branch.id}")
+    render_hook(view, "heatmap_detail", cell)
+
+    query = %{"period" => "custom", "date_from" => date, "date_to" => date, "hour" => "12"}
+    path = ~p"/staff/b/#{branch}/orders?#{query}"
+    assert has_element?(view, "#statistics-heatmap-detail tbody a[href='#{path}']", date)
+
+    render_patch(
+      view,
+      ~p"/staff/statistics?tab=overview&heatmap_branch=#{inaccessible_branch.id}"
+    )
+
+    render_hook(view, "heatmap_detail", cell)
+    assert has_element?(view, "#statistics-heatmap-detail tbody tr")
+    refute has_element?(view, "#statistics-heatmap-detail tbody a")
   end
 
   test "overview rejects partial-week heatmap date range", %{conn: conn} do
@@ -229,6 +274,35 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     render_patch(view, ~p"/staff/b/#{branch}/statistics?tab=orders&period=today")
     assert has_element?(view, "#statistics-sales-detail")
     refute has_element?(view, "#statistics-order-details")
+  end
+
+  test "order drilldown pagination preserves the custom period", %{conn: conn} do
+    {conn, branch} = login(conn, ["statistics.read", "orders.read"])
+    product = insert_branch_product(branch.id)
+
+    for _ <- 1..51 do
+      branch.id |> order_fixture(product: product) |> completed()
+    end
+
+    date =
+      branch.id
+      |> Delivest.LocalTime.timezone()
+      |> Delivest.LocalTime.today()
+      |> Date.to_iso8601()
+
+    period = %{tab: "orders", period: "custom", from: date, to: date}
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/statistics?#{period}")
+    pagination = "#statistics-order-details [data-slot=pagination-nav]"
+    assert has_element?(view, "#{pagination} [aria-current=page]", "1")
+
+    view |> element("#{pagination} a[rel=next]") |> render_click()
+    uri = view |> assert_patch() |> URI.parse()
+
+    assert %{"tab" => "orders", "period" => "custom", "from" => day, "to" => day, "page" => "2"} =
+             URI.decode_query(uri.query)
+
+    assert day == date
+    assert has_element?(view, "#{pagination} [aria-current=page]", "2")
   end
 
   test "open sales and channel report react to branch visibility changes without changing revenue",
@@ -678,7 +752,11 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     assert has_element?(view, "#statistics-delivery-quality-data")
     view |> element("#statistics-delivery-quality-data tbody button") |> render_click()
     assert has_element?(view, "#statistics-delivery-quality-detail")
-    view |> element("#statistics-delivery-quality-detail button") |> render_click()
+
+    view
+    |> element("#statistics-delivery-quality-sheet-sheet [data-sheet-close]")
+    |> render_click()
+
     refute has_element?(view, "#statistics-delivery-quality-detail")
 
     assert render_click(view, "overdue_confirm", %{"id" => Ecto.UUID.generate()}) =~

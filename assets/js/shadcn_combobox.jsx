@@ -31,3 +31,30 @@ export function mountCombobox(element, onSelect, value) {
   render(value);
   return { render, unmount: () => root.unmount() };
 }
+
+function StaffCombobox({ items, label, empty, onSelect, value = null, showTrigger = true }) {
+  return (
+    <Combobox
+      items={items}
+      value={value}
+      itemToStringLabel={(item) => item.label}
+      itemToStringValue={(item) => item.id}
+      onValueChange={(item) => item && onSelect(item)}
+    >
+      <ComboboxInput showTrigger={showTrigger} aria-label={label} placeholder={label} />
+      <ComboboxContent>
+        <ComboboxEmpty>{empty}</ComboboxEmpty>
+        <ComboboxList>
+          {(item) => <ComboboxItem key={item.id} value={item}>{item.label}</ComboboxItem>}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+export function mountStaffCombobox(element, props) {
+  const root = createRoot(element);
+  const render = (nextProps) => root.render(<StaffCombobox {...nextProps} />);
+  render(props);
+  return { render, unmount: () => root.unmount() };
+}

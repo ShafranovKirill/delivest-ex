@@ -18,6 +18,7 @@ defmodule DelivestWeb.Staff.OrderLive.DeliveryPromiseTest do
     operator = staff(branch, ["orders.read", "orders.update"])
     conn = login(conn, branch, operator)
     {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/orders")
+    view |> element("#order-open-#{order.id}") |> render_click()
     selector = "#delivery-promise-form-#{order.id}"
     assert has_element?(view, selector)
 
@@ -36,6 +37,7 @@ defmodule DelivestWeb.Staff.OrderLive.DeliveryPromiseTest do
 
     reader = staff(branch, ["orders.read"])
     {:ok, read_view, _} = live(login(build_conn(), branch, reader), ~p"/staff/b/#{branch}/orders")
+    read_view |> element("#order-open-#{order.id}") |> render_click()
     refute has_element?(read_view, selector)
 
     render_hook(read_view, "confirm_delivery_promise", %{

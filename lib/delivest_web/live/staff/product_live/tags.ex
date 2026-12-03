@@ -133,7 +133,7 @@ defmodule DelivestWeb.Staff.ProductLive.Tags do
         <.button
           :if={Identity.can?(@current_staff, "catalog.global.manage")}
           patch={~p"/staff/b/#{@current_branch}/products/tags/new"}
-          class="btn btn-primary btn-sm"
+          class="staff-button staff-button-primary staff-button-sm"
         >
           <.icon name="hero-plus" class="size-5" />
           {gettext("Add tag")}
@@ -165,23 +165,39 @@ defmodule DelivestWeb.Staff.ProductLive.Tags do
           {ngettext("%{count} product", "%{count} products", Map.get(@usage, tag.id, 0))}
         </:col>
         <:action :let={tag} :if={Identity.can?(@current_staff, "catalog.global.manage")}>
-          <div class="flex gap-1">
-            <.button
+          <button
+            data-slot="dropdown-menu-trigger"
+            aria-haspopup="menu"
+            aria-controls={"tag-actions-#{tag.id}-#{@live_action}"}
+            aria-expanded="false"
+            phx-mounted={JS.ignore_attributes(["aria-expanded"])}
+            type="button"
+            popovertarget={"tag-actions-#{tag.id}-#{@live_action}"}
+            aria-label={gettext("Actions for %{name}", name: tag.name)}
+            class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+            style={"anchor-name: --tag-actions-#{tag.id}"}
+          ><.icon name="hero-ellipsis-horizontal" class="size-5" /></button>
+          <.action_menu_content
+            id={"tag-actions-#{tag.id}-#{@live_action}"}
+            popover="auto"
+            class="w-40 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+            style={"position-anchor: --tag-actions-#{tag.id}; top: anchor(bottom); right: anchor(right); bottom: auto; left: auto; margin: .25rem 0 0; position-try-fallbacks: flip-block; background: var(--staff-popover-color, var(--color-base-100))"}
+          >
+            <.link
               patch={~p"/staff/b/#{@current_branch}/products/tags/#{tag.id}/edit"}
-              class="btn btn-ghost btn-xs btn-square"
+              class="staff-button staff-button-ghost staff-button-sm w-full justify-start"
               aria-label={gettext("Edit %{name}", name: tag.name)}
-            >
-              <.icon name="hero-pencil-square" class="size-4" />
-            </.button>
-            <.button
+            >{gettext("Edit")}</.link>
+            <button
+              type="button"
               phx-click="delete_click"
               phx-value-id={tag.id}
-              class="btn btn-ghost btn-xs btn-square text-error hover:bg-error/10"
+              popovertarget={"tag-actions-#{tag.id}-#{@live_action}"}
+              popovertargetaction="hide"
+              class="staff-button staff-button-ghost staff-button-sm w-full justify-start text-error"
               aria-label={gettext("Delete %{name}", name: tag.name)}
-            >
-              <.icon name="hero-trash" class="size-4" />
-            </.button>
-          </div>
+            >{gettext("Delete")}</button>
+          </.action_menu_content>
         </:action>
       </.table>
       <.empty_state :if={@tags == []} title={gettext("No tags yet")} />
@@ -204,7 +220,7 @@ defmodule DelivestWeb.Staff.ProductLive.Tags do
           <.input field={@form[:name]} type="text" label={gettext("Name")} maxlength="24" />
 
           <fieldset class="space-y-2">
-            <legend class="label-text font-bold">{gettext("Icon")}</legend>
+            <legend class="staff-label-text font-bold">{gettext("Icon")}</legend>
             <div class="grid grid-cols-8 gap-1.5">
               <label
                 :for={icon <- TagIcons.names()}
@@ -227,7 +243,7 @@ defmodule DelivestWeb.Staff.ProductLive.Tags do
           </fieldset>
 
           <div class="space-y-2" phx-drop-target={@uploads.icon.ref}>
-            <div class="label-text font-bold">{gettext("Or upload your own")}</div>
+            <div class="staff-label-text font-bold">{gettext("Or upload your own")}</div>
             <div
               :if={@tag.icon_key && @uploads.icon.entries == [] && is_nil(@form[:icon].value)}
               class="flex items-center gap-2 text-sm"
@@ -239,14 +255,14 @@ defmodule DelivestWeb.Staff.ProductLive.Tags do
               <span class="text-sm truncate flex-1">{entry.client_name}</span>
               <button
                 type="button"
-                class="btn btn-ghost btn-xs"
+                class="staff-button staff-button-ghost staff-button-xs"
                 phx-click="cancel_upload"
                 phx-value-ref={entry.ref}
               >
                 <.icon name="hero-x-mark" class="size-4" />
               </button>
             </div>
-            <label for={@uploads.icon.ref} class="btn btn-sm btn-outline">
+            <label for={@uploads.icon.ref} class="staff-button staff-button-sm staff-button-outline">
               <.icon name="hero-arrow-up-tray" class="size-4" /> {gettext("Upload icon")}
             </label>
             <.live_file_input upload={@uploads.icon} class="hidden" />
@@ -261,10 +277,17 @@ defmodule DelivestWeb.Staff.ProductLive.Tags do
           </div>
 
           <div class="flex justify-end gap-2">
-            <.link patch={~p"/staff/b/#{@current_branch}/products/tags"} class="btn btn-ghost">
+            <.link
+              patch={~p"/staff/b/#{@current_branch}/products/tags"}
+              class="staff-button staff-button-ghost"
+            >
               {gettext("Cancel")}
             </.link>
-            <button type="submit" class="btn btn-primary" phx-disable-with={gettext("Saving...")}>
+            <button
+              type="submit"
+              class="staff-button staff-button-primary"
+              phx-disable-with={gettext("Saving...")}
+            >
               {gettext("Save")}
             </button>
           </div>

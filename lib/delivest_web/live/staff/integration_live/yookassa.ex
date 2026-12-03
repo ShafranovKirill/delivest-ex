@@ -73,7 +73,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
-      back={~p"/staff/integrations"}
+      back={
+        if(assigns[:current_branch] && String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
+          do: ~p"/staff/b/#{@current_branch}/integrations",
+          else: ~p"/staff/integrations"
+        )
+      }
       title={gettext("Online payment")}
       subtitle={
         gettext("Card and SBP payments through YooKassa. The shop is shared by every branch.")
@@ -83,7 +88,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
         <button
           type="submit"
           form="yookassa-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -104,14 +109,17 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
         context={@context}
       />
 
-      <div id="yookassa-payment-link" class="alert">
+      <div id="yookassa-payment-link" data-slot="alert" class="staff-alert">
         <.icon name="hero-information-circle" class="size-5" />
         <span>
           {gettext(
             "The shop keys are shared by every branch. Enable online payment separately in each branch's Finance → Payment settings."
           )}
           <span :for={branch <- @selectable_branches} class="block">
-            <.link navigate={~p"/staff/b/#{branch}/finance/payments"} class="link link-primary">
+            <.link
+              navigate={~p"/staff/b/#{branch}/finance/payments"}
+              class="staff-link staff-link-primary"
+            >
               {gettext("Finance → Payment · %{name}", name: branch.name)}
             </.link>
           </span>
@@ -133,6 +141,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
               field={@form[:secret_key]}
               type="password"
               value={nil}
+              autocomplete="new-password"
               label={gettext("Secret key")}
               placeholder={@settings.secret_key && "••••••••"}
             />
@@ -146,6 +155,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
           <.input
             field={@form[:saved_payment_methods_enabled]}
             type="checkbox"
+            role="switch"
+            class="staff-switch"
             label="Сохранённые способы оплаты"
           />
           <p class="text-xs text-base-content/60">После подключения сохранения способов в ЮKassa</p>
@@ -156,8 +167,9 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
             :if={@settings.id}
             type="button"
             id="yookassa-check"
-            class="btn btn-ghost"
+            class="staff-button staff-button-ghost"
             phx-click="check"
+            phx-disable-with={gettext("Checking...")}
           >
             {gettext("Shop details")}
           </button>
@@ -176,8 +188,10 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
         <div :if={is_map(@shop)} class="space-y-2">
           <p>
             {gettext("Shop %{id}", id: @shop.account_id)}
-            <span :if={@shop.test} class="badge badge-warning badge-sm">{gettext("test")}</span>
-            <span :if={!@shop.enabled} class="badge badge-error badge-sm">
+            <span :if={@shop.test} class="staff-badge staff-badge-warning staff-badge-sm">{gettext(
+              "test"
+            )}</span>
+            <span :if={!@shop.enabled} class="staff-badge staff-badge-error staff-badge-sm">
               {gettext("not connected")}
             </span>
           </p>

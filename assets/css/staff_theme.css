@@ -1,6 +1,8 @@
 /* Palette values from satnaing/shadcn-admin, src/styles/theme.css (MIT). */
 .foundation-shell #gallery-shadcn-combobox,
-[data-slot="combobox-content"] {
+[data-slot="combobox-content"],
+[data-slot="toast-viewport"],
+.staff-calendar-popup {
   --pilot-background: var(--color-base-100);
   --pilot-foreground: var(--color-base-content);
   --pilot-input: var(--color-base-300);
@@ -62,48 +64,48 @@
   --staff-workspace-surface: oklch(.105 .03 264.695);
 }
 
-.foundation-shell :is(.card.bg-base-100, .modal-box.bg-base-100, .card:not([class*="bg-"]), .modal-box:not([class*="bg-"])) {
+.foundation-shell :is(.staff-card.bg-base-100, .staff-dialog-content.bg-base-100, .staff-card:not([class*="bg-"]), .staff-dialog-content:not([class*="bg-"])) {
   background-color: var(--staff-panel-surface);
 }
 
-[data-theme="dark"] .foundation-shell .btn-primary:not(.btn-outline, .btn-error, .btn-info, .btn-success, .btn-warning, :disabled, .btn-disabled) {
+[data-theme="dark"] .foundation-shell .staff-button-primary:not(.staff-button-outline, .staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, :disabled, .staff-button-disabled) {
   background-color: var(--color-base-200);
   border-color: var(--color-base-300);
   color: var(--color-base-content);
   box-shadow: none;
 }
 
-[data-theme="dark"] .foundation-shell .btn-primary:not(.btn-outline, .btn-error, .btn-info, .btn-success, .btn-warning, :disabled, .btn-disabled, [aria-disabled="true"]):hover {
+[data-theme="dark"] .foundation-shell .staff-button-primary:not(.staff-button-outline, .staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, :disabled, .staff-button-disabled, [aria-disabled="true"]):hover {
   background-color: color-mix(in srgb, var(--color-base-200) 75%, var(--color-base-content) 25%);
 }
 
-.foundation-shell .btn-outline:where(:not(:disabled, .btn-disabled, .btn-error, .btn-info, .btn-success, .btn-warning)) {
+.foundation-shell .staff-button-outline:where(:not(:disabled, .staff-button-disabled, .staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning)) {
   background-color: var(--staff-panel-surface);
   border: 1px solid var(--color-base-300);
   box-shadow: none;
 }
 
-.foundation-shell .btn-outline:where(:not(:disabled, .btn-disabled, .btn-error, .btn-info, .btn-success, .btn-warning, [aria-disabled="true"])):hover {
+.foundation-shell .staff-button-outline:where(:not(:disabled, .staff-button-disabled, .staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, [aria-disabled="true"])):hover {
   background-color: var(--color-base-200);
 }
 
-[data-theme="dark"] .foundation-shell :is(.staff-page-primary-action, .staff-page-header-actions > :nth-child(1 of .btn-primary), .staff-page-toolbar-actions > :nth-child(1 of .btn-primary)):not(.btn-error, .btn-info, .btn-success, .btn-warning, :disabled, .btn-disabled, [aria-disabled="true"]) {
+[data-theme="dark"] .foundation-shell :is(.staff-page-primary-action, .staff-page-header-actions > :nth-child(1 of .staff-button-primary), .staff-page-toolbar-actions > :nth-child(1 of .staff-button-primary)):not(.staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, :disabled, .staff-button-disabled, [aria-disabled="true"]) {
   background-color: #fff;
   border-color: transparent;
   color: #000;
   box-shadow: none;
 }
 
-[data-theme="dark"] .foundation-shell :is(.staff-page-primary-action, .staff-page-header-actions > :nth-child(1 of .btn-primary), .staff-page-toolbar-actions > :nth-child(1 of .btn-primary)):not(.btn-error, .btn-info, .btn-success, .btn-warning, :disabled, .btn-disabled, [aria-disabled="true"]):hover {
+[data-theme="dark"] .foundation-shell :is(.staff-page-primary-action, .staff-page-header-actions > :nth-child(1 of .staff-button-primary), .staff-page-toolbar-actions > :nth-child(1 of .staff-button-primary)):not(.staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, :disabled, .staff-button-disabled, [aria-disabled="true"]):hover {
   background-color: oklch(.929 .013 255.508);
 }
 
-[data-theme="dark"] .foundation-shell :is(.staff-page-primary-action, .staff-page-header-actions > :nth-child(1 of .btn-primary), .staff-page-toolbar-actions > :nth-child(1 of .btn-primary)):focus-visible {
+[data-theme="dark"] .foundation-shell :is(.staff-page-primary-action, .staff-page-header-actions > :nth-child(1 of .staff-button-primary), .staff-page-toolbar-actions > :nth-child(1 of .staff-button-primary)):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-[data-theme="dark"] .foundation-shell :is(.btn-primary, .staff-page-primary-action)[aria-disabled="true"] {
+[data-theme="dark"] .foundation-shell :is(.staff-button-primary, .staff-page-primary-action)[aria-disabled="true"] {
   opacity: .5;
   cursor: not-allowed;
 }

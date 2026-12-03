@@ -37,6 +37,15 @@ defmodule Delivest.Oms.OrderLock do
     Enum.filter(@changes, &(check(order, &1, payments) == :ok))
   end
 
+  @doc "Whether the order detail view can switch between cash and card on delivery."
+  def payment_method_switchable?(%Order{payment_method: method, payments: payments} = order)
+      when method in @swappable and is_list(payments) do
+    other = if method == :cash, do: :card_offline, else: :cash
+    check(order, {:payment_method, other}, payments) == :ok
+  end
+
+  def payment_method_switchable?(%Order{}), do: false
+
   def check(%Order{} = order, change), do: check(order, change, Payments.list(order.id))
 
   def check_changes(%Order{} = old, %Order{} = new, changed_fields) do

@@ -67,9 +67,9 @@ defmodule DelivestWeb.GatewayNote do
         >
           <span>{area_label(area)}</span>
           <span class={[
-            "badge badge-sm",
-            @mode.areas[area] == :crm && "badge-info",
-            @mode.areas[area] == :own && "badge-ghost"
+            "staff-badge staff-badge-sm",
+            @mode.areas[area] == :crm && "staff-badge-info",
+            @mode.areas[area] == :own && "staff-badge-ghost"
           ]}>
             {if @mode.areas[area] == :crm, do: @mode.name, else: "Delivest"}
           </span>
@@ -106,7 +106,7 @@ defmodule DelivestWeb.GatewayNote do
       <.link
         :if={@branch}
         navigate={~p"/staff/b/#{@branch}/integrations"}
-        class="btn btn-sm btn-ghost mt-6"
+        class="staff-button staff-button-sm staff-button-ghost mt-6"
       >
         {gettext("Integration settings")}
       </.link>

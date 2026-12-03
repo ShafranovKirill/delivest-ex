@@ -416,6 +416,53 @@ defmodule DelivestWeb.StaffNav do
 
   defp active_local?(item, page, _path), do: page in item.pages
 
+  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source)
+      when is_binary(path) do
+    ancestors =
+      if active_setting(path) do
+        settings = settings_entries(staff, branch)
+        root = Enum.find(settings, &(&1.id == :settings))
+        category = Enum.find(settings, &(&1.id == active_setting(path)))
+
+        [root, category | breadcrumb_prefixes(settings, path)]
+        |> Enum.reject(&is_nil/1)
+      else
+        staff
+        |> entries(branch)
+        |> Enum.flat_map(& &1.entries)
+        |> Enum.flat_map(fn
+          %{kind: :group, items: items} -> items
+          item -> [item]
+        end)
+        |> breadcrumb_prefixes(path)
+      end
+
+    ancestors
+    |> Enum.reject(&(URI.parse(&1.path).path == path))
+    |> Enum.uniq_by(&URI.parse(&1.path).path)
+    |> Enum.map(fn item ->
+      %{
+        label: item.label,
+        path:
+          DelivestWeb.StaffBranchPath.contextual_navigation_path(
+            item.path,
+            scope_branch,
+            return_source
+          )
+      }
+    end)
+  end
+
+  def breadcrumb_ancestors(_staff, _branch, _path, _scope_branch, _return_source), do: []
+
+  defp breadcrumb_prefixes(items, path) do
+    items
+    |> Enum.filter(
+      &(is_binary(&1[:path]) && String.starts_with?(path, URI.parse(&1.path).path <> "/"))
+    )
+    |> Enum.sort_by(&String.length(&1.path))
+  end
+
   def entries(staff, branch, marketing_branch) do
     raw = legacy_entries(staff, branch, marketing_branch)
 

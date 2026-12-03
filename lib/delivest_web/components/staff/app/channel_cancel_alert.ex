@@ -10,13 +10,20 @@ defmodule DelivestWeb.ChannelCancelAlert do
 
   def channel_cancel_alert(assigns) do
     ~H"""
-    <div
+    <dialog
       :if={@orders != []}
       id="channel-cancelled-orders"
-      class="modal modal-open"
+      aria-labelledby="channel-cancelled-orders-title"
+      role="alertdialog"
+      phx-hook="FoundationDialog"
+      phx-mounted={JS.ignore_attributes("open")}
+      class="staff-dialog"
     >
-      <div class="modal-box max-w-lg border border-error/40">
-        <h3 class="flex items-center gap-2 text-lg font-bold text-error">
+      <div class="staff-dialog-content max-w-lg border border-error/40">
+        <h3
+          id="channel-cancelled-orders-title"
+          class="flex items-center gap-2 text-lg font-bold text-error"
+        >
           <.icon name="hero-bell-alert" class="size-6" />
           {gettext("The aggregator cancelled orders")}
         </h3>
@@ -36,13 +43,13 @@ defmodule DelivestWeb.ChannelCancelAlert do
               </span>
               <span class="font-mono text-sm">{OrderHelpers.money(order.total_amount)}</span>
             </div>
-            <p :if={order.cancel_note || order.cancel_reason} class="text-sm text-error">
-              {order.cancel_note || CancelReasons.label(order.cancel_reason)}
+            <p :if={CancelReasons.description(order)} class="text-sm text-error">
+              {CancelReasons.description(order)}
             </p>
             <button
               id={"channel-cancelled-ack-#{order.id}"}
               type="button"
-              class="btn btn-error btn-sm"
+              class="staff-button staff-button-danger staff-button-sm"
               phx-click="acknowledge_cancel"
               phx-value-id={order.id}
             >
@@ -51,8 +58,7 @@ defmodule DelivestWeb.ChannelCancelAlert do
           </li>
         </ul>
       </div>
-      <div class="modal-backdrop bg-black/50"></div>
-    </div>
+    </dialog>
     """
   end
 end

@@ -30,7 +30,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.IndexTest do
     })
   end
 
-  test "failed receipts are listed and raise the alert on the orders page", %{
+  test "failed receipts remain available in the receipt list", %{
     conn: conn,
     branch: branch,
     order: order
@@ -44,7 +44,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.IndexTest do
     refute has_element?(lv, "#receipt-row-#{failed.id}")
 
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/orders")
-    assert has_element?(lv, "#receipt-alerts")
+    refute has_element?(lv, "#receipt-alerts")
   end
 
   test "order search and branch-local dates preserve the receipt list URL", %{

@@ -69,12 +69,20 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
   end
 
   def handle_event("product", %{"product_id" => id} = params, socket) do
+    product = Enum.find(socket.assigns.picker_products, &(&1.id == id))
+    attrs = Map.take(params, ["stars_price", "stars_reward"])
+
     pending =
-      Map.put(
-        socket.assigns.pending_products,
-        id,
-        Map.take(params, ["stars_price", "stars_reward"])
-      )
+      case product && Ecto.Changeset.cast(product, attrs, [:stars_price, :stars_reward]) do
+        %Ecto.Changeset{valid?: true, changes: changes} when map_size(changes) == 0 ->
+          Map.delete(socket.assigns.pending_products, id)
+
+        %Ecto.Changeset{} ->
+          Map.put(socket.assigns.pending_products, id, attrs)
+
+        nil ->
+          socket.assigns.pending_products
+      end
 
     {:noreply, assign(socket, pending_products: pending)}
   end
@@ -114,7 +122,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
          socket
          |> stream(:products, filtered_products(products, socket), reset: true)
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{group: "loyalty-product-settings"})}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
@@ -133,16 +141,20 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
          |> assign(current_branch: branch)
          |> assign_form(LoyaltySettings.changeset(Loyalty.settings(branch), %{}))
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "loyalty-form"})}
 
       {:error, :info, %Ecto.Changeset{} = changeset} ->
         {:noreply,
          socket
-         |> assign_form(Map.put(changeset, :action, :validate))
-         |> put_flash(:error, gettext("Failed to save"))}
+         |> assign_form(%{Ecto.Changeset.get_embed(changeset, :loyalty) | action: :validate})
+         |> put_flash(:error, gettext("Failed to save"))
+         |> push_event("staff:form-failed", %{id: "loyalty-form"})}
 
       {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
+        {:noreply,
+         socket
+         |> put_flash(:error, gettext("Permission denied"))
+         |> push_event("staff:form-failed", %{id: "loyalty-form"})}
     end
   end
 
@@ -199,7 +211,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
         <button
           type="submit"
           form="loyalty-form"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -207,7 +219,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
         <button
           type="submit"
           form="common-bonuses-form"
-          class="btn btn-outline"
+          class="staff-button staff-button-outline"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save common settings")}
@@ -273,7 +285,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
         />
         <p class="text-sm text-base-content/60">
           {gettext("For every, ₽")} / {gettext("Stars")} / {gettext("Stars expire after, days")} —
-          <.link navigate={~p"/staff/marketing/bonuses"} class="link link-primary">
+          <.link navigate={~p"/staff/marketing/bonuses"} class="staff-link staff-link-primary">
             {gettext("Common bonus settings")}
           </.link>
         </p>
@@ -308,7 +320,10 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
         id="loyalty-product-settings"
         open={@product_settings_open}
         phx-hook=".ProductSettings"
-        data-discard-message={gettext("Leave without saving bonus changes?")}
+        data-staff-pending={
+          if map_size(Map.take(@pending_products, @visible_ids)) > 0 or @deselected_ids != [],
+            do: "true"
+        }
         class="group rounded-box border border-base-300 bg-base-100"
       >
         <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
@@ -328,7 +343,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
             <button
               id="loyalty-open-product-picker"
               type="button"
-              class="btn btn-outline"
+              class="staff-button staff-button-outline"
               phx-click={JS.push_focus() |> JS.push("open_product_picker")}
             >{gettext("Add products")}</button>
           </div>
@@ -337,22 +352,24 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
             phx-change="filter_products"
             class="flex flex-wrap items-center gap-4 p-4"
           >
-            <input
-              type="search"
-              name="search"
-              value={@product_search}
-              placeholder={gettext("Search products by name...")}
-              phx-debounce="200"
-              aria-label={gettext("Search products by name...")}
-              class="input min-w-48 flex-1"
-            />
+            <.search_group>
+              <input
+                type="search"
+                name="search"
+                value={@product_search}
+                placeholder={gettext("Search products by name...")}
+                phx-debounce="200"
+                aria-label={gettext("Search products by name...")}
+                class="staff-input min-w-48 flex-1"
+              />
+            </.search_group>
             <label class="flex cursor-pointer items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 name="configured"
                 value="true"
                 checked={@configured_only}
-                class="checkbox checkbox-sm"
+                class="staff-checkbox staff-checkbox-sm"
               />
               {gettext("Configured only")}
             </label>
@@ -363,7 +380,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
             )}
           </p>
           <div class="overflow-x-auto">
-            <table class="table w-full">
+            <table class="staff-table w-full">
               <thead class="bg-base-200/50">
                 <tr>
                   <th>{gettext("Product")}</th>
@@ -374,8 +391,8 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
               </thead>
               <tbody id="loyalty-products" phx-update="stream">
                 <tr id="loyalty-products-empty" class="hidden only:table-row">
-                  <td colspan="4" class="py-8 text-center text-base-content/50">
-                    {gettext("No products found")}
+                  <td colspan="4">
+                    <.empty_state title={gettext("No products found")} />
                   </td>
                 </tr>
                 <tr
@@ -400,7 +417,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
                       min="1"
                       placeholder="—"
                       aria-label={gettext("Price in stars")}
-                      class="input input-sm w-28 font-mono"
+                      class="staff-input staff-input-sm w-28 font-mono"
                       disabled={not @can_edit}
                     />
                   </td>
@@ -413,7 +430,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
                       min="0"
                       placeholder="—"
                       aria-label={gettext("Extra stars per product")}
-                      class="input input-sm w-28 font-mono"
+                      class="staff-input staff-input-sm w-28 font-mono"
                       disabled={not @can_edit}
                     />
                   </td>
@@ -443,7 +460,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
             disabled={
               map_size(Map.take(@pending_products, @visible_ids)) == 0 and @deselected_ids == []
             }
-            class="btn btn-primary"
+            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
@@ -465,31 +482,9 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
         export default {
           mounted() {
             this.el.addEventListener("toggle", () => this.pushEvent("toggle_products", {open: this.el.open}))
-            this.warn = (event) => {
-              if (document.querySelector("#save-product-bonuses:not(:disabled)")) {
-                event.preventDefault()
-                event.returnValue = ""
-              }
-            }
-            this.navigate = (event) => {
-              const link = event.target.closest("a[href]")
-              if (!link || !document.querySelector("#save-product-bonuses:not(:disabled)")) return
-              const url = new URL(link.href, location.href)
-              if (url.pathname === location.pathname && url.search === location.search) return
-              if (!window.confirm(this.el.dataset.discardMessage)) {
-                event.preventDefault()
-                event.stopImmediatePropagation()
-              }
-            }
-            document.addEventListener("click", this.navigate, true)
-            window.addEventListener("beforeunload", this.warn)
           },
           beforeUpdate() { this.open = this.el.open },
-          updated() { this.el.open = this.open },
-          destroyed() {
-            window.removeEventListener("beforeunload", this.warn)
-            document.removeEventListener("click", this.navigate, true)
-          }
+          updated() { this.el.open = this.open }
         }
       </script>
     </div>

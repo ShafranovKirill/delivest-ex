@@ -55,7 +55,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
               id={"use-address-#{address.id}"}
               phx-click="use_address"
               phx-value-id={address.id}
-              class="btn btn-xs btn-outline rounded-full max-w-full"
+              class="staff-button staff-button-xs staff-button-outline rounded-full max-w-full"
             >
               <.icon name="hero-map-pin" class="size-3.5" />
               <span class="truncate">{address.street}, {address.house}</span>

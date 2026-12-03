@@ -49,27 +49,33 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
           id="transactions-filter"
           query={@query["search"] || ""}
           query_name="search"
+          query_placeholder={gettext("Search")}
           reset_path={transactions_path(assigns, %{})}
           event="filter"
           active={
             @query["status"] not in [nil, ""] or @query["from"] not in [nil, ""] or
               @query["to"] not in [nil, ""]
           }
+          history_filters={
+            %{"status" => @query["status"], "from" => @query["from"], "to" => @query["to"]}
+          }
           compact
         >
           <:filter>
             <div>
               <label for="transactions-status" class="sr-only">{gettext("Status")}</label>
-              <select
-                id="transactions-status"
-                name="status"
-                class="select select-bordered select-sm w-32"
-              >
-                <option value="">{gettext("All statuses")}</option>
-                <option :for={value <- @statuses} value={value} selected={@query["status"] == value}>
-                  {status(String.to_existing_atom(value))}
-                </option>
-              </select>
+              <.select_control id="transactions-status">
+                <select
+                  id="transactions-status"
+                  name="status"
+                  class="staff-select staff-select-sm w-32"
+                >
+                  <option value="">{gettext("All statuses")}</option>
+                  <option :for={value <- @statuses} value={value} selected={@query["status"] == value}>
+                    {status(String.to_existing_atom(value))}
+                  </option>
+                </select>
+              </.select_control>
             </div>
             <div>
               <label for="transactions-from" class="sr-only">{gettext("From")}</label>
@@ -77,8 +83,9 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
                 id="transactions-from"
                 name="from"
                 type="date"
+                data-range-date
                 value={@query["from"]}
-                class="input input-bordered input-sm w-32"
+                class="staff-input staff-input-sm w-32"
               />
             </div>
             <div>
@@ -87,17 +94,19 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
                 id="transactions-to"
                 name="to"
                 type="date"
+                data-range-date
                 value={@query["to"]}
-                class="input input-bordered input-sm w-32"
+                class="staff-input staff-input-sm w-32"
               />
             </div>
+            <.calendar_control id="transactions-calendar" fields={["from", "to"]} />
           </:filter>
         </.filter_bar>
       </:filters>
       <:more_actions>
         <.link
           navigate={~p"/staff/b/#{@current_branch}/finance/payments"}
-          class="btn btn-ghost btn-sm justify-start"
+          class="staff-button staff-button-ghost staff-button-sm justify-start"
         >{gettext("Payment methods")}</.link>
       </:more_actions>
     </.page_toolbar>
@@ -120,7 +129,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
           <.link
             :if={Identity.authorize(@current_staff, "orders.read", @current_branch.id) == :ok}
             navigate={~p"/staff/b/#{@current_branch}/orders/#{payment.order_id}"}
-            class="link link-primary"
+            class="staff-link staff-link-primary"
           >{number}</.link>
           <span :if={Identity.authorize(@current_staff, "orders.read", @current_branch.id) != :ok}>{number}</span>
         </:col>
@@ -132,7 +141,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
             id={"payment-status-#{payment.id}"}
             label={status(payment.status)}
             tone={status_tone(payment.status)}
-            class="badge-sm whitespace-nowrap"
+            class="staff-badge-sm whitespace-nowrap"
           />
         </:col>
         <:col :let={{payment, _number}} key="method" label={gettext("Method")} secondary>

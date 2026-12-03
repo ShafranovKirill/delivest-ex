@@ -34,7 +34,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
     <nav
       id={@id}
       aria-label={gettext("Page sections")}
-      class="foundation-section-nav tabs tabs-box max-w-full flex-nowrap overflow-x-auto whitespace-nowrap"
+      class="foundation-section-nav staff-tabs staff-tabs-box max-w-full flex-nowrap overflow-x-auto whitespace-nowrap"
     >
       <.link
         :for={item <- @items}
@@ -42,8 +42,8 @@ defmodule DelivestWeb.Staff.FoundationComponents do
         patch={item.path}
         aria-current={@active == item.id && "page"}
         class={[
-          "tab shrink-0",
-          @active == item.id && "tab-active"
+          "staff-tab shrink-0",
+          @active == item.id && "staff-tab-active"
         ]}
       >{item.label}</.link>
     </nav>
@@ -61,6 +61,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
   attr :target, :any, default: nil
   attr :active, :boolean, default: false
   attr :compact, :boolean, default: false
+  attr :history_filters, :map, default: %{}
   slot :filter
 
   def filter_bar(assigns) do
@@ -71,6 +72,8 @@ defmodule DelivestWeb.Staff.FoundationComponents do
     >
       <form
         id={@form_id || "#{@id}-form"}
+        phx-hook="StaffFilterHistory"
+        data-history-filters={Jason.encode!(@history_filters)}
         phx-change={@event}
         phx-submit={@event}
         phx-target={@target}
@@ -87,32 +90,40 @@ defmodule DelivestWeb.Staff.FoundationComponents do
             for={@query_input_id || "#{@id}-query"}
             class={if(@compact, do: "sr-only", else: "block text-sm font-medium")}
           >{gettext("Search")}</label>
-          <input
-            id={@query_input_id || "#{@id}-query"}
-            type="search"
-            name={@query_name}
-            value={@query}
-            placeholder={@query_placeholder}
-            phx-debounce="350"
-            class={
-              if(@compact,
-                do: "input input-bordered input-sm w-full",
-                else: "input input-bordered w-full"
-              )
-            }
-          />
+          <.search_group>
+            <input
+              id={@query_input_id || "#{@id}-query"}
+              type="search"
+              name={@query_name}
+              data-filter-query
+              value={@query}
+              placeholder={@query_placeholder}
+              phx-debounce="350"
+              class={
+                if(@compact,
+                  do: "staff-input staff-input-sm w-full",
+                  else: "staff-input w-full"
+                )
+              }
+            />
+          </.search_group>
         </div>
         {render_slot(@filter)}
         <button
           :if={not @compact}
           type="submit"
-          class="btn btn-outline"
+          class="staff-button staff-button-outline"
         >{gettext("Apply")}</button>
       </form>
       <.link
         :if={@active or @query != ""}
         patch={@reset_path}
-        class={if(@compact, do: "btn btn-ghost btn-sm", else: "btn btn-ghost")}
+        class={
+          if(@compact,
+            do: "staff-button staff-button-ghost staff-button-sm",
+            else: "staff-button staff-button-ghost"
+          )
+        }
       >{gettext("Reset")}</.link>
     </div>
     """
@@ -201,13 +212,15 @@ defmodule DelivestWeb.Staff.FoundationComponents do
         aria-label={gettext("Pagination")}
         class="flex items-center justify-end gap-2"
       >
-        <.link :if={@page > 1} patch={@page_path.(@page - 1)} class="btn btn-ghost">{gettext(
+        <.link :if={@page > 1} patch={@page_path.(@page - 1)} class="staff-button staff-button-ghost">{gettext(
           "Previous"
         )}</.link>
         <span>{@page} / {@pages}</span>
-        <.link :if={@page < @pages} patch={@page_path.(@page + 1)} class="btn btn-ghost">{gettext(
-          "Next"
-        )}</.link>
+        <.link
+          :if={@page < @pages}
+          patch={@page_path.(@page + 1)}
+          class="staff-button staff-button-ghost"
+        >{gettext("Next")}</.link>
       </nav>
       <p class="text-xs text-base-content/70">
         {gettext("%{count} rows on this page · %{per_page} per page",
@@ -220,7 +233,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
           :for={size <- [25, 50, 100]}
           patch={@per_page_path.(size)}
           aria-current={@per_page == size && "page"}
-          class="btn btn-ghost"
+          class="staff-button staff-button-ghost"
         >{size}</.link>
       </nav>
     </section>
@@ -248,7 +261,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
         type="button"
         phx-click={@clear_event}
         phx-target={@target}
-        class="btn btn-ghost btn-sm"
+        class="staff-button staff-button-ghost staff-button-sm"
       >{gettext("Clear selection")}</button>
     </div>
     """
@@ -313,13 +326,13 @@ defmodule DelivestWeb.Staff.FoundationComponents do
       id={@id}
       class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-base-200 bg-base-100 p-6"
     >
-      <.link patch={@patch} navigate={@navigate} class="btn btn-ghost">
+      <.link patch={@patch} navigate={@navigate} class="staff-button staff-button-ghost">
         {@cancel_label || gettext("Cancel")}
       </.link>
       <button
         :if={!@readonly}
         type="submit"
-        class="btn btn-primary"
+        class="staff-button staff-button-primary"
         data-staff-save={@save_action}
         phx-disable-with={gettext("Saving...")}
       >{@save_label || gettext("Save")}</button>
@@ -338,7 +351,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
     <div id={@id} class="flex flex-wrap items-center gap-2 border-t border-base-300 py-4">
       <button
         type="submit"
-        class="btn btn-primary"
+        class="staff-button staff-button-primary"
         disabled={
           not DelivestWeb.Staff.Foundation.FormState.dirty?(@state) or
             not @state.writable? or @state.status in [:pending, :conflict]
@@ -348,7 +361,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
         type="button"
         phx-click={@cancel_event}
         phx-target={@target}
-        class="btn btn-ghost"
+        class="staff-button staff-button-ghost"
         disabled={@state.status == :pending}
       >{gettext("Cancel changes")}</button>
       <span :if={@state.status == :pending} role="status">{gettext("Saving…")}</span>
@@ -373,7 +386,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
 
   def error_summary(assigns) do
     ~H"""
-    <div :if={map_size(@errors) > 0} id={@id} role="alert" class="alert alert-error">
+    <div :if={map_size(@errors) > 0} id={@id} role="alert" class="staff-alert staff-alert-error">
       <p>{gettext("Check these fields:")}</p>
       <ul>
         <li :for={{field, message} <- @errors}>
@@ -424,13 +437,14 @@ defmodule DelivestWeb.Staff.FoundationComponents do
     ~H"""
     <span
       id={@id}
+      data-slot="badge"
       class={[
-        "badge",
-        @tone == :success && "badge-success",
-        @tone == :info && "badge-info",
-        @tone == :warning && "badge-warning",
-        @tone == :error && "badge-error",
-        @tone == :muted && "badge-ghost text-base-content/60",
+        "staff-badge",
+        @tone == :success && "staff-badge-success",
+        @tone == :info && "staff-badge-info",
+        @tone == :warning && "staff-badge-warning",
+        @tone == :error && "staff-badge-error",
+        @tone == :muted && "staff-badge-ghost text-base-content/60",
         @class
       ]}
     >{@label}</span>
@@ -508,6 +522,9 @@ defmodule DelivestWeb.Staff.FoundationComponents do
   attr :title, :string, required: true
   attr :message, :string, required: true
   attr :action, :string, required: true
+  attr :cancel, :string, default: nil
+  attr :role, :string, default: "dialog", values: ~w(dialog alertdialog)
+  attr :danger, :boolean, default: true
   attr :pending, :boolean, default: false
   attr :stay_event, :string, default: "stay"
   attr :action_event, :string, default: "discard"
@@ -515,35 +532,19 @@ defmodule DelivestWeb.Staff.FoundationComponents do
 
   def confirm_dialog(assigns) do
     ~H"""
-    <div
+    <DelivestWeb.Staff.Confirmation.dialog
       id={@id}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={"#{@id}-title"}
-      class="foundation-modal fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
-      phx-hook="FoundationDialog"
-      data-dirty="false"
-      data-close-event={@stay_event}
-      data-target={not is_nil(@target) && "component"}
-      data-pending={to_string(@pending)}
-    >
-      <div class="w-full max-w-lg rounded-box bg-base-100 p-6 shadow-xl">
-        <h2 id={"#{@id}-title"} class="text-lg font-semibold">{@title}</h2><p class="my-4">
-          {@message}
-        </p>
-        <div class="flex justify-end gap-2">
-          <button type="button" phx-click={@stay_event} phx-target={@target} class="btn btn-ghost">{gettext(
-            "Stay"
-          )}</button><button
-            type="button"
-            phx-click={@action_event}
-            phx-target={@target}
-            disabled={@pending}
-            class="btn btn-error"
-          >{@action}</button>
-        </div>
-      </div>
-    </div>
+      role={@role}
+      title={@title}
+      message={@message}
+      action={@action}
+      cancel={@cancel}
+      danger={@danger}
+      pending={@pending}
+      stay_event={@stay_event}
+      action_event={@action_event}
+      target={@target}
+    />
     """
   end
 
@@ -557,29 +558,30 @@ defmodule DelivestWeb.Staff.FoundationComponents do
 
   def side_panel(assigns) do
     ~H"""
-    <aside
+    <dialog
       id={@id}
       role="dialog"
       aria-modal="true"
       aria-label={@title}
       phx-hook="FoundationDialog"
+      phx-mounted={JS.ignore_attributes("open")}
       data-dirty={to_string(@dirty)}
-      data-close-event={@close_event}
-      data-target={not is_nil(@target) && "component"}
-      class="foundation-panel fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-base-300 bg-base-100 shadow-xl"
+      class="staff-side-panel fixed inset-y-0 right-0 ml-auto h-dvh max-h-dvh w-full max-w-lg flex-col border-l border-base-300 bg-base-100 shadow-xl open:flex"
     >
       <header class="flex items-center justify-between border-b border-base-300 p-4">
         <h2 class="text-lg font-semibold">{@title}</h2><button
           type="button"
-          phx-click={@close_event}
+          data-dialog-dismiss
+          autofocus
+          phx-click={if @dirty, do: "request_close", else: @close_event}
           phx-target={@target}
           aria-label={gettext("Close panel")}
-          class="btn btn-ghost btn-square"
+          class="staff-button staff-button-ghost staff-icon-button"
         >×</button>
       </header>
       <div class="flex-1 overflow-y-auto p-4">{render_slot(@inner_block)}</div>
       <footer class="border-t border-base-300 p-4">{render_slot(@actions)}</footer>
-    </aside>
+    </dialog>
     """
   end
 
@@ -594,14 +596,21 @@ defmodule DelivestWeb.Staff.FoundationComponents do
       role={if @kind == :error, do: "alert", else: "status"}
       class={[
         "rounded-box border p-6 text-center",
-        @kind == :error && "alert alert-error border-error",
+        @kind == :error && "staff-alert staff-alert-error border-error",
         @kind == :loading &&
           "flex items-center justify-center gap-2 border-base-300 bg-base-200 text-base-content/70",
         @kind not in [:error, :loading] && "border-base-300"
       ]}
     >
-      <span :if={@kind == :loading} class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-      {@title}
+      <%= if @kind == :loading do %>
+        <span class="sr-only">{@title}</span>
+        <div class="w-full space-y-3">
+          <.skeleton class="h-4 w-2/5 bg-base-300" />
+          <.skeleton :for={_ <- 1..3} class="h-8 w-full bg-base-300" />
+        </div>
+      <% else %>
+        {@title}
+      <% end %>
     </div>
     """
   end
@@ -650,7 +659,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
     <div id={@id} class="flex flex-wrap items-center gap-2" aria-label={gettext("Data scope")}>
       <span class="text-sm">{gettext("Scope")}: {@scope}</span>
       <details>
-        <summary class="btn btn-ghost">{gettext("Switch scope")}</summary>
+        <summary class="staff-button staff-button-ghost">{gettext("Switch scope")}</summary>
         <div class="rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
           <form
             id={"#{@id}-search-form"}
@@ -659,14 +668,16 @@ defmodule DelivestWeb.Staff.FoundationComponents do
             phx-target={@target}
           >
             <label for={"#{@id}-query"} class="sr-only">{gettext("Search available branches")}</label>
-            <input
-              id={"#{@id}-query"}
-              type="search"
-              name="q"
-              value={@query}
-              phx-debounce="300"
-              class="input w-full"
-            />
+            <.search_group>
+              <input
+                id={"#{@id}-query"}
+                type="search"
+                name="q"
+                value={@query}
+                phx-debounce="300"
+                class="staff-input w-full"
+              />
+            </.search_group>
           </form>
           <ul>
             <li :for={option <- @options}>

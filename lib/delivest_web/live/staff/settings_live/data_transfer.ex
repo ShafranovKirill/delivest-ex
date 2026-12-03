@@ -1,8 +1,6 @@
 defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
   use DelivestWeb, :live_view
 
-  import DelivestWeb.Staff.SettingsComponents
-
   alias Delivest.Identity
   alias DelivestWeb.StaffBranchPath
   alias DelivestWeb.Staff.LogLive.Components.TabsComponent
@@ -79,6 +77,18 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
 
   @impl true
   def render(assigns) do
+    rows =
+      [
+        {"data-transfer-branch", gettext("Branch snapshot"),
+         (assigns.settings_scope_branch && assigns.settings_scope_branch.name) ||
+           gettext("Branch settings"), assigns.branch_target},
+        {"data-transfer-franchise", gettext("Franchise snapshot"), gettext("All branches"),
+         assigns.franchise_snapshot? && ~p"/staff/franchise/snapshot"}
+      ]
+      |> Enum.filter(fn {_, _, _, path} -> path end)
+
+    assigns = assign(assigns, :transfers, rows)
+
     ~H"""
     <div id="data-transfer-content" class="space-y-6">
       <TabsComponent.render_tabs
@@ -86,22 +96,13 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
         staff={@current_staff}
         scope_branch={@settings_scope_branch}
       />
-      <.settings_cards>
-        <.settings_card
-          :if={@branch_target}
-          id="data-transfer-branch"
-          navigate={@branch_target}
-          icon="hero-archive-box-arrow-down"
-          title={gettext("Branch snapshot")}
-        />
-        <.settings_card
-          :if={@franchise_snapshot?}
-          id="data-transfer-franchise"
-          navigate={~p"/staff/franchise/snapshot"}
-          icon="hero-archive-box-arrow-down"
-          title={gettext("Franchise snapshot")}
-        />
-      </.settings_cards>
+      <.table id="data-transfer-directions" rows={@transfers}>
+        <:col :let={{_, title, _, _}} label={gettext("Snapshot")}>{title}</:col>
+        <:col :let={{_, _, scope, _}} label={gettext("Scope")}>{scope}</:col>
+        <:action :let={{id, _, _, path}}>
+          <.button id={id} navigate={path}>{gettext("Export or import")}</.button>
+        </:action>
+      </.table>
     </div>
     """
   end

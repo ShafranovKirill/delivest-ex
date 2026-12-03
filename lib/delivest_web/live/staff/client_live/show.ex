@@ -6,8 +6,12 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
   alias DelivestWeb.Staff.OrderLive.OrderHelpers
 
   import DelivestWeb.Staff.StatsComponents, only: [stat_card: 1]
+  import DelivestWeb.Staff.FoundationComponents, only: [pagination_footer: 1, status_badge: 1]
 
   on_mount {DelivestWeb.Hooks.Permission, "clients.read"}
+
+  @list_param_keys ~w(search page page_size order_by order_directions filters)
+  @return_param_keys ~w(return_row from_segment sort direction mode after)
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -27,14 +31,17 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
            can_see_orders: can_see_orders,
            can_see_finance: can_see_finance,
            list_params: %{},
+           back_path: ~p"/staff/clients",
            summary:
              if(can_see_orders,
                do: Analytics.client_summary(client.id, scope, finance?: can_see_finance)
              ),
-           orders: if(can_see_orders, do: Orders.list_client_orders(client.id, scope), else: []),
+           order_scope: scope,
            branches: branches(staff),
            active_branch_id: socket.assigns[:active_branch_id],
-           expanded: MapSet.new()
+           expanded: MapSet.new(),
+           loyalty_form: to_form(%{"amount" => "", "reason" => ""}),
+           loyalty_feedback: nil
          )
          |> assign_loyalty()}
 
@@ -48,12 +55,81 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
 
   @impl true
   def handle_params(params, _url, socket) do
-    list_params = Map.take(params, ~w(search page page_size order_by order_directions filters))
-    {:noreply, assign(socket, list_params: list_params)}
+    list_params = Map.take(params, @list_param_keys)
+    back_path = client_back_path(socket.assigns.client.id, list_params, params)
+
+    {:noreply,
+     socket
+     |> assign(
+       list_params: list_params,
+       back_path: back_path,
+       profile_query:
+         Map.take(
+           params,
+           @list_param_keys ++ @return_param_keys ++ ~w(orders_page orders_page_size)
+         )
+     )
+     |> assign_order_history(params)}
+  end
+
+  defp assign_order_history(%{assigns: %{can_see_orders: true} = assigns} = socket, params) do
+    page = positive_int(params["orders_page"], 1)
+    page_size = order_page_size(params["orders_page_size"])
+
+    {orders, pagination} =
+      Orders.paginate_client_orders(assigns.client.id, assigns.order_scope, page, page_size)
+
+    visible_ids = MapSet.new(orders, & &1.id)
+
+    assign(socket,
+      orders: orders,
+      order_pagination: pagination,
+      expanded: MapSet.intersection(assigns.expanded, visible_ids)
+    )
+  end
+
+  defp assign_order_history(socket, _params),
+    do: assign(socket, orders: [], order_pagination: nil)
+
+  defp order_page_size(value) when value in ~w(25 50 100), do: String.to_integer(value)
+  defp order_page_size(_value), do: 50
+
+  defp positive_int(value, default) when is_binary(value) do
+    case Integer.parse(value) do
+      {integer, ""} when integer > 0 -> integer
+      _ -> default
+    end
+  end
+
+  defp positive_int(_value, default), do: default
+
+  defp order_history_path(assigns, overrides) do
+    query = Map.merge(assigns.profile_query, overrides)
+    ~p"/staff/clients/#{assigns.client.id}?#{query}"
+  end
+
+  defp client_back_path(client_id, list_params, params) do
+    case Ecto.UUID.cast(params["from_segment"]) do
+      {:ok, segment_id} ->
+        query =
+          params
+          |> Map.take(~w(page search sort direction mode after))
+          |> Map.put("tab", "clients")
+
+        ~p"/staff/segments/#{segment_id}?#{query}" <> "#client-row-#{client_id}"
+
+      :error ->
+        path = ~p"/staff/clients?#{list_params}"
+        if params["return_row"] == "true", do: path <> "#clients-#{client_id}", else: path
+    end
   end
 
   @impl true
-  def handle_event("adjust_loyalty", %{"amount" => amount, "reason" => reason}, socket) do
+  def handle_event(
+        "adjust_loyalty",
+        %{"amount" => amount, "reason" => reason},
+        %{assigns: %{loyalty_enabled: true}} = socket
+      ) do
     %{current_staff: staff, current_branch: branch, client: client} = socket.assigns
     staff = Identity.fresh_staff(staff)
 
@@ -68,15 +144,31 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
         {:noreply,
          socket
          |> assign_loyalty()
-         |> put_flash(:info, gettext("Balance updated"))
+         |> assign(
+           loyalty_feedback: {:ok, gettext("Balance updated")},
+           loyalty_form: to_form(%{"amount" => "", "reason" => ""})
+         )
          |> push_event("staff:form-saved", %{})}
 
       {:error, :reason_required} ->
-        {:noreply, put_flash(socket, :error, gettext("Enter the reason for the correction"))}
+        {:noreply,
+         loyalty_error(socket, amount, reason, gettext("Enter the reason for the correction"))}
 
       {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to update the balance"))}
+        {:noreply, loyalty_error(socket, amount, reason, gettext("Failed to update the balance"))}
     end
+  end
+
+  def handle_event("adjust_loyalty", _, socket), do: {:noreply, socket}
+
+  def handle_event("update_page_size", %{"page_size" => size}, socket) do
+    path =
+      order_history_path(socket.assigns, %{
+        "orders_page" => 1,
+        "orders_page_size" => order_page_size(size)
+      })
+
+    {:noreply, push_patch(socket, to: path)}
   end
 
   def handle_event("toggle_order", %{"id" => id}, socket) do
@@ -88,6 +180,13 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
         else: MapSet.put(expanded, id)
 
     {:noreply, assign(socket, expanded: expanded)}
+  end
+
+  defp loyalty_error(socket, amount, reason, message) do
+    assign(socket,
+      loyalty_form: to_form(%{"amount" => amount, "reason" => reason}),
+      loyalty_feedback: {:error, message}
+    )
   end
 
   defp assign_loyalty(socket) do
@@ -120,11 +219,15 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
     |> Enum.map_join(", ", &"#{&1.title} × #{&1.quantity}")
   end
 
+  defp status_label(:active), do: gettext("Active")
+  defp status_label(:blocked), do: gettext("Blocked")
+  defp status_label(status), do: to_string(status)
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       title={@client.name || gettext("No name")}
-      back={~p"/staff/clients?#{@list_params}"}
+      back={@back_path}
     />
     """
   end
@@ -133,32 +236,27 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <.card class="flex flex-wrap items-center justify-between gap-4 p-4">
         <div class="flex items-center gap-4 min-w-0">
-          <div class="avatar avatar-placeholder shrink-0">
-            <div class="bg-primary/10 text-primary w-14 rounded-full">
-              <span class="text-xl font-bold">
-                {(@client.name || @client.phone) |> String.first() |> String.upcase()}
-              </span>
-            </div>
+          <div
+            aria-hidden="true"
+            class="grid size-10 shrink-0 place-items-center rounded-full bg-base-200 font-semibold"
+          >
+            {(@client.name || @client.phone) |> String.first() |> String.upcase()}
           </div>
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2 mt-1">
               <a
                 href={"tel:#{@client.phone}"}
-                class="font-mono text-base-content/70 hover:text-primary"
+                class="tabular-nums hover:underline"
               >
                 {@client.phone}
               </a>
-              <span
-                :if={@client.status == :blocked}
-                class="badge badge-error badge-sm text-error-content"
-              >
-                {gettext("Blocked")}
-              </span>
-              <span :if={@client.status == :active} class="badge badge-success badge-sm">
-                {gettext("Active")}
-              </span>
+              <.status_badge
+                id="client-profile-status"
+                label={status_label(@client.status)}
+                tone={if(@client.status == :blocked, do: :error, else: :success)}
+              />
             </div>
           </div>
         </div>
@@ -166,12 +264,12 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
         <.link
           :if={Identity.can?(@current_staff, "clients.update")}
           navigate={~p"/staff/clients/#{@client.id}/edit?#{@list_params}"}
-          class="btn btn-outline btn-sm"
+          class="staff-button"
         >
           <.icon name="hero-pencil-square" class="size-4" />
           {gettext("Edit")}
         </.link>
-      </div>
+      </.card>
 
       <div :if={@can_see_orders} id="client-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <.stat_card icon="hero-shopping-bag" label={gettext("Orders")}>
@@ -194,8 +292,8 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
         <h2 class="font-bold">{gettext("Operator note")}</h2>
         <p class="whitespace-pre-wrap">{@client.operator_note}</p>
       </.card>
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <div class="space-y-6">
+      <div class="grid grid-cols-1 gap-6 items-start xl:grid-cols-[minmax(18rem,1fr)_minmax(0,2fr)]">
+        <div class="min-w-0 space-y-6">
           <.live_component
             :if={@active_branch_id && Identity.can?(@current_staff, "promotions.update")}
             module={DelivestWeb.Staff.ClientLive.ClientCodesComponent}
@@ -227,44 +325,53 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
                 </span>
               </li>
             </ul>
-            <form
-              :if={Identity.can?(@current_staff, "clients.update")}
+            <.form
+              :if={
+                @current_branch &&
+                  Identity.authorize(@current_staff, "clients.update", @current_branch.id) == :ok
+              }
+              for={@loyalty_form}
               id="loyalty-adjust-form"
               data-staff-dirty
               phx-submit="adjust_loyalty"
-              class="flex flex-wrap items-end gap-2"
+              class="space-y-2 border-t border-base-300 pt-3"
             >
-              <input
-                name="amount"
+              <.input
+                field={@loyalty_form[:amount]}
                 type="number"
+                label={gettext("Amount")}
                 placeholder="+50 / -20"
-                class="input input-sm w-24"
+                required
               />
-              <input
-                name="reason"
+              <.input
+                field={@loyalty_form[:reason]}
                 type="text"
-                placeholder={gettext("Reason")}
-                class="input input-sm grow"
+                label={gettext("Reason")}
+                required
               />
-              <button type="submit" class="btn btn-sm btn-outline">{gettext("Apply")}</button>
-            </form>
-          </.card>
-          <.card :if={@can_see_orders} class="p-4 space-y-3">
-            <h2 class="font-bold">{gettext("Favourite products")}</h2>
-            <ul :if={@summary.favourites != []} class="space-y-2">
-              <li
-                :for={item <- @summary.favourites}
-                class="flex items-center justify-between gap-3 text-sm"
-              >
-                <span class="truncate">{item.title}</span>
-                <span class="badge badge-ghost badge-sm shrink-0">× {item.quantity}</span>
-              </li>
-            </ul>
-            <p :if={@summary.favourites == []} class="text-sm text-base-content/50">
-              {gettext("No orders yet")}
+              <button type="submit" class="staff-button" phx-disable-with={gettext("Saving...")}>{gettext(
+                "Apply"
+              )}</button>
+            </.form>
+            <p
+              :if={@loyalty_feedback}
+              id="client-loyalty-result"
+              role={if(elem(@loyalty_feedback, 0) == :error, do: "alert", else: "status")}
+              class={["staff-alert", elem(@loyalty_feedback, 0) == :ok && "staff-alert-neutral"]}
+            >
+              {elem(@loyalty_feedback, 1)}
             </p>
-
-            <div class="divider my-1"></div>
+          </.card>
+          <.card :if={@can_see_orders} id="client-favourites" class="p-4 space-y-3">
+            <h2 class="font-bold">{gettext("Favourite products")}</h2>
+            <.table
+              id="client-favourite-products"
+              rows={@summary.favourites}
+              empty_title={gettext("No orders yet")}
+            >
+              <:col :let={item} label={gettext("Product")}>{item.title}</:col>
+              <:col :let={item} label={gettext("Quantity")} numeric>{item.quantity}</:col>
+            </.table>
             <dl class="text-sm space-y-1.5">
               <div class="flex justify-between gap-3">
                 <dt class="text-base-content/60">{gettext("Client since")}</dt>
@@ -278,10 +385,9 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
           </.card>
         </div>
 
-        <.card class="lg:col-span-2">
+        <.card class="min-w-0">
           <div class="p-4 border-b border-base-200 flex items-center justify-between">
             <h2 class="font-bold">{gettext("Order history")}</h2>
-            <span class="text-xs text-base-content/50">{gettext("Last 50 orders")}</span>
           </div>
 
           <p :if={!@can_see_orders} class="p-6 text-sm text-base-content/60">
@@ -293,90 +399,131 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
             title={gettext("The client has no orders yet.")}
           />
 
-          <ul :if={@orders != []} class="divide-y divide-base-200">
-            <li :for={order <- @orders} id={"client-order-#{order.id}"}>
-              <button
-                type="button"
-                phx-click="toggle_order"
-                phx-value-id={order.id}
-                class="w-full p-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-left hover:bg-base-200/40 cursor-pointer"
-              >
-                <span class="font-mono font-bold">#{order.number}</span>
-                <span class="text-sm text-base-content/60">
-                  {OrderHelpers.local_datetime(order.inserted_at)}
-                </span>
-                <span class={[
-                  "badge badge-sm border",
-                  OrderHelpers.status_color(order.status)
-                ]}>
-                  {OrderHelpers.status_label(order.status)}
-                </span>
-                <span class="text-xs text-base-content/60 truncate">
-                  {(@branches[order.branch_id] && @branches[order.branch_id].name) || "—"} · {OrderHelpers.fulfillment_label(
-                    order.fulfillment_type
-                  )}
-                </span>
-                <span :if={@can_see_finance} class="ml-auto font-mono font-bold">
-                  {OrderHelpers.money(order.total_amount)}
-                </span>
-                <.icon
-                  name={
-                    if MapSet.member?(@expanded, order.id),
-                      do: "hero-chevron-up",
-                      else: "hero-chevron-down"
-                  }
-                  class="size-4 text-base-content/40"
-                />
-              </button>
-
-              <div :if={MapSet.member?(@expanded, order.id)} class="px-4 pb-4 space-y-3">
-                <ul class="rounded-box bg-base-200/50 p-3 space-y-1.5 text-sm">
-                  <li :for={item <- order.items} class="flex justify-between gap-3">
-                    <span class="truncate">{item.title} × {item.quantity}</span>
-                    <span :if={@can_see_finance} class="font-mono shrink-0">
-                      {OrderHelpers.money(item.price * item.quantity)}
-                    </span>
-                  </li>
-                </ul>
-                <p :if={@can_see_finance and order.promotions != []} class="text-sm text-success">
-                  <.icon name="hero-receipt-percent" class="size-4" />
-                  {Enum.map_join(order.promotions, ", ", &(&1.code || &1.name))} · −{OrderHelpers.money(
-                    order.discount_amount
-                  )}
-                </p>
-                <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span class="text-base-content/60">
-                    {gettext("Payment")}: {OrderHelpers.payment_label(order.payment_method)}
-                    <span :if={order.comment}> · {order.comment}</span>
-                  </span>
-                  <.link
-                    :if={Map.has_key?(@branches, order.branch_id)}
-                    id={"client-order-open-#{order.id}"}
-                    navigate={~p"/staff/b/#{@branches[order.branch_id]}/orders/#{order.id}"}
-                    class="btn btn-ghost btn-xs ml-auto"
-                  >
-                    <.icon name="hero-arrow-top-right-on-square" class="size-4" />
-                    {gettext("Open order")}
-                  </.link>
-                  <.link
-                    :if={can_edit_order?(assigns, order)}
-                    navigate={~p"/staff/b/#{@branches[order.branch_id]}/orders/#{order.id}/edit"}
-                    class="btn btn-ghost btn-xs"
-                  >
-                    <.icon name="hero-pencil-square" class="size-4" />
-                    {gettext("Edit Order")}
-                  </.link>
-                </div>
-              </div>
-
-              <p
-                :if={!MapSet.member?(@expanded, order.id)}
-                class="px-4 pb-3 -mt-2 text-xs text-base-content/50 truncate"
-              >
-                {items_summary(order.items)}
-              </p>
-            </li>
-          </ul>
+          <div :if={@orders != []} class="staff-table-scroll">
+            <table id="client-order-history" class="staff-table" aria-label={gettext("Order history")}>
+              <thead>
+                <tr>
+                  <th scope="col">{gettext("Order")}</th>
+                  <th scope="col">{gettext("Created At")}</th>
+                  <th scope="col">{gettext("Status")}</th>
+                  <th scope="col">{gettext("Branch")}</th>
+                  <th :if={@can_see_finance} scope="col" class="text-right">{gettext("Total")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <%= for order <- @orders do %>
+                  <% expanded? = MapSet.member?(@expanded, order.id) %>
+                  <tr id={"client-order-#{order.id}"}>
+                    <th scope="row" class="max-w-44">
+                      <button
+                        type="button"
+                        phx-click="toggle_order"
+                        phx-value-id={order.id}
+                        aria-expanded={expanded?}
+                        aria-controls={"client-order-detail-#{order.id}"}
+                        class="staff-button staff-button-ghost whitespace-nowrap"
+                      >
+                        <span class="tabular-nums">#{order.number}</span>
+                        <.icon
+                          name={if(expanded?, do: "hero-chevron-up", else: "hero-chevron-down")}
+                          class="size-4"
+                        />
+                      </button>
+                      <p class="truncate text-xs font-normal staff-muted">
+                        {items_summary(order.items)}
+                      </p>
+                    </th>
+                    <td class="whitespace-nowrap tabular-nums">
+                      {OrderHelpers.local_datetime(order.inserted_at)}
+                    </td>
+                    <td>
+                      <.status_badge
+                        id={"client-order-status-#{order.id}"}
+                        label={OrderHelpers.status_label(order.status)}
+                        tone={
+                          case order.status do
+                            :completed -> :success
+                            :cancelled -> :error
+                            :preparing -> :warning
+                            _ -> :info
+                          end
+                        }
+                      />
+                    </td>
+                    <td>
+                      {(@branches[order.branch_id] && @branches[order.branch_id].name) || "—"}
+                      <p class="text-xs staff-muted">
+                        {OrderHelpers.fulfillment_label(order.fulfillment_type)}
+                      </p>
+                    </td>
+                    <td :if={@can_see_finance} class="whitespace-nowrap text-right tabular-nums">
+                      {OrderHelpers.money(order.total_amount)}
+                    </td>
+                  </tr>
+                  <tr id={"client-order-detail-#{order.id}"} hidden={!expanded?}>
+                    <td colspan={if(@can_see_finance, do: 5, else: 4)}>
+                      <div :if={expanded?} class="space-y-3">
+                        <ul class="rounded-box bg-base-200/50 p-3 space-y-1.5 text-sm">
+                          <li :for={item <- order.items} class="flex justify-between gap-3">
+                            <span class="truncate">{item.title} × {item.quantity}</span>
+                            <span :if={@can_see_finance} class="font-mono shrink-0">
+                              {OrderHelpers.money(item.price * item.quantity)}
+                            </span>
+                          </li>
+                        </ul>
+                        <p
+                          :if={@can_see_finance and order.promotions != []}
+                          class="text-sm text-success"
+                        >
+                          <.icon name="hero-receipt-percent" class="size-4" />
+                          {Enum.map_join(order.promotions, ", ", &(&1.code || &1.name))} · −{OrderHelpers.money(
+                            order.discount_amount
+                          )}
+                        </p>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                          <span class="text-base-content/60">
+                            {gettext("Payment")}: {OrderHelpers.payment_label(order.payment_method)}
+                            <span :if={order.comment}> · {order.comment}</span>
+                          </span>
+                          <.link
+                            :if={Map.has_key?(@branches, order.branch_id)}
+                            id={"client-order-open-#{order.id}"}
+                            navigate={~p"/staff/b/#{@branches[order.branch_id]}/orders/#{order.id}"}
+                            class="staff-button staff-button-ghost ml-auto"
+                          >
+                            <.icon name="hero-arrow-top-right-on-square" class="size-4" />
+                            {gettext("Open order")}
+                          </.link>
+                          <.link
+                            :if={can_edit_order?(assigns, order)}
+                            navigate={
+                              ~p"/staff/b/#{@branches[order.branch_id]}/orders/#{order.id}/edit"
+                            }
+                            class="staff-button staff-button-ghost"
+                          >
+                            <.icon name="hero-pencil-square" class="size-4" />
+                            {gettext("Edit Order")}
+                          </.link>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+          <div :if={@orders != []} class="border-t border-base-200 p-4">
+            <.pagination_footer
+              id="client-order-history-pagination"
+              count_label={ngettext("%{count} order", "%{count} orders", @order_pagination.total)}
+              page={@order_pagination}
+              path_fn={
+                fn %{"page" => page} ->
+                  order_history_path(assigns, %{"orders_page" => page})
+                end
+              }
+            />
+          </div>
         </.card>
       </div>
     </div>

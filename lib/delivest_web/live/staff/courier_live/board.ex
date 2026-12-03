@@ -3,6 +3,8 @@ defmodule DelivestWeb.Staff.CourierLive.Board do
 
   on_mount {DelivestWeb.Hooks.GatewayArea, :couriers}
 
+  import DelivestWeb.Staff.FoundationComponents, only: [confirm_dialog: 1, status_badge: 1]
+
   alias Delivest.Oms.Order
 
   alias Delivest.{Couriers, Identity}
@@ -28,16 +30,42 @@ defmodule DelivestWeb.Staff.CourierLive.Board do
 
     {:ok,
      socket
-     |> assign(page_title: gettext("Couriers"), pickup: branch.info)
+     |> assign(page_title: gettext("Couriers"), pickup: branch.info, settlement: nil)
      |> load()}
   end
 
   @impl true
-  def handle_event("settle", %{"id" => courier_id}, socket) do
+  def handle_event("request_settlement", %{"id" => courier_id}, socket) do
+    courier = Enum.find(socket.assigns.couriers, &(&1.id == courier_id))
+    balance = Map.get(socket.assigns.balances, courier_id, Couriers.empty_balance())
+
+    if courier && balance.orders > 0 do
+      {:noreply, assign(socket, settlement: %{courier: courier, balance: balance})}
+    else
+      {:noreply, load(socket)}
+    end
+  end
+
+  def handle_event("cancel_settlement", _params, socket),
+    do: {:noreply, assign(socket, settlement: nil)}
+
+  def handle_event("settle", _params, %{assigns: %{settlement: nil}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("settle", _params, socket) do
     %{current_staff: staff, current_branch: branch} = socket.assigns
+    %{courier: courier, balance: balance} = socket.assigns.settlement
+    socket = assign(socket, settlement: nil)
+
+    result =
+      if staff = Identity.fresh_staff(staff) do
+        Couriers.settle(staff, branch.id, courier.id, balance)
+      else
+        {:error, :forbidden}
+      end
 
     socket =
-      case Couriers.settle(staff, branch.id, courier_id) do
+      case result do
         {:ok, settlement} ->
           put_flash(
             socket,
@@ -47,6 +75,9 @@ defmodule DelivestWeb.Staff.CourierLive.Board do
 
         {:error, :nothing_to_settle} ->
           put_flash(socket, :error, gettext("Nothing to accept"))
+
+        {:error, :settlement_mismatch} ->
+          put_flash(socket, :error, gettext("The balance changed. Review it and confirm again."))
 
         error ->
           put_flash(socket, :error, StatusErrors.message(error))
@@ -92,97 +123,118 @@ defmodule DelivestWeb.Staff.CourierLive.Board do
   @impl true
   def render(assigns) do
     ~H"""
-    <div id="couriers-board" class="space-y-6">
-      <LocationComponents.couriers_map
-        id="couriers-map"
-        from={@pickup}
-        positions={@positions}
-        class="h-72 sm:h-96"
-      />
-
-      <p :if={@couriers == []} id="couriers-empty" class="text-base-content/50">
-        {gettext("The branch has no couriers. Give a role with the deliveries permission to staff.")}
-      </p>
-
-      <div class="grid gap-3 md:grid-cols-2">
-        <.courier_row
-          :for={courier <- @couriers}
-          courier={courier}
-          presence={@online[courier.id]}
-          deliveries={Map.get(@carrying, courier.id, [])}
-          balance={Map.get(@balances, courier.id, Couriers.empty_balance())}
+    <div id="couriers-board" class="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div class="min-w-0">
+        <.empty_state
+          :if={@couriers == []}
+          id="couriers-empty"
+          title={
+            gettext(
+              "The branch has no couriers. Give a role with the deliveries permission to staff."
+            )
+          }
+        />
+        <.table
+          :if={@couriers != []}
+          id="couriers"
+          rows={@couriers}
+          row_id={&"courier-#{&1.id}"}
+        >
+          <:col :let={courier} label={gettext("Employee")}>
+            <p class="font-semibold">{courier.name || courier.login}</p>
+            <a :if={courier.phone} href={"tel:#{courier.phone}"} class="text-sm hover:underline">
+              {courier.phone}
+            </a>
+            <.carrying courier={courier} deliveries={Map.get(@carrying, courier.id, [])} />
+          </:col>
+          <:col :let={courier} label={gettext("Status")}>
+            <% presence = @online[courier.id] %>
+            <div class="space-y-1" id={"courier-#{courier.id}-status"}>
+              <.status_badge
+                id={"courier-#{courier.id}-presence"}
+                label={if(presence, do: gettext("online"), else: gettext("offline"))}
+                tone={if(presence, do: :success, else: :muted)}
+              />
+              <LocationComponents.location_age
+                :if={presence && presence.position}
+                id={"courier-#{courier.id}-age"}
+                at={presence.position.at}
+              />
+            </div>
+          </:col>
+          <:col :let={courier} label={gettext("Cash")} numeric>
+            <% balance = Map.get(@balances, courier.id, Couriers.empty_balance()) %>
+            <span
+              id={balance.orders > 0 && "courier-#{courier.id}-cash"}
+              class="whitespace-nowrap font-mono"
+            >
+              {OrderHelpers.money(balance.cash)}
+            </span>
+          </:col>
+          <:col :let={courier} label={gettext("Terminal")} numeric>
+            <span class="whitespace-nowrap font-mono">
+              {OrderHelpers.money(Map.get(@balances, courier.id, Couriers.empty_balance()).card)}
+            </span>
+          </:col>
+          <:action :let={courier}>
+            <% balance = Map.get(@balances, courier.id, Couriers.empty_balance()) %>
+            <button
+              :if={balance.orders > 0}
+              id={"settle-#{courier.id}"}
+              type="button"
+              phx-click="request_settlement"
+              phx-value-id={courier.id}
+              class="staff-button staff-button-sm staff-button-primary whitespace-nowrap"
+            >
+              {gettext("Accept cash")}
+            </button>
+          </:action>
+        </.table>
+      </div>
+      <div class="min-w-0">
+        <LocationComponents.couriers_map
+          id="couriers-map"
+          from={@pickup}
+          positions={@positions}
+          class="h-72 sm:h-96"
         />
       </div>
+      <.confirm_dialog
+        :if={@settlement}
+        id="courier-settlement"
+        role="alertdialog"
+        title={gettext("Cash")}
+        message={
+          gettext("Accept %{amount} in cash from %{name}?",
+            amount: OrderHelpers.money(@settlement.balance.cash),
+            name: @settlement.courier.name || @settlement.courier.login
+          )
+        }
+        action={gettext("Accept cash")}
+        cancel={gettext("Cancel")}
+        danger={false}
+        stay_event="cancel_settlement"
+        action_event="settle"
+      />
     </div>
     """
   end
 
   attr :courier, :map, required: true
-  attr :presence, :map, default: nil
   attr :deliveries, :list, required: true
-  attr :balance, :map, required: true
 
-  defp courier_row(assigns) do
+  defp carrying(assigns) do
     ~H"""
-    <article
-      id={"courier-#{@courier.id}"}
-      class="space-y-3 rounded-box border border-base-300 bg-base-100 p-4"
-    >
-      <header class="flex flex-wrap items-center gap-2">
-        <span class={["size-2.5 rounded-full", if(@presence, do: "bg-success", else: "bg-base-300")]} />
-        <span class="font-semibold">{@courier.name || @courier.login}</span>
-        <span id={"courier-#{@courier.id}-status"} class="text-xs text-base-content/60">
-          {if @presence, do: gettext("online"), else: gettext("offline")}
+    <ul :if={@deliveries != []} class="mt-1 flex flex-wrap gap-2">
+      <li :for={delivery <- @deliveries} id={"courier-#{@courier.id}-order-#{delivery.order.id}"}>
+        <span class={[
+          "staff-badge staff-badge-sm h-auto min-h-5 whitespace-normal border font-medium leading-tight",
+          OrderHelpers.status_color(delivery.order.status)
+        ]}>
+          #{Order.short_number(delivery.order)} · {OrderHelpers.status_label(delivery.order.status)}
         </span>
-        <LocationComponents.location_age
-          :if={@presence && @presence.position}
-          id={"courier-#{@courier.id}-age"}
-          at={@presence.position.at}
-        />
-        <a :if={@courier.phone} href={"tel:#{@courier.phone}"} class="link link-hover ml-auto text-sm">
-          {@courier.phone}
-        </a>
-      </header>
-
-      <ul :if={@deliveries != []} class="flex flex-wrap gap-2">
-        <li :for={delivery <- @deliveries} id={"courier-#{@courier.id}-order-#{delivery.order.id}"}>
-          <span class={[
-            "badge badge-sm border font-medium",
-            OrderHelpers.status_color(delivery.order.status)
-          ]}>
-            #{Order.short_number(delivery.order)} · {OrderHelpers.status_label(delivery.order.status)}
-          </span>
-        </li>
-      </ul>
-
-      <div
-        :if={@balance.orders > 0}
-        id={"courier-#{@courier.id}-cash"}
-        class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-box bg-base-200/60 px-3 py-2"
-      >
-        <span>
-          {gettext("Cash")} <b class="font-mono">{OrderHelpers.money(@balance.cash)}</b>
-        </span>
-        <span class="text-base-content/70">
-          {gettext("Terminal")} <span class="font-mono">{OrderHelpers.money(@balance.card)}</span>
-        </span>
-        <button
-          id={"settle-#{@courier.id}"}
-          type="button"
-          phx-click="settle"
-          phx-value-id={@courier.id}
-          data-confirm={
-            gettext("Accept %{amount} in cash from %{name}?",
-              amount: OrderHelpers.money(@balance.cash),
-              name: @courier.name || @courier.login
-            )
-          }
-          class="btn btn-sm btn-primary ml-auto"
-        >
-          {gettext("Accept %{amount}", amount: OrderHelpers.money(@balance.cash))}
-        </button>
-      </div>
-    </article>
+      </li>
+    </ul>
     """
   end
 end

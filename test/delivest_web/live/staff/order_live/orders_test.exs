@@ -65,16 +65,18 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
           "active_branch_id" => branch.id
         })
 
-      {:ok, _lv, html} = live(conn, ~p"/staff/b/#{branch}/orders")
+      {:ok, lv, html} = live(conn, ~p"/staff/b/#{branch}/orders")
 
       assert html =~ "Orders"
-      assert html =~ "By urgency"
-      assert html =~ "order-status-tab-created"
-      assert html =~ "order-status-select"
-      assert html =~ "orders-fullscreen"
-      refute html =~ "Manage customer orders, track statuses and process fulfillment."
-      refute html =~ "intake-dialog"
-      refute html =~ "intake-popover"
+      assert has_element?(lv, "#orders-filters #orders-period")
+      assert has_element?(lv, "#orders-filters #order-status-tab-created")
+      assert has_element?(lv, "#orders-filters #order-status-select")
+      assert has_element?(lv, "#orders-filters #orders-fullscreen")
+      refute has_element?(lv, "#orders-page #orders-sort-urgency, #orders-page #orders-sort-time")
+      refute has_element?(lv, "#orders-page #intake-dialog, #orders-page #intake-menu")
+      refute has_element?(lv, "#orders-page #receipt-alerts")
+      assert has_element?(lv, "#orders.orders-queue-grid")
+      refute has_element?(lv, "#orders-page table#orders-table")
       assert html =~ "orders-search"
       assert html =~ "orders-sound-toggle"
     end
@@ -94,10 +96,38 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       order = order_fixture(branch.id)
       card = "#orders-#{order.id}"
       refute has_element?(view, card)
+      assert has_element?(view, "#orders-empty")
 
       send(view.pid, :refresh_orders)
       assert has_element?(view, card)
+      refute has_element?(view, "#orders-empty")
     end
+  end
+
+  test "payment editing in order details follows staff permissions and order locks", %{conn: conn} do
+    branch = insert(:branch)
+    order = order_fixture(branch.id)
+
+    for {permissions, editable?} <- [
+          {["orders.read"], false},
+          {["orders.read", "orders.update"], true}
+        ] do
+      staff = insert(:staff, role: insert(:role, permissions: permissions))
+      insert(:staff_branch, staff: staff, branch: branch)
+
+      session =
+        init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+      {:ok, view, _} = live(session, ~p"/staff/b/#{branch}/orders/#{order.id}")
+      assert has_element?(view, "#shown-order #order-payment-method-#{order.id}") == editable?
+    end
+
+    order |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+    admin = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    session = init_test_session(conn, %{"staff_id" => admin.id, "active_branch_id" => branch.id})
+    {:ok, view, _} = live(session, ~p"/staff/b/#{branch}/orders/#{order.id}")
+    refute has_element?(view, "#shown-order #order-payment-method-#{order.id}")
+    assert has_element?(view, "#shown-order .order-card-footer", "Cash")
   end
 
   test "an open CRM order card gains manual controls when its integration turns off", %{
@@ -128,14 +158,14 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
     order =
       order |> Order.crm_changeset(%{provider: "frontpad", status: "pending"}) |> Repo.update!()
 
-    path = ~p"/staff/b/#{branch}/orders?period=all"
+    path = ~p"/staff/b/#{branch}/orders/#{order.id}?period=all"
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
     {:ok, lv, _} = live(conn, path)
 
     assert has_element?(lv, "#order-crm-state-#{order.id}")
     refute has_element?(lv, "#order-payment-#{order.id}")
     refute has_element?(lv, "#order-next-#{order.id}")
-    refute has_element?(lv, "#orders-#{order.id} a[title='Edit Order']")
+    refute has_element?(lv, "#shown-order a[title='Edit Order']")
     assert has_element?(lv, "#order-gateway-#{order.id}")
 
     assert {:ok, preview} = Settings.preview(staff, "integration_frontpad", :franchise)
@@ -145,17 +175,17 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
 
     assert eventually(fn -> has_element?(lv, "#order-payment-#{order.id}") end)
     assert has_element?(lv, "#order-next-#{order.id}")
-    assert has_element?(lv, "#orders-#{order.id} a[title='Edit Order']")
+    assert has_element?(lv, "#shown-order a[title='Edit Order']")
     refute has_element?(lv, "#order-crm-state-#{order.id}")
     refute has_element?(lv, "#order-gateway-#{order.id}")
-    assert has_element?(lv, "#orders-#{order.id}[data-capability-revision='1']")
+    assert has_element?(lv, "#shown-order[data-capability-revision='1']")
 
     assert {:ok, _} = Settings.configure(staff, "integration_frontpad", :franchise, true)
     assert eventually(fn -> has_element?(lv, "#order-crm-state-#{order.id}") end)
     assert has_element?(lv, "#order-gateway-#{order.id}")
     refute has_element?(lv, "#order-payment-#{order.id}")
     refute has_element?(lv, "#order-next-#{order.id}")
-    assert has_element?(lv, "#orders-#{order.id}[data-capability-revision='2']")
+    assert has_element?(lv, "#shown-order[data-capability-revision='2']")
   end
 
   test "an open delivery order card refreshes courier controls when the capability changes", %{
@@ -185,17 +215,17 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
     assert {:ok, _} = Settings.configure(staff, "couriers", {:branch, branch.id}, true)
 
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
-    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/orders?period=all")
+    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/orders/#{order.id}?period=all")
     assert has_element?(lv, "#order-find-courier-#{order.id}")
 
     assert {:ok, preview} = Settings.preview(staff, "couriers", {:branch, branch.id})
     assert {:ok, _} = Settings.configure(staff, "couriers", {:branch, branch.id}, false, preview)
     assert eventually(fn -> not has_element?(lv, "#order-find-courier-#{order.id}") end)
-    assert has_element?(lv, "#orders-#{order.id}[data-capability-revision='1']")
+    assert has_element?(lv, "#shown-order[data-capability-revision='1']")
 
     assert {:ok, _} = Settings.configure(staff, "couriers", {:branch, branch.id}, true)
     assert eventually(fn -> has_element?(lv, "#order-find-courier-#{order.id}") end)
-    assert has_element?(lv, "#orders-#{order.id}[data-capability-revision='2']")
+    assert has_element?(lv, "#shown-order[data-capability-revision='2']")
   end
 
   test "an open Yandex courier card hides search when its integration turns off", %{conn: conn} do
@@ -222,7 +252,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       |> Repo.update!()
 
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
-    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/orders?period=all")
+    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/orders/#{order.id}?period=all")
     assert has_element?(lv, "#order-find-courier-#{order.id}")
     assert has_element?(lv, "#order-estimate-delivery-#{order.id}")
 
@@ -375,6 +405,27 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       assert has_element?(lv, "#order-history-#{order.id} .line-through")
     end
 
+    test "an open revert prompt cannot revert a newer transition", %{
+      conn: conn,
+      branch: branch,
+      order: order
+    } do
+      {:ok, accepted} = Delivest.Oms.Orders.advance_order(order, :accepted, :system)
+      {:ok, lv, _html} = live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders")
+
+      lv |> element("#order-revert-#{order.id}") |> render_click()
+      assert has_element?(lv, "#revert-status-modal[role=alertdialog]")
+
+      {:ok, _ready} = Delivest.Oms.Orders.advance_order(accepted, :ready, :system)
+
+      lv
+      |> form("#revert-status-form", revert: %{reason: "Устаревшее подтверждение"})
+      |> render_submit()
+
+      assert Repo.reload!(order).status == :ready
+      assert has_element?(lv, "#revert-status-modal [role=alert]")
+    end
+
     test "operators without the revert right see no revert", %{
       conn: conn,
       branch: branch,
@@ -498,7 +549,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       {:ok, lv, _html} =
         live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders/#{order.id}")
 
-      assert has_element?(lv, "#order-slideover-toggle[checked]")
+      assert has_element?(lv, "#order-slideover-sheet[data-open=true]")
       assert has_element?(lv, "#shown-order #order-next-#{order.id}")
       refute has_element?(lv, "#orders-#{order.id}")
 
@@ -537,7 +588,168 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       assert has_element?(view, "#shown-order #order-operation-#{order.id}", key)
     end
 
-    test "the card previews three items and opens the complete order with the same filters", %{
+    test "created queue cards expose status and actions in the footer", %{
+      conn: conn,
+      branch: branch,
+      order: order
+    } do
+      {:ok, view, _} =
+        live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders?period=all")
+
+      footer = "#orders-#{order.id} .orders-card-footer"
+      assert has_element?(view, "#{footer} #order-status-#{order.id}")
+      assert has_element?(view, "#{footer} #order-next-#{order.id}")
+      assert has_element?(view, "#{footer} #order-open-#{order.id}[data-order-open]")
+
+      assert has_element?(
+               view,
+               "#order-history-#{order.id} .orders-card-history-created",
+               "Создан"
+             )
+    end
+
+    test "delivery queue cards use the customer promise in the branch timezone", %{
+      conn: conn,
+      branch: branch,
+      order: order
+    } do
+      Repo.insert!(%BranchInfo{branch_id: branch.id, timezone: "Asia/Yekaterinburg"})
+      Cachex.del(:branch_cache, {:timezone, branch.id})
+
+      order
+      |> Ecto.Changeset.change(
+        fulfillment_type: :delivery,
+        cook_by: ~U[2026-12-03 11:15:00Z],
+        promised_delivery_at: ~U[2026-12-03 12:45:00Z],
+        status: :accepted
+      )
+      |> Repo.update!()
+
+      {:ok, view, _} =
+        live(login(conn, ["orders.read"], branch), ~p"/staff/b/#{branch}/orders?period=all")
+
+      assert has_element?(view, "#orders-#{order.id} .orders-card-deadline", "17:45")
+      refute has_element?(view, "#orders-#{order.id} .orders-card-deadline", "16:15")
+      assert has_element?(view, "#order-clock-#{order.id}[data-at='2026-12-03T12:45:00Z']")
+    end
+
+    test "kitchen late orders render in a header disclosure with branch-local deadlines", %{
+      branch: branch,
+      order: order
+    } do
+      branch = %{branch | info: %BranchInfo{timezone: "Asia/Yekaterinburg"}}
+      order = %{order | cook_by: ~U[2026-12-03 11:15:00Z]}
+
+      html =
+        render_component(&DelivestWeb.StaffHeader.staff_header/1,
+          current_path: "/staff/b/#{branch.id}/orders",
+          current_branch: branch,
+          kitchen_late_orders: [order]
+        )
+
+      assert html =~ ~s(id="kitchen-late-disclosure")
+      assert html =~ ~s(id="kitchen-late-trigger")
+      assert html =~ ~s(aria-controls="kitchen-late-orders")
+      assert html =~ ~s(id="kitchen-late-#{order.id}")
+      assert html =~ ~s(href="#{~p"/staff/b/#{branch}/orders/#{order.id}"}")
+      assert html =~ "16:15"
+      refute html =~ "fixed inset-x-4 bottom-4"
+    end
+
+    test "queue cards show branch-local times, meaningful sources and permission-aware actions",
+         %{
+           conn: conn,
+           branch: branch,
+           order: order
+         } do
+      Repo.insert!(%BranchInfo{branch_id: branch.id, timezone: "Asia/Yekaterinburg"})
+      Cachex.del(:branch_cache, {:timezone, branch.id})
+
+      order =
+        order
+        |> Ecto.Changeset.change(
+          source: "local_admin_operations_demo",
+          inserted_at: ~U[2026-12-03 10:00:00Z],
+          cook_by: ~U[2026-12-03 11:15:00Z]
+        )
+        |> Repo.update!()
+
+      {:ok, _} = Delivest.Oms.Orders.advance_order(order, :accepted, :system)
+      order = Delivest.Oms.Orders.get_order(order.id)
+      transition = List.last(order.transitions)
+
+      transition
+      |> Ecto.Changeset.change(inserted_at: ~U[2026-12-03 10:30:00.000000Z])
+      |> Repo.update!()
+
+      {:ok, view, _} =
+        live(login(conn, ["orders.read"], branch), ~p"/staff/b/#{branch}/orders?period=all")
+
+      card = "#orders-#{order.id}"
+      assert has_element?(view, "article#{card}[data-status=accepted]")
+      refute has_element?(view, "#orders-list table")
+      assert has_element?(view, "#{card} .orders-card-meta", "Создан")
+      assert has_element?(view, "#{card} .orders-card-meta", "15:00")
+      assert has_element?(view, "#{card} .orders-card-deadline", "16:15")
+      assert has_element?(view, "#{card} .orders-card-history", "15:30")
+      refute has_element?(view, "#{card} #order-source-#{order.id}")
+      refute has_element?(view, "#{card} [phx-click=delete_click]")
+      refute has_element?(view, "#{card} #order-next-#{order.id}")
+
+      view |> element("#order-open-#{order.id}[data-order-open]") |> render_click()
+      assert has_element?(view, "#shown-order")
+      refute has_element?(view, card)
+      refute has_element?(view, "#orders-empty")
+      assert has_element?(view, "#shown-order #order-history-#{order.id}", "15:30")
+      refute has_element?(view, "#shown-order [phx-click=delete_click]")
+    end
+
+    test "historic CRM silence and automatic cancellation notes are absent without hiding real notes",
+         %{
+           conn: conn,
+           branch: branch,
+           order: order
+         } do
+      legacy =
+        "Frontpad has not changed the status of order #{order.number} for a long time. Check the order in Frontpad"
+
+      {:ok, order} =
+        Delivest.Oms.Orders.update_order_crm(order, %{
+          provider: "frontpad",
+          status: "sent",
+          alert: legacy
+        })
+
+      conn = login(conn, ["admin"], branch) |> Plug.Conn.put_session(:locale, "ru")
+      {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/orders?period=all")
+      refute render(view) =~ legacy
+      view |> element("#order-open-#{order.id}") |> render_click()
+      refute has_element?(view, "#shown-order #order-crm-alert-#{order.id}")
+
+      for note <- ["Cancelled in CRM", "Отменён в CRM"] do
+        order =
+          order
+          |> Ecto.Changeset.change(status: :cancelled, cancel_reason: :other, cancel_note: note)
+          |> Repo.update!()
+
+        {:ok, cancelled, _} = live(conn, ~p"/staff/b/#{branch}/orders/#{order.id}?period=all")
+        refute has_element?(cancelled, "#order-cancel-reason-#{order.id}")
+        refute render(cancelled) =~ note
+      end
+
+      order
+      |> Ecto.Changeset.change(
+        status: :cancelled,
+        cancel_reason: :other,
+        cancel_note: "Клиент перенёс заказ"
+      )
+      |> Repo.update!()
+
+      {:ok, genuine, _} = live(conn, ~p"/staff/b/#{branch}/orders/#{order.id}?period=all")
+      assert has_element?(genuine, "#order-cancel-reason-#{order.id}", "Клиент перенёс заказ")
+    end
+
+    test "the card expands all products and opens the complete order with the same filters", %{
       conn: conn,
       branch: branch,
       order: order
@@ -572,14 +784,21 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       refute has_element?(lv, "#{card} #order-history-#{order.id}", "System")
       assert has_element?(lv, "#{card} .order-card-number", "##{order.daily_number}")
       assert has_element?(lv, "#{card} .order-card-number[title='#{order.number}']")
-      assert has_element?(lv, "#{card} .order-card-items li", "7 more items")
-      refute has_element?(lv, "#{card} .order-card-items li:nth-child(5)")
-      refute has_element?(lv, "#{card} .order-card-items", "Modifier")
+
+      assert has_element?(
+               lv,
+               "#{card} details.orders-card-products:not([open]) summary",
+               "Состав · 10"
+             )
+
+      assert has_element?(lv, "#{card} .orders-card-product-list li:nth-child(10)")
+      assert has_element?(lv, "#{card} .orders-card-product-list li", "Item 10")
+      assert has_element?(lv, "#{card} .orders-card-product-list", "Modifier 10")
 
       lv |> element("#order-view-#{order.id}") |> render_click()
       assert_patch(lv, ~p"/staff/b/#{branch}/orders/#{order.id}?period=all")
-      assert has_element?(lv, "#shown-order .order-card-items li:nth-child(10)")
-      assert has_element?(lv, "#shown-order .order-card-items", "Modifier 10")
+      assert has_element?(lv, "#shown-order .order-detail-items tbody tr:nth-child(10)")
+      assert has_element?(lv, "#shown-order .order-detail-items", "Modifier 10")
       refute has_element?(lv, "#shown-order .order-card-number")
       assert has_element?(lv, "#shown-order #order-payments-#{order.id}")
       assert has_element?(lv, "#shown-order #order-history-#{order.id}", "System")
@@ -770,7 +989,8 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
           alert: "Check in Frontpad"
         })
 
-      {:ok, lv, _html} = live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders")
+      {:ok, lv, _html} =
+        live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders/#{order.id}")
 
       assert has_element?(lv, "#order-crm-resend-form-#{order.id} input[name=confirmed]")
 
@@ -797,7 +1017,9 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
           alert: nil
         })
 
-      {:ok, lv, _} = live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders")
+      {:ok, lv, _} =
+        live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders/#{order.id}")
+
       assert has_element?(lv, "#order-crm-retry-unsent-#{order.id}")
     end
 

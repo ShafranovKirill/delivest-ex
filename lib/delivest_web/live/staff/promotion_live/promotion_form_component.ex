@@ -508,7 +508,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                   label={gettext("Promo code")}
                   placeholder="SUMMER2026"
                   maxlength="32"
-                  class="input w-full font-mono uppercase"
+                  class="staff-input w-full font-mono uppercase"
                 />
               </div>
             </div>
@@ -543,36 +543,31 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
               </p>
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label for="promotion-certificate-provider" class="label">CRM</label>
-                <select
-                  id="promotion-certificate-provider"
-                  name="certificate[provider]"
-                  class="select w-full"
-                >
-                  <option value="" selected={@certificate_provider == ""}>Без сертификата</option>
-                  <option value="frontpad" selected={@certificate_provider == "frontpad"}>
-                    Frontpad
-                  </option>
-                  <option value="rkeeper" disabled>r_keeper — проверка пока недоступна</option>
-                </select>
-              </div>
-              <div>
-                <label for="promotion-certificate-code" class="label">Номер сертификата</label>
-                <input
-                  id="promotion-certificate-code"
-                  name="certificate[code]"
-                  value={@certificate_code}
-                  maxlength="20"
-                  autocomplete="off"
-                  class="input w-full"
-                  disabled={@certificate_provider == ""}
-                />
-              </div>
+              <.input
+                type="select"
+                id="promotion-certificate-provider"
+                name="certificate[provider]"
+                label="CRM"
+                value={@certificate_provider}
+                options={[
+                  {"Без сертификата", ""},
+                  {"Frontpad", "frontpad"},
+                  [key: "r_keeper — проверка пока недоступна", value: "rkeeper", disabled: true]
+                ]}
+              />
+              <.input
+                id="promotion-certificate-code"
+                name="certificate[code]"
+                label="Номер сертификата"
+                value={@certificate_code}
+                maxlength="20"
+                autocomplete="off"
+                disabled={@certificate_provider == ""}
+              />
             </div>
             <button
               type="button"
-              class="btn btn-sm btn-outline"
+              class="staff-button staff-button-sm staff-button-outline"
               phx-click="check_certificate"
               phx-target={@myself}
               disabled={@certificate_provider == ""}
@@ -607,17 +602,22 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
               number={2}
               title={gettext("When does it apply?")}
             >
-              <div :if={length(@builder.conditions) > 1} class="flex items-center gap-2 text-sm">
-                <span>{gettext("Apply when")}</span>
-                <select name="builder[match]" class="select select-sm w-auto" id="builder-match">
-                  {Phoenix.HTML.Form.options_for_select(
-                    [
-                      {gettext("all conditions are met"), "all"},
-                      {gettext("any condition is met"), "any"}
-                    ],
-                    @builder.match
-                  )}
-                </select>
+              <div
+                :if={length(@builder.conditions) > 1}
+                class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-sm [&>fieldset]:m-0 [&>fieldset]:p-0"
+              >
+                <label for="builder-match">{gettext("Apply when")}</label>
+                <.input
+                  type="select"
+                  name="builder[match]"
+                  class="staff-select-sm max-w-max"
+                  id="builder-match"
+                  options={[
+                    {gettext("all conditions are met"), "all"},
+                    {gettext("any condition is met"), "any"}
+                  ]}
+                  value={@builder.match}
+                />
               </div>
               <input
                 :if={length(@builder.conditions) <= 1}
@@ -711,7 +711,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                 field={@form[:rules]}
                 type="textarea"
                 rows="10"
-                class="textarea w-full font-mono text-sm"
+                class="staff-textarea w-full font-mono text-sm"
                 spellcheck="false"
                 placeholder={rules_placeholder()}
               />
@@ -721,7 +721,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
               <div class="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  class="btn btn-sm btn-outline"
+                  class="staff-button staff-button-sm staff-button-outline"
                   phx-click="builder_mode"
                   phx-target={@myself}
                 >
@@ -794,7 +794,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           </.step>
 
           <div class="flex gap-3">
-            <.link patch={@patch} class="btn btn-ghost flex-1">{gettext("Cancel")}</.link>
+            <.link patch={@patch} class="staff-button staff-button-ghost flex-1">{gettext("Cancel")}</.link>
           </div>
         </aside>
       </.form>
@@ -866,7 +866,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           <span class="text-sm font-bold flex-1">{@title}</span>
           <button
             type="button"
-            class="btn btn-ghost btn-xs btn-square text-base-content/50 hover:text-error"
+            class="staff-button staff-button-ghost staff-button-xs staff-icon-button text-base-content/50 hover:text-error"
             phx-click={@remove}
             phx-value-index={@index}
             phx-target={@target}
@@ -892,7 +892,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp add_buttons(assigns) do
     ~H"""
     <details id={@id} class="group">
-      <summary class="btn btn-sm btn-outline btn-primary cursor-pointer list-none">
+      <summary class="staff-button staff-button-sm staff-button-outline staff-button-primary cursor-pointer list-none">
         <.icon name="hero-plus" class="size-4" />
         {if @event == "add_effect", do: "Добавить награду", else: "Добавить условие"}
       </summary>
@@ -900,7 +900,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
         <button
           :for={type <- @types}
           type="button"
-          class="btn btn-xs btn-outline btn-primary"
+          class="staff-button staff-button-xs staff-button-outline staff-button-primary"
           phx-click={@event}
           phx-value-type={type}
           phx-target={@target}
@@ -941,28 +941,31 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp condition_fields(%{row: %{"type" => type}} = assigns) when type in ~w(subtotal quantity) do
     ~H"""
-    <div class="flex gap-2">
-      <select
+    <div class="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
+      <.input
+        type="select"
         name={"builder[conditions][#{@index}][op]"}
-        class="select select-sm w-36 shrink-0"
+        class="staff-select-sm"
         id={"builder-c#{@index}-op"}
-      >
-        {Phoenix.HTML.Form.options_for_select(op_options(), @row["op"])}
-      </select>
-      <label class="input input-sm flex-1">
-        <input
-          type={if @row["type"] == "subtotal", do: "text", else: "number"}
-          inputmode={if @row["type"] == "subtotal", do: "decimal", else: "numeric"}
-          min="0"
-          name={"builder[conditions][#{@index}][value]"}
-          value={@row["value"]}
-          id={"builder-c#{@index}-value"}
-          placeholder={if @row["type"] == "subtotal", do: "1500", else: "3"}
-        />
-        <span class="text-base-content/50">
-          {if @row["type"] == "subtotal", do: "₽", else: gettext("pcs")}
-        </span>
-      </label>
+        aria-label={gettext("Comparison")}
+        options={op_options()}
+        value={@row["op"]}
+      />
+      <.input
+        type={if @row["type"] == "subtotal", do: "text", else: "number"}
+        {%{inputmode: if(@row["type"] == "subtotal", do: "decimal", else: "numeric")}}
+        class="staff-input staff-input-sm"
+        min="0"
+        name={"builder[conditions][#{@index}][value]"}
+        value={@row["value"]}
+        id={"builder-c#{@index}-value"}
+        aria-label={condition_label(@row["type"])}
+        aria-describedby={"builder-c#{@index}-unit"}
+        placeholder={if @row["type"] == "subtotal", do: "1500", else: "3"}
+      />
+      <span id={"builder-c#{@index}-unit"} class="text-sm text-base-content/50">
+        {if @row["type"] == "subtotal", do: "₽", else: gettext("pcs")}
+      </span>
     </div>
     """
   end
@@ -1032,19 +1035,23 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp condition_fields(%{row: %{"type" => "time"}} = assigns) do
     ~H"""
-    <div class="flex items-center gap-2">
-      <span class="text-sm text-base-content/60">{gettext("from")}</span>
-      <input
+    <div class="grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
+      <label for={"builder-c#{@index}-from"} class="text-sm text-base-content/60">
+        {gettext("from")}
+      </label>
+      <.input
         type="time"
-        class="input input-sm flex-1"
+        class="staff-input staff-input-sm"
         name={"builder[conditions][#{@index}][from]"}
         value={@row["from"]}
         id={"builder-c#{@index}-from"}
       />
-      <span class="text-sm text-base-content/60">{gettext("to")}</span>
-      <input
+      <label for={"builder-c#{@index}-to"} class="text-sm text-base-content/60">
+        {gettext("to")}
+      </label>
+      <.input
         type="time"
-        class="input input-sm flex-1"
+        class="staff-input staff-input-sm"
         name={"builder[conditions][#{@index}][to]"}
         value={@row["to"]}
         id={"builder-c#{@index}-to"}
@@ -1060,21 +1067,26 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp effect_fields(%{row: %{"type" => type}} = assigns) when type in ~w(percent amount) do
     ~H"""
-    <label class="input input-sm w-full">
-      <input
+    <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
+      <.input
         type={if @row["type"] == "percent", do: "number", else: "text"}
-        inputmode={if @row["type"] == "percent", do: "numeric", else: "decimal"}
+        {%{inputmode: if(@row["type"] == "percent", do: "numeric", else: "decimal")}}
+        class="staff-input staff-input-sm"
         min="1"
         max={if @row["type"] == "percent", do: "100"}
         name={"builder[effects][#{@index}][value]"}
         value={@row["value"]}
         id={"builder-e#{@index}-value"}
+        aria-label={effect_label(@row["type"])}
+        aria-describedby={"builder-e#{@index}-unit"}
         placeholder={if @row["type"] == "percent", do: "10", else: "300"}
       />
-      <span class="text-base-content/50">{if @row["type"] == "percent", do: "%", else: "₽"}</span>
-    </label>
+      <span id={"builder-e#{@index}-unit"} class="text-sm text-base-content/50">
+        {if @row["type"] == "percent", do: "%", else: "₽"}
+      </span>
+    </div>
 
-    <div class="join w-full">
+    <div class="staff-control-group w-full">
       <label
         :for={
           {label, value} <- [
@@ -1083,8 +1095,8 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           ]
         }
         class={[
-          "join-item btn btn-xs flex-1",
-          @row["target"] == value && "btn-primary"
+          "staff-control-group-item staff-button staff-button-xs flex-1",
+          @row["target"] == value && "staff-button-primary"
         ]}
       >
         <input
@@ -1098,18 +1110,25 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       </label>
     </div>
 
-    <label :if={@row["type"] == "percent" and @row["target"] == "cart"} class="input input-sm w-full">
-      <span class="text-base-content/60 text-xs">{gettext("Max discount")}</span>
-      <input
+    <div
+      :if={@row["type"] == "percent" and @row["target"] == "cart"}
+      class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0"
+    >
+      <label for={"builder-e#{@index}-cap"} class="text-base-content/60 text-xs">
+        {gettext("Max discount")}
+      </label>
+      <.input
         type="text"
-        inputmode="decimal"
+        {%{inputmode: "decimal"}}
+        class="staff-input staff-input-sm"
         name={"builder[effects][#{@index}][cap]"}
         value={@row["cap"]}
         id={"builder-e#{@index}-cap"}
+        aria-describedby={"builder-e#{@index}-cap-unit"}
         placeholder={gettext("no limit")}
       />
-      <span class="text-base-content/50">₽</span>
-    </label>
+      <span id={"builder-e#{@index}-cap-unit"} class="text-sm text-base-content/50">₽</span>
+    </div>
     <input
       :if={@row["type"] == "percent" and @row["target"] != "cart"}
       type="hidden"
@@ -1119,7 +1138,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
     <div :if={@row["target"] == "products"} class="space-y-2">
       <div class="flex flex-wrap gap-1">
-        <span :for={slug <- @row["products"]} class="badge badge-primary badge-outline gap-1 pr-1">
+        <span
+          :for={slug <- @row["products"]}
+          class="staff-badge staff-badge-primary staff-badge-outline gap-1 pr-1"
+        >
           <input type="hidden" name={"builder[effects][#{@index}][products][]"} value={slug} />
           {product_name(@products, slug)}
           <button
@@ -1138,7 +1160,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       <button
         id={"builder-e#{@index}-picker"}
         type="button"
-        class="btn btn-outline btn-sm"
+        class="staff-button staff-button-outline staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind="effect"
         phx-value-index={@index}
@@ -1170,28 +1192,29 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp effect_fields(%{row: %{"type" => "price"}} = assigns) do
     ~H"""
-    <div class="flex gap-2">
+    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)_auto] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
       <input type="hidden" name={"builder[effects][#{@index}][product]"} value={@row["product"]} />
       <button
         id={"builder-e#{@index}-picker"}
         type="button"
-        class="btn btn-outline btn-sm flex-1"
+        class="staff-button staff-button-outline staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind="effect"
         phx-value-index={@index}
         phx-target={@target}
       >{product_name(@products, @row["product"]) || gettext("Choose a product")}</button>
-      <label class="input input-sm w-28 shrink-0">
-        <input
-          type="text"
-          inputmode="decimal"
-          name={"builder[effects][#{@index}][price]"}
-          value={@row["price"]}
-          id={"builder-e#{@index}-price"}
-          placeholder="399"
-        />
-        <span class="text-base-content/50">₽</span>
-      </label>
+      <.input
+        type="text"
+        {%{inputmode: "decimal"}}
+        class="staff-input staff-input-sm"
+        name={"builder[effects][#{@index}][price]"}
+        value={@row["price"]}
+        id={"builder-e#{@index}-price"}
+        aria-label={gettext("Special price")}
+        aria-describedby={"builder-e#{@index}-price-unit"}
+        placeholder="399"
+      />
+      <span id={"builder-e#{@index}-price-unit"} class="text-sm text-base-content/50">₽</span>
     </div>
     """
   end
@@ -1208,7 +1231,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     ~H"""
     <div class="space-y-2">
       <div class="flex flex-wrap gap-1">
-        <span :for={slug <- @row["products"]} class="badge badge-primary badge-outline gap-1">
+        <span
+          :for={slug <- @row["products"]}
+          class="staff-badge staff-badge-primary staff-badge-outline gap-1"
+        >
           <input type="hidden" name={@prefix <> "[products][]"} value={slug} />
           {product_name(@products, slug)}
           <button
@@ -1227,7 +1253,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       <button
         id={"#{@kind}-#{@index}-picker"}
         type="button"
-        class="btn btn-outline btn-sm"
+        class="staff-button staff-button-outline staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind={@kind}
         phx-value-index={@index}
@@ -1256,28 +1282,28 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp product_and_count(assigns) do
     ~H"""
-    <div class="flex gap-2">
+    <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,6rem)] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
       <input type="hidden" name={"#{@prefix}[product]"} value={@row["product"]} />
       <button
         id={"#{@id}-picker"}
         type="button"
-        class="btn btn-outline btn-sm flex-1"
+        class="staff-button staff-button-outline staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind={@kind}
         phx-value-index={@index}
         phx-target={@target}
       >{product_name(@products, @row["product"]) || gettext("Choose a product")}</button>
-      <label class="input input-sm w-24 shrink-0">
-        <span class="text-base-content/50">×</span>
-        <input
-          type="number"
-          min="1"
-          max="99"
-          name={"#{@prefix}[count]"}
-          value={@row["count"]}
-          id={"#{@id}-count"}
-        />
-      </label>
+      <span aria-hidden="true" class="text-sm text-base-content/50">×</span>
+      <.input
+        type="number"
+        class="staff-input staff-input-sm"
+        min="1"
+        max="99"
+        name={"#{@prefix}[count]"}
+        value={@row["count"]}
+        id={"#{@id}-count"}
+        aria-label={gettext("Number of items")}
+      />
     </div>
     """
   end
@@ -1294,8 +1320,11 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       <label
         :for={{label, value} <- @options}
         class={[
-          "btn btn-xs",
-          if(value in @selected, do: "btn-primary", else: "btn-outline border-base-300")
+          "staff-button staff-button-xs",
+          if(value in @selected,
+            do: "staff-button-primary",
+            else: "staff-button-outline border-base-300"
+          )
         ]}
       >
         <input

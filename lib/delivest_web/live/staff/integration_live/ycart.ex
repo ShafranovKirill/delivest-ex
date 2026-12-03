@@ -43,7 +43,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Ycart do
          socket
          |> assign(settings: settings, current_branch: updated)
          |> assign_form(YcartSettings.changeset(settings, %{}))
-         |> put_flash(:info, gettext("Settings saved"))
+         |> put_flash(:info, "#{gettext("Settings saved")} · #{updated.name}")
          |> push_event("staff:form-saved", %{})}
 
       {:error, :info, %Ecto.Changeset{} = changeset} ->
@@ -80,7 +80,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Ycart do
         <button
           type="submit"
           form="ycart-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -103,6 +103,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.Ycart do
         <.input
           field={@form[:enabled]}
           type="checkbox"
+          role="switch"
+          class="staff-switch"
           label={gettext("YCart Enabled")}
           disabled={not @can_edit}
         />

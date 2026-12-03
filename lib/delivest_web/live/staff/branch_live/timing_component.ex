@@ -151,7 +151,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                 name="timing[mode]"
                 value="fixed"
                 checked={@params["mode"] == "fixed"}
-                class="radio radio-primary radio-sm mr-2"
+                class="staff-radio staff-radio-sm mr-2"
               />
               <span class="font-medium">{gettext("One delivery time")}</span>
               <span class="mt-1 block text-sm text-base-content/65">{gettext(
@@ -168,7 +168,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                 name="timing[mode]"
                 value="calculated"
                 checked={@params["mode"] == "calculated"}
-                class="radio radio-primary radio-sm mr-2"
+                class="staff-radio staff-radio-sm mr-2"
               />
               <span class="font-medium">{gettext("Calculated time")}</span>
               <span class="mt-1 block text-sm text-base-content/65">{gettext(
@@ -203,7 +203,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
             </p>
           </div>
           <div class="overflow-hidden rounded-box border border-base-300">
-            <table class="table table-sm table-fixed w-full">
+            <table class="staff-table staff-table-sm table-fixed w-full">
               <colgroup><col /><col class="w-28" /></colgroup>
               <thead class="bg-base-200/70">
                 <tr>
@@ -223,7 +223,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                     </label>
                   </th>
                   <td>
-                    <input
+                    <.input
                       id="timing_kitchen_minutes"
                       name="timing[kitchen_minutes]"
                       value={@params["kitchen_minutes"]}
@@ -233,7 +233,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                       required
                       phx-debounce="blur"
                       aria-label={gettext("Default preparation time, minutes")}
-                      class="input input-bordered w-full min-w-0"
+                      class="staff-input w-full min-w-0"
                     />
                   </td>
                 </tr>
@@ -242,7 +242,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                     <label for={"timing-category-#{category.id}"}>{category.name}</label>
                   </th>
                   <td>
-                    <input
+                    <.input
                       id={"timing-category-#{category.id}"}
                       name={"timing[category_minutes][#{category.id}]"}
                       value={@params["category_minutes"][category.id]}
@@ -254,7 +254,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                       aria-label={
                         gettext("Preparation time for %{name}, minutes", name: category.name)
                       }
-                      class="input input-bordered w-full min-w-0"
+                      class="staff-input w-full min-w-0"
                     />
                   </td>
                 </tr>
@@ -271,75 +271,64 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                 "Add only products whose preparation time differs from their category. A blank value inherits the category time."
               )}
             </p>
-            <div :if={@product_ids != []} class="overflow-hidden rounded-box border border-base-300">
-              <table class="table table-sm table-fixed w-full">
-                <colgroup><col /><col class="w-24 sm:w-28" /><col class="w-10" /></colgroup>
-                <thead class="bg-base-200/70">
-                  <tr>
-                    <th scope="col">{gettext("Product")}</th><th scope="col">{gettext("Minutes")}</th><th
-                      scope="col"
-                      class="sr-only"
-                    >
-                      {gettext("Remove")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={id <- @product_ids}>
-                    <th scope="row" class="whitespace-normal break-words font-normal">
-                      <label for={"timing-product-#{id}"}>{@product_names[id]}</label>
-                    </th>
-                    <td>
-                      <input
-                        id={"timing-product-#{id}"}
-                        name={"timing[product_minutes][#{id}]"}
-                        value={@params["product_minutes"][id]}
-                        type="number"
-                        min="1"
-                        max="600"
-                        phx-debounce="blur"
-                        aria-label={
-                          gettext("Preparation time for %{name}, minutes", name: @product_names[id])
-                        }
-                        class="input input-bordered w-full min-w-0"
-                      />
-                    </td>
-                    <td class="p-0 pr-1">
-                      <button
-                        type="button"
-                        phx-click="remove_product"
-                        phx-target={@myself}
-                        phx-value-id={id}
-                        class="btn btn-ghost btn-square"
-                        aria-label={gettext("Remove time for %{name}", name: @product_names[id])}
-                      ><.icon name="hero-x-mark" class="size-4" /></button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <.table
+              :if={@product_ids != []}
+              id="timing-product-exceptions"
+              rows={@product_ids}
+              show_column_chooser={false}
+            >
+              <:col :let={id} label={gettext("Product")}>
+                <label for={"timing-product-#{id}"}>{@product_names[id]}</label>
+              </:col>
+              <:col :let={id} label={gettext("Minutes")}>
+                <.input
+                  id={"timing-product-#{id}"}
+                  name={"timing[product_minutes][#{id}]"}
+                  value={@params["product_minutes"][id]}
+                  type="number"
+                  min="1"
+                  max="600"
+                  phx-debounce="blur"
+                  aria-label={
+                    gettext("Preparation time for %{name}, minutes", name: @product_names[id])
+                  }
+                />
+              </:col>
+              <:action :let={id}>
+                <.button
+                  type="button"
+                  phx-click="remove_product"
+                  phx-target={@myself}
+                  phx-value-id={id}
+                  class="staff-button staff-button-ghost staff-icon-button"
+                  aria-label={gettext("Remove time for %{name}", name: @product_names[id])}
+                ><.icon name="hero-x-mark" class="size-4" /></.button>
+              </:action>
+            </.table>
             <div class="flex flex-wrap gap-2">
-              <select
-                id="timing-add-product"
-                name="timing[new_product_id]"
-                class="select select-bordered flex-1 min-w-36"
-              >
-                <option value="">{gettext("Choose product")}</option>
-                <option
-                  :for={{name, id} <- @products}
-                  :if={id not in @product_ids}
-                  value={id}
-                  selected={@params["new_product_id"] == id}
+              <.select_control id="timing-add-product">
+                <select
+                  id="timing-add-product"
+                  name="timing[new_product_id]"
+                  class="staff-select flex-1 min-w-36"
                 >
-                  {name}
-                </option>
-              </select>
+                  <option value="">{gettext("Choose product")}</option>
+                  <option
+                    :for={{name, id} <- @products}
+                    :if={id not in @product_ids}
+                    value={id}
+                    selected={@params["new_product_id"] == id}
+                  >
+                    {name}
+                  </option>
+                </select>
+              </.select_control>
               <button
                 id="timing-add-product-button"
                 type="button"
                 phx-click="add_product"
                 phx-target={@myself}
-                class="btn btn-outline"
+                class="staff-button staff-button-outline"
               >{gettext("Add product")}</button>
             </div>
           </div>
@@ -372,7 +361,10 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
           </details>
           <p class="text-sm text-base-content/70">
             {gettext("Courier travel time is configured in Delivery settings.")}
-            <.link navigate={~p"/staff/b/#{@branch}/delivery/zones"} class="link link-primary">
+            <.link
+              navigate={~p"/staff/b/#{@branch}/delivery/zones"}
+              class="staff-link staff-link-primary"
+            >
               {gettext("Open delivery settings")}
             </.link>
           </p>
@@ -381,7 +373,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
           <button
             id="timing-save"
             type="submit"
-            class="btn btn-primary"
+            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >{gettext("Save")}</button>
         </div>

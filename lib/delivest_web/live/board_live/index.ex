@@ -87,7 +87,7 @@ defmodule DelivestWeb.BoardLive.Index do
         id="board-start"
         type="button"
         data-board-start
-        class="btn btn-primary fixed inset-x-3 bottom-3 z-40 h-auto min-h-11 whitespace-normal px-3 py-2 text-sm group-data-fullscreen:hidden sm:btn-lg sm:inset-x-auto sm:bottom-6 sm:right-6"
+        class="staff-button staff-button-primary fixed inset-x-3 bottom-3 z-40 h-auto min-h-11 whitespace-normal px-3 py-2 text-sm group-data-fullscreen:hidden sm:staff-button-lg sm:inset-x-auto sm:bottom-6 sm:right-6"
       >
         <.icon name="hero-speaker-wave" class="size-6" /> {gettext("Sound and full screen")}
       </button>

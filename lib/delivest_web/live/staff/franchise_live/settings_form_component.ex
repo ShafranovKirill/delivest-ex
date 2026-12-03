@@ -149,6 +149,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
           <.input
             field={@form[:cutlery_enabled]}
             type="checkbox"
+            role="switch"
+            class="staff-switch"
             label={gettext("Cutlery with orders")}
           />
           <p class="text-sm text-base-content/60">
@@ -165,6 +167,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
           <.input
             field={@form[:maintenance_enabled]}
             type="checkbox"
+            role="switch"
+            class="staff-switch"
             label={gettext("Maintenance on all storefronts")}
           />
           <p class="text-sm text-base-content/60">
@@ -248,7 +252,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
                 id="franchise-dark-color-custom"
                 phx-click="custom_dark_color"
                 phx-target={@myself}
-                class="btn btn-sm btn-ghost"
+                class="staff-button staff-button-sm staff-button-ghost"
               >
                 {gettext("Choose my own")}
               </button>
@@ -281,7 +285,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
                 id="franchise-dark-color-auto"
                 phx-click="auto_dark_color"
                 phx-target={@myself}
-                class="btn btn-sm btn-ghost"
+                class="staff-button staff-button-sm staff-button-ghost"
               >
                 {gettext("Pick automatically")}
               </button>
@@ -352,6 +356,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
             <.input
               field={@form[:client_auth_required]}
               type="checkbox"
+              role="switch"
+              class="staff-switch"
               label={gettext("Required")}
             />
           </div>
@@ -401,7 +407,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
           <button
             type="submit"
             data-staff-save="edit"
-            class="btn btn-primary"
+            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
@@ -442,7 +448,9 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
             min="0"
             label={gettext("Review count")}
           />
-          <button type="submit" class="btn btn-primary sm:col-span-2">{gettext("Save rating")}</button>
+          <button type="submit" class="staff-button staff-button-primary sm:col-span-2">{gettext(
+            "Save rating"
+          )}</button>
         </.form>
       </section>
     </div>

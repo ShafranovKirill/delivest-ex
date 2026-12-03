@@ -13,7 +13,11 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
     ~H"""
     <%= case @id do %>
       <% "attention" -> %>
-        <section id="dashboard-problem-orders" class="dashboard-widget-card dashboard-attention-card">
+        <section
+          id="dashboard-problem-orders"
+          data-slot="card"
+          class="dashboard-widget-card dashboard-attention-card"
+        >
           <h2
             :if={@data.problem_count == 0 and @data.created_count == 0 and @data.ready_count == 0}
             id="dashboard-attention-empty"
@@ -54,7 +58,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
           </div>
         </section>
       <% "quick_actions" -> %>
-        <section class="dashboard-widget-card">
+        <section data-slot="card" class="dashboard-widget-card">
           <h2 class="dashboard-widget-title">
             <.icon name="hero-bolt" class="size-5 text-primary" />{gettext("Quick actions")}
           </h2>
@@ -63,7 +67,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
               <.icon name={action.icon} class="size-5" /><span>{action.label}</span>
             </.link>
           </div>
-          <p :if={@data.actions == []} class="text-sm text-base-content/60 mt-3">
+          <p :if={@data.actions == []} class="text-sm staff-muted mt-3">
             {gettext("Choose actions in the catalog")}
           </p>
         </section>
@@ -108,7 +112,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
           {@data.in_work}
         </.dashboard_kpi>
       <% "hourly" -> %>
-        <section class="dashboard-widget-card dashboard-hourly-card">
+        <section data-slot="card" class="dashboard-widget-card dashboard-hourly-card">
           <div class="flex items-center justify-between gap-3">
             <h2 class="dashboard-widget-title">{gettext("Orders by hour")}</h2>
             <.link
@@ -121,7 +125,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
           <p
             :if={@data.summary.orders_count == 0}
             id="dashboard-hourly-empty"
-            class="mt-3 text-sm text-base-content/60"
+            class="mt-3 text-sm staff-muted"
           >
             {gettext("No orders yet today")}
           </p>
@@ -135,7 +139,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
             <details class="text-xs">
               <summary class="cursor-pointer">{gettext("Chart data")}</summary>
               <div class="dashboard-chart-table">
-                <table class="table table-xs w-full">
+                <table class="staff-table">
                   <thead>
                     <tr>
                       <th>{gettext("Time")}</th><th>{gettext("Today")}</th><th>
@@ -162,7 +166,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
           </.analytics_chart>
         </section>
       <% "cumulative_revenue" -> %>
-        <section class="dashboard-widget-card">
+        <section data-slot="card" class="dashboard-widget-card">
           <h2 class="dashboard-widget-title">{gettext("Revenue through the day")}</h2>
           <.analytics_chart
             id="dashboard-cumulative-revenue-plot"
@@ -173,7 +177,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
             <details class="text-xs">
               <summary class="cursor-pointer">{gettext("Chart data")}</summary>
               <div class="dashboard-chart-table">
-                <table class="table table-xs w-full">
+                <table class="staff-table">
                   <thead>
                     <tr>
                       <th>{gettext("Time")}</th><th>
@@ -192,12 +196,12 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
           </.analytics_chart>
         </section>
       <% "top_products" -> %>
-        <section class="dashboard-widget-card">
+        <section data-slot="card" class="dashboard-widget-card">
           <h2 class="dashboard-widget-title">{gettext("Best sellers today")}</h2>
           <p
             :if={@data.top_products == []}
             id="dashboard-top-products-empty"
-            class="mt-3 text-sm text-base-content/60"
+            class="mt-3 text-sm staff-muted"
           >
             {gettext("No sales yet today")}
           </p>
@@ -219,110 +223,120 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
           </ol>
         </section>
       <% "latest_orders" -> %>
-        <section class="dashboard-widget-card dashboard-latest-card">
+        <section data-slot="card" class="dashboard-widget-card dashboard-latest-card">
           <div class="dashboard-latest-header">
             <h2 class="dashboard-widget-title">{gettext("Latest orders")}</h2>
             <div class="dashboard-status-chips">
               <span
                 :for={status <- [:created, :accepted, :preparing, :ready, :delivering, :completed]}
                 :if={Map.get(@data.status_counts, status, 0) > 0}
-                class={["badge badge-sm border", OrderHelpers.status_color(status)]}
+                class={["staff-badge", OrderHelpers.status_color(status)]}
               >{OrderHelpers.status_label(status)}: {Map.get(@data.status_counts, status)}</span>
             </div>
           </div>
           <p
             :if={@data.latest_orders == []}
             id="dashboard-latest-empty"
-            class="p-4 text-sm text-base-content/60"
+            class="p-4 text-sm staff-muted"
           >
             {gettext("No orders yet today")}
           </p>
-          <ul
-            :if={@data.latest_orders != []}
-            class="dashboard-latest-list"
-          >
-            <li
-              :for={order <- @data.latest_orders}
-              id={"dashboard-order-#{order.id}"}
-              class="dashboard-latest-row"
+          <div :if={@data.latest_orders != []} class="dashboard-latest-list staff-table-scroll">
+            <table
+              id="dashboard-latest-table"
+              class="staff-table"
+              aria-label={gettext("Latest orders")}
             >
-              <div class="flex items-center gap-2 min-w-0">
-                <.link
-                  navigate={
-                    ~p"/staff/b/#{Map.fetch!(@data.branch_by_id, order.branch_id)}/orders/#{order.id}"
-                  }
-                  class="font-mono font-bold after:absolute after:inset-0"
-                >#{Order.short_number(order)}</.link><span class="text-xs text-base-content/60 tabular-nums">{OrderHelpers.order_time(
-                  order.inserted_at,
-                  order.branch_id
-                )}</span><span class={[
-                  "badge badge-sm border",
-                  OrderHelpers.status_color(order.status)
-                ]}>{OrderHelpers.status_label(order.status)}</span><span class="ml-auto font-mono font-bold whitespace-nowrap">{OrderHelpers.money(
-                  order.total_amount
-                )}</span>
-              </div>
-              <div class="flex items-center gap-2 text-xs text-base-content/60 min-w-0">
-                <span class="shrink-0">{OrderHelpers.fulfillment_label(order.fulfillment_type)}</span>
-                <%= if order.client_id do %>
-                  <span>·</span><.link
-                    :if={@data.can_clients}
-                    navigate={~p"/staff/clients/#{order.client_id}"}
-                    class="relative text-sm text-base-content hover:text-primary hover:underline truncate"
-                  >{order.customer_name || order.customer_phone}</.link><span
-                    :if={!@data.can_clients}
-                    class="text-sm text-base-content truncate"
-                  >{order.customer_name || order.customer_phone}</span>
-                <% end %>
-              </div>
-            </li>
-          </ul>
+              <thead>
+                <tr>
+                  <th scope="col">{gettext("Order")}</th>
+                  <th scope="col">{gettext("Status")}</th>
+                  <th scope="col" class="text-right">{gettext("Total")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={order <- @data.latest_orders} id={"dashboard-order-#{order.id}"}>
+                  <th scope="row">
+                    <.link
+                      navigate={
+                        ~p"/staff/b/#{Map.fetch!(@data.branch_by_id, order.branch_id)}/orders/#{order.id}"
+                      }
+                      class="font-semibold tabular-nums hover:underline"
+                    >#{Order.short_number(order)}</.link>
+                    <div class="staff-muted mt-1 text-xs">
+                      {OrderHelpers.order_time(order.inserted_at, order.branch_id)} · {OrderHelpers.fulfillment_label(
+                        order.fulfillment_type
+                      )}
+                      <span :if={@data.branch_names[order.branch_id]}>· {@data.branch_names[
+                        order.branch_id
+                      ]}</span>
+                    </div>
+                    <%= if order.client_id do %>
+                      <.link
+                        :if={@data.can_clients}
+                        navigate={~p"/staff/clients/#{order.client_id}"}
+                        class="staff-muted mt-1 block text-xs hover:underline"
+                      >
+                        {order.customer_name || order.customer_phone}
+                      </.link>
+                      <span :if={!@data.can_clients} class="staff-muted mt-1 block text-xs">
+                        {order.customer_name || order.customer_phone}
+                      </span>
+                    <% end %>
+                  </th>
+                  <td>
+                    <span class={["staff-badge", OrderHelpers.status_color(order.status)]}>{OrderHelpers.status_label(
+                      order.status
+                    )}</span>
+                  </td>
+                  <td class="text-right font-semibold tabular-nums whitespace-nowrap">
+                    {OrderHelpers.money(order.total_amount)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
       <% "branch_summary" -> %>
-        <section id="dashboard-branch-summary" class="dashboard-widget-card">
+        <section id="dashboard-branch-summary" data-slot="card" class="dashboard-widget-card">
           <h2 class="dashboard-widget-title">{gettext("Branches today")}</h2>
-          <div class="dashboard-branch-list">
-            <div
-              :for={branch <- @data.branch_summary}
-              id={"dashboard-branch-#{branch.id}"}
-              class="dashboard-branch-row"
+          <div class="staff-table-scroll mt-3">
+            <table
+              id="dashboard-branches-table"
+              class="staff-table"
+              aria-label={gettext("Branches today")}
             >
-              <.link
-                navigate={branch.dashboard_href}
-                class="font-semibold text-primary hover:underline"
-              >{branch.name}</.link>
-              <div class="dashboard-branch-metrics">
-                <div :if={@data.can_stats} class="min-w-0">
-                  <span class="block text-base-content/55">{gettext("Revenue")}</span>
-                  <span class="font-semibold tabular-nums">{OrderHelpers.money(branch.revenue)}</span>
-                </div>
-                <div :if={@data.can_stats}>
-                  <span class="block text-base-content/55">{gettext("Orders")}</span>
-                  <span class="font-semibold tabular-nums">{branch.orders}</span>
-                </div>
-                <div :if={@data.can_orders}>
-                  <span class="block text-base-content/55">{gettext("Problem orders")}</span>
-                  <.link
-                    navigate={branch.problem_href}
-                    class="font-semibold tabular-nums text-primary hover:underline"
-                  >{branch.problems}</.link>
-                </div>
-                <div :if={@data.can_orders}>
-                  <span class="block text-base-content/55">{gettext("Awaiting confirmation")}</span>
-                  <.link
-                    navigate={branch.created_href}
-                    class="font-semibold tabular-nums text-primary hover:underline"
-                  >{branch.created}</.link>
-                </div>
-                <div :if={@data.can_orders}>
-                  <span class="block text-base-content/55">{gettext("Ready for handoff")}</span>
-                  <.link
-                    navigate={branch.ready_href}
-                    class="font-semibold tabular-nums text-primary hover:underline"
-                  >{branch.ready}</.link>
-                </div>
-              </div>
-            </div>
+              <thead>
+                <tr>
+                  <th scope="col">{gettext("Branch")}</th>
+                  <th :if={@data.can_stats} scope="col">{gettext("Revenue")}</th>
+                  <th :if={@data.can_stats} scope="col">{gettext("Orders")}</th>
+                  <th :if={@data.can_orders} scope="col">{gettext("Problem orders")}</th>
+                  <th :if={@data.can_orders} scope="col">{gettext("Awaiting confirmation")}</th>
+                  <th :if={@data.can_orders} scope="col">{gettext("Ready for handoff")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={branch <- @data.branch_summary} id={"dashboard-branch-#{branch.id}"}>
+                  <th scope="row">
+                    <.link navigate={branch.dashboard_href} class="font-semibold hover:underline">{branch.name}</.link>
+                  </th>
+                  <td :if={@data.can_stats} class="whitespace-nowrap tabular-nums">
+                    {OrderHelpers.money(branch.revenue)}
+                  </td>
+                  <td :if={@data.can_stats}>{branch.orders}</td>
+                  <td :if={@data.can_orders}>
+                    <.link navigate={branch.problem_href} class="underline underline-offset-4">{branch.problems}</.link>
+                  </td>
+                  <td :if={@data.can_orders}>
+                    <.link navigate={branch.created_href} class="underline underline-offset-4">{branch.created}</.link>
+                  </td>
+                  <td :if={@data.can_orders}>
+                    <.link navigate={branch.ready_href} class="underline underline-offset-4">{branch.ready}</.link>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </section>
     <% end %>
@@ -339,7 +353,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
 
   defp dashboard_kpi(assigns) do
     ~H"""
-    <section class="dashboard-widget-card dashboard-kpi-card">
+    <section data-slot="card" class="dashboard-widget-card dashboard-kpi-card">
       <div class="dashboard-kpi-heading">
         <span>{@label}</span>
         <.icon name={@icon} class="dashboard-kpi-icon size-4" />

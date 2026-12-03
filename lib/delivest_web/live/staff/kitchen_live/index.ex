@@ -179,13 +179,18 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
         <span id="kitchen-clock" class="font-mono text-lg font-bold">
           {clock(@now, @current_branch.id)}
         </span>
-        <button id="kitchen-start" type="button" data-kitchen-start class="btn btn-primary btn-sm">
+        <button
+          id="kitchen-start"
+          type="button"
+          data-kitchen-start
+          class="staff-button staff-button-primary staff-button-sm"
+        >
           <.icon name="hero-arrows-pointing-out" class="size-4" /> {gettext("Full screen")}
         </button>
         <.link
           id="kitchen-exit"
           navigate={DelivestWeb.KitchenAccess.fallback_path(@current_staff, @current_branch)}
-          class="btn btn-ghost btn-sm"
+          class="staff-button staff-button-ghost staff-button-sm"
         >{gettext("Exit")}</.link>
       </:actions>
     </.page_header>
@@ -201,6 +206,7 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
         hidden
         phx-disconnected={JS.remove_attribute("hidden", to: "#kitchen-offline")}
         phx-connected={JS.set_attribute({"hidden", ""}, to: "#kitchen-offline")}
+        role="alert"
         class="fixed inset-0 z-50 flex items-center justify-center bg-error p-8 text-center text-4xl font-black text-error-content"
       >
         {gettext("No connection — new orders will not arrive")}
@@ -208,14 +214,21 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
 
       <header
         id="kitchen-fullscreen-toolbar"
-        class="items-center justify-between gap-4 border-b border-base-300 bg-base-100 px-4 py-3"
+        class="flex-col items-stretch gap-2 border-b border-base-300 bg-base-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
       >
-        <h1 class="text-2xl font-black">{gettext("Kitchen")} · {@current_branch.name}</h1>
-        <div class="flex items-center gap-3">
+        <h1 class="min-w-0 break-words text-2xl font-black">
+          {gettext("Kitchen")} · {@current_branch.name}
+        </h1>
+        <div class="flex items-center justify-between gap-3">
           <span id="kitchen-fullscreen-clock" class="font-mono text-2xl font-bold">
             {clock(@now, @current_branch.id)}
           </span>
-          <button id="kitchen-stop" type="button" data-kitchen-stop class="btn btn-ghost btn-sm">
+          <button
+            id="kitchen-stop"
+            type="button"
+            data-kitchen-stop
+            class="staff-button staff-button-ghost staff-button-sm"
+          >
             <.icon name="hero-arrows-pointing-in" class="size-4" /> {gettext("Exit full screen")}
           </button>
         </div>
@@ -229,15 +242,14 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
         </p>
       </div>
 
-      <div :if={@kitchen} class="flex flex-1 gap-4 p-2">
-        <section class="flex-1">
-          <p
+      <div :if={@kitchen} class="flex flex-1 flex-col gap-4 p-2 lg:flex-row">
+        <section class="min-w-0 flex-1">
+          <.empty_state
             :if={@tickets == []}
             id="kitchen-empty"
-            class="py-24 text-center text-3xl text-base-content/40"
-          >
-            {gettext("No orders to cook")}
-          </p>
+            class="py-24 [&_[data-slot=empty-title]]:text-3xl"
+            title={gettext("No orders to cook")}
+          />
 
           <div id="kitchen-tickets" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <.ticket
@@ -250,21 +262,41 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
           </div>
         </section>
 
-        <aside id="kitchen-upcoming" class="hidden w-56 shrink-0 md:block">
-          <h2 class="mb-2 text-sm font-bold uppercase text-base-content/60">
-            {gettext("Coming to the kitchen")}
-          </h2>
-          <p :if={@upcoming == []} class="text-sm text-base-content/40">{gettext("Nothing soon")}</p>
-          <ul class="space-y-2">
-            <li
-              :for={%{order: order, sends_at: sends_at} <- @upcoming}
-              id={"upcoming-#{order.id}"}
-              class="flex items-baseline justify-between rounded-box bg-base-100 px-3 py-2"
-            >
-              <span class="font-bold">#{Order.short_number(order)}</span>
-              <span class="font-mono text-base-content/70">{clock(sends_at, @current_branch.id)}</span>
-            </li>
-          </ul>
+        <aside id="kitchen-upcoming" class="order-first min-w-0 shrink-0 lg:order-none lg:w-60">
+          <details
+            open
+            class="rounded-box border border-base-300 bg-base-100 lg:border-0 lg:bg-transparent"
+          >
+            <summary class="cursor-pointer px-3 py-2 text-sm font-semibold lg:px-0">
+              <h2 class="inline">
+                {gettext("Coming to the kitchen")}
+                <span class="text-base-content/60">({length(@upcoming)})</span>
+              </h2>
+            </summary>
+            <div class="p-2 lg:p-0">
+              <.empty_state :if={@upcoming == []} class="py-3" title={gettext("Nothing soon")} />
+              <table :if={@upcoming != []} class="w-full table-fixed text-sm" data-slot="table">
+                <thead class="border-b border-base-300 text-left text-xs text-base-content/70">
+                  <tr>
+                    <th scope="col" class="px-2 py-2">{gettext("Order number")}</th>
+                    <th scope="col" class="px-2 py-2 text-right">{gettext("Time")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    :for={%{order: order, sends_at: sends_at} <- @upcoming}
+                    id={"upcoming-#{order.id}"}
+                    class="border-b border-base-300"
+                  >
+                    <td class="px-2 py-2 font-semibold">#{Order.short_number(order)}</td>
+                    <td class="px-2 py-2 text-right font-mono">
+                      {clock(sends_at, @current_branch.id)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
         </aside>
       </div>
     </div>
@@ -286,6 +318,7 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
     ~H"""
     <article
       id={"ticket-#{@order.id}"}
+      data-slot="card"
       class={[
         "flex flex-col rounded-box border-4 bg-base-100 shadow-sm transition",
         @late && "border-error bg-error/10",
@@ -319,7 +352,7 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
           <span class="font-black">{item.quantity}×</span>
           <span class="flex-1">
             {item.title}
-            <span :if={item.gift} class="badge badge-accent align-middle">{gettext("gift")}</span>
+            <span :if={item.gift} class="staff-badge staff-badge-accent align-middle">{gettext("gift")}</span>
             <span
               :for={name <- Delivest.Oms.OrderItem.modifier_names(item)}
               class="block text-lg text-base-content/70"
@@ -344,7 +377,7 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
           type="button"
           phx-click="ready"
           phx-value-id={@order.id}
-          class="btn btn-success btn-lg h-16 w-full text-2xl"
+          class="staff-button staff-button-success staff-button-lg h-16 w-full text-2xl"
         >
           {gettext("Done")}
         </button>
@@ -357,7 +390,7 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
             type="button"
             phx-click="undo"
             phx-value-id={@order.id}
-            class="btn btn-outline btn-lg h-16 text-xl"
+            class="staff-button staff-button-outline staff-button-lg h-16 text-xl"
           >
             {gettext("Undo")}
           </button>

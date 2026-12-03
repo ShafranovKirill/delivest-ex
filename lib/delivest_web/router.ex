@@ -685,6 +685,11 @@ defmodule DelivestWeb.Router do
       forward "/mailbox", Plug.Swoosh.MailboxPreview
     end
 
+    scope "/dev/atol/api", DelivestWeb.Dev do
+      post "/auth/v1/gettoken", AtolStubController, :token
+      get "/kkt/v1/cash-registers", AtolStubController, :cash_registers
+    end
+
     scope "/dev/atol/possystem/v5", DelivestWeb.Dev do
       pipe_through :api
 

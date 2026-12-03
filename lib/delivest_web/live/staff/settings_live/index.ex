@@ -1,7 +1,8 @@
 defmodule DelivestWeb.Staff.SettingsLive.Index do
   use DelivestWeb, :live_view
 
-  import DelivestWeb.Staff.FoundationComponents, only: [form_section: 1]
+  import DelivestWeb.Staff.FoundationComponents,
+    only: [form_section: 1, status_badge: 1]
 
   alias Delivest.Availability
   alias Delivest.Features.{Registry, Settings}
@@ -302,6 +303,79 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
     """
   end
 
+  defp feature_confirmation(%{pending: {key, scope, action, impact}} = assigns) do
+    feature = feature_label(key, assigns.staff)
+    enable? = action == :enable
+    integration? = integration_permission?(key)
+
+    explanation =
+      case {action, integration?} do
+        {:enable, true} ->
+          gettext("The integration will appear in the admin interface across the network.")
+
+        {:enable, false} ->
+          gettext(
+            "Enabling this network function will also resume it for previously enabled branches: %{branches}.",
+            branches: Enum.map_join(impact.branches, ", ", & &1.name)
+          )
+
+        {:disable, true} ->
+          gettext(
+            "The integration will be hidden in the admin interface. Existing connection activity will continue."
+          )
+
+        {:disable, false} ->
+          gettext("Disable %{feature}? New optional work will stop. Existing data is preserved.",
+            feature: feature
+          )
+      end
+
+    message =
+      [
+        if(scope == :franchise,
+          do: gettext("Scope: network"),
+          else: gettext("Scope: %{branch}", branch: assigns.branch.name)
+        ),
+        explanation,
+        if(!enable? && scope == :franchise,
+          do: gettext("This change affects all branches in the network.")
+        ),
+        if(!enable? && key == "couriers",
+          do: gettext("Existing courier assignments remain available until completion.")
+        ),
+        if(!enable? && impact.features != [],
+          do:
+            gettext("Also disabled: %{features}",
+              features: Enum.map_join(impact.features, ", ", &feature_label(&1, assigns.staff))
+            )
+        )
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join("\n\n")
+
+    assigns = assign(assigns, feature: feature, enable?: enable?, message: message)
+
+    ~H"""
+    <DelivestWeb.Staff.Confirmation.dialog
+      id="feature-confirmation"
+      focus_return_id={"feature-toggle-#{elem(@pending, 0)}"}
+      backdrop_dismiss
+      role="alertdialog"
+      title={
+        if @enable?,
+          do: gettext("Enable «%{feature}»?", feature: @feature),
+          else: gettext("Disable «%{feature}»?", feature: @feature)
+      }
+      message={@message}
+      action={if @enable?, do: gettext("Enable"), else: gettext("Disable")}
+      cancel={gettext("Cancel")}
+      action_event={if @enable?, do: "confirm_enable", else: "confirm_disable"}
+      stay_event="cancel_change"
+      danger={!@enable?}
+    />
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -323,204 +397,106 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
             else:
               gettext("Changes apply across the network. Enabled branches may resume optional work.")}
         </p>
-        <p :if={@message} role="status" class="alert alert-info text-sm">{@message}</p>
-        <div
+        <p :if={@message} role="status" class="staff-alert staff-alert-info text-sm">{@message}</p>
+        <.feature_confirmation
           :if={@pending && @feature_admin?}
-          id="feature-confirmation"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="feature-confirmation-title"
-          class="modal modal-open"
-          phx-window-keydown="cancel_change"
-          phx-key="escape"
-          phx-mounted={JS.focus(to: "#feature-cancel")}
-          phx-remove={JS.focus(to: "#feature-toggle-#{elem(@pending, 0)}")}
-        >
-          <button
-            type="button"
-            class="modal-backdrop"
-            aria-label={gettext("Cancel")}
-            phx-click="cancel_change"
-          />
-          <.focus_wrap
-            id="feature-confirmation-focus"
-            class="modal-box max-w-lg border border-base-300 bg-base-100 text-base-content"
-          >
-            <h3 id="feature-confirmation-title" class="text-lg font-semibold">
-              {if elem(@pending, 2) == :enable,
-                do:
-                  gettext("Enable «%{feature}»?",
-                    feature: feature_label(elem(@pending, 0), @current_staff)
-                  ),
-                else:
-                  gettext("Disable «%{feature}»?",
-                    feature: feature_label(elem(@pending, 0), @current_staff)
-                  )}
-            </h3>
-            <p class="mt-2 text-sm text-base-content/70">
-              {if elem(@pending, 1) == :franchise,
-                do: gettext("Scope: network"),
-                else: gettext("Scope: %{branch}", branch: @settings_scope_branch.name)}
-            </p>
-            <p
-              :if={elem(@pending, 2) == :enable && integration_permission?(elem(@pending, 0))}
-              class="mt-3 text-sm"
-            >
-              {gettext("The integration will appear in the admin interface across the network.")}
-            </p>
-            <p
-              :if={elem(@pending, 2) == :enable && !integration_permission?(elem(@pending, 0))}
-              class="mt-3 text-sm"
-            >
-              {gettext(
-                "Enabling this network function will also resume it for previously enabled branches: %{branches}.",
-                branches: Enum.map_join(elem(@pending, 3).branches, ", ", & &1.name)
-              )}
-            </p>
-            <p
-              :if={elem(@pending, 2) == :disable && integration_permission?(elem(@pending, 0))}
-              class="mt-3 text-sm"
-            >
-              {gettext(
-                "The integration will be hidden in the admin interface. Existing connection activity will continue."
-              )}
-            </p>
-            <p
-              :if={elem(@pending, 2) == :disable && !integration_permission?(elem(@pending, 0))}
-              class="mt-3 text-sm"
-            >
-              {gettext(
-                "Disable %{feature}? New optional work will stop. Existing data is preserved.",
-                feature: feature_label(elem(@pending, 0), @current_staff)
-              )}
-            </p>
-            <p
-              :if={elem(@pending, 2) == :disable && elem(@pending, 1) == :franchise}
-              class="mt-2 text-sm"
-            >
-              {gettext("This change affects all branches in the network.")}
-            </p>
-            <p
-              :if={elem(@pending, 2) == :disable && elem(@pending, 0) == "couriers"}
-              class="mt-2 text-sm"
-            >
-              {gettext("Existing courier assignments remain available until completion.")}
-            </p>
-            <p
-              :if={elem(@pending, 2) == :disable && elem(@pending, 3).features != []}
-              class="mt-2 text-sm"
-            >
-              {gettext("Also disabled: %{features}",
-                features:
-                  Enum.map_join(
-                    elem(@pending, 3).features,
-                    ", ",
-                    &feature_label(&1, @current_staff)
-                  )
-              )}
-            </p>
-            <div class="modal-action">
-              <button
-                id="feature-cancel"
-                type="button"
-                phx-click="cancel_change"
-                class="btn btn-ghost"
-              >{gettext("Cancel")}</button>
-              <button
-                id="feature-confirm"
-                type="button"
-                phx-click={
-                  if(elem(@pending, 2) == :enable, do: "confirm_enable", else: "confirm_disable")
-                }
-                class={
-                  if(elem(@pending, 2) == :disable, do: "btn btn-error", else: "btn btn-primary")
-                }
-              >{if(elem(@pending, 2) == :enable, do: gettext("Enable"), else: gettext("Disable"))}</button>
-            </div>
-          </.focus_wrap>
-        </div>
+          pending={@pending}
+          staff={@current_staff}
+          branch={@settings_scope_branch}
+        />
         <.form_section
           :for={{group_id, _features} <- @groups}
           :if={Enum.any?(@feature_rows, &(&1.group == group_id))}
           id={"settings-group-#{group_id}"}
           title={group_label(group_id)}
         >
-          <div class="grid gap-2 lg:grid-cols-2">
-            <article
-              :for={row <- Enum.filter(@feature_rows, &(&1.group == group_id))}
-              id={"feature-#{row.key}"}
-              class="rounded-box border border-base-300 bg-base-100 px-3 py-2.5"
-            >
-              <div class="flex items-start gap-3">
-                <div class="min-w-0 flex-1">
-                  <h3 class="text-sm font-semibold">{row.label}</h3>
-                  <p class="text-xs text-base-content/65">{row.description}</p>
-                </div>
-                <button
-                  :if={@feature_admin?}
-                  id={"feature-toggle-#{row.key}"}
-                  type="button"
-                  role="switch"
-                  aria-label={row.label}
-                  aria-checked={to_string(row.desired?)}
-                  phx-click="toggle"
-                  phx-value-feature={row.key}
-                  class={[
-                    "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                    row.desired? && "border-primary bg-primary",
-                    !row.desired? && "border-base-300 bg-base-300"
-                  ]}
-                >
-                  <span class={[
-                    "size-4 rounded-full bg-base-100 shadow-sm transition-transform",
-                    row.desired? && "translate-x-5",
-                    !row.desired? && "translate-x-1"
-                  ]} />
-                </button>
+          <.table
+            id={"settings-features-#{group_id}"}
+            rows={Enum.filter(@feature_rows, &(&1.group == group_id))}
+            row_id={&"feature-#{&1.key}"}
+          >
+            <:col :let={row} label={gettext("Feature")}>
+              <div class="min-w-0 max-w-md whitespace-normal text-left">
+                <p class="font-medium">{row.label}</p>
+                <p class="text-xs text-base-content/70">{row.description}</p>
               </div>
-              <p :if={row.blocked_by != []} class="mt-1 text-xs text-base-content/70">
-                {gettext("Required features are disabled: %{names}",
-                  names: Enum.join(row.blocked_by, ", ")
-                )}
-              </p>
-              <p
-                :if={row.state == :attention && row.blocked_by == []}
-                class="mt-1 text-xs text-base-content/70"
+            </:col>
+            <:col :let={row} label={gettext("Desired state")}>
+              <button
+                :if={@feature_admin?}
+                id={"feature-toggle-#{row.key}"}
+                type="button"
+                role="switch"
+                aria-label={row.label}
+                aria-checked={to_string(row.desired?)}
+                phx-click="toggle"
+                phx-value-feature={row.key}
+                data-slot="switch"
               >
-                {gettext("Enabled here, but unavailable at the network level.")}
-              </p>
-              <div class="mt-1 flex flex-wrap items-center gap-2">
-                <span class={[
-                  "text-xs",
-                  row.state == :enabled && "text-success",
-                  row.state == :attention && "text-warning",
-                  row.state == :disabled && "text-base-content/50"
-                ]}>{case row.state do
-                  :enabled -> gettext("Enabled")
-                  :disabled -> gettext("Disabled")
-                  :attention -> gettext("Needs attention")
-                end}</span>
-                <.link
-                  :if={row.path && settings_available?(row)}
-                  navigate={row.path}
-                  class="link link-primary text-xs"
-                >{gettext("Open settings")}</.link>
-                <button
-                  :if={row.path && !settings_available?(row)}
-                  type="button"
-                  disabled
-                  class="text-xs text-base-content/50"
-                >{gettext("Enable to open settings")}</button>
-                <span
-                  :if={row.key == "couriers" && is_nil(row.path)}
-                  class="text-xs text-base-content/60"
-                >{gettext("Select a branch to configure couriers.")}</span>
-              </div>
-            </article>
-          </div>
+                <span data-slot="switch-thumb" />
+              </button>
+              <span :if={!@feature_admin?}>{if row.desired?,
+                do: gettext("Enabled"),
+                else: gettext("Disabled")}</span>
+            </:col>
+            <:col :let={row} label={gettext("Actual state")}>
+              <.status_badge
+                id={"feature-state-#{row.key}"}
+                label={feature_state_label(row.state)}
+                tone={feature_state_tone(row.state)}
+              />
+            </:col>
+            <:col :let={row} label={gettext("Reason")}>
+              <span class="whitespace-normal text-base-content/70">
+                {cond do
+                  row.blocked_by != [] ->
+                    gettext("Required features are disabled: %{names}",
+                      names: Enum.join(row.blocked_by, ", ")
+                    )
+
+                  row.state == :attention ->
+                    gettext("Enabled here, but unavailable at the network level.")
+
+                  true ->
+                    "—"
+                end}
+              </span>
+            </:col>
+            <:action :let={row}>
+              <.link
+                :if={row.path && settings_available?(row)}
+                navigate={row.path}
+                class="staff-button staff-button-outline staff-button-sm"
+              >
+                {gettext("Open settings")}
+              </.link>
+              <button
+                :if={row.path && !settings_available?(row)}
+                type="button"
+                disabled
+                class="staff-button staff-button-ghost staff-button-sm"
+              >
+                {gettext("Enable to open settings")}
+              </button>
+              <span
+                :if={row.key == "couriers" && is_nil(row.path)}
+                class="text-xs text-base-content/70"
+              >
+                {gettext("Select a branch to configure couriers.")}
+              </span>
+            </:action>
+          </.table>
         </.form_section>
       </section>
     </div>
     """
   end
+
+  defp feature_state_label(:enabled), do: gettext("Enabled")
+  defp feature_state_label(:disabled), do: gettext("Disabled")
+  defp feature_state_label(:attention), do: gettext("Needs attention")
+
+  defp feature_state_tone(:enabled), do: :success
+  defp feature_state_tone(:disabled), do: :muted
+  defp feature_state_tone(:attention), do: :warning
 end

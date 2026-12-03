@@ -13,6 +13,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaShared do
      socket
      |> assign(
        page_title: gettext("Yandex Eda"),
+       rotation_dialog?: false,
+       rotation_error: nil,
        selectable_branches: Identity.list_branch_for_staff(socket.assigns.current_staff)
      )
      |> assign_shared(YandexEda.get_settings())
@@ -21,6 +23,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaShared do
 
   @impl true
   def handle_event("save_shared", %{"yandex_eda_shared" => params}, socket) do
+    params =
+      case params do
+        %{"push_client_secret" => ""} -> Map.delete(params, "push_client_secret")
+        _ -> params
+      end
+
     case YandexEda.update_settings(socket.assigns.current_staff, params) do
       {:ok, settings} ->
         {:noreply,
@@ -41,22 +49,43 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaShared do
     end
   end
 
+  def handle_event("open_rotation", _params, socket),
+    do: {:noreply, assign(socket, rotation_dialog?: true, rotation_error: nil)}
+
+  def handle_event("close_rotation", _params, socket),
+    do: {:noreply, assign(socket, rotation_dialog?: false, rotation_error: nil)}
+
   def handle_event("rotate", _params, socket) do
+    if socket.assigns.rotation_dialog? or
+         not YandexEda.Settings.credentials?(socket.assigns.shared) do
+      rotate_credentials(socket)
+    else
+      {:noreply, socket}
+    end
+  end
+
+  defp rotate_credentials(socket) do
     case YandexEda.rotate_credentials(socket.assigns.current_staff) do
       {:ok, settings} ->
         {:noreply,
          socket
+         |> assign(rotation_dialog?: false, rotation_error: nil)
          |> assign_shared(settings)
          |> assign_context()
          |> put_flash(:info, gettext("New access for Yandex Eda is generated"))}
 
       {:error, :forbidden} ->
-        {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
+        {:noreply, rotation_error(socket, gettext("Permission denied"))}
 
       {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
+        {:noreply, rotation_error(socket, gettext("Failed to save"))}
     end
   end
+
+  defp rotation_error(%{assigns: %{rotation_dialog?: true}} = socket, message),
+    do: assign(socket, rotation_error: message)
+
+  defp rotation_error(socket, message), do: put_flash(socket, :error, message)
 
   defp assign_shared(socket, settings),
     do:
@@ -90,7 +119,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaShared do
         context={@context}
       />
 
-      <YandexEdaAccess.access settings={@shared} form={@shared_form} />
+      <YandexEdaAccess.access
+        settings={@shared}
+        form={@shared_form}
+        dialog_open={@rotation_dialog?}
+        error={@rotation_error}
+      />
 
       <section class="space-y-2">
         <h2 class="font-bold">{gettext("Branch settings")}</h2>
@@ -101,7 +135,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaShared do
           <.link
             :for={branch <- @selectable_branches}
             navigate={~p"/staff/b/#{branch}/integrations/yandex-eda"}
-            class="btn btn-sm btn-outline"
+            class="staff-button staff-button-sm staff-button-outline"
           >
             {branch.name}
           </.link>

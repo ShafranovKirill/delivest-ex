@@ -16,7 +16,7 @@ defmodule DelivestWeb.Staff.LogLive.Query do
         value in sorts()
 
       {"level", value} ->
-        value in ~w(error warning info)
+        value in ~w(error warning info critical alert emergency)
 
       {"page_size", value} ->
         value in @page_sizes

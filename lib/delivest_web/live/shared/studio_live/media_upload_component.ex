@@ -169,7 +169,7 @@ defmodule DelivestWeb.StudioLive.MediaUploadComponent do
                       phx-click="cancel_entry"
                       phx-value-ref={entry.ref}
                       phx-target={@myself}
-                      class="btn btn-ghost btn-sm btn-square min-h-9 h-9 w-9 text-error hover:bg-error/10"
+                      class="staff-button staff-button-ghost staff-button-sm staff-icon-button min-h-9 h-9 w-9 text-error hover:bg-error/10"
                       title={gettext("Cancel")}
                     >
                       <.icon name="hero-x-mark" class="size-5" />
@@ -199,7 +199,11 @@ defmodule DelivestWeb.StudioLive.MediaUploadComponent do
             </div>
 
             <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 mt-8 pt-6 border-t border-base-200">
-              <button type="button" phx-click="cancel_media_upload" class="btn btn-outline">
+              <button
+                type="button"
+                phx-click="cancel_media_upload"
+                class="staff-button staff-button-outline"
+              >
                 {gettext("Cancel")}
               </button>
 
@@ -208,7 +212,7 @@ defmodule DelivestWeb.StudioLive.MediaUploadComponent do
                 type="button"
                 phx-click="clear_all_entries"
                 phx-target={@myself}
-                class="btn btn-warning btn-outline"
+                class="staff-button staff-button-warning staff-button-outline"
               >
                 <.icon name="hero-arrow-path" class="size-4 mr-1" />
                 {gettext("Clear Selection")}
@@ -216,7 +220,7 @@ defmodule DelivestWeb.StudioLive.MediaUploadComponent do
 
               <button
                 type="submit"
-                class="btn btn-primary phx-submit-loading:opacity-70"
+                class="staff-button staff-button-primary phx-submit-loading:opacity-70"
                 disabled={not has_entries or is_uploading or has_errors}
               >
                 <.icon name="hero-arrow-up-tray" class="size-4 mr-2" />

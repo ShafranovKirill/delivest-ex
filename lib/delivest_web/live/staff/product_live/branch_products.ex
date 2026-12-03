@@ -22,22 +22,24 @@ defmodule DelivestWeb.Staff.ProductLive.BranchProducts do
     ~H"""
     <.form for={nil} id={@id} phx-change="filter" class="flex flex-wrap items-center gap-4">
       <div class="relative w-full sm:max-w-sm">
-        <.icon
-          name="hero-magnifying-glass"
-          class="absolute left-3 top-3.5 size-5 text-base-content/50 z-10"
-        />
         <.input
-          type="text"
+          type="search"
           name="search"
           value={@search}
           placeholder={gettext("Search products...")}
-          class="input w-full pl-10"
+          class="staff-input w-full pl-10"
           phx-debounce="300"
         />
       </div>
       <label class="flex cursor-pointer items-center gap-2">
         <input type="hidden" name="only" value="false" />
-        <input type="checkbox" name="only" value="true" checked={@only} class="toggle toggle-sm" />
+        <input
+          type="checkbox"
+          name="only"
+          value="true"
+          checked={@only}
+          class="staff-switch staff-switch-sm"
+        />
         <span class="text-sm">{@only_label}</span>
       </label>
     </.form>

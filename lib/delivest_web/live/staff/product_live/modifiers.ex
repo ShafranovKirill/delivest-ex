@@ -23,6 +23,7 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
        can_stop: Identity.can?(staff, "stops.update"),
        new_group: to_form(Modifiers.change_group(%ModifierGroup{}), as: :group),
        photo_for: nil,
+       expanded_groups: MapSet.new(),
        group_form: nil,
        modifier_form: nil,
        article_modifier: nil,
@@ -45,8 +46,24 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
   def handle_event("edit_group", %{"id" => id}, socket),
     do: {:noreply, assign(socket, group_form: Modifiers.get_group(id))}
 
-  def handle_event("new_modifier", %{"group_id" => group_id}, socket),
-    do: {:noreply, assign(socket, modifier_form: %Modifier{group_id: group_id})}
+  def handle_event("toggle_group", %{"id" => id}, socket) do
+    expanded = socket.assigns.expanded_groups
+
+    expanded =
+      if MapSet.member?(expanded, id),
+        do: MapSet.delete(expanded, id),
+        else: MapSet.put(expanded, id)
+
+    {:noreply, assign(socket, expanded_groups: expanded)}
+  end
+
+  def handle_event("new_modifier", %{"group_id" => group_id}, socket) do
+    {:noreply,
+     assign(socket,
+       modifier_form: %Modifier{group_id: group_id},
+       expanded_groups: MapSet.put(socket.assigns.expanded_groups, group_id)
+     )}
+  end
 
   def handle_event("edit_modifier", %{"id" => id}, socket),
     do: {:noreply, assign(socket, modifier_form: Modifiers.get_modifier(id))}
@@ -280,7 +297,12 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
     ~H"""
     <.page_toolbar id="modifiers-toolbar" title={gettext("Modifiers")}>
       <:primary_action>
-        <button :if={@can_edit} type="button" phx-click="new_group" class="btn btn-primary btn-sm">
+        <button
+          :if={@can_edit}
+          type="button"
+          phx-click="new_group"
+          class="staff-button staff-button-primary staff-button-sm"
+        >
           <.icon name="hero-plus" class="size-4" />
           {gettext("Add group")}
         </button>
@@ -347,178 +369,210 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
 
       <.empty_state :if={@groups == []} title={gettext("No modifier groups yet")} />
 
-      <details
-        :for={group <- @groups}
-        id={"group-#{group.id}"}
-        class="group bg-base-100 rounded-box border border-base-300"
-      >
-        <summary class="flex cursor-pointer items-center justify-between gap-3 p-4">
-          <span class="min-w-0">
-            <span class="block font-semibold">
-              {group.name}
-              <span :if={!group.is_active} class="badge badge-ghost badge-sm ml-1">
-                {gettext("Inactive")}
-              </span>
-            </span>
-            <span class="block text-sm text-base-content/60">
-              {rule_text(group)} · {ngettext(
-                "%{count} modifier",
-                "%{count} modifiers",
-                length(group.modifiers)
-              )}
-            </span>
-          </span>
-          <.icon
-            name="hero-chevron-down"
-            class="size-4 shrink-0 transition-transform group-open:rotate-180"
-          />
-        </summary>
+      <div :if={@groups != []} class="staff-card overflow-x-auto" data-slot="table-container">
+        <table class="staff-table" data-slot="table">
+          <thead>
+            <tr>
+              <th scope="col">{gettext("Group")}</th>
+              <th scope="col">{gettext("Selection limits")}</th>
+              <th scope="col">{gettext("Status")}</th>
+              <th :if={@can_edit} scope="col"><span class="sr-only">{gettext("Actions")}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <%= for group <- @groups do %>
+              <% expanded = MapSet.member?(@expanded_groups, group.id) %>
+              <tr id={"group-#{group.id}"}>
+                <td>
+                  <button
+                    type="button"
+                    class="staff-button staff-button-sm staff-button-ghost"
+                    aria-expanded={to_string(expanded)}
+                    aria-controls={"group-modifiers-#{group.id}"}
+                    phx-click="toggle_group"
+                    phx-value-id={group.id}
+                  >
+                    <.icon
+                      name={if expanded, do: "hero-chevron-down", else: "hero-chevron-right"}
+                      class="size-4"
+                    />
+                    {group.name}
+                  </button>
+                </td>
+                <td>{rule_text(group)}</td>
+                <td>{if group.is_active, do: gettext("Active"), else: gettext("Inactive")}</td>
+                <td :if={@can_edit}>
+                  <div class="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      phx-click="new_modifier"
+                      phx-value-group_id={group.id}
+                      class="staff-button staff-button-sm staff-button-outline"
+                    >
+                      <.icon name="hero-plus" class="size-4" />
+                      {gettext("Add modifier")}
+                    </button>
+                    <button
+                      type="button"
+                      phx-click="edit_group"
+                      phx-value-id={group.id}
+                      class="staff-button staff-button-sm staff-button-ghost"
+                    >
+                      <.icon name="hero-pencil-square" class="size-4" />
+                      {gettext("Edit group")}
+                    </button>
+                    <button
+                      type="button"
+                      phx-click="delete_group"
+                      phx-value-id={group.id}
+                      data-confirm={gettext("Delete the group with its modifiers?")}
+                      class="staff-button staff-button-sm staff-button-ghost text-error"
+                    >
+                      <.icon name="hero-trash" class="size-4" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr id={"group-modifiers-#{group.id}"} hidden={!expanded}>
+                <td colspan={if @can_edit, do: 4, else: 3}>
+                  <p :if={group.modifiers == []} class="text-sm text-base-content/50">
+                    {gettext("No modifiers in this group yet")}
+                  </p>
 
-        <div class="space-y-3 border-t border-base-200 p-4">
-          <div :if={@can_edit} class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              phx-click="new_modifier"
-              phx-value-group_id={group.id}
-              class="btn btn-sm btn-outline"
-            >
-              <.icon name="hero-plus" class="size-4" />
-              {gettext("Add modifier")}
-            </button>
-            <button
-              type="button"
-              phx-click="edit_group"
-              phx-value-id={group.id}
-              class="btn btn-sm btn-ghost"
-            >
-              <.icon name="hero-pencil-square" class="size-4" />
-              {gettext("Edit group")}
-            </button>
-            <button
-              type="button"
-              phx-click="delete_group"
-              phx-value-id={group.id}
-              data-confirm={gettext("Delete the group with its modifiers?")}
-              class="btn btn-sm btn-ghost text-error"
-            >
-              <.icon name="hero-trash" class="size-4" />
-            </button>
-          </div>
+                  <.table
+                    :if={group.modifiers != []}
+                    id={"modifier-table-#{group.id}"}
+                    rows={group.modifiers}
+                    row_id={fn modifier -> "modifier-#{modifier.id}" end}
+                  >
+                    <:col :let={modifier} label={gettext("Photo")}>
+                      <div class="flex items-center gap-1">
+                        <button
+                          :if={@can_edit}
+                          type="button"
+                          phx-click={
+                            JS.push("pick_photo", value: %{id: modifier.id})
+                            |> JS.dispatch("click", to: "##{@uploads.photo.ref}")
+                          }
+                          aria-label={gettext("Photo") <> ": " <> modifier.name}
+                          class="staff-button staff-button-outline staff-icon-button staff-button-sm overflow-hidden p-0"
+                        >
+                          <img
+                            :if={modifier.photo_key}
+                            src={Modifiers.photo_url(modifier)}
+                            class="size-full object-cover"
+                            alt=""
+                          />
+                          <.icon :if={!modifier.photo_key} name="hero-photo" class="size-5" />
+                        </button>
+                        <img
+                          :if={!@can_edit && modifier.photo_key}
+                          src={Modifiers.photo_url(modifier)}
+                          class="size-10 rounded object-cover"
+                          alt={modifier.name}
+                        />
+                        <button
+                          :if={@can_edit && modifier.photo_key}
+                          type="button"
+                          phx-click="remove_photo"
+                          phx-value-id={modifier.id}
+                          title={gettext("Remove photo")}
+                          aria-label={gettext("Remove photo")}
+                          class="staff-button staff-button-ghost staff-button-xs"
+                        >
+                          <.icon name="hero-x-mark" class="size-4" />
+                        </button>
+                      </div>
+                    </:col>
+                    <:col :let={modifier} label={gettext("Name")}>
+                      <span class="font-medium">{modifier.name}</span>
+                      <span
+                        :if={modifier.is_default}
+                        class="staff-badge staff-badge-sm staff-badge-primary staff-badge-outline ml-1"
+                      >
+                        {gettext("By default")}
+                      </span>
+                    </:col>
+                    <:col :let={modifier} label={gettext("Surcharge")} numeric>
+                      {Delivest.Money.format(modifier.price)}
+                    </:col>
+                    <:col :let={modifier} label={gettext("Status")}>
+                      <span class="staff-badge staff-badge-outline">
+                        {cond do
+                          MapSet.member?(@stopped, modifier.id) -> gettext("Stopped")
+                          modifier.is_active && group.is_active -> gettext("Active")
+                          true -> gettext("Inactive")
+                        end}
+                      </span>
+                    </:col>
+                    <:action :let={modifier}>
+                      <div class="flex flex-wrap gap-1">
+                        <button
+                          :if={@can_stop}
+                          type="button"
+                          phx-click={
+                            if MapSet.member?(@stopped, modifier.id), do: "resume", else: "stop"
+                          }
+                          phx-value-id={modifier.id}
+                          class={[
+                            "staff-button staff-button-sm",
+                            MapSet.member?(@stopped, modifier.id) && "staff-button-danger"
+                          ]}
+                        >
+                          {if MapSet.member?(@stopped, modifier.id),
+                            do: gettext("Resume"),
+                            else: gettext("Stop")}
+                        </button>
+                        <button
+                          :if={@can_edit}
+                          id={"modifier-edit-#{modifier.id}"}
+                          type="button"
+                          phx-click="edit_modifier"
+                          phx-value-id={modifier.id}
+                          class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+                          title={gettext("Edit")}
+                          aria-label={gettext("Edit %{name}", name: modifier.name)}
+                        >
+                          <.icon name="hero-pencil-square" class="size-4" />
+                        </button>
+                        <button
+                          :if={@can_article}
+                          id={"modifier-article-#{modifier.id}"}
+                          type="button"
+                          phx-click="edit_article"
+                          phx-value-id={modifier.id}
+                          class="staff-button staff-button-ghost staff-button-sm"
+                        >
+                          {gettext("Frontpad article")}
+                        </button>
+                        <button
+                          :if={@can_edit}
+                          type="button"
+                          phx-click="delete_modifier"
+                          phx-value-id={modifier.id}
+                          data-confirm={gettext("Delete the modifier?")}
+                          aria-label={gettext("Delete %{name}", name: modifier.name)}
+                          class="staff-button staff-button-ghost staff-button-sm staff-icon-button text-error"
+                        >
+                          <.icon name="hero-trash" class="size-4" />
+                        </button>
+                      </div>
+                    </:action>
+                  </.table>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
 
-          <p :if={group.modifiers == []} class="text-sm text-base-content/50">
-            {gettext("No modifiers in this group yet")}
-          </p>
-
-          <ul class="divide-y divide-base-200">
-            <li
-              :for={modifier <- group.modifiers}
-              id={"modifier-#{modifier.id}"}
-              class="flex flex-wrap items-center gap-3 py-2"
-            >
-              <label
-                for={@can_edit && @uploads.photo.ref}
-                phx-click={@can_edit && "pick_photo"}
-                phx-value-id={modifier.id}
-                title={gettext("Photo")}
-                class={[
-                  "size-10 shrink-0 rounded-box border border-base-300 bg-base-200 grid place-items-center overflow-hidden",
-                  @can_edit && "cursor-pointer"
-                ]}
-              >
-                <img
-                  :if={modifier.photo_key}
-                  src={Modifiers.photo_url(modifier)}
-                  class="size-full object-cover"
-                />
-                <.icon
-                  :if={!modifier.photo_key}
-                  name="hero-photo"
-                  class="size-5 text-base-content/30"
-                />
-              </label>
-              <button
-                :if={@can_edit && modifier.photo_key}
-                type="button"
-                phx-click="remove_photo"
-                phx-value-id={modifier.id}
-                title={gettext("Remove photo")}
-                class="btn btn-ghost btn-xs"
-              >
-                <.icon name="hero-x-mark" class="size-4" />
-              </button>
-
-              <div class="min-w-0 flex-1">
-                <span class="font-medium">{modifier.name}</span>
-                <span
-                  :if={modifier.is_default}
-                  class="badge badge-sm badge-primary badge-outline ml-1"
-                >
-                  {gettext("By default")}
-                </span>
-                <span
-                  :if={MapSet.member?(@stopped, modifier.id)}
-                  class="badge badge-sm badge-error ml-1"
-                >
-                  {gettext("Stopped")}
-                </span>
-              </div>
-
-              <span class="text-sm tabular-nums">{Delivest.Money.input(modifier.price)}</span>
-
-              <button
-                :if={@can_stop}
-                type="button"
-                phx-click={if MapSet.member?(@stopped, modifier.id), do: "resume", else: "stop"}
-                phx-value-id={modifier.id}
-                class={["btn btn-sm", MapSet.member?(@stopped, modifier.id) && "btn-error"]}
-              >
-                {if MapSet.member?(@stopped, modifier.id),
-                  do: gettext("Resume"),
-                  else: gettext("Stop")}
-              </button>
-              <button
-                :if={@can_edit}
-                id={"modifier-edit-#{modifier.id}"}
-                type="button"
-                phx-click="edit_modifier"
-                phx-value-id={modifier.id}
-                class="btn btn-ghost btn-sm btn-square"
-                title={gettext("Edit")}
-              >
-                <.icon name="hero-pencil-square" class="size-4" />
-              </button>
-              <button
-                :if={@can_article}
-                id={"modifier-article-#{modifier.id}"}
-                type="button"
-                phx-click="edit_article"
-                phx-value-id={modifier.id}
-                class="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50"
-              >
-                {gettext("Frontpad article")}
-              </button>
-              <button
-                :if={@can_edit}
-                type="button"
-                phx-click="delete_modifier"
-                phx-value-id={modifier.id}
-                data-confirm={gettext("Delete the modifier?")}
-                class="btn btn-ghost btn-sm btn-square text-error"
-              >
-                <.icon name="hero-trash" class="size-4" />
-              </button>
-            </li>
-          </ul>
-        </div>
-      </details>
-
-      <.modal
+      <.slide_over
         id="group-modal"
         show={@group_form != nil}
         title={
           if @group_form && @group_form.id, do: gettext("Edit group"), else: gettext("New group")
         }
-        on_cancel={JS.push("close_form")}
+        on_close={JS.push("close_form")}
       >
         <form
           :if={@group_form}
@@ -559,16 +613,22 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
             label={gettext("Active")}
           />
           <input :if={!@group_form.id} type="hidden" name="group[is_active]" value="true" />
-          <div class="modal-action">
-            <button type="button" class="btn btn-outline btn-sm" phx-click="close_form">
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="staff-button staff-button-outline staff-button-sm"
+              phx-click={JS.dispatch("click", to: "#group-modal-sheet [data-sheet-close]")}
+            >
               {gettext("Cancel")}
             </button>
-            <button type="submit" class="btn btn-primary btn-sm">{gettext("Save")}</button>
+            <button type="submit" class="staff-button staff-button-primary staff-button-sm">{gettext(
+              "Save"
+            )}</button>
           </div>
         </form>
-      </.modal>
+      </.slide_over>
 
-      <.modal
+      <.slide_over
         id="modifier-modal"
         show={@modifier_form != nil}
         title={
@@ -576,7 +636,7 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
             do: gettext("Edit modifier"),
             else: gettext("New modifier")
         }
-        on_cancel={JS.push("close_form")}
+        on_close={JS.push("close_form")}
       >
         <form
           :if={@modifier_form}
@@ -603,20 +663,26 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
             name="modifier[group_id]"
             value={@modifier_form.group_id}
           />
-          <div class="modal-action">
-            <button type="button" class="btn btn-outline btn-sm" phx-click="close_form">
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="staff-button staff-button-outline staff-button-sm"
+              phx-click={JS.dispatch("click", to: "#modifier-modal-sheet [data-sheet-close]")}
+            >
               {gettext("Cancel")}
             </button>
-            <button type="submit" class="btn btn-primary btn-sm">{gettext("Save")}</button>
+            <button type="submit" class="staff-button staff-button-primary staff-button-sm">{gettext(
+              "Save"
+            )}</button>
           </div>
         </form>
-      </.modal>
+      </.slide_over>
 
-      <.modal
+      <.slide_over
         id="article-modal"
         show={@article_form != nil}
         title={gettext("Frontpad article")}
-        on_cancel={JS.push("close_form")}
+        on_close={JS.push("close_form")}
       >
         <.form
           :if={@article_form}
@@ -628,15 +694,19 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
         >
           <.input field={@article_form[:value]} label={gettext("Frontpad article")} />
           <div class="flex justify-end gap-2">
-            <button type="button" class="rounded border px-3 py-2" phx-click="close_form">
+            <button
+              type="button"
+              class="staff-button staff-button-ghost"
+              phx-click={JS.dispatch("click", to: "#article-modal-sheet [data-sheet-close]")}
+            >
               {gettext("Cancel")}
             </button>
-            <button type="submit" class="rounded bg-blue-600 px-3 py-2 text-white">
+            <button type="submit" class="staff-button staff-button-primary">
               {gettext("Save")}
             </button>
           </div>
         </.form>
-      </.modal>
+      </.slide_over>
     </div>
     """
   end

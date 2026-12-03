@@ -83,7 +83,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
           type="submit"
           form="payments-form"
           data-staff-save="edit"
-          class="btn btn-primary btn-sm"
+          class="staff-button staff-button-primary staff-button-sm"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:primary_action>
@@ -127,16 +127,27 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
             label={gettext("Online payment (YooKassa)")}
             disabled={not @can_edit or not @online_ready}
           />
-          <p :if={not @online_ready} id="online-unavailable" class="text-sm text-warning pl-7">
-            {gettext("Connect YooKassa and pass the connection check in the integrations first.")}
-            <.link
-              :if={Identity.can?(@current_staff, "admin")}
-              navigate={~p"/staff/b/#{@current_branch}/integrations/yookassa"}
-              class="link"
-            >
-              {gettext("Open YooKassa settings")}
-            </.link>
-          </p>
+          <div
+            :if={not @online_ready}
+            id="online-unavailable"
+            data-slot="alert"
+            role="status"
+            class="staff-card flex items-start gap-3 p-4 text-sm"
+          >
+            <.icon name="hero-information-circle" class="size-5 shrink-0" />
+            <div class="space-y-2">
+              <p>
+                {gettext("Connect YooKassa and pass the connection check in the integrations first.")}
+              </p>
+              <.link
+                :if={Identity.can?(@current_staff, "admin")}
+                navigate={~p"/staff/b/#{@current_branch}/integrations/yookassa"}
+                class="staff-link inline-block"
+              >
+                {gettext("Open YooKassa settings")}
+              </.link>
+            </div>
+          </div>
           <div :if={@form[:online].value in [true, "true"]} class="pl-7 space-y-1">
             <.input
               field={@form[:skip_confirmation_call]}

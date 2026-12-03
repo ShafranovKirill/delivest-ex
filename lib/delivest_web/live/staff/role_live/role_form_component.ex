@@ -148,7 +148,14 @@ defmodule DelivestWeb.Staff.RoleLive.RoleFormComponent do
   def render(assigns) do
     ~H"""
     <div class="h-full flex flex-col">
-      <p :if={@save_error} id="role-save-error" role="alert" class="m-4 text-error">{@save_error}</p>
+      <p
+        :if={@save_error}
+        id="role-save-error"
+        role="alert"
+        class="staff-alert staff-alert-error mb-4"
+      >
+        {@save_error}
+      </p>
       <.form
         for={@form}
         id="role-form"
@@ -158,7 +165,7 @@ defmodule DelivestWeb.Staff.RoleLive.RoleFormComponent do
         phx-submit="save"
         class="flex flex-col h-full"
       >
-        <div class="flex-1 overflow-y-auto p-6 space-y-6">
+        <div class="flex-1 space-y-6 pb-5">
           <.error_summary
             id="role-error-summary"
             errors={changeset_errors(@form.source)}
@@ -178,48 +185,83 @@ defmodule DelivestWeb.Staff.RoleLive.RoleFormComponent do
             <div class="space-y-6">
               <input type="hidden" name="role[permissions][]" value="" />
 
-              <div
-                :for={{group, perms} <- @grouped_permissions}
-                class="bg-base-200/50 p-4 rounded-box"
+              <section
+                :for={{group, perms} <- Enum.sort(@grouped_permissions)}
+                aria-labelledby={"permission-group-#{group}-heading"}
+                class="space-y-2"
               >
-                <div class="text-xs font-bold text-base-content/50 uppercase mb-3">
-                  {Gettext.dgettext(DelivestWeb.Gettext, "permissions", group)}
-                </div>
-
-                <div class="grid grid-cols-1 gap-3">
-                  <div
-                    :for={perm <- perms}
-                    class="flex items-center justify-between p-1 rounded-field"
+                <% selected = Enum.count(perms, &(&1 in List.wrap(@form[:permissions].value))) %>
+                <% group_label = Gettext.dgettext(DelivestWeb.Gettext, "permissions", group) %>
+                <div class="flex items-center justify-between gap-3">
+                  <h3 id={"permission-group-#{group}-heading"} class="text-sm font-medium">
+                    {group_label}
+                  </h3>
+                  <.button
+                    id={"permission-group-#{group}"}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={permission_group_state(selected, length(perms))}
+                    aria-label={group_label}
+                    aria-controls={"permissions-#{group}-table"}
+                    phx-hook=".PermissionGroup"
+                    class="staff-button staff-button-outline staff-button-sm"
                   >
-                    <label class="label cursor-pointer justify-start gap-3">
-                      <input
-                        type="checkbox"
-                        id={"checkbox-#{perm}"}
-                        name="role[permissions][]"
-                        value={perm}
-                        checked={perm in (@form[:permissions].value || [])}
-                        class="checkbox checkbox-sm checkbox-primary"
-                      />
-                      <span class="label-text font-bold">
-                        {perm_label(perm)}
-                      </span>
-                    </label>
-                  </div>
+                    {selected} / {length(perms)}
+                  </.button>
                 </div>
-              </div>
+                <.table
+                  id={"permissions-#{group}"}
+                  rows={perms}
+                  show_column_chooser={false}
+                >
+                  <:col :let={perm} label={gettext("Permissions")}>
+                    <.input
+                      type="checkbox"
+                      id={"checkbox-#{perm}"}
+                      name="role[permissions][]"
+                      checked_value={perm}
+                      unchecked_value={nil}
+                      checked={perm in List.wrap(@form[:permissions].value)}
+                      label={perm_label(perm)}
+                      class="staff-checkbox staff-checkbox-sm"
+                    />
+                  </:col>
+                </.table>
+              </section>
+              <script :type={Phoenix.LiveView.ColocatedHook} name=".PermissionGroup">
+                export default {
+                  mounted() {
+                    this.toggleGroup = () => {
+                      const table = document.getElementById(this.el.getAttribute("aria-controls"));
+                      const permissions = [...table.querySelectorAll('input[type="checkbox"]')];
+                      const checked = permissions.some((permission) => !permission.checked);
+                      for (const permission of permissions) permission.checked = checked;
+                      permissions[0]?.dispatchEvent(new Event("change", { bubbles: true }));
+                    };
+                    this.el.addEventListener("click", this.toggleGroup);
+                  },
+                  destroyed() {
+                    this.el.removeEventListener("click", this.toggleGroup);
+                  },
+                };
+              </script>
             </div>
           </.form_section>
         </div>
 
         <.editor_actions
           id="role-form-actions"
-          navigate={@patch}
+          patch={@patch}
           save_action={if @action == :new, do: "create", else: "edit"}
         />
       </.form>
     </div>
     """
   end
+
+  defp permission_group_state(0, _count), do: "false"
+  defp permission_group_state(count, count), do: "true"
+  defp permission_group_state(_selected, _count), do: "mixed"
 
   defp perm_label(perm) do
     action = perm |> String.split(".") |> List.last()

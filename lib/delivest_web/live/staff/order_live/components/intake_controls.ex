@@ -5,7 +5,50 @@ defmodule DelivestWeb.Staff.OrderLive.Components.IntakeControls do
 
   attr :intake, :map, required: true
   attr :branch_id, :string, required: true
+  attr :manageable, :boolean, required: true
+
+  def popover(assigns) do
+    ~H"""
+    <details
+      id="intake-popover"
+      class="staff-popover-anchor staff-popover-anchor-end"
+      phx-mounted={JS.ignore_attributes("open")}
+    >
+      <summary
+        id="intake-menu"
+        class={[
+          "staff-button staff-button-sm staff-button-outline",
+          @intake.mode == :paused && "text-error",
+          @intake.mode == :load && "text-warning"
+        ]}
+        aria-label={gettext("Order intake")}
+      >
+        <.icon name="hero-adjustments-horizontal" class="size-4" />
+        {mode_label(@intake, @branch_id)}
+      </summary>
+      <div class="staff-popover-content z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] space-y-2 rounded-box border border-base-300 bg-base-100 p-3 text-sm shadow-lg">
+        <p class="font-semibold">{gettext("Order intake")}</p>
+        <p>{mode_label(@intake, @branch_id)}</p>
+        <p :if={@intake.reason} class="break-words text-base-content/70">{@intake.reason}</p>
+        <button
+          :if={@manageable}
+          type="button"
+          class="staff-button staff-button-sm staff-button-outline"
+          phx-click={
+            JS.remove_attribute("open", to: "#intake-popover")
+            |> JS.dispatch("delivest:show-intake", to: "#intake-dialog")
+          }
+        >{gettext("Change")}</button>
+      </div>
+    </details>
+    """
+  end
+
+  attr :intake, :map, required: true
+  attr :branch_id, :string, required: true
   attr :branches, :list, default: []
+  attr :branch_name, :string, default: nil
+  attr :error, :string, default: nil
 
   def dialog(assigns) do
     assigns =
@@ -18,17 +61,17 @@ defmodule DelivestWeb.Staff.OrderLive.Components.IntakeControls do
     ~H"""
     <dialog
       id="intake-dialog"
-      class="modal"
+      class="staff-dialog"
       aria-labelledby="intake-dialog-title"
       phx-mounted={JS.ignore_attributes("open")}
     >
-      <div class="modal-box max-h-[calc(100dvh-2rem)] w-11/12 max-w-2xl overflow-y-auto rounded-box border border-base-300 p-4 sm:p-6">
+      <div class="staff-dialog-content max-h-[calc(100dvh-2rem)] w-11/12 max-w-2xl overflow-y-auto rounded-box border border-base-300 p-4 sm:p-6">
         <header class="mb-4 flex items-center justify-between gap-3">
           <h2 id="intake-dialog-title" class="text-lg font-semibold">{gettext("Order intake")}</h2>
           <button
             id="intake-close"
             type="button"
-            class="btn btn-ghost btn-square btn-sm"
+            class="staff-button staff-button-ghost staff-icon-button staff-button-sm"
             aria-label={gettext("Close")}
             autofocus
             phx-click={close_intake()}
@@ -36,6 +79,10 @@ defmodule DelivestWeb.Staff.OrderLive.Components.IntakeControls do
             <.icon name="hero-x-mark" class="size-5" />
           </button>
         </header>
+        <p :if={@branch_name} class="mb-2 text-sm text-base-content/75">
+          {gettext("Branch")} · <strong>{@branch_name}</strong>
+        </p>
+        <p :if={@error} role="alert" class="staff-alert staff-alert-error mb-3">{@error}</p>
 
         <div
           :if={@intake.mode != :normal}
@@ -55,7 +102,13 @@ defmodule DelivestWeb.Staff.OrderLive.Components.IntakeControls do
               {@intake.reason}
             </p>
           </div>
-          <button id="intake-resume" type="button" phx-click="intake_resume" class="btn btn-sm">
+          <button
+            id="intake-resume"
+            type="button"
+            phx-click="intake_resume"
+            class="staff-button staff-button-sm"
+            phx-disable-with={gettext("Saving…")}
+          >
             {gettext("Back to normal")}
           </button>
         </div>
@@ -96,7 +149,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.IntakeControls do
               multiple
               size={Enum.count_until(@branch_options, 3) |> max(2)}
             />
-            <button type="submit" class="btn btn-sm btn-error mt-auto w-full">
+            <button
+              type="submit"
+              class="staff-button staff-button-sm staff-button-danger mt-auto w-full"
+              phx-disable-with={gettext("Saving…")}
+            >
               {gettext("Stop taking orders")}
             </button>
           </.form>
@@ -138,7 +195,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.IntakeControls do
               multiple
               size={Enum.count_until(@branch_options, 3) |> max(2)}
             />
-            <button type="submit" class="btn btn-sm btn-warning mt-auto w-full">
+            <button
+              type="submit"
+              class="staff-button staff-button-sm staff-button-warning mt-auto w-full"
+              phx-disable-with={gettext("Saving…")}
+            >
               {gettext("Increase the time")}
             </button>
           </.form>
@@ -146,13 +207,25 @@ defmodule DelivestWeb.Staff.OrderLive.Components.IntakeControls do
       </div>
       <button
         type="button"
-        class="modal-backdrop"
+        class="staff-dialog-overlay"
         aria-label={gettext("Close")}
         phx-click={close_intake()}
       ></button>
     </dialog>
     """
   end
+
+  defp mode_label(%{mode: :paused, until: until}, branch_id),
+    do: gettext("Orders are paused until %{time}", time: time(until, branch_id))
+
+  defp mode_label(%{mode: :load, extra_minutes: extra_minutes, until: until}, branch_id),
+    do:
+      gettext("High load: +%{minutes} min until %{time}",
+        minutes: extra_minutes,
+        time: time(until, branch_id)
+      )
+
+  defp mode_label(_intake, _branch_id), do: "Приём заказов открыт"
 
   defp close_intake do
     JS.dispatch("delivest:close-intake", to: "#intake-dialog")

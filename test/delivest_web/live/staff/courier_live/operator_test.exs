@@ -43,6 +43,7 @@ defmodule DelivestWeb.Staff.CourierLive.OperatorTest do
 
   test "the operator starts the search and a courier taking it shows up", ctx do
     {:ok, lv, _html} = orders_page(ctx.conn, ctx.branch)
+    lv |> element("#order-open-#{ctx.order.id}") |> render_click()
     assert lv |> element("#order-delivery-state-#{ctx.order.id}") |> render() =~ "No courier yet"
 
     lv |> element("#order-find-courier-#{ctx.order.id}") |> render_click()
@@ -60,6 +61,7 @@ defmodule DelivestWeb.Staff.CourierLive.OperatorTest do
   test "the operator cannot start own courier work while the feature is off", ctx do
     {:ok, _} = Features.configure("couriers", {:branch, ctx.branch.id}, false, actor: "test")
     {:ok, lv, _html} = orders_page(ctx.conn, ctx.branch)
+    lv |> element("#order-open-#{ctx.order.id}") |> render_click()
 
     refute has_element?(lv, "#order-find-courier-#{ctx.order.id}")
     refute has_element?(lv, "#order-assign-courier-#{ctx.order.id}")
@@ -68,6 +70,7 @@ defmodule DelivestWeb.Staff.CourierLive.OperatorTest do
 
   test "the operator assigns and removes a courier", ctx do
     {:ok, lv, _html} = orders_page(ctx.conn, ctx.branch)
+    lv |> element("#order-open-#{ctx.order.id}") |> render_click()
 
     lv
     |> form("#order-assign-courier-#{ctx.order.id}", %{courier_id: ctx.courier.id})
@@ -111,6 +114,7 @@ defmodule DelivestWeb.Staff.CourierLive.OperatorTest do
       |> Repo.update!()
 
     {:ok, lv, _html} = orders_page(ctx.conn, ctx.branch)
+    lv |> element("#order-open-#{pickup.id}") |> render_click()
     refute has_element?(lv, "#order-delivery-panel-#{pickup.id}")
   end
 end

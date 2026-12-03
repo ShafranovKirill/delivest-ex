@@ -6,7 +6,6 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
   require Logger
 
   alias Delivest.Identity.Branch.BranchInfo
-  alias Delivest.Integrations.Crm
   alias Delivest.LocalTime
   alias Delivest.Oms.{Order, OrderFlow, Orders}
   alias Delivest.Payments.Payment
@@ -54,7 +53,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
     query =
       from o in Order,
         where:
-          o.status == :created and is_nil(o.deleted_at) and is_nil(o.crm) and
+          o.status == :created and is_nil(o.deleted_at) and
             not o.awaiting_payment and o.inserted_at < ^now,
         order_by: [asc: o.id],
         limit: @page_size
@@ -74,6 +73,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
     case Orders.advance_order(order, :cancelled, :system,
            attrs: %{cancel_reason: :not_confirmed},
            reason: @reason,
+           with: &clear_unaccepted_crm_alert/1,
            precondition: fn repo, locked -> eligible?(repo, locked, now) end
          ) do
       {:ok, %{status: :cancelled}} -> %{counts | cancelled: counts.cancelled + 1}
@@ -86,7 +86,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
     deadline = acceptance_deadline(info, order)
 
     cond do
-      Crm.effective_managed?(order) -> {:error, :crm_managed}
+      not is_nil(order.crm) and not unanswered_frontpad?(order) -> {:error, :crm_managed}
       order.awaiting_payment -> {:error, :payment_in_progress}
       not expired?(deadline, now) -> {:error, :not_expired}
       payment_in_progress?(repo, order.id) -> {:error, :payment_in_progress}
@@ -95,6 +95,32 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
   end
 
   defp eligible?(_repo, _order, _now), do: {:error, :not_unaccepted}
+
+  # A successful send is acceptance, even for legacy rows whose local status
+  # was not advanced. In-flight requests must settle before cancellation.
+  defp unanswered_frontpad?(%Order{crm: %{provider: "frontpad", status: status} = crm}) do
+    status in ["pending", "failed", "unknown"] and
+      Enum.all?(
+        [
+          crm.external_id,
+          crm.external_number,
+          crm.ref,
+          crm.sent_at,
+          crm.remote_status,
+          crm.remote_status_code,
+          crm.remote_status_at
+        ],
+        &is_nil/1
+      )
+  end
+
+  defp unanswered_frontpad?(_order), do: false
+
+  defp clear_unaccepted_crm_alert(changeset) do
+    if unanswered_frontpad?(changeset.data),
+      do: Order.crm_changeset(changeset, %{alert: nil}),
+      else: changeset
+  end
 
   defp payment_in_progress?(repo, order_id) do
     Payment

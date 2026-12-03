@@ -547,7 +547,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
         <button
           type="submit"
           form="frontpad-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save")}
@@ -558,13 +558,13 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
           :if={is_nil(@available_at)}
           id="frontpad-refresh"
           type="button"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-click="refresh"
           phx-disable-with={gettext("Loading...")}
         >
           <.icon name="hero-arrow-path" class="size-4" /> {gettext("Get products")}
         </button>
-        <button :if={@available_at} id="frontpad-refresh" type="button" class="btn" disabled>
+        <button :if={@available_at} id="frontpad-refresh" type="button" class="staff-button" disabled>
           <.icon name="hero-clock" class="size-4" />
           {gettext("Available in")}
           <span
@@ -643,7 +643,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
             :if={@can_edit_branch}
             id="frontpad-toggle-sending"
             type="button"
-            class="btn btn-primary"
+            class="staff-button staff-button-primary"
             phx-click="toggle_sending"
           >
             {if(@crm.enabled and @active_provider == :frontpad,
@@ -682,20 +682,27 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
           class="flex flex-wrap items-end gap-3"
         >
           <div class="min-w-56 flex-1">
-            <label for="frontpad-certificate-code" class="label">Номер сертификата</label>
-            <input
+            <.input
               id="frontpad-certificate-code"
               name="certificate[code]"
+              label="Номер сертификата"
               value={@certificate_code}
               maxlength="20"
-              class="input w-full"
               autocomplete="off"
             />
           </div>
-          <button type="submit" class="btn btn-primary" phx-disable-with="Проверяем...">Проверить</button>
+          <button
+            type="submit"
+            class="staff-button staff-button-primary"
+            phx-disable-with="Проверяем..."
+          >Проверить</button>
         </form>
-        <p :if={@certificate_error} class="alert alert-error">{@certificate_error}</p>
-        <div :if={@certificate_result} id="frontpad-certificate-result" class="alert alert-success">
+        <p :if={@certificate_error} class="staff-alert staff-alert-error">{@certificate_error}</p>
+        <div
+          :if={@certificate_result}
+          id="frontpad-certificate-result"
+          class="staff-alert staff-alert-success"
+        >
           <span>{certificate_result_label(@certificate_result)}</span>
         </div>
       </section>
@@ -720,11 +727,16 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
       <div
         :if={@tab in [:check, :products] and !api_key?(@crm)}
         id="frontpad-not-configured"
-        class="alert"
+        class="staff-alert"
       >
         <.icon name="hero-information-circle" class="size-5" />
         <span>{gettext("Frontpad API key is not set for this branch")}</span>
-        <button type="button" class="btn btn-sm" phx-click="tab" phx-value-tab="settings">
+        <button
+          type="button"
+          class="staff-button staff-button-sm"
+          phx-click="tab"
+          phx-value-tab="settings"
+        >
           {gettext("Settings")}
         </button>
       </div>
@@ -757,9 +769,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
             query={@query}
           />
         <% else %>
-          <div id="frontpad-empty" class="text-center text-base-content/60 py-10">
-            {gettext("Products have not been received yet. Get them from Frontpad to check the menu.")}
-          </div>
+          <.empty_state
+            id="frontpad-empty"
+            class="py-10"
+            title={
+              gettext(
+                "Products have not been received yet. Get them from Frontpad to check the menu."
+              )
+            }
+          />
         <% end %>
       <% end %>
     </div>
@@ -799,6 +817,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
               field={frontpad[:api_key]}
               type="password"
               value=""
+              autocomplete="new-password"
               placeholder={if(api_key?(@crm), do: gettext("Saved key ••••••••"), else: "")}
               label={gettext("Frontpad API Key")}
             />
@@ -984,7 +1003,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
           )}
           <.link
             navigate={~p"/staff/b/#{@branch}/integrations/routes"}
-            class="link link-primary"
+            class="staff-link staff-link-primary"
           >
             {gettext("Order routes")}
           </.link>
@@ -1010,8 +1029,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
 
   defp stop_sync_panel(assigns) do
     ~H"""
-    <section id="frontpad-stops" class="card bg-base-100 border border-base-300">
-      <div class="card-body gap-3 p-4 sm:p-6">
+    <section
+      id="frontpad-stops"
+      data-slot="card"
+      class="staff-card bg-base-100 border border-base-300"
+    >
+      <div class="staff-card-body gap-3 p-4 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="font-bold">{gettext("Stop list from Frontpad")}</h2>
@@ -1046,7 +1069,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
             :if={@can_edit}
             id="frontpad-sync-stops"
             type="button"
-            class="btn btn-sm"
+            class="staff-button staff-button-sm"
             phx-click="sync_stops"
             disabled={@state && @state.status in ~w(queued running retrying)}
             phx-disable-with={gettext("Loading...")}
@@ -1057,7 +1080,9 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
 
         <div :if={@result && @result.unlinked != []} id="frontpad-stops-unlinked" class="text-sm">
           <p class="font-medium">{gettext("In the Frontpad stop list but not linked to products")}</p>
-          <p class="text-base-content/60">{Enum.join(@result.unlinked, ", ")}</p>
+          <.table id="frontpad-unlinked-stops" rows={@result.unlinked}>
+            <:col :let={id} label={gettext("CRM ID")}><code>{id}</code></:col>
+          </.table>
         </div>
       </div>
     </section>
@@ -1083,7 +1108,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
       <div
         :if={@missing == [] and @mismatched == []}
         id="frontpad-check-ok"
-        class="alert alert-success"
+        class="staff-alert staff-alert-success"
       >
         <.icon name="hero-check-circle" class="size-5" />
         <span>{gettext("All products with a CRM ID are found in Frontpad.")}</span>
@@ -1138,37 +1163,27 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
 
   defp issue_list(assigns) do
     ~H"""
-    <section id={@id} class="card bg-base-100 border border-base-300">
-      <div class="card-body gap-3 p-4 sm:p-6">
+    <section id={@id} class="staff-card bg-base-100 border border-base-300">
+      <div class="staff-card-body gap-3 p-4 sm:p-6">
         <div>
           <h2 class="font-bold">{@title} ({length(@issues)})</h2>
           <p :if={@hint} class="text-sm text-base-content/60">{@hint}</p>
         </div>
-        <ul class="divide-y divide-base-300">
-          <li
-            :for={issue <- @issues}
-            class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-          >
+        <.table id={"#{@id}-rows"} rows={@issues}>
+          <:col :let={issue} label={gettext("Product")}>
             <.link
               navigate={~p"/staff/b/#{@branch}/products/#{issue.product_id}/edit"}
-              class="link link-hover"
-            >
-              {issue.name}
-            </.link>
-            <span class="flex items-center gap-3 text-base-content/60">
-              <span :if={issue.external_id not in [nil, ""]}>CRM ID {issue.external_id}</span>
-              <span
-                :if={issue.type == :price_mismatch}
-                id={"frontpad-price-#{issue.product_id}"}
-                class="tabular-nums"
-              >
-                {OrderHelpers.money(issue.app_price)} → {OrderHelpers.money(issue.crm_price)}
-              </span>
+              class="staff-link staff-link-hover"
+            >{issue.name}</.link>
+          </:col>
+          <:col :let={issue} label={gettext("CRM ID")}>{issue.external_id || "—"}</:col>
+          <:col :let={issue} :if={@id == "frontpad-price-mismatch"} label={gettext("Price differs")}>
+            <span id={"frontpad-price-#{issue.product_id}"} class="tabular-nums">
+              {OrderHelpers.money(issue.app_price)} → {OrderHelpers.money(issue.crm_price)}
             </span>
-            <div
-              :if={issue.type == :price_mismatch and @can_accept_price}
-              class="flex items-center gap-2"
-            >
+          </:col>
+          <:action :let={issue} :if={@id == "frontpad-price-mismatch" and @can_accept_price}>
+            <div class="flex flex-wrap items-center gap-2">
               <span
                 :if={MapSet.member?(@shared_products, issue.product_id)}
                 class="text-xs text-warning"
@@ -1178,7 +1193,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
               <button
                 id={"frontpad-accept-price-#{issue.product_id}"}
                 type="button"
-                class="btn btn-sm btn-primary"
+                class="staff-button staff-button-sm staff-button-primary"
                 phx-click="accept_price"
                 phx-value-product_id={issue.product_id}
                 disabled={
@@ -1190,8 +1205,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
                   else: gettext("Accept price from CRM")}
               </button>
             </div>
-          </li>
-        </ul>
+          </:action>
+        </.table>
       </div>
     </section>
     """
@@ -1204,37 +1219,27 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
     ~H"""
     <div class="space-y-3">
       <form id="frontpad-search" phx-change="search" phx-submit="search">
-        <input
-          type="text"
-          name="q"
-          value={@query}
-          placeholder={gettext("Search by name or CRM ID...")}
-          class="input w-full sm:max-w-sm"
-          phx-debounce="300"
-        />
+        <.search_group>
+          <input
+            type="text"
+            name="q"
+            value={@query}
+            placeholder={gettext("Search by name or CRM ID...")}
+            class="staff-input w-full sm:max-w-sm"
+            phx-debounce="300"
+          />
+        </.search_group>
       </form>
 
-      <.card class="overflow-x-auto">
-        <table id="frontpad-products" class="table">
-          <thead>
-            <tr>
-              <th>{gettext("CRM ID")}</th>
-              <th>{gettext("Name")}</th>
-              <th class="text-right">{gettext("Price")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={product <- @products}>
-              <td class="tabular-nums">{product["external_id"]}</td>
-              <td>{product["name"]}</td>
-              <td class="text-right tabular-nums">{OrderHelpers.money(product["price"])}</td>
-            </tr>
-            <tr :if={@products == []}>
-              <td colspan="3" class="text-center text-base-content/60">{gettext("Nothing found")}</td>
-            </tr>
-          </tbody>
-        </table>
-      </.card>
+      <.table id="frontpad-products" rows={@products} empty_title={gettext("Nothing found")}>
+        <:col :let={product} label={gettext("CRM ID")}>
+          <span class="tabular-nums">{product["external_id"]}</span>
+        </:col>
+        <:col :let={product} label={gettext("Name")}>{product["name"]}</:col>
+        <:col :let={product} label={gettext("Price")} numeric>
+          <span class="tabular-nums">{OrderHelpers.money(product["price"])}</span>
+        </:col>
+      </.table>
     </div>
     """
   end

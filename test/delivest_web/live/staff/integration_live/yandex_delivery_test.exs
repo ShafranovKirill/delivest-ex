@@ -151,6 +151,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDeliveryTest do
     |> Repo.insert!()
 
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/orders")
+    lv |> element("#order-open-#{order.id}") |> render_click()
 
     panel = lv |> element("#order-delivery-panel-#{order.id}") |> render()
     assert panel =~ "Иван"

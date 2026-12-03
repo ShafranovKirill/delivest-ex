@@ -29,7 +29,11 @@ defmodule DelivestWeb.Staff.ProductLive.ProductPickerTest do
     view |> element("#refresh-host") |> render_click()
     view |> form("#test-picker-search", %{search: "apple"}) |> render_change()
     assert has_element?(view, "#test-picker-product-a input[checked]")
-    view |> element("#test-picker button.btn-outline[phx-click=cancel]") |> render_click()
+
+    view
+    |> element("#test-picker button.staff-button-outline[phx-click=cancel]")
+    |> render_click()
+
     render(view)
     view |> element("#open-picker") |> render_click()
 

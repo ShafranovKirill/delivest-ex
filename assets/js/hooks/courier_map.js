@@ -24,6 +24,10 @@ export const CourierMap = {
     });
 
     this.map.on("styleimagemissing", ({ id }) => this.map.addImage(id, BLANK_IMAGE));
+    this.resizeObserver = new ResizeObserver(() => {
+      if (this.el.clientWidth && this.el.clientHeight) this.map.resize();
+    });
+    this.resizeObserver.observe(this.el);
 
     new maplibregl.Marker({ color: "#2563eb" }).setLngLat(to).addTo(this.map);
 
@@ -38,6 +42,7 @@ export const CourierMap = {
   },
 
   destroyed() {
+    this.resizeObserver?.disconnect();
     this.map?.remove();
   },
 };

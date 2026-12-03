@@ -165,7 +165,7 @@ defmodule DelivestWeb.Staff.StaffLive.StaffFormComponent do
         phx-submit="save"
         class="flex flex-col h-full"
       >
-        <div class="flex-1 overflow-y-auto p-6 space-y-6">
+        <div class="flex-1 space-y-6 pb-5">
           <.error_summary
             id="staff-error-summary"
             errors={changeset_errors(@form.source)}
@@ -198,7 +198,7 @@ defmodule DelivestWeb.Staff.StaffLive.StaffFormComponent do
               />
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <.input field={@form[:name]} type="text" label={gettext("Name")} required />
+              <.input field={@form[:name]} type="text" label={gettext("Employee name")} required />
               <.input
                 field={@form[:phone]}
                 type="tel"
@@ -226,27 +226,25 @@ defmodule DelivestWeb.Staff.StaffLive.StaffFormComponent do
             id="staff-branches-section"
             title={gettext("Branches Access")}
           >
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <label class="label">
-                  <span class="label-text font-bold">{gettext("Branches")}</span>
-                </label>
+            <fieldset class="space-y-2">
+              <legend class="text-sm font-medium">{gettext("Branches")}</legend>
+              <div class="flex items-center justify-end">
                 <span class="text-xs text-base-content/60">
-                  <% branch_ids = List.wrap(@form[:branch_ids].value) %>
+                  <% branch_ids = Enum.reject(List.wrap(@form[:branch_ids].value), &(&1 in [nil, ""])) %>
                   {length(branch_ids)} {gettext("selected")}
                 </span>
               </div>
 
               <input type="hidden" name={@form[:branch_ids].name} value="" />
 
-              <div class="grid grid-cols-1 gap-2 max-h-52 overflow-y-auto p-3 border border-base-200 rounded-box bg-base-100 shadow-inner">
+              <div class="grid max-h-52 grid-cols-1 gap-1 overflow-y-auto rounded-box border border-base-300 p-2">
                 <%= for {name, id} <- @branch_options do %>
-                  <% current_values = @form[:branch_ids].value || [] %>
+                  <% current_values = branch_ids %>
                   <% checked =
                     id in current_values or to_string(id) in Enum.map(current_values, &to_string/1) %>
 
                   <label class={[
-                    "label cursor-pointer justify-start gap-3 p-2.5 rounded-field transition-all border",
+                    "staff-field-label cursor-pointer justify-start gap-3 p-2.5 rounded-field transition-all border",
                     checked && "bg-primary/5 border-primary/20",
                     !checked && "border-transparent hover:bg-base-200/50"
                   ]}>
@@ -255,19 +253,19 @@ defmodule DelivestWeb.Staff.StaffLive.StaffFormComponent do
                       name={@form[:branch_ids].name <> "[]"}
                       value={id}
                       checked={checked}
-                      class="checkbox checkbox-primary checkbox-sm"
+                      class="staff-checkbox staff-checkbox-sm"
                     />
-                    <span class="label-text text-sm font-medium">{name}</span>
+                    <span class="staff-label-text text-sm font-medium">{name}</span>
                   </label>
                 <% end %>
               </div>
-            </div>
+            </fieldset>
           </.form_section>
         </div>
 
         <.editor_actions
           id="staff-form-actions"
-          navigate={@patch}
+          patch={@patch}
           save_action={if @action == :new, do: "create", else: "edit"}
         />
       </.form>

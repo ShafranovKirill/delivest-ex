@@ -36,6 +36,25 @@ defmodule DelivestWeb.Staff.IntegrationLive.DadataTest do
              conn |> get(~p"/client/franchise") |> json_response(200)
   end
 
+  test "keeps a saved key out of the settings page and preserves it on blank submit", %{
+    conn: conn,
+    branch: branch
+  } do
+    secret = "saved-dadata-key-for-test"
+    Delivest.Repo.insert!(%Dadata.Settings{api_key: secret, enabled: true})
+
+    {:ok, lv, html} = live(conn, ~p"/staff/b/#{branch}/integrations/dadata")
+    refute html =~ secret
+    assert has_element?(lv, "#dadata_enabled[role=switch]")
+    assert has_element?(lv, "#dadata-branches", branch.name)
+
+    lv
+    |> form("#dadata-settings", dadata: %{api_key: "", enabled: "false"})
+    |> render_submit()
+
+    assert %{api_key: ^secret, enabled: false} = Dadata.get_settings()
+  end
+
   test "is closed without the admin permission", %{conn: conn, branch: branch} do
     staff = insert(:staff, role: insert(:role, permissions: ["branches.read"]))
     conn = init_test_session(conn, %{"staff_id" => staff.id})

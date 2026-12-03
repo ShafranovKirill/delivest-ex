@@ -60,20 +60,19 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCustomerModal do
 
   def customer_modal(assigns) do
     ~H"""
-    <div
+    <dialog
       id="order-customer-modal"
       role="dialog"
       aria-modal="true"
       aria-labelledby="order-customer-modal-title"
-      class="modal modal-open z-[110]"
-      phx-window-keydown={JS.push("hide_customer")}
-      phx-key="escape"
-      phx-mounted={JS.focus_first(to: "#order-customer-modal-focus")}
+      class="staff-dialog staff-dialog-open z-[110]"
+      phx-hook="FoundationDialog"
+      phx-mounted={JS.ignore_attributes("open")}
       phx-remove={JS.pop_focus()}
     >
-      <.focus_wrap
+      <div
         id="order-customer-modal-focus"
-        class="modal-box max-h-[85dvh] max-w-2xl space-y-4 border border-base-300"
+        class="staff-dialog-content max-h-[85dvh] max-w-2xl space-y-4 border border-base-300"
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
@@ -85,9 +84,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCustomerModal do
             </p>
           </div>
           <button
+            autofocus
+            data-dialog-dismiss
             id="order-customer-close"
             type="button"
-            class="btn btn-ghost btn-sm btn-square"
+            class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
             aria-label={gettext("Close")}
             phx-click="hide_customer"
           >
@@ -95,13 +96,19 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCustomerModal do
           </button>
         </div>
         <div :if={@customer.client} class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-          <span :if={@customer.client.status == :blocked} class="badge badge-error badge-sm">
+          <span
+            :if={@customer.client.status == :blocked}
+            class="staff-badge staff-badge-error staff-badge-sm"
+          >
             {gettext("Blocked")}
           </span>
           <span class="text-base-content/60">
             {gettext("Client since")} {OrderHelpers.local_datetime(@customer.client.inserted_at)}
           </span>
-          <.link navigate={~p"/staff/clients/#{@customer.client.id}"} class="link link-hover ml-auto">
+          <.link
+            navigate={~p"/staff/clients/#{@customer.client.id}"}
+            class="staff-link staff-link-hover ml-auto"
+          >
             {gettext("Open client card")}
           </.link>
           <p :if={@customer.client.operator_note} class="basis-full break-words text-base-content/80">
@@ -128,9 +135,9 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCustomerModal do
             </li>
           </ul>
         </section>
-      </.focus_wrap>
-      <div class="modal-backdrop bg-black/50" phx-click="hide_customer"></div>
-    </div>
+      </div>
+      <div class="staff-dialog-overlay bg-black/50" phx-click="hide_customer"></div>
+    </dialog>
     """
   end
 
@@ -162,7 +169,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCustomerModal do
       class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-field px-1 py-2.5 text-sm hover:bg-base-200"
     >
       <span class="font-mono font-semibold">#{Delivest.Oms.Order.short_number(@order)}</span>
-      <span class={["badge badge-sm border", OrderHelpers.status_color(@order.status)]}>
+      <span class={["staff-badge staff-badge-sm border", OrderHelpers.status_color(@order.status)]}>
         {OrderHelpers.status_label(@order.status)}
       </span>
       <span class="text-base-content/70">{@branch.name} · {OrderHelpers.fulfillment_label(

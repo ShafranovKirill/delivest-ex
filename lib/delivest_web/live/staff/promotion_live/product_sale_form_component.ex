@@ -177,7 +177,7 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
             <div id="sale-products" class="flex flex-wrap gap-1">
               <span
                 :for={slug <- @sale.products}
-                class="badge badge-primary badge-outline gap-1 pr-1"
+                class="staff-badge staff-badge-primary staff-badge-outline gap-1 pr-1"
               >
                 <input type="hidden" name="sale[products][]" value={slug} />
                 {Map.get(@names, slug, slug)}
@@ -195,7 +195,7 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
             <input type="hidden" name="sale[products][]" value="" />
             <button
               type="button"
-              class="btn btn-outline"
+              class="staff-button staff-button-outline"
               id="sale-open-product-picker"
               phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @myself)}
               phx-target={@myself}
@@ -206,10 +206,13 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
 
           <section class="space-y-2">
             <h3 class="font-bold">{gettext("What discount?")}</h3>
-            <div class="join w-full">
+            <div class="staff-control-group w-full">
               <label
                 :for={mode <- ProductSale.modes()}
-                class={["join-item btn btn-sm flex-1", @sale.mode == mode && "btn-primary"]}
+                class={[
+                  "staff-control-group-item staff-button staff-button-sm flex-1",
+                  @sale.mode == mode && "staff-button-primary"
+                ]}
               >
                 <input
                   type="radio"
@@ -221,7 +224,7 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
                 {mode_label(mode)}
               </label>
             </div>
-            <label class="input w-full">
+            <label class="staff-input w-full">
               <input
                 type={if @sale.mode == "percent", do: "number", else: "text"}
                 inputmode={if @sale.mode == "percent", do: "numeric", else: "decimal"}
@@ -235,19 +238,20 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
             </label>
           </section>
 
-          <div
-            :if={@new_prices != %{}}
-            id="sale-preview"
-            class="rounded-box border border-success/30 bg-success/5 p-3 text-sm space-y-1"
-          >
-            <p :for={slug <- @sale.products} :if={Map.has_key?(@new_prices, slug)} class="flex gap-2">
-              <span class="flex-1 truncate">{Map.get(@names, slug, slug)}</span>
-              <span class="line-through text-base-content/50 tabular-nums">{Money.format(
-                @prices[slug]
-              )}</span>
-              <span class="font-bold tabular-nums">{Money.format(@new_prices[slug])}</span>
-            </p>
-          </div>
+          <section :if={@new_prices != %{}} id="sale-preview" aria-label={gettext("New price")}>
+            <.table
+              id="sale-preview-rows"
+              rows={Enum.filter(@sale.products, &Map.has_key?(@new_prices, &1))}
+            >
+              <:col :let={slug} label={gettext("Product")}>{Map.get(@names, slug, slug)}</:col>
+              <:col :let={slug} label={gettext("Original price")} numeric>
+                {Money.format(@prices[slug])}
+              </:col>
+              <:col :let={slug} label={gettext("New price")} numeric>
+                <strong>{Money.format(@new_prices[slug])}</strong>
+              </:col>
+            </.table>
+          </section>
 
           <p
             :if={@error}
@@ -259,12 +263,12 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
         </div>
 
         <div class="shrink-0 pt-4 mt-4 border-t border-base-200 flex justify-end gap-3">
-          <.link patch={@patch} class="btn btn-ghost">{gettext("Cancel")}</.link>
+          <.link patch={@patch} class="staff-button staff-button-ghost">{gettext("Cancel")}</.link>
           <button
             id="sale-save"
             type="submit"
             data-staff-save="create"
-            class="btn btn-primary"
+            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}

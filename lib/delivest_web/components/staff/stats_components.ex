@@ -34,11 +34,11 @@ defmodule DelivestWeb.Staff.StatsComponents do
           <span
             :if={is_number(@delta)}
             class={[
-              "badge badge-xs font-semibold tabular-nums",
+              "staff-badge staff-badge-xs font-semibold tabular-nums",
               cond do
-                @delta > 0 -> "badge-success"
-                @delta < 0 -> "badge-error"
-                true -> "badge-ghost"
+                @delta > 0 -> "staff-badge-success"
+                @delta < 0 -> "staff-badge-error"
+                true -> "staff-badge-ghost"
               end
             ]}
           >

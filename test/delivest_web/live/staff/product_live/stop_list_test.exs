@@ -40,7 +40,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopListTest do
     lv |> element("#stop-add-products") |> render_click()
     lv |> element("#stop-picker button[phx-click=collapse]") |> render_click()
     lv |> element("#stop-picker-product-#{ctx.soup.id} input") |> render_click()
-    lv |> element("#stop-picker button.btn-outline[phx-click=cancel]") |> render_click()
+    lv |> element("#stop-picker button.staff-button-outline[phx-click=cancel]") |> render_click()
     render(lv)
     assert Stops.stopped?(ctx.branch.id, ctx.soup.id)
 

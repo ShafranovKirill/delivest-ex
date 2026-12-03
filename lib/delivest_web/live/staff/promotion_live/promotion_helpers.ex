@@ -35,10 +35,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionHelpers do
   def state_label(:ended), do: gettext("Ended")
   def state_label(:disabled), do: gettext("Disabled")
 
-  def state_class(:active), do: "badge-success"
-  def state_class(:scheduled), do: "badge-info"
-  def state_class(:ended), do: "badge-ghost"
-  def state_class(:disabled), do: "badge-error text-error-content"
+  def state_class(:active), do: "staff-badge-success"
+  def state_class(:scheduled), do: "staff-badge-info"
+  def state_class(:ended), do: "staff-badge-ghost"
+  def state_class(:disabled), do: "staff-badge-error text-error-content"
 
   def usage_label(count, nil), do: to_string(count)
   def usage_label(count, limit), do: "#{count} / #{limit}"

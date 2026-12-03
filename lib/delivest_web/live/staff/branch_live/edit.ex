@@ -2,6 +2,7 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   use DelivestWeb, :live_view
 
   import DelivestWeb.Staff.SettingsComponents
+  import DelivestWeb.Staff.FoundationComponents, only: [confirm_dialog: 1, status_badge: 1]
 
   alias Delivest.{Identity, Intake}
   alias Delivest.Identity.Branch
@@ -53,6 +54,7 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           can_edit_identity: can_edit_identity?(socket.assigns.current_staff),
           can_manage_intake:
             is_nil(section) and can_manage_intake?(socket.assigns.current_staff, branch.id),
+          board_reset_open: false,
           delete_open: false,
           delete_name: "",
           delete_form: to_form(%{"name" => ""}, as: :confirmation)
@@ -76,7 +78,7 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
            auto_upload: true,
            progress: &handle_snapshot_progress/3
          )
-         |> assign(snapshot_busy: false, snapshot_ready: false)}
+         |> assign(snapshot_busy: false, snapshot_ready: false, snapshot_confirm_open: false)}
       else
         {:ok, socket}
       end
@@ -204,6 +206,18 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
       when event in ["intake_pause", "intake_load", "intake_resume"],
       do: intake_result(socket, {:error, :forbidden})
 
+  def handle_event(
+        "request_board_reset",
+        _params,
+        %{assigns: %{section: %{id: :board}, can_edit_identity: true}} = socket
+      ),
+      do: {:noreply, assign(socket, board_reset_open: true)}
+
+  def handle_event("request_board_reset", _params, socket), do: {:noreply, socket}
+
+  def handle_event("cancel_board_reset", _params, socket),
+    do: {:noreply, assign(socket, board_reset_open: false)}
+
   def handle_event("reset_board_token", _params, socket) do
     if match?(%{id: :board}, socket.assigns.section) and socket.assigns.can_edit_identity do
       case Identity.reset_board_token(
@@ -212,7 +226,9 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
            ) do
         {:ok, branch} ->
           {:noreply,
-           socket |> assign(branch: branch) |> put_flash(:info, gettext("New link created"))}
+           socket
+           |> assign(branch: branch, board_reset_open: false)
+           |> put_flash(:info, gettext("New link created"))}
 
         {:error, _reason} ->
           {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
@@ -284,10 +300,24 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   def handle_event("snapshot_validate", _params, socket), do: {:noreply, socket}
 
   def handle_event(
+        "request_snapshot_import",
+        _params,
+        %{assigns: %{snapshot_ready: true, snapshot_busy: false}} = socket
+      ),
+      do: {:noreply, assign(socket, snapshot_confirm_open: true)}
+
+  def handle_event("request_snapshot_import", _params, socket), do: {:noreply, socket}
+
+  def handle_event("cancel_snapshot_import", _params, socket),
+    do: {:noreply, assign(socket, snapshot_confirm_open: false)}
+
+  def handle_event(
         "confirm_snapshot_import",
         _params,
         %{assigns: %{snapshot_ready: true, snapshot_busy: false}} = socket
       ) do
+    socket = assign(socket, snapshot_confirm_open: false)
+
     if Identity.authorize(
          Identity.fresh_staff(socket.assigns.current_staff),
          "branches.update",
@@ -429,7 +459,7 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
       back={back(@branch, nil)}
     >
       <:actions :if={@can_edit_identity and !@branch.is_active}>
-        <span class="badge badge-error badge-soft">{gettext("Branch is not active")}</span>
+        <.status_badge id="branch-status" tone={:error} label={gettext("Branch is not active")} />
       </:actions>
     </.page_header>
     """
@@ -474,7 +504,7 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           type="submit"
           form="branch-form"
           data-staff-save={if @branch.id, do: "edit", else: "create"}
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save")}
@@ -551,7 +581,7 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
         <a
           id="snapshot-export"
           href={~p"/staff/b/#{@branch.slug}/site-snapshot"}
-          class="btn btn-outline"
+          class="staff-button staff-button-outline"
         >
           {gettext("Download site snapshot")}
         </a>
@@ -567,11 +597,17 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           <.live_file_input
             upload={@uploads.snapshot}
             disabled={@snapshot_busy}
-            class="file-input w-full"
+            class="staff-file-input w-full"
           />
-          <p :for={entry <- @uploads.snapshot.entries} class="text-xs text-base-content/60">
-            {entry.client_name} · {entry.progress}%
-          </p>
+          <div :for={entry <- @uploads.snapshot.entries} class="space-y-1">
+            <p class="text-xs text-base-content/60">{entry.client_name} · {entry.progress}%</p>
+            <progress
+              max="100"
+              value={entry.progress}
+              aria-label={gettext("Upload progress")}
+              class="staff-progress h-2 w-full"
+            ></progress>
+          </div>
           <p class="text-xs text-base-content/60">{gettext("ZIP archive, up to 100 MB.")}</p>
           <p :if={@snapshot_busy} id="snapshot-importing" class="text-sm text-base-content/70">
             {gettext("Importing…")}
@@ -587,14 +623,22 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           :if={@snapshot_ready}
           id="snapshot-import-confirm"
           type="button"
-          phx-click="confirm_snapshot_import"
-          data-confirm={gettext("Replace storefront data in %{branch}?", branch: @branch.name)}
+          phx-click="request_snapshot_import"
           disabled={@snapshot_busy}
-          class="btn btn-error"
+          class="staff-button staff-button-danger"
         >
           {gettext("Import into %{branch}", branch: @branch.name)}
         </button>
       </section>
+      <.confirm_dialog
+        :if={@snapshot_confirm_open}
+        id="branch-snapshot-dialog"
+        title={gettext("Load site snapshot")}
+        message={gettext("Replace storefront data in %{branch}?", branch: @branch.name)}
+        action={gettext("Import")}
+        stay_event="cancel_snapshot_import"
+        action_event="confirm_snapshot_import"
+      />
     </div>
     """
   end
@@ -611,29 +655,51 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           )}
         </p>
 
-        <div :if={@url} class="join w-full">
-          <input
-            id="board-url"
-            type="text"
-            readonly
-            value={@url}
-            class="input join-item w-full font-mono text-sm"
-          />
-          <a href={@url} target="_blank" class="btn join-item">
+        <div :if={@url} class="flex flex-wrap items-center gap-2">
+          <div class="min-w-0 flex-1 [&>fieldset]:m-0">
+            <.input
+              id="board-url"
+              name="board-url"
+              type="text"
+              readonly
+              value={@url}
+              aria-label={gettext("Board link")}
+              class="staff-input w-full font-mono text-sm"
+            />
+          </div>
+          <.button
+            id="board-copy-link"
+            type="button"
+            phx-hook="CopyLink"
+            data-url={@url}
+            data-status-id="board-copy-status"
+            data-copy-success={gettext("Link copied")}
+            data-copy-failure={gettext("Could not copy link. Select the URL to copy it manually.")}
+          >{gettext("Copy")}</.button>
+          <.button href={@url} target="_blank" aria-label={gettext("Open board")}>
             <.icon name="hero-arrow-top-right-on-square" class="size-4" />
-          </a>
+          </.button>
         </div>
+        <p :if={@url} id="board-copy-status" role="status" class="text-sm text-base-content/70"></p>
 
         <button
           id="board-reset"
           type="button"
-          phx-click="reset_board_token"
-          data-confirm={@url && gettext("The old link stops working. Continue?")}
-          class="btn btn-primary"
+          phx-click={if @url, do: "request_board_reset", else: "reset_board_token"}
+          class="staff-button staff-button-primary"
         >
           {if @url, do: gettext("New link"), else: gettext("Create link")}
         </button>
       </section>
+      <.confirm_dialog
+        :if={@board_reset_open}
+        id="board-reset-dialog"
+        title={gettext("New link")}
+        message={gettext("The old link stops working. Continue?")}
+        action={gettext("New link")}
+        stay_event="cancel_board_reset"
+        action_event="reset_board_token"
+      />
     </div>
     """
   end
@@ -703,14 +769,14 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
             autocomplete="off"
           />
           <div class="flex flex-wrap gap-2">
-            <button type="button" phx-click="cancel_delete" class="btn btn-ghost">
+            <button type="button" phx-click="cancel_delete" class="staff-button staff-button-ghost">
               {gettext("Cancel")}
             </button>
             <button
               id="branch-delete-confirm"
               type="submit"
               disabled={@delete_name != @branch.name}
-              class="btn btn-error"
+              class="staff-button staff-button-danger"
             >
               {gettext("Delete branch")}
             </button>

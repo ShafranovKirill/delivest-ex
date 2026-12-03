@@ -4,32 +4,44 @@ defmodule DelivestWeb.Staff.LogLive.Components.EntriesComponent do
   alias DelivestWeb.Staff.OrderLive.OrderHelpers
 
   attr :entries, :any, required: true
+  attr :meta, :any, required: true
   attr :staff_id, :string, required: true
 
   def render_entries(assigns) do
     ~H"""
-    <.table id="app-logs" rows={@entries} staff_id={@staff_id} list_id="staff-raw-logs">
+    <.table
+      id="app-logs"
+      rows={@entries}
+      staff_id={@staff_id}
+      list_id="staff-raw-logs"
+      meta={@meta}
+      empty_title={gettext("No log entries")}
+    >
       <:col :let={{_id, entry}} label={gettext("Time")}>
         <span class="font-mono text-xs whitespace-nowrap">
           {OrderHelpers.local_datetime(entry.inserted_at)}
         </span>
       </:col>
       <:col :let={{_id, entry}} label={gettext("Level")}>
-        <span class={["badge badge-sm uppercase", level_class(entry.level)]}>{entry.level}</span>
+        <span class={["staff-badge staff-badge-sm uppercase", level_class(entry.level)]}>{entry.level}</span>
       </:col>
       <:col :let={{_id, entry}} label={gettext("Message")}>
         <details class="max-w-3xl">
           <summary class="cursor-pointer text-sm break-all line-clamp-2">
             {first_line(redact(entry.message))}
           </summary>
-          <div class="mt-2 space-y-1 text-xs">
-            <p :if={entry.source} class="font-mono text-base-content/60">{redact(entry.source)}</p>
-            <pre class="whitespace-pre-wrap break-all bg-base-200 rounded p-2">{redact(entry.message)}</pre>
+          <div class="mt-2 space-y-1 text-left text-xs">
+            <pre class="whitespace-pre-wrap break-all bg-base-200 rounded-md p-3"><code>{redact(entry.message)}</code></pre>
             <p :for={{key, value} <- entry.metadata} class="font-mono text-base-content/60">
               {key}: {redact_metadata(key, value)}
             </p>
           </div>
         </details>
+      </:col>
+      <:col :let={{_, entry}} label={gettext("Context")}>
+        <span class="break-all font-mono text-xs text-base-content/70">
+          {if entry.source, do: redact(entry.source), else: "—"}
+        </span>
       </:col>
     </.table>
     """
@@ -65,9 +77,9 @@ defmodule DelivestWeb.Staff.LogLive.Components.EntriesComponent do
   defp redact_nested(value), do: inspect(value)
 
   defp level_class(level) when level in ["error", "critical", "alert", "emergency"],
-    do: "badge-error"
+    do: "staff-badge-error"
 
-  defp level_class("warning"), do: "badge-warning"
-  defp level_class("info"), do: "badge-info badge-soft"
-  defp level_class(_level), do: "badge-ghost"
+  defp level_class("warning"), do: "staff-badge-warning"
+  defp level_class("info"), do: "staff-badge-info staff-badge-soft"
+  defp level_class(_level), do: "staff-badge-ghost"
 end

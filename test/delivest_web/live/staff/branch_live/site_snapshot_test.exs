@@ -21,7 +21,15 @@ defmodule DelivestWeb.Staff.BranchLive.SiteSnapshotTest do
       ])
 
     assert render_upload(upload, "snapshot.zip") =~ "snapshot.zip"
-    assert has_element?(view, "#snapshot-import-confirm[data-confirm]")
+    assert has_element?(view, "#snapshot-import-confirm")
+    view |> element("#snapshot-import-confirm") |> render_click()
+    assert has_element?(view, "#branch-snapshot-dialog", branch.name)
+
+    view
+    |> element("#branch-snapshot-dialog button[phx-click='cancel_snapshot_import']")
+    |> render_click()
+
+    refute has_element?(view, "#branch-snapshot-dialog")
 
     download = get(conn, ~p"/staff/b/#{branch.slug}/site-snapshot")
     assert response(download, 200) |> String.starts_with?("PK")

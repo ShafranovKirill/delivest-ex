@@ -83,6 +83,31 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
     assert [%{method: :card, status: :paid}] = Payments.list(order.id)
   end
 
+  test "zero cash blocks payment and another tab can recover the committed sale", ctx do
+    {:ok, first, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
+    first |> element("#pos-product-#{ctx.product.id}") |> render_click()
+
+    {:ok, second, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
+    first |> element("#pos-pay") |> render_click()
+    second |> element("#pos-pay") |> render_click()
+
+    first |> form("#pos-cash", %{cash: "0"}) |> render_change()
+    assert has_element?(first, "#pos-confirm[disabled]")
+    assert has_element?(first, "#pos-change", "Not enough")
+    {:ok, original_cart} = Pos.cart(ctx.cashier, ctx.branch.id)
+    render_click(first, "confirm", %{"cart" => original_cart.id})
+    assert Repo.all(Order) == []
+
+    first |> form("#pos-cash", %{cash: "300,50"}) |> render_change()
+    first |> element("#pos-confirm") |> render_click()
+    second |> element("#pos-confirm") |> render_click()
+
+    assert has_element?(first, "#pos-done-change", "50,50")
+    assert has_element?(second, "#pos-done-change", "50,50")
+    assert [order] = Repo.all(Order)
+    assert [%{cash_given: 30_050}] = Payments.list(order.id)
+  end
+
   test "cashier can create a cash order with every optional capability disabled", ctx do
     now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
 

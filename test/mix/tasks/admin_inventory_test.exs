@@ -92,12 +92,14 @@ defmodule Mix.Tasks.Admin.InventoryTest do
                "validate_number" in field["validation"]
            end)
 
-    assert Enum.any?(fields, fn field ->
-             field["current_forms"] == [branch_form] and field["field"] == "delivery" and
-               field["owner"] ==
-                 "lib/delivest/identity/branch/fulfillment_settings.ex" and
-               field["default"] == "true"
-           end)
+    for name <- ~w(delivery pickup dine_in) do
+      assert Enum.any?(fields, fn field ->
+               field["current_forms"] == [branch_form] and field["field"] == name and
+                 field["owner"] == "lib/delivest/identity/branch/fulfillment_settings.ex" and
+                 field["default"] == "true"
+             end),
+             "missing fulfillment field #{name}"
+    end
 
     assert Enum.any?(fields, fn field ->
              field["current_forms"] == [branch_form] and field["field"] == "lead_minutes" and

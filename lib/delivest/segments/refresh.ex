@@ -6,7 +6,7 @@ defmodule Delivest.Segments.Refresh do
   alias Delivest.{Background, Features, Repo}
   alias Delivest.Identity.{Branch, Client}
   alias Delivest.Oms.Order
-  alias Delivest.Segments.{Rules, Segment}
+  alias Delivest.Segments.{OrderMetrics, Rules, Segment}
 
   @batch 250
   @zero "00000000-0000-0000-0000-000000000000"
@@ -195,33 +195,22 @@ defmodule Delivest.Segments.Refresh do
 
   defp write_metrics(branch_id, snapshot, ids) do
     metrics =
-      Repo.all(
-        from o in Order,
-          where:
-            o.client_id in ^ids and o.branch_id == ^branch_id and
-              is_nil(o.deleted_at),
-          group_by: o.client_id,
-          select:
-            {o.client_id, fragment("COUNT(?) FILTER (WHERE ? = 'completed')", o.id, o.status),
-             fragment(
-               "COALESCE(SUM(GREATEST(0, ? - COALESCE((SELECT SUM(r.amount) FROM order_refunds r WHERE r.order_id = ? AND r.status = 'succeeded'), 0))) FILTER (WHERE ? = 'completed'), 0)",
-               o.total_amount,
-               o.id,
-               o.status
-             ), fragment("MAX(?) FILTER (WHERE ? = 'completed')", o.inserted_at, o.status)}
-      )
+      Order
+      |> where([o], o.client_id in ^ids and o.branch_id == ^branch_id)
+      |> OrderMetrics.by_client()
+      |> Repo.all()
 
     if metrics != [] do
       Repo.insert_all(
         "segment_customer_metrics",
-        Enum.map(metrics, fn {id, count, total, last} ->
+        Enum.map(metrics, fn metric ->
           %{
             snapshot_id: Ecto.UUID.dump!(snapshot),
             branch_id: Ecto.UUID.dump!(branch_id),
-            client_id: Ecto.UUID.dump!(id),
-            order_count: count,
-            total_spent: money_integer(total),
-            last_order_at: naive(last)
+            client_id: Ecto.UUID.dump!(metric.client_id),
+            order_count: metric.order_count,
+            total_spent: OrderMetrics.money_integer(metric.total_spent),
+            last_order_at: naive(metric.last_order_at)
           }
         end),
         on_conflict: :nothing
@@ -441,9 +430,6 @@ defmodule Delivest.Segments.Refresh do
   defp naive(nil), do: nil
   defp naive(%DateTime{} = at), do: DateTime.to_naive(at)
   defp naive(%NaiveDateTime{} = at), do: at
-
-  defp money_integer(%Decimal{} = value), do: Decimal.to_integer(value)
-  defp money_integer(value) when is_integer(value), do: value
 
   defp cleanup_batches(query, context) do
     with :ok <- Background.checkpoint(context),

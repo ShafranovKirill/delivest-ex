@@ -34,6 +34,8 @@ defmodule DelivestWeb.Staff.MarketingLive.BonusesTest do
     )
     |> render_submit()
 
+    assert_push_event(lv, "staff:form-saved", %{id: "common-bonuses-form"})
+
     assert %{
              name: "Persistent brand",
              loyalty_per_rubles: 200,
@@ -46,6 +48,13 @@ defmodule DelivestWeb.Staff.MarketingLive.BonusesTest do
              lv,
              ~s(#common-bonuses-form input[name="settings[loyalty_stars]"][value="12"])
            )
+
+    lv
+    |> form("#common-bonuses-form", settings: %{loyalty_per_rubles: "0"})
+    |> render_submit()
+
+    assert_push_event(lv, "staff:form-failed", %{id: "common-bonuses-form"})
+    assert Franchise.get_settings().loyalty_per_rubles == 200
   end
 
   test "branch manager sees only permitted branches and cannot see shared form", %{

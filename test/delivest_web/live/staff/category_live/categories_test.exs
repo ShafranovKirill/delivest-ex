@@ -9,7 +9,7 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
   setup %{conn: conn} do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
-    category = insert(:category, name: "Pizza")
+    category = insert(:category, name: "Pizza", order: 1.0)
     {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
 
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
@@ -46,6 +46,33 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
 
     assert Enum.map(Net.list_category_products(branch.id, category.id), & &1.id) ==
              [c.id, a.id, b.id]
+  end
+
+  test "position buttons move the selected category and product", %{
+    conn: conn,
+    branch: branch,
+    category: category
+  } do
+    other = insert(:category, name: "Burgers", order: category.order + 1.0)
+    {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Category", other.id)
+    first = branch_product(branch, %{name: "Margherita", category_id: category.id, order: 1.0})
+    second = branch_product(branch, %{name: "Hawaii", category_id: category.id, order: 2.0})
+
+    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/categories")
+    assert has_element?(lv, "#move_category-up-#{category.id}[disabled]")
+
+    lv |> element("#move_category-down-#{category.id}") |> render_click()
+    assert Enum.map(Net.list_branch_categories(branch.id), & &1.id) == [other.id, category.id]
+
+    {:ok, products, _} = live(conn, ~p"/staff/b/#{branch}/categories/#{category.id}/products")
+    assert has_element?(products, "#move_product-up-#{first.id}[disabled]")
+
+    products |> element("#move_product-up-#{second.id}") |> render_click()
+
+    assert Enum.map(Net.list_category_products(branch.id, category.id), & &1.id) == [
+             second.id,
+             first.id
+           ]
   end
 
   test "products of another category cannot be reordered from the panel", %{

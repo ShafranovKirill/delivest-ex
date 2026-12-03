@@ -1,6 +1,8 @@
 defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
   use DelivestWeb, :html
 
+  alias Phoenix.LiveView.JS
+
   alias Delivest.Integrations.Channels
   alias DelivestWeb.Staff.OrderLive.OrderHelpers
   import DelivestWeb.Staff.StatsComponents, only: [analytics_chart: 1, stat_card: 1]
@@ -62,18 +64,22 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
         <.input
           name="heatmap_from"
           type="date"
+          calendar={false}
           value={@from}
           aria-label={gettext("From Monday")}
-          class="input input-bordered input-sm"
+          class="staff-input staff-input-sm"
         />
         <.input
           name="heatmap_to"
           type="date"
+          calendar={false}
           value={@to}
           aria-label={gettext("Through Sunday")}
-          class="input input-bordered input-sm"
+          class="staff-input staff-input-sm"
         />
+        <.calendar_control id="statistics-heatmap-calendar" fields={["heatmap_from", "heatmap_to"]} />
         <.input
+          id="statistics-fulfillment-select"
           name="fulfillment"
           type="select"
           value={@fulfillment}
@@ -84,16 +90,17 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             {gettext("Dine in"), "dine_in"}
           ]}
           aria-label={gettext("Fulfillment")}
-          class="select select-bordered select-sm"
+          class="staff-select staff-select-sm"
         />
         <.input
           :if={@network?}
+          id="statistics-heatmap-branch-select"
           name="heatmap_branch"
           type="select"
           value={@branch_id}
           options={[{gettext("All branches"), ""} | Enum.map(@heatmap.branches, &{&1.name, &1.id})]}
           aria-label={gettext("Detail branch")}
-          class="select select-bordered select-sm"
+          class="staff-select staff-select-sm"
         />
       </.form>
       <p :if={@error} id="statistics-heatmap-period-error" role="alert" class="text-sm text-error">
@@ -113,7 +120,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
         <details class="text-xs">
           <summary class="cursor-pointer">{gettext("Chart data")}</summary>
           <div class="max-h-64 overflow-auto">
-            <table id="statistics-heatmap-data" class="table table-xs">
+            <table id="statistics-heatmap-data" class="staff-table staff-table-xs">
               <thead>
                 <tr>
                   <th>{gettext("Weekday")}</th><th>{gettext("Local hour")}</th>
@@ -128,7 +135,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
                   <td>
                     <button
                       type="button"
-                      class="link link-primary"
+                      class="staff-link staff-link-primary"
                       phx-click="heatmap_detail"
                       phx-value-day={cell.day}
                       phx-value-hour={cell.hour}
@@ -142,28 +149,29 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
           </div>
         </details>
       </.analytics_chart>
-      <div :if={@detail} id="statistics-heatmap-detail" class="rounded-lg border border-base-300 p-3">
-        <div class="flex justify-between">
-          <h3 class="font-semibold">{weekday_label(@detail.day)} · {@detail.hour}:00</h3>
-          <button
-            type="button"
-            phx-click="close_heatmap_detail"
-            class="btn btn-xs btn-ghost"
-          >{gettext("Close")}</button>
+      <.slide_over
+        :if={@detail}
+        id="statistics-heatmap-sheet"
+        show
+        title={"#{weekday_label(@detail.day)} · #{@detail.hour}:00"}
+        on_close={JS.push("close_heatmap_detail")}
+      >
+        <div id="statistics-heatmap-detail">
+          <.table id="statistics-heatmap-detail-rows" rows={@detail.rows}>
+            <:col :let={row} label={gettext("Date")}>
+              <.link
+                :if={row.orders_path}
+                navigate={row.orders_path}
+                class="staff-link staff-link-primary"
+              >
+                {row.date}
+              </.link>
+              <span :if={is_nil(row.orders_path)}>{row.date}</span>
+            </:col>
+            <:col :let={row} label={gettext("Created orders")} numeric>{row.total}</:col>
+          </.table>
         </div>
-        <table class="table table-xs">
-          <thead>
-            <tr>
-              <th>{gettext("Date")}</th><th>{gettext("Created orders")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={row <- @detail.rows}>
-              <td>{row.date}</td><td>{row.total}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      </.slide_over>
     </section>
     """
   end
@@ -211,6 +219,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
       </p>
       <.form for={to_form(%{})} id="statistics-ranking-metric" phx-change="comparison_metric">
         <.input
+          id="statistics-metric-select"
           name="metric"
           type="select"
           value={@metric}
@@ -220,10 +229,15 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             {gettext("Average check"), "avg_check"}
           ]}
           aria-label={gettext("Ranking metric")}
-          class="select select-bordered select-sm"
+          class="staff-select staff-select-sm"
         />
       </.form>
-      <p :if={@rows == []} role="status">{gettext("No branch data for this period")}</p>
+      <.empty_state
+        :if={@rows == []}
+        role="status"
+        class="py-3"
+        title={gettext("No branch data for this period")}
+      />
       <.analytics_chart
         id="statistics-ranking-chart"
         data={@chart_data}
@@ -305,7 +319,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
         <details class="text-xs">
           <summary class="cursor-pointer">{gettext("Chart data")}</summary>
           <div class="max-h-64 overflow-auto">
-            <table id="statistics-delivery-quality-data" class="table table-xs w-full">
+            <table id="statistics-delivery-quality-data" class="staff-table staff-table-xs w-full">
               <thead>
                 <tr>
                   <th>{gettext("Date")}</th><th>{gettext("Completed deliveries")}</th><th>
@@ -329,7 +343,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
                       type="button"
                       phx-click="delivery_day_detail"
                       phx-value-day={day.date}
-                      class="link link-primary"
+                      class="staff-link staff-link-primary"
                     >{gettext("Details")}</button>
                   </td>
                 </tr>
@@ -338,40 +352,42 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
           </div>
         </details>
       </.analytics_chart>
-      <div
+      <.slide_over
         :if={@detail}
-        id="statistics-delivery-quality-detail"
-        class="rounded-lg border border-base-300 p-3"
+        id="statistics-delivery-quality-sheet"
+        show
+        title={to_string(@detail.date)}
+        on_close={JS.push("close_delivery_day_detail")}
       >
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold">{@detail.date}</h3>
-          <button type="button" phx-click="close_delivery_day_detail" class="btn btn-xs btn-ghost">{gettext(
-            "Close"
-          )}</button>
+        <div id="statistics-delivery-quality-detail">
+          <dl class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+            <div>
+              <dt>{gettext("Completed deliveries")}</dt><dd class="font-semibold">{@detail.total}</dd>
+            </div>
+            <div>
+              <dt>{gettext("Measured deliveries")}</dt><dd class="font-semibold">
+                {@detail.measured}
+              </dd>
+            </div>
+            <div>
+              <dt>{gettext("On time")}</dt><dd class="font-semibold">{@detail.on_time}</dd>
+            </div>
+            <div>
+              <dt>{gettext("Late deliveries")}</dt><dd class="font-semibold">{@detail.late}</dd>
+            </div>
+            <div>
+              <dt>{gettext("Missing measurements")}</dt><dd class="font-semibold">
+                {@detail.missing}
+              </dd>
+            </div>
+            <div>
+              <dt>{gettext("On-time rate")}</dt><dd class="font-semibold">
+                {quality_percent(@detail.on_time_rate)}
+              </dd>
+            </div>
+          </dl>
         </div>
-        <dl class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
-          <div>
-            <dt>{gettext("Completed deliveries")}</dt><dd class="font-semibold">{@detail.total}</dd>
-          </div>
-          <div>
-            <dt>{gettext("Measured deliveries")}</dt><dd class="font-semibold">{@detail.measured}</dd>
-          </div>
-          <div>
-            <dt>{gettext("On time")}</dt><dd class="font-semibold">{@detail.on_time}</dd>
-          </div>
-          <div>
-            <dt>{gettext("Late deliveries")}</dt><dd class="font-semibold">{@detail.late}</dd>
-          </div>
-          <div>
-            <dt>{gettext("Missing measurements")}</dt><dd class="font-semibold">{@detail.missing}</dd>
-          </div>
-          <div>
-            <dt>{gettext("On-time rate")}</dt><dd class="font-semibold">
-              {quality_percent(@detail.on_time_rate)}
-            </dd>
-          </div>
-        </dl>
-      </div>
+      </.slide_over>
     </section>
     """
   end
@@ -406,7 +422,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
           <.link
             :if={@tab == "sources" and not is_nil(@current_branch)}
             navigate={~p"/staff/b/#{@current_branch}/advertising-links"}
-            class="btn btn-sm btn-outline"
+            class="staff-button staff-button-sm staff-button-outline"
           >
             {gettext("Manage advertising links")}
           </.link>
@@ -430,7 +446,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
           id="statistics-report-retry"
           type="button"
           phx-click="refresh_report"
-          class="btn btn-sm btn-outline"
+          class="staff-button staff-button-sm staff-button-outline"
         >{gettext("Try again")}</button>
         <p :if={report_job_state(@report) == :error} class="text-sm text-error">
           {gettext("The report could not be updated. Previously collected data remains visible.")}
@@ -481,7 +497,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
           row_id={fn branch -> "statistics-branch-#{branch.branch_id}" end}
         >
           <:col :let={branch} key="branch" label={gettext("Branch")}>
-            <.link navigate={@branch_path.(branch.branch_id)} class="link link-primary">
+            <.link navigate={@branch_path.(branch.branch_id)} class="staff-link staff-link-primary">
               {branch.name}
             </.link>
           </:col>
@@ -619,7 +635,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
           <details class="text-xs">
             <summary class="cursor-pointer">{gettext("Chart data")}</summary>
             <div class="overflow-x-auto">
-              <table id="statistics-funnel-data" class="table table-xs w-full">
+              <table id="statistics-funnel-data" class="staff-table staff-table-xs w-full">
                 <thead>
                   <tr>
                     <th>{gettext("Stage")}</th><th>{gettext("Sessions")}</th><th>
@@ -689,23 +705,13 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             else: "—"}
         </:col>
       </.table>
-      <nav
+      <div
         :if={@report.pages > 1 and @tab != "franchise"}
         id="statistics-report-pagination"
-        class="flex items-center justify-end gap-3 text-sm"
+        class="flex justify-end"
       >
-        <.link
-          :if={@report.page > 1}
-          patch={@page_path.(@report.page - 1)}
-          class="btn btn-sm btn-outline"
-        >{gettext("Previous")}</.link>
-        <span>{@report.page} / {@report.pages}</span>
-        <.link
-          :if={@report.page < @report.pages}
-          patch={@page_path.(@report.page + 1)}
-          class="btn btn-sm btn-outline"
-        >{gettext("Next")}</.link>
-      </nav>
+        <.pagination_navigation current={@report.page} total={@report.pages} path_fn={@page_path} />
+      </div>
     </section>
     """
   end

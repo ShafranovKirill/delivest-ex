@@ -56,7 +56,9 @@ config :delivest, Delivest.Integrations.Iiko,
 
 config :delivest, Delivest.Integrations.Rkeeper, token: System.get_env("RKEEPER_TOKEN")
 
-config :delivest, Delivest.Integrations.AtolOnline, host: System.get_env("ATOL_HOST")
+config :delivest, Delivest.Integrations.AtolOnline,
+  host: System.get_env("ATOL_HOST"),
+  kkt_host: System.get_env("ATOL_KKT_HOST")
 
 client_origin = System.get_env("CLIENT_ORIGIN") || "http://localhost:3000"
 
