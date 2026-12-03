@@ -23,7 +23,8 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
       nil ->
         {:cancel, :order_not_found}
 
-      %{status: status} when status in [:completed, :cancelled] ->
+      %{status: status, cancel_reason: reason}
+      when status == :completed or (status == :cancelled and reason == :not_confirmed) ->
         {:cancel, :order_finished}
 
       %{crm: %{status: "sending"}} = order ->
