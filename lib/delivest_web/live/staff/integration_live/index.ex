@@ -43,17 +43,24 @@ defmodule DelivestWeb.Staff.IntegrationLive.Index do
   defp assign_summary(socket, _branches, branch) do
     context = Presentation.context(branch && branch.id)
 
-    providers = Presentation.providers(branch)
-
     {:noreply,
      assign(socket,
        selected_branch: context.branch,
-       states:
-         providers
-         |> Enum.filter(&StaffAccess.allowed?/1)
-         |> Map.new(&{&1, Presentation.state(&1, context)}),
+       states: provider_states(branch, context),
+       network_states:
+         if(branch,
+           do: provider_states(nil, Presentation.context(nil)),
+           else: provider_states(nil, context)
+         ),
        routes_state: if(branch, do: routes_state(context), else: nil)
      )}
+  end
+
+  defp provider_states(branch, context) do
+    branch
+    |> Presentation.providers()
+    |> Enum.filter(&StaffAccess.allowed?/1)
+    |> Map.new(&{&1, Presentation.state(&1, context)})
   end
 
   defp routes_state(context) do
@@ -70,183 +77,146 @@ defmodule DelivestWeb.Staff.IntegrationLive.Index do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header title={gettext("Integrations")} />
+    <.page_header
+      title={gettext("Integrations")}
+      subtitle={
+        if @selected_branch,
+          do: gettext("Branch: %{name}", name: @selected_branch.name),
+          else: gettext("All branches")
+      }
+    >
+      <:actions :if={@selected_branch && Identity.can?(@current_staff, "orders.update")}>
+        <.button
+          id="integration-recovery"
+          navigate={~p"/staff/b/#{@selected_branch}/integrations/recovery"}
+        >
+          {gettext("Review blocked deliveries")}
+        </.button>
+      </:actions>
+    </.page_header>
     """
   end
 
   @impl true
   def render(assigns) do
+    assigns =
+      assign(assigns,
+        network_rows:
+          network_rows(assigns.network_states, assigns.can_edit_shared, assigns.selected_branch),
+        branch_rows: branch_rows(assigns.selected_branch, assigns.states, assigns.routes_state)
+      )
+
     ~H"""
     <div class="space-y-6">
-      <section class="space-y-3">
-        <div>
-          <h2 class="font-bold">{gettext("All branches")}</h2>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <.integration_card
-            :if={StaffAccess.allowed?(:yandex_ads)}
-            id="integration-yandex-ads"
-            title={gettext("Yandex Direct and Metrika")}
-            state={
-              %{
-                configuration:
-                  if(Delivest.Integrations.YandexAds.get_settings().enabled,
-                    do: :enabled,
-                    else: :disabled
-                  )
-              }
-            }
-            path={@can_edit_shared && ~p"/staff/integrations/yandex-ads"}
-          />
-          <.integration_card
-            :if={Map.has_key?(@states, :zvonok)}
-            id="integration-zvonok"
-            title="Zvonok"
-            state={@states[:zvonok]}
-            path={@can_edit_shared && ~p"/staff/integrations/zvonok"}
-          />
-          <.integration_card
-            :if={Map.has_key?(@states, :dadata)}
-            id="integration-dadata"
-            title="DaData"
-            state={@states[:dadata]}
-            path={@can_edit_shared && ~p"/staff/integrations/dadata"}
-          />
-          <.integration_card
-            :if={Map.has_key?(@states, :yookassa)}
-            id="integration-yookassa"
-            title="ЮKassa"
-            state={@states[:yookassa]}
-            path={@can_edit_shared && ~p"/staff/integrations/yookassa"}
-          />
-          <.integration_card
-            :if={Map.has_key?(@states, :yandex_eda)}
-            id="integration-yandex-eda-shared"
-            title="Яндекс Еда"
-            state={@states[:yandex_eda]}
-            path={@can_edit_shared && ~p"/staff/integrations/yandex-eda"}
-          />
-        </div>
+      <section class="space-y-3" aria-labelledby="integration-network-heading">
+        <h2 id="integration-network-heading" class="text-lg font-semibold">
+          {gettext("All branches")}
+        </h2>
+        <.provider_table id="network-integrations" rows={@network_rows} />
       </section>
-
-      <.link
-        :if={@selected_branch && Identity.can?(@current_staff, "orders.update")}
-        id="integration-recovery"
-        navigate={~p"/staff/b/#{@selected_branch}/integrations/recovery"}
-        class="btn btn-outline btn-sm"
-      >
-        {gettext("Review blocked deliveries")}
-      </.link>
-
-      <section :if={@selected_branch} class="space-y-3">
-        <div>
-          <h2 class="font-bold">{gettext("Branch settings")}</h2>
-          <p id="integration-selected-branch" class="text-sm text-base-content/70">
-            {gettext("Branch: %{name}", name: @selected_branch.name)}
-          </p>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <.integration_card
-            :if={StaffAccess.allowed?(:vk_ads)}
-            id="integration-vk-ads"
-            title={gettext("VK Реклама / Top.Mail.Ru")}
-            state={vk_ads_state(@selected_branch)}
-            path={~p"/staff/b/#{@selected_branch}/integrations/vk-ads"}
-          />
-          <.integration_card
-            :if={StaffAccess.allowed?(:ycart)}
-            id="integration-ycart"
-            title={gettext("YCart")}
-            state={ycart_state(@selected_branch)}
-            path={~p"/staff/b/#{@selected_branch}/integrations/ycart"}
-          />
-          <.integration_card
-            id="integration-routes"
-            title={gettext("Order routes")}
-            state={@routes_state}
-            path={~p"/staff/b/#{@selected_branch}/integrations/routes"}
-          />
-          <.integration_card
-            :if={Map.has_key?(@states, :yandex_eda)}
-            id="integration-yandex-eda"
-            title="Яндекс Еда"
-            state={@states[:yandex_eda]}
-            path={~p"/staff/b/#{@selected_branch}/integrations/yandex-eda"}
-          />
-          <.integration_card
-            :if={Map.has_key?(@states, :atol)}
-            id="integration-fiscal"
-            title="АТОЛ Онлайн"
-            state={@states[:atol]}
-            path={~p"/staff/b/#{@selected_branch}/integrations/fiscal"}
-          />
-          <.integration_card
-            :if={Map.has_key?(@states, :yandex_delivery)}
-            id="integration-yandex-delivery"
-            title={gettext("Yandex Delivery")}
-            state={@states[:yandex_delivery]}
-            path={~p"/staff/b/#{@selected_branch}/integrations/yandex-delivery"}
-          />
-          <.integration_card
-            :for={{provider, name} <- Crm.providers()}
-            :if={Map.has_key?(@states, provider)}
-            id={"integration-#{provider}"}
-            title={name}
-            state={@states[provider]}
-            path={provider_path(@selected_branch, provider)}
-          />
-        </div>
+      <section :if={@selected_branch} class="space-y-3" aria-labelledby="integration-selected-branch">
+        <h2 id="integration-selected-branch" class="text-lg font-semibold">
+          {gettext("Branch: %{name}", name: @selected_branch.name)}
+        </h2>
+        <.provider_table id="branch-integrations" rows={@branch_rows} />
       </section>
     </div>
     """
   end
 
-  attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :state, :map, default: nil
-  attr :path, :any, required: true
+  defp network_rows(states, editable?, branch) do
+    providers = [
+      {:yandex_ads, "yandex-ads", gettext("Yandex Direct and Metrika"),
+       ~p"/staff/integrations/yandex-ads"},
+      {:zvonok, "zvonok", "Zvonok", shared_provider_path(branch, :zvonok)},
+      {:dadata, "dadata", "DaData", shared_provider_path(branch, :dadata)},
+      {:yookassa, "yookassa", "ЮKassa", shared_provider_path(branch, :yookassa)},
+      {:yandex_eda, "yandex-eda-shared", "Яндекс Еда", ~p"/staff/integrations/yandex-eda"}
+    ]
 
-  defp integration_card(%{path: path} = assigns) when is_binary(path) do
-    ~H"""
-    <div class="rounded-box border border-base-300 bg-base-100">
-      <.link
-        id={@id}
-        navigate={@path}
-        class="block rounded-box hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary"
-      >
-        <.integration_summary id={@id} title={@title} state={@state} />
-      </.link>
-    </div>
-    """
+    states =
+      if StaffAccess.allowed?(:yandex_ads) do
+        %{enabled: enabled?} = Delivest.Integrations.YandexAds.get_settings()
+
+        Map.put(states, :yandex_ads, %{configuration: if(enabled?, do: :enabled, else: :disabled)})
+      else
+        states
+      end
+
+    for {provider, id, title, path} <- providers, Map.has_key?(states, provider) do
+      {id, title, Map.fetch!(states, provider), editable? && path}
+    end
   end
 
-  defp integration_card(assigns) do
-    ~H"""
-    <div id={@id} class="rounded-box border border-base-300 bg-base-100">
-      <.integration_summary id={@id} title={@title} state={@state} />
-    </div>
-    """
+  defp shared_provider_path(nil, :zvonok), do: ~p"/staff/integrations/zvonok"
+  defp shared_provider_path(branch, :zvonok), do: ~p"/staff/b/#{branch}/integrations/zvonok"
+  defp shared_provider_path(nil, :dadata), do: ~p"/staff/integrations/dadata"
+  defp shared_provider_path(branch, :dadata), do: ~p"/staff/b/#{branch}/integrations/dadata"
+  defp shared_provider_path(nil, :yookassa), do: ~p"/staff/integrations/yookassa"
+  defp shared_provider_path(branch, :yookassa), do: ~p"/staff/b/#{branch}/integrations/yookassa"
+
+  defp branch_rows(nil, _states, _route_state), do: []
+
+  defp branch_rows(branch, states, route_state) do
+    configured = [
+      {:vk_ads, "vk-ads", gettext("VK Реклама / Top.Mail.Ru"), vk_ads_state(branch),
+       ~p"/staff/b/#{branch}/integrations/vk-ads"},
+      {:ycart, "ycart", gettext("YCart"), ycart_state(branch),
+       ~p"/staff/b/#{branch}/integrations/ycart"}
+    ]
+
+    local =
+      for {provider, id, title, state, path} <- configured,
+          StaffAccess.allowed?(provider),
+          do: {id, title, state, path}
+
+    providers =
+      [
+        {:yandex_eda, "yandex-eda", "Яндекс Еда", ~p"/staff/b/#{branch}/integrations/yandex-eda"},
+        {:atol, "fiscal", "АТОЛ Онлайн", ~p"/staff/b/#{branch}/integrations/fiscal"},
+        {:yandex_delivery, "yandex-delivery", gettext("Yandex Delivery"),
+         ~p"/staff/b/#{branch}/integrations/yandex-delivery"}
+      ] ++
+        Enum.map(Crm.providers(), fn {provider, name} ->
+          {provider, to_string(provider), name, provider_path(branch, provider)}
+        end)
+
+    local ++
+      [
+        {"routes", gettext("Order routes"), route_state,
+         ~p"/staff/b/#{branch}/integrations/routes"}
+      ] ++
+      for {provider, id, title, path} <- providers, Map.has_key?(states, provider) do
+        {id, title, Map.fetch!(states, provider), path}
+      end
   end
 
   attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :state, :map, default: nil
+  attr :rows, :list, required: true
 
-  defp integration_summary(assigns) do
-    assigns = assign(assigns, :connected?, integration_connected?(assigns.state))
-
+  defp provider_table(assigns) do
     ~H"""
-    <div class="flex min-h-20 flex-wrap items-center justify-between gap-3 p-4">
-      <h3 class="text-base font-semibold">{@title}</h3>
-      <.status_badge
-        id={"#{@id}-state"}
-        label={if @connected?, do: gettext("Connected"), else: gettext("Not connected")}
-        tone={if @connected?, do: :success, else: :muted}
-        class="badge-sm badge-soft rounded-full"
-      />
-    </div>
+    <.table id={@id} rows={@rows} empty_title={gettext("No integrations")}>
+      <:col :let={{id, title, _, path}} label={gettext("Integration")}>
+        <.link :if={path} id={"integration-#{id}"} navigate={path} class="font-medium">{title}</.link>
+        <span :if={!path} id={"integration-#{id}"} class="font-medium">{title}</span>
+      </:col>
+      <:col :let={{_, _, state, _}} label={gettext("Settings")}>
+        {get_in(state, [:credentials, :text]) || "—"}
+      </:col>
+      <:col :let={{id, _, state, _}} label={gettext("Availability")}>
+        <.status_badge
+          id={"integration-#{id}-state"}
+          label={
+            if integration_connected?(state), do: gettext("Connected"), else: gettext("Not connected")
+          }
+          tone={if integration_connected?(state), do: :success, else: :muted}
+        />
+      </:col>
+      <:col :let={{_, _, state, _}} label={gettext("Connection")}>
+        {get_in(state, [:connection, :text]) || "—"}
+      </:col>
+    </.table>
     """
   end
 

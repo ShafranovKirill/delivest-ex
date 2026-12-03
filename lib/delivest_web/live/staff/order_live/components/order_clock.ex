@@ -7,8 +7,12 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderClock do
   attr :order, :map, required: true
   attr :status, :atom, required: true
   attr :delivery_minutes, :integer, required: true
+  attr :timezone, :string, default: nil
 
   def order_clock(%{status: :created} = assigns) do
+    assigns =
+      assign(assigns, :deadline, display_deadline(assigns.order, assigns.delivery_minutes))
+
     ~H"""
     <span
       id={"order-clock-#{@order.id}"}
@@ -18,17 +22,28 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderClock do
       data-text={gettext("waiting %{minutes} min", minutes: "%{minutes}")}
       class={clock_class()}
     ></span>
+    <span
+      id={"order-deadline-clock-#{@order.id}"}
+      phx-hook=".OrderClock"
+      data-mode="deadline"
+      data-only-late="true"
+      data-at={DateTime.to_iso8601(@deadline)}
+      data-text={gettext("%{minutes} min left", minutes: "%{minutes}")}
+      data-late-text={gettext("%{minutes} min late", minutes: "%{minutes}")}
+      hidden={DateTime.compare(@deadline, DateTime.utc_now()) != :lt}
+      class={[clock_class(), "order-deadline-clock"]}
+    ></span>
     """
   end
 
   def order_clock(%{status: status} = assigns)
       when status in [:accepted, :preparing, :ready, :delivering] do
-    deadline = OrderDeadline.at(assigns.order, assigns.delivery_minutes)
+    deadline = display_deadline(assigns.order, assigns.delivery_minutes)
     assigns = assign(assigns, deadline: deadline)
 
     ~H"""
     <span class="text-xs text-base-content/60 tabular-nums">
-      {gettext("due %{time}", time: OrderHelpers.local_time(@deadline))}
+      {gettext("due %{time}", time: OrderHelpers.local_time(@deadline, @timezone))}
     </span>
     <span
       id={"order-clock-#{@order.id}"}
@@ -52,8 +67,9 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderClock do
           clearInterval(this.timer)
         },
         tick() {
-          const { mode, at, text, lateText } = this.el.dataset
+          const { mode, at, text, lateText, onlyLate } = this.el.dataset
           const minutes = Math.round((Date.parse(at) - Date.now()) / 60000)
+          if (onlyLate === "true") this.el.hidden = minutes >= 0
 
           if (mode === "since") {
             this.el.textContent = text.replace("%{minutes}", Math.max(0, -minutes))
@@ -76,6 +92,14 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderClock do
 
   def order_clock(assigns), do: ~H""
 
+  def display_deadline(
+        %{fulfillment_type: :delivery, promised_delivery_at: %DateTime{} = at},
+        _minutes
+      ),
+      do: at
+
+  def display_deadline(order, minutes), do: OrderDeadline.at(order, minutes)
+
   attr :order, :map, required: true
   attr :since, DateTime, required: true
 
@@ -87,13 +111,13 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderClock do
       data-mode="since"
       data-at={DateTime.to_iso8601(@since)}
       data-text={gettext("in the kitchen %{minutes} min", minutes: "%{minutes}")}
-      class="badge badge-sm badge-ghost tabular-nums"
+      class="staff-badge staff-badge-sm staff-badge-ghost tabular-nums"
     ></span>
     """
   end
 
   defp clock_class do
-    "badge badge-sm font-semibold tabular-nums border-0 " <>
+    "staff-badge staff-badge-sm h-auto min-h-5 whitespace-nowrap font-semibold tabular-nums border-0 " <>
       "data-[tone=ok]:bg-success/15 data-[tone=ok]:text-success " <>
       "data-[tone=warn]:bg-warning data-[tone=warn]:text-warning-content " <>
       "data-[tone=late]:bg-error data-[tone=late]:text-error-content"

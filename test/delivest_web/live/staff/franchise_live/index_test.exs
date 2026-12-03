@@ -357,7 +357,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.IndexTest do
 
     send(lv.pid, :backup_poll)
     assert has_element?(lv, "#backup-current-step", "Checking compatibility")
-    assert has_element?(lv, "#backup-steps li", "Accepted")
+    assert has_element?(lv, "#backup-job-steps-table td", "Accepted")
     assert has_element?(lv, "#backup-duration", "5 seconds")
     assert has_element?(lv, "#backup-retry-form")
 

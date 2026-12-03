@@ -38,8 +38,15 @@ defmodule DelivestWeb.Staff.CourierLive.LocationComponents do
       data-to-lng={@to && @to.longitude}
       data-courier-id={@courier_id}
       data-positions={Jason.encode!(@positions)}
-      class={["overflow-hidden rounded-box border border-base-200", @class]}
+      class={["peer overflow-hidden rounded-box border border-base-200", @class]}
     />
+    <p
+      id={"#{@id}-fallback"}
+      role="status"
+      class="mt-2 hidden rounded-box border border-base-300 bg-base-100 p-3 text-sm peer-data-[tiles=unavailable]:block"
+    >
+      {gettext("Map tiles are unavailable.")}
+    </p>
     """
   end
 end

@@ -6,6 +6,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaAccess do
 
   attr :settings, Settings, required: true
   attr :form, Phoenix.HTML.Form, required: true
+  attr :dialog_open, :boolean, required: true
+  attr :error, :string, default: nil
 
   def access(assigns) do
     ~H"""
@@ -29,25 +31,66 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaAccess do
         <dd><code id="yandex-eda-client-id" class="break-all">{@settings.client_id}</code></dd>
         <dt class="text-base-content/60">{gettext("Client secret (client_secret)")}</dt>
         <dd>
-          <code id="yandex-eda-client-secret" class="break-all">{@settings.client_secret}</code>
+          <details data-slot="collapsible">
+            <summary class="cursor-pointer text-sm">{gettext("Show secret")}</summary>
+            <code id="yandex-eda-client-secret" class="break-all">{@settings.client_secret}</code>
+          </details>
         </dd>
       </dl>
 
       <button
         id="yandex-eda-rotate"
         type="button"
-        class="btn btn-sm"
-        phx-click="rotate"
-        data-confirm={
-          Settings.credentials?(@settings) &&
-            gettext("Yandex will lose access until it gets the new secret. Continue?")
-        }
+        class="staff-button staff-button-sm"
+        phx-click={if Settings.credentials?(@settings), do: "open_rotation", else: "rotate"}
+        phx-disable-with={gettext("Saving...")}
       >
         <.icon name="hero-key" class="size-4" />
         {if Settings.credentials?(@settings),
           do: gettext("Generate a new secret"),
           else: gettext("Generate access")}
       </button>
+
+      <dialog
+        :if={@dialog_open}
+        id="yandex-eda-rotation-dialog"
+        role="alertdialog"
+        aria-labelledby="yandex-eda-rotation-title"
+        aria-describedby="yandex-eda-rotation-description"
+        phx-mounted={JS.ignore_attributes("open") |> JS.dispatch("staff:open-dialog")}
+        class="staff-confirm"
+      >
+        <div data-slot="dialog-content" class="staff-card w-full max-w-md space-y-4 p-5">
+          <h3 id="yandex-eda-rotation-title" class="text-lg font-semibold">
+            {gettext("Generate a new secret")}
+          </h3>
+          <p id="yandex-eda-rotation-description" class="text-sm text-base-content/70">
+            {gettext("Yandex will lose access until it gets the new secret. Continue?")}
+          </p>
+          <p :if={@error} role="alert" class="text-sm text-error">{@error}</p>
+          <form
+            id="yandex-eda-rotation-confirm"
+            phx-submit="rotate"
+            class="flex flex-wrap justify-end gap-2"
+          >
+            <button
+              type="button"
+              phx-click="close_rotation"
+              data-staff-dialog-cancel
+              class="staff-button staff-button-outline"
+            >
+              {gettext("Cancel")}
+            </button>
+            <button
+              type="submit"
+              class="staff-button staff-button-danger"
+              phx-disable-with={gettext("Saving...")}
+            >
+              {gettext("Generate a new secret")}
+            </button>
+          </form>
+        </div>
+      </dialog>
 
       <.form
         for={@form}
@@ -73,12 +116,21 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaAccess do
           <.input
             field={@form[:push_client_secret]}
             type="password"
-            value={@form[:push_client_secret].value}
+            value=""
+            autocomplete="new-password"
+            placeholder={
+              if @settings.push_client_secret not in [nil, ""],
+                do: gettext("Saved, enter a new one to replace it")
+            }
             label={gettext("Client secret (client_secret)")}
           />
         </div>
         <div class="flex justify-end">
-          <button type="submit" class="btn btn-primary" phx-disable-with={gettext("Saving...")}>
+          <button
+            type="submit"
+            class="staff-button staff-button-primary"
+            phx-disable-with={gettext("Saving...")}
+          >
             {gettext("Save")}
           </button>
         </div>

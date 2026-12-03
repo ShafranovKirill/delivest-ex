@@ -241,7 +241,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
               <div class="flex gap-2">
                 <button
                   type="button"
-                  class="btn btn-outline"
+                  class="staff-button staff-button-outline"
                   id="stock-open-product-picker"
                   phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @myself)}
                   phx-target={@myself}
@@ -249,7 +249,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
                 <button
                   :if={@form[:product_id].value}
                   type="button"
-                  class="btn btn-ghost"
+                  class="staff-button staff-button-ghost"
                   phx-click="clear_product"
                   phx-target={@myself}
                 >{gettext("Remove")}</button>

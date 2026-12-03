@@ -14283,3 +14283,341 @@ msgstr "Открытие"
 
 msgid "Closing time"
 msgstr "Закрытие"
+
+#: lib/delivest_web/components/layouts/staff_app.html.heex:28
+#, elixir-autogen
+msgid "Skip to content"
+msgstr "К основному содержимому"
+
+#: lib/delivest_web/components/staff/app/staff_header.ex:85
+#, elixir-autogen, elixir-format
+msgid "Breadcrumb"
+msgstr "Хлебные крошки"
+
+#: lib/delivest_web/live/staff/product_live/bulk.ex:394
+#, elixir-autogen, elixir-format
+msgid "Add a row to enter a product."
+msgstr "Добавьте строку для нового товара."
+
+#: lib/delivest_web/live/staff/category_live/categories.ex:228
+#, elixir-autogen, elixir-format
+msgid "Back to categories"
+msgstr "К категориям"
+
+#: lib/delivest_web/live/staff/product_live/products.ex:605
+#, elixir-autogen, elixir-format
+msgid "Links"
+msgstr "Связи"
+
+#: lib/delivest_web/live/staff/product_live/products.ex:553
+#, elixir-autogen, elixir-format
+msgid "Old price"
+msgstr "Старая цена"
+
+#: lib/delivest_web/live/staff/product_live/bulk.ex:316
+#, elixir-autogen, elixir-format
+msgid "Paste a range from a spreadsheet into the first cell of the destination range."
+msgstr "Чтобы вставить диапазон из электронной таблицы, выберите первую ячейку."
+
+#: lib/delivest_web/live/staff/menu_live/popular.ex:353
+#, elixir-autogen, elixir-format
+msgid "Position"
+msgstr "Позиция"
+
+#: lib/delivest_web/live/staff/client_live/client_codes_component.ex:82
+#: lib/delivest_web/live/staff/client_live/client_codes_component.ex:112
+#, elixir-autogen, elixir-format
+msgid "Promotion"
+msgstr "Акция"
+
+#: lib/delivest_web/live/staff/product_live/bulk.ex:339
+#, elixir-autogen, elixir-format
+msgid "Row"
+msgstr "Строка"
+
+#: lib/delivest_web/live/staff/product_live/modifiers.ex:372
+#, elixir-autogen, elixir-format
+msgid "Selection limits"
+msgstr "Ограничения выбора"
+
+#: lib/delivest_web/live/staff/client_live/clients.ex:293
+#, elixir-autogen, elixir-format
+msgid "Sort clients"
+msgstr "Сортировать клиентов"
+
+#: lib/delivest_web/live/staff/product_live/products.ex:613
+#, elixir-autogen, elixir-format
+msgid "Type"
+msgstr "Тип"
+
+msgid "No advertising links yet"
+msgstr "Рекламных ссылок пока нет"
+
+msgid "Photos shown as stories on the website."
+msgstr "Фото для историй на витрине."
+
+msgid "Promotion rules and issued codes"
+msgstr "Правила акций и выпущенные промокоды"
+
+msgid "Create and track campaign links"
+msgstr "Создание ссылок и статистика кампаний"
+
+msgid "Original price"
+msgstr "Исходная цена"
+
+#: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:111
+msgid "%{count} min"
+msgstr "%{count} мин"
+
+#: lib/delivest_web/live/staff/integration_live/journal_component.ex:98
+msgid "%{duration} ms"
+msgstr "%{duration} мс"
+
+#: lib/delivest_web/live/staff/integration_live/menu_import_component.ex:93
+msgid "Action"
+msgstr "Действие"
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:477
+msgid "Actual state"
+msgstr "Фактическое состояние"
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:192
+msgid "Availability"
+msgstr "Доступность"
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:659
+msgid "Board link"
+msgstr "Ссылка на табло"
+
+#: lib/delivest_web/live/staff/branch_live/branch_form_component.ex:403
+#: lib/delivest_web/live/staff/integration_live/yandex_ads.ex:551
+#: lib/delivest_web/live/staff/integration_live/yandex_ads.ex:564
+msgid "Channel"
+msgstr "Канал"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:181
+msgid "Command"
+msgstr "Команда"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:108
+msgid "Compare the provider record before confirming or retrying a delivery."
+msgstr "Перед подтверждением или повтором сверьте запись у провайдера."
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:233
+msgid "Confirm execution"
+msgstr "Подтвердить выполнение"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:234
+msgid "Confirm retry"
+msgstr "Подтвердить повтор"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:191
+msgid "Confirmed at provider"
+msgstr "Подтверждено у провайдера"
+
+#: lib/delivest_web/live/staff/log_live/components/entries_component.ex:34
+msgid "Context"
+msgstr "Контекст"
+
+#: lib/delivest_web/live/staff/integration_live/yandex_ads.ex:553
+msgid "Count"
+msgstr "Количество"
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:649
+msgid "Custom text"
+msgstr "Собственный текст"
+
+#: lib/delivest_web/live/staff/staff_live/staffs.ex:303
+msgid "Delete %{name}? This will revoke their access."
+msgstr "Удалить сотрудника «%{name}»? Доступ будет отозван."
+
+#: lib/delivest_web/live/staff/role_live/roles.ex:249
+msgid "Delete the role %{name}? This action cannot be undone."
+msgstr "Удалить роль «%{name}»? Действие необратимо."
+
+#: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:114
+msgid "Delivery price"
+msgstr "Стоимость доставки"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:16
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:107
+msgid "Delivery recovery"
+msgstr "Восстановление доставки событий"
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:459
+msgid "Desired state"
+msgstr "Настроенное состояние"
+
+#: lib/delivest_web/live/staff/integration_live/routes.ex:117
+msgid "Destination"
+msgstr "Назначение"
+
+#: lib/delivest_web/live/staff/integration_live/yandex_eda_reconciliation.ex:76
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:123
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:310
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:327
+msgid "Details"
+msgstr "Подробности"
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:645
+msgid "Document"
+msgstr "Документ"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:126
+#: lib/delivest_web/live/staff/log_live/components/events_component.ex:41
+msgid "Event"
+msgstr "Событие"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:149
+msgid "Execution confirmed"
+msgstr "Выполнение подтверждено"
+
+#: lib/delivest_web/live/staff/settings_live/data_transfer.ex:103
+msgid "Export or import"
+msgstr "Экспорт и импорт"
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:453
+msgid "Feature"
+msgstr "Возможность"
+
+#: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:212
+msgid "Free from %{sum}"
+msgstr "Бесплатно от %{sum}"
+
+#: lib/delivest_web/live/staff/integration_live/journal_component.ex:77
+msgid "Incoming"
+msgstr "Входящий"
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:185
+msgid "Integration"
+msgstr "Интеграция"
+
+#: lib/delivest_web/live/staff/branch_live/branch_form_component.ex:404
+msgid "Link"
+msgstr "Ссылка"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:223
+msgid "Mark execution confirmed"
+msgstr "Отметить выполнение подтверждённым"
+
+#: lib/delivest_web/live/staff/log_live/components/events_component.ex:15
+msgid "No audit events"
+msgstr "Событий нет"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:153
+msgid "No blocked deliveries"
+msgstr "Заблокированных доставок нет"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:195
+msgid "No commands needing review"
+msgstr "Команд на сверку нет"
+
+#: lib/delivest_web/live/staff/integration_live/menu_import_component.ex:90
+msgid "No differences"
+msgstr "Расхождений нет"
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:184
+msgid "No integrations"
+msgstr "Нет доступных интеграций"
+
+#: lib/delivest_web/live/staff/log_live/components/entries_component.ex:12
+msgid "No log entries"
+msgstr "Записей в журнале нет"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:173
+msgid "No orders needing review"
+msgstr "Заказов на сверку нет"
+
+#: lib/delivest_web/live/staff/log_live/components/events_component.ex:43
+msgid "Object"
+msgstr "Объект"
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:676
+msgid "Open board"
+msgstr "Открыть табло"
+
+#: lib/delivest_web/live/staff/diagnostics_live/index.ex:24
+msgid "Open metrics"
+msgstr "Открыть метрики"
+
+#: lib/delivest_web/live/staff/integration_live/yandex_eda_reconciliation.ex:65
+msgid "Order in Yandex"
+msgstr "Заказ в Яндексе"
+
+#: lib/delivest_web/live/staff/integration_live/journal_component.ex:77
+msgid "Outgoing"
+msgstr "Исходящий"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:224
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:260
+msgid "Retry after checking"
+msgstr "Повторить после проверки"
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:86
+msgid "Review blocked deliveries"
+msgstr "Посмотреть заблокированные доставки"
+
+#: lib/delivest_web/live/staff/integration_live/yandex_eda_access.ex:35
+msgid "Show secret"
+msgstr "Показать секрет"
+
+#: lib/delivest_web/live/staff/settings_live/data_transfer.ex:100
+msgid "Snapshot"
+msgstr "Снимок данных"
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:472
+msgid "Step"
+msgstr "Шаг"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:129
+msgid "Subscriber"
+msgstr "Подписчик"
+
+#: lib/delivest_web/live/staff/integration_live/dadata.ex:132
+msgid "The settings are shared by every branch."
+msgstr "Параметры действуют для всех филиалов."
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:473
+#: lib/delivest_web/live/staff/franchise_live/index.ex:651
+msgid "Updated at"
+msgstr "Дата обновления"
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:607
+#: lib/delivest_web/live/staff/franchise_live/image_uploads.ex:103
+msgid "Upload progress"
+msgstr "Ход загрузки"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:215
+msgid "Verify this exact delivery before proceeding."
+msgstr "Перед продолжением сверьте именно эту доставку."
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:648
+msgid "Version"
+msgstr "Версия"
+
+#: lib/delivest_web/live/staff/delivery_live/zones.ex:537
+msgid "Map tiles are unavailable. You can still view and edit zone boundaries."
+msgstr "Картографическая подложка недоступна. Просмотр и редактирование границ зон остаются доступны."
+
+#: lib/delivest_web/live/staff/staff_live/staff_form_component.ex:201
+#: lib/delivest_web/live/staff/staff_live/staffs.ex:251
+msgid "Employee name"
+msgstr "Имя сотрудника"
+
+msgid "Employee"
+msgstr "Сотрудник"
+
+msgid "Accept cash"
+msgstr "Принять наличные"
+
+msgid "The balance changed. Review it and confirm again."
+msgstr "Сумма изменилась. Проверьте её и подтвердите ещё раз."
+
+msgid "Invalid amount"
+msgstr "Введите корректную сумму"
+
+msgid "Map tiles are unavailable."
+msgstr "Подложка карты недоступна."
+
+msgid "Calendar"
+msgstr "Календарь"

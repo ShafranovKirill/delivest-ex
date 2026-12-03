@@ -6,7 +6,7 @@ defmodule Delivest.Segments do
   alias Delivest.Features.Gate
   alias Delivest.Identity.{Branch, Client, Staff}
   alias Delivest.Oms.Order
-  alias Delivest.Segments.Segment
+  alias Delivest.Segments.{OrderMetrics, Rules, Segment}
 
   @page_size 50
   @client_page_size 20
@@ -518,6 +518,78 @@ defmodule Delivest.Segments do
       false -> {:error, :invalid_search}
       error -> error
     end
+  end
+
+  @doc "Count the draft audience from current order data without changing the published segment."
+  def preview_dynamic(%Staff{} = staff, attrs, branch_ids, rules)
+      when is_map(attrs) and is_list(branch_ids) do
+    with :ok <- authorize(staff, "segments.manage"),
+         :ok <- feature_on?(),
+         {:ok, ids} <- validate_scope(staff, attrs, branch_ids),
+         {:ok, rules} <- Rules.validate(rules) do
+      scope = attrs["scope"]
+      ids = if scope == "franchise", do: enabled_branch_ids(), else: ids
+
+      if ids == [] do
+        {:error, :no_enabled_branches}
+      else
+        run_preview(scope, ids, rules)
+      end
+    end
+  end
+
+  defp enabled_branch_ids do
+    ids = Repo.all(from b in Branch, where: is_nil(b.deleted_at), select: b.id)
+    "segments" |> Features.enabled_branches(ids) |> MapSet.to_list()
+  end
+
+  defp run_preview(scope, ids, rules) do
+    metrics =
+      Order
+      |> where([o], o.branch_id in ^ids)
+      |> OrderMetrics.by_client()
+
+    audience =
+      from c in Client,
+        left_join: m in subquery(metrics),
+        on: c.id == m.client_id,
+        where: c.status == :active and is_nil(c.deleted_at),
+        where: ^(scope == "franchise") or not is_nil(m.client_id),
+        order_by: [asc: c.id],
+        select: {c.id, c.name, c.phone, m.order_count, m.total_spent, m.last_order_at}
+
+    now = DateTime.utc_now()
+    deadline = System.monotonic_time(:millisecond) + 8_000
+
+    Repo.transaction(
+      fn ->
+        {count, clients} =
+          audience
+          |> Repo.stream(max_rows: 250, timeout: 8_000)
+          |> Enum.reduce({0, []}, fn {id, name, phone, orders, spent, last},
+                                     {count, clients} = acc ->
+            if System.monotonic_time(:millisecond) >= deadline, do: Repo.rollback(:timeout)
+
+            metrics = %{
+              order_count: orders || 0,
+              total_spent: OrderMetrics.money_integer(spent || 0),
+              last_order_at: if(last, do: DateTime.from_naive!(last, "Etc/UTC"))
+            }
+
+            if Rules.match?(rules, metrics, now) do
+              clients =
+                if count < 5, do: [%{id: id, name: name, phone: phone} | clients], else: clients
+
+              {count + 1, clients}
+            else
+              acc
+            end
+          end)
+
+        %{count: count, clients: Enum.reverse(clients)}
+      end,
+      timeout: 8_000
+    )
   end
 
   defp search_query(term, scope, ids, limit) do

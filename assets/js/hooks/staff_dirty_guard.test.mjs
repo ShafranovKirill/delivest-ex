@@ -13,7 +13,7 @@ function setup() {
   globalThis.MutationObserver = class MutationObserver { observe() {} disconnect() {} };
   const location = {href: 'http://localhost/staff/b/main/loyalty', origin: 'http://localhost', pathname: '/staff/b/main/loyalty', search: '', hash: '', assign(to) {this.assigned = to;}};
   globalThis.window = {location, addEventListener: add('window'), removeEventListener: remove('window')};
-  globalThis.document = {body: {}, querySelectorAll: (selector) => selector === 'button[data-staff-save]' ? [button] : [form], getElementById: () => form, addEventListener: add('document'), removeEventListener: remove('document'), dispatchEvent: (event) => handlers.get(`document:${event.type}`)?.(event)};
+  globalThis.document = {body: {}, querySelectorAll: (selector) => selector === 'button[data-staff-save]' ? [button] : selector === 'form[data-staff-dirty]' ? [form] : [], getElementById: () => form, addEventListener: add('document'), removeEventListener: remove('document'), dispatchEvent: (event) => handlers.get(`document:${event.type}`)?.(event)};
   globalThis.history = {pushState: (_state, _title, to) => {location.pathname = to;}};
   const dialog = {open: false, showModal() {this.open = true;}, close() {this.open = false;}};
   const stay = {addEventListener: add('stay'), removeEventListener: remove('stay')};
@@ -24,7 +24,7 @@ function setup() {
 }
 
 function linkEvent() {
-  const link = {href: 'http://localhost/staff/settings', target: '', hasAttribute: () => false};
+  const link = {href: 'http://localhost/staff/settings', target: '', hasAttribute: () => false, matches: () => false};
   return {button: 0, target: {closest: () => link}, prevented: false, preventDefault() {this.prevented = true;}, stopImmediatePropagation() {}};
 }
 
@@ -128,5 +128,118 @@ test('successful save clears dirty state and back navigation is guarded before s
   const rearmed = linkEvent();
   handlers.get('document:click')(rearmed);
   assert.equal(rearmed.prevented, true);
+  hook.destroyed();
+});
+
+test('closing a sheet with a dirty form waits for confirmation and can be cancelled', () => {
+  const {hook, handlers, form, dialog} = setup();
+  let closes = 0;
+  const request = (contains) => {
+    const event = {
+      type: 'staff:request-close',
+      detail: {container: {contains}, close: () => { closes += 1; }},
+      preventDefault() { this.prevented = true; },
+    };
+    document.dispatchEvent(event);
+    return event.prevented;
+  };
+  form.fields = [['name', 'Changed']];
+
+  assert.equal(request(() => false), undefined);
+  assert.equal(request((candidate) => candidate === form), true);
+  assert.equal(dialog.open, true);
+  handlers.get('stay:click')();
+  assert.equal(closes, 0);
+  assert.equal(request(() => true), true);
+  handlers.get('leave:click')();
+  assert.equal(closes, 1);
+  assert.equal(dialog.open, false);
+  hook.destroyed();
+});
+
+test('confirmed stage-four sheet patch replays the original link', () => {
+  const {hook, handlers, form, dialog, location} = setup();
+  form.fields = [['name', 'Changed']];
+  document.querySelector = () => ({});
+  let clicks = 0;
+  const link = {
+    href: 'http://localhost/staff/roles',
+    target: '',
+    hasAttribute: () => false,
+    matches: (selector) => selector === '.staff-stage-four [data-phx-link="patch"]',
+    click() { clicks++; handlers.get('document:click')(patchEvent()); },
+  };
+  const patchEvent = () => ({
+    button: 0,
+    target: {closest: () => link},
+    preventDefault() {},
+    stopImmediatePropagation() {},
+  });
+
+  handlers.get('document:click')(patchEvent());
+  assert.equal(dialog.open, true);
+  handlers.get('stay:click')();
+  assert.equal(clicks, 0);
+  handlers.get('document:click')(patchEvent());
+  handlers.get('leave:click')();
+  assert.equal(clicks, 1);
+  assert.equal(dialog.open, false);
+  assert.equal(location.assigned, undefined);
+  hook.destroyed();
+});
+
+test('pending batch changes guard navigation even when the edited row has been removed', () => {
+  const {hook, handlers, dialog} = setup();
+  const query = document.querySelectorAll;
+  const batch = {};
+  document.querySelectorAll = selector => selector === '[data-staff-pending="true"]' ? [batch] : query(selector);
+  assert.equal(hook.dirty({contains: () => false}), false);
+  handlers.get('document:click')(linkEvent());
+  assert.equal(dialog.open, true);
+  handlers.get('stay:click')();
+  document.querySelectorAll = query;
+  assert.equal(hook.dirty(), false);
+  hook.destroyed();
+});
+
+test('saving a batch resets only the forms in that batch', () => {
+  const {hook, handlers, form} = setup();
+  form.fields = [['name', 'Changed']];
+  const batch = {contains: () => false};
+  document.getElementById = () => batch;
+  const saved = () => handlers.get('window:phx:staff:form-saved')({detail: {group: 'products'}});
+  saved();
+  assert.equal(hook.dirty(), true);
+  batch.contains = candidate => candidate === form;
+  saved();
+  assert.equal(hook.dirty(), false);
+  hook.destroyed();
+});
+
+test('overlapping saves acknowledge only the corresponding form and preserve unsaved input', () => {
+  const {hook, handlers, form: branch, button: branchSave} = setup();
+  const common = {id: 'common-bonuses-form', fields: [['rate', '10']]};
+  const commonSave = {dataset: {staffSave: 'edit'}, form: common};
+  document.querySelectorAll = selector => {
+    if (selector === 'form[data-staff-dirty]') return [branch, common];
+    if (selector === 'button[data-staff-save]') return [branchSave, commonSave];
+    return [];
+  };
+  hook.capture();
+  branch.fields = [['name', 'Updated']];
+  common.fields = [['rate', '0']];
+  handlers.get('document:submit')({target: branch});
+  handlers.get('document:submit')({target: common});
+  assert.equal(branchSave.disabled, true);
+  assert.equal(commonSave.disabled, true);
+  handlers.get('window:phx:page-loading-stop')({detail: {kind: 'element', target: branch}});
+  assert.equal(commonSave.disabled, true);
+  handlers.get('window:phx:staff:form-saved')({detail: {id: branch.id}});
+  assert.equal(commonSave.disabled, true);
+  handlers.get('window:phx:staff:form-failed')({detail: {id: common.id}});
+  assert.equal(branchSave.disabled, true);
+  assert.equal(commonSave.disabled, false);
+  assert.equal(hook.dirty({contains: candidate => candidate === common}), true);
+  assert.equal(hook.dirty({contains: candidate => candidate === branch}), false);
   hook.destroyed();
 });

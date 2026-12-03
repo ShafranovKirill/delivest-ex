@@ -6,7 +6,7 @@ defmodule DelivestWeb.Staff.StaffLive.StaffsTest do
 
   alias Delivest.Repo
 
-  test "full staff form saves phone and returns to the filtered list", %{conn: conn} do
+  test "staff sheet saves phone and returns to the filtered list", %{conn: conn} do
     actor = insert(:staff, role: insert(:role, permissions: ["admin"]))
     role = insert(:role, permissions: ["orders.read"])
     target = insert(:staff, role: role, name: "Target employee", login: "target_employee")
@@ -17,14 +17,14 @@ defmodule DelivestWeb.Staff.StaffLive.StaffsTest do
     {:ok, view, _} = live(conn, ~p"/staff/employee?search=target")
     assert has_element?(view, "#staff a[href*='/edit']")
     view |> element("#staff a[href*='/edit']") |> render_click()
-    {edit_url, _flash} = assert_redirect(view)
-    {:ok, view, _} = live(conn, edit_url)
-    assert has_element?(view, "#staff-edit-page #account-form")
+    assert URI.parse(assert_patch(view)).path == ~p"/staff/employee/#{target.id}/edit"
+    assert has_element?(view, "#staff-editor-sheet #staff-edit-page #account-form")
     view |> form("#account-form", staff: %{phone: "+79991112233"}) |> render_submit()
 
     assert Repo.reload!(target).phone == "+79991112233"
-    {return_url, _flash} = assert_redirect(view)
-    assert URI.parse(return_url).fragment == "staff-row-#{target.id}"
+    return_url = assert_patch(view)
+    assert has_element?(view, "#staff-row-#{target.id}")
+    refute has_element?(view, "#staff-editor-sheet")
 
     assert return_url
            |> URI.parse()

@@ -834,21 +834,24 @@ defmodule DelivestWeb.Staff.MarketingLive.IndexTest do
              "This draft will be deleted permanently"
            )
 
-    assert has_element?(view, "#marketing-delete-title", "Draft deletion")
+    assert has_element?(view, "#marketing-delete-dialog-title", "Draft deletion")
 
     assert has_element?(
              view,
-             "#marketing-delete-dialog[phx-window-keydown='cancel_delete'][phx-key='escape']"
+             "#marketing-delete-dialog [data-dialog-dismiss][phx-click='cancel_delete']"
            )
 
-    assert has_element?(view, "#marketing-delete-focus[phx-hook='Phoenix.FocusWrap']")
+    assert has_element?(
+             view,
+             "#marketing-delete-dialog dialog[aria-labelledby=marketing-delete-dialog-title]"
+           )
 
-    view |> element("#marketing-cancel-delete") |> render_click()
+    view |> element("#marketing-delete-dialog [data-dialog-dismiss]") |> render_click()
     refute has_element?(view, "#marketing-delete-dialog")
     assert Repo.get(Delivest.Marketing.Policy, policy.id)
 
     view |> element("#marketing-delete") |> render_click()
-    view |> element("#marketing-confirm-delete") |> render_click()
+    view |> element("#marketing-delete-dialog [data-dialog-confirm]") |> render_click()
     assert_redirect(view, ~p"/staff/marketing/policies")
     refute Repo.get(Delivest.Marketing.Policy, policy.id)
   end
@@ -870,7 +873,7 @@ defmodule DelivestWeb.Staff.MarketingLive.IndexTest do
              "History, reports, and issued rewards will remain"
            )
 
-    view |> element("#marketing-confirm-delete") |> render_click()
+    view |> element("#marketing-delete-dialog [data-dialog-confirm]") |> render_click()
     assert_redirect(view, ~p"/staff/marketing/policies")
 
     {:ok, working, _} = live(ctx.conn, ~p"/staff/marketing/policies")
@@ -901,7 +904,7 @@ defmodule DelivestWeb.Staff.MarketingLive.IndexTest do
     {:ok, view, _} = live(ctx.conn, ~p"/staff/marketing/#{policy.id}")
     view |> element("#marketing-delete") |> render_click()
     Repo.update!(Ecto.Changeset.change(policy, revision: policy.revision + 1))
-    view |> element("#marketing-confirm-delete") |> render_click()
+    view |> element("#marketing-delete-dialog [data-dialog-confirm]") |> render_click()
     refute has_element?(view, "#marketing-delete-dialog")
     assert has_element?(view, "#flash-error", "Policy changed")
     assert Repo.get(Delivest.Marketing.Policy, policy.id)
@@ -917,9 +920,9 @@ defmodule DelivestWeb.Staff.MarketingLive.IndexTest do
 
     {:ok, detail, _} = live(conn, ~p"/staff/marketing/#{policy.id}")
     detail |> element("#marketing-delete") |> render_click()
-    assert has_element?(detail, "#marketing-delete-title", "Russian policy")
+    assert has_element?(detail, "#marketing-delete-dialog-title", "Russian policy")
     assert has_element?(detail, "#marketing-delete-dialog", "Черновик будет удалён полностью")
-    detail |> element("#marketing-cancel-delete") |> render_click()
+    detail |> element("#marketing-delete-dialog [data-dialog-dismiss]") |> render_click()
     assert Repo.get(Delivest.Marketing.Policy, policy.id)
   end
 

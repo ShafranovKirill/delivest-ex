@@ -147,7 +147,7 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
              "Existing connection activity will continue."
            )
 
-    render_click(element(lv, "#feature-confirm"))
+    render_click(element(lv, "#feature-confirmation [data-dialog-confirm]"))
 
     assert has_element?(lv, "#feature-toggle-integration_yandex_ads[aria-checked=false]")
 

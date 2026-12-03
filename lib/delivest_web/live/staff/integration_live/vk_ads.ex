@@ -80,7 +80,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.VkAds do
         <button
           type="submit"
           form="vk-ads-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -103,6 +103,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.VkAds do
         <.input
           field={@form[:enabled]}
           type="checkbox"
+          role="switch"
+          class="staff-switch"
           label={gettext("Включить пиксель на витрине")}
           disabled={not @can_edit}
         />

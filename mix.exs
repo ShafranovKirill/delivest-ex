@@ -57,13 +57,6 @@ defmodule Delivest.MixProject do
       {:phoenix_live_dashboard, "~> 0.8.3"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
-      {:heroicons,
-       github: "tailwindlabs/heroicons",
-       tag: "v2.2.0",
-       sparse: "optimized",
-       app: false,
-       compile: false,
-       depth: 1},
       {:swoosh, "~> 1.16"},
       {:eqrcode, "~> 0.2.1"},
       {:chromic_pdf, "~> 1.17"},
@@ -108,10 +101,16 @@ defmodule Delivest.MixProject do
       "ecto.rollback": [&prepare_ui_migration_history/1, "ecto.rollback"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind delivest", "esbuild delivest"],
+      "assets.build": [
+        "compile",
+        "tailwind delivest",
+        "esbuild delivest",
+        "esbuild shadcn_staff"
+      ],
       "assets.deploy": [
         "tailwind delivest --minify",
         "esbuild delivest --minify",
+        "esbuild shadcn_staff --minify",
         "phx.digest"
       ],
       precommit: [

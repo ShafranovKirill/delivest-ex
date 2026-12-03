@@ -137,19 +137,25 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
     end
   end
 
-  def handle_event("confirm_delete", _, %{assigns: %{client_to_delete: client}} = socket) do
+  def handle_event(
+        "confirm_delete",
+        _,
+        %{assigns: %{client_to_delete: %Client{} = client}} = socket
+      ) do
     case Identity.soft_delete_client(Identity.fresh_staff(socket.assigns.current_staff), client) do
       {:ok, _} ->
         {:noreply,
          socket
          |> put_flash(:info, gettext("Client deleted successfully"))
-         |> stream_delete(:clients, client)
-         |> assign(client_to_delete: nil)}
+         |> assign(client_to_delete: nil)
+         |> refresh_deleted_client_page()}
 
       {:error, _} ->
         {:noreply, socket |> put_flash(:error, gettext("Failed to delete client"))}
     end
   end
+
+  def handle_event("confirm_delete", _, socket), do: {:noreply, socket}
 
   def handle_event("cancel_delete", _, socket) do
     {:noreply, assign(socket, client_to_delete: nil)}
@@ -185,14 +191,17 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
     |> Map.new(fn {filter, idx} -> {to_string(idx), filter} end)
   end
 
-  defp with_indexed_map(list) do
-    list
-    |> Enum.map(fn
-      %Flop.Filter{} = f -> Map.from_struct(f)
-      f -> f
-    end)
-    |> Enum.with_index()
-    |> Map.new(fn {f, idx} -> {to_string(idx), f} end)
+  defp refresh_deleted_client_page(socket) do
+    meta = socket.assigns.meta
+
+    page =
+      if meta.total_count - 1 <= (meta.current_page - 1) * meta.page_size,
+        do: max(meta.current_page - 1, 1),
+        else: meta.current_page
+
+    push_patch(socket,
+      to: ~p"/staff/clients?#{build_query_params(socket.assigns, %{"page" => page})}"
+    )
   end
 
   defp build_query_params(assigns, overrides) do
@@ -211,11 +220,9 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
     filters_for_query =
       meta.flop.filters
       |> List.wrap()
-      |> Enum.map(fn
-        %Flop.Filter{} = f -> Map.from_struct(f)
-        f -> f
-      end)
-      |> with_indexed_map()
+      |> Enum.reject(&(&1.field == :search_term))
+      |> Enum.map(&Map.from_struct/1)
+      |> map_to_flop_format()
 
     %{
       "search" => assigns.search,
@@ -242,27 +249,28 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
           query_input_id="clients-search"
           query_placeholder={gettext("Search by name or phone...")}
           reset_path={~p"/staff/clients"}
+          history_filters={%{status: @selected_status}}
           event="filter"
           active={not is_nil(@selected_status)}
           compact
         >
           <:filter>
-            <select
-              name="status"
-              aria-label={gettext("Status")}
-              class="select select-bordered select-sm w-full sm:w-40 shrink-0"
-            >
-              <option value="">{gettext("All statuses")}</option>
-              <option value="guest" selected={to_string(@selected_status) == "guest"}>
-                {gettext("Guest")}
-              </option>
-              <option value="active" selected={to_string(@selected_status) == "active"}>
-                {gettext("Active")}
-              </option>
-              <option value="blocked" selected={to_string(@selected_status) == "blocked"}>
-                {gettext("Blocked")}
-              </option>
-            </select>
+            <.select_control id="client-clients-status">
+              <select
+                id="client-clients-status"
+                name="status"
+                aria-label={gettext("Status")}
+                class="staff-input w-full shrink-0 sm:w-40"
+              >
+                <option value="">{gettext("All statuses")}</option>
+                <option value="active" selected={to_string(@selected_status) == "active"}>
+                  {gettext("Active")}
+                </option>
+                <option value="blocked" selected={to_string(@selected_status) == "blocked"}>
+                  {gettext("Blocked")}
+                </option>
+              </select>
+            </.select_control>
           </:filter>
         </.filter_bar>
       </:filters>
@@ -270,7 +278,7 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
         <.button
           :if={Identity.can?(@current_staff, "clients.create")}
           patch={~p"/staff/clients/new?#{build_query_params(assigns, %{})}"}
-          class="btn btn-primary btn-sm"
+          class="staff-button staff-button-primary"
           aria-label={gettext("Create Client")}
         >
           <.icon name="hero-user-plus" class="size-4" />{gettext("Create")}
@@ -286,6 +294,33 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
     <div class="space-y-6">
       <% path_fn = fn overrides -> ~p"/staff/clients?#{build_query_params(assigns, overrides)}" end %>
 
+      <nav class="flex flex-wrap gap-1 sm:hidden" aria-label={gettext("Sort clients")}>
+        <.link
+          :for={
+            {label, field} <- [
+              {gettext("Name"), :name},
+              {gettext("Phone"), :phone},
+              {gettext("Status"), :status},
+              {gettext("Created At"), :inserted_at}
+            ]
+          }
+          patch={path_fn.(sort_params(@meta.flop, field))}
+          class="staff-button staff-button-ghost"
+          aria-current={List.first(@meta.flop.order_by || []) == field && "true"}
+        >
+          {label}
+          <.icon
+            :if={List.first(@meta.flop.order_by || []) == field}
+            name={
+              if List.first(@meta.flop.order_directions || []) == :desc,
+                do: "hero-arrow-down",
+                else: "hero-arrow-up"
+            }
+            class="size-3"
+          />
+        </.link>
+      </nav>
+
       <.table
         id="clients"
         rows={@streams.clients}
@@ -299,20 +334,17 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
       >
         <:col :let={{_id, client}} label={gettext("Name")} sort="name">
           <.link
-            navigate={~p"/staff/clients/#{client.id}?#{build_query_params(assigns, %{})}"}
-            class="font-bold hover:text-primary hover:underline"
+            navigate={
+              ~p"/staff/clients/#{client.id}?#{build_query_params(assigns, %{"return_row" => "true"})}"
+            }
+            class="font-medium hover:underline"
           >
             {client.name || "—"}
           </.link>
         </:col>
 
         <:col :let={{_id, client}} label={gettext("Phone")} sort="phone">
-          <.link
-            navigate={~p"/staff/clients/#{client.id}?#{build_query_params(assigns, %{})}"}
-            class="font-mono hover:text-primary"
-          >
-            {client.phone}
-          </.link>
+          <span class="tabular-nums">{client.phone}</span>
         </:col>
 
         <:col :let={{_id, client}} label={gettext("Status")} sort="status">
@@ -322,27 +354,27 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
                 id={"client-status-#{client.id}"}
                 label={gettext("Active")}
                 tone={:success}
-                class="badge-sm whitespace-nowrap"
+                class="staff-badge-sm whitespace-nowrap"
               />
             <% :guest -> %>
               <.status_badge
                 id={"client-status-#{client.id}"}
                 label={gettext("Guest")}
                 tone={:info}
-                class="badge-sm whitespace-nowrap"
+                class="staff-badge-sm whitespace-nowrap"
               />
             <% :blocked -> %>
               <.status_badge
                 id={"client-status-#{client.id}"}
                 label={gettext("Blocked")}
                 tone={:error}
-                class="badge-sm whitespace-nowrap"
+                class="staff-badge-sm whitespace-nowrap"
               />
             <% _ -> %>
               <.status_badge
                 id={"client-status-#{client.id}"}
                 label={to_string(client.status)}
-                class="badge-sm badge-ghost"
+                class="staff-badge-sm staff-badge-ghost"
               />
           <% end %>
         </:col>
@@ -355,18 +387,10 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
 
         <:action :let={{_id, client}}>
           <div class="flex justify-end gap-2">
-            <.link
-              navigate={~p"/staff/clients/#{client.id}?#{build_query_params(assigns, %{})}"}
-              class="btn btn-ghost btn-xs btn-square"
-              title={gettext("Client card and orders")}
-              aria-label={gettext("Client card and orders")}
-            >
-              <.icon name="hero-eye" class="size-4" />
-            </.link>
             <.button
               :if={Identity.can?(@current_staff, "clients.update")}
               patch={~p"/staff/clients/#{client.id}/edit?#{build_query_params(assigns, %{})}"}
-              class="btn btn-ghost btn-xs btn-square"
+              class="staff-button staff-button-ghost staff-icon-button"
               title={gettext("Edit")}
               aria-label={gettext("Edit")}
             >
@@ -376,7 +400,7 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
               :if={Identity.can?(@current_staff, "clients.delete")}
               phx-click="delete_click"
               phx-value-id={client.id}
-              class="btn btn-ghost btn-xs btn-square text-error hover:bg-error/10"
+              class="staff-button staff-button-ghost staff-icon-button text-error"
               title={gettext("Delete")}
               aria-label={gettext("Delete")}
             >
@@ -421,5 +445,15 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
       />
     </div>
     """
+  end
+
+  defp sort_params(flop, field) do
+    direction =
+      if List.first(flop.order_by || []) == field and
+           List.first(flop.order_directions || []) == :asc,
+         do: "desc",
+         else: "asc"
+
+    %{"order_by" => [to_string(field)], "order_directions" => [direction]}
   end
 end

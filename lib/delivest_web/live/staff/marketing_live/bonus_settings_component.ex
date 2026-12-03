@@ -42,21 +42,24 @@ defmodule DelivestWeb.Staff.MarketingLive.BonusSettingsComponent do
            socket
            |> assign_form(Franchise.change_settings(settings))
            |> put_flash(:info, gettext("Settings saved"))
-           |> push_event("staff:form-saved", %{})}
+           |> push_event("staff:form-saved", %{id: "common-bonuses-form"})}
 
         {:error, %Ecto.Changeset{} = changeset} ->
-          {:noreply, assign_form(socket, Map.put(changeset, :action, :validate))}
+          save_failed(assign_form(socket, Map.put(changeset, :action, :validate)))
 
         {:error, :forbidden} ->
-          {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
+          save_failed(put_flash(socket, :error, gettext("Permission denied")))
 
         {:error, _reason} ->
-          {:noreply, put_flash(socket, :error, gettext("Could not save settings"))}
+          save_failed(put_flash(socket, :error, gettext("Could not save settings")))
       end
     else
-      {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
+      save_failed(put_flash(socket, :error, gettext("Permission denied")))
     end
   end
+
+  defp save_failed(socket),
+    do: {:noreply, push_event(socket, "staff:form-failed", %{id: "common-bonuses-form"})}
 
   defp allowed?(socket),
     do: Identity.can?(Identity.fresh_staff(socket.assigns.current_staff), "franchise.update")

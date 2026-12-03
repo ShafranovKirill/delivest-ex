@@ -226,7 +226,11 @@ defmodule DelivestWeb.Staff.MenuLive.PopularTest do
     assert has_element?(lv, "#popular-picker-categories", "No products")
     lv |> form("#popular-picker-search", %{search: "Борщ"}) |> render_change()
     assert has_element?(lv, "#popular-picker-product-#{product.id} input[checked]")
-    lv |> element("#popular-picker button.btn-outline[phx-click=cancel]") |> render_click()
+
+    lv
+    |> element("#popular-picker button.staff-button-outline[phx-click=cancel]")
+    |> render_click()
+
     render(lv)
     assert Popular.list_products(branch.id) == []
   end

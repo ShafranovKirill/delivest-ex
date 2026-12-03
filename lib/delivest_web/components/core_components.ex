@@ -8,18 +8,14 @@ defmodule DelivestWeb.CoreComponents do
   with doc strings and declarative assigns. You may customize and style
   them in any way you want, based on your application growth and needs.
 
-  The foundation for styling is Tailwind CSS, a utility-first CSS framework,
-  augmented with daisyUI, a Tailwind CSS plugin that provides UI components
-  and themes. Here are useful references:
-
-    * [daisyUI](https://daisyui.com/docs/intro/) - a good place to get
-      started and see the available components.
+  The staff component recipes use shadcn/ui design tokens and Tailwind CSS.
+  Here are useful references:
 
     * [Tailwind CSS](https://tailwindcss.com) - the foundational framework
       we build on. You will use it for layout, sizing, flexbox, grid, and
       spacing.
 
-    * [Heroicons](https://heroicons.com) - see `icon/1` for usage.
+    * [Lucide](https://lucide.dev) - see `icon/1` for usage.
 
     * [Phoenix.Component](https://phoenix-live-view.hexdocs.pm/Phoenix.Component.html) -
       the component system used by Phoenix. Some components, such as `<.link>`
@@ -49,6 +45,7 @@ defmodule DelivestWeb.CoreComponents do
   attr :id, :string, doc: "the optional id of flash container"
   attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
   attr :title, :string, default: nil
+  attr :staff_notice, :boolean, default: false
   attr :kind, :atom, values: [:info, :error], doc: "used for styling and flash lookup"
   attr :rest, :global, doc: "the arbitrary HTML attributes to add to the flash container"
 
@@ -63,13 +60,18 @@ defmodule DelivestWeb.CoreComponents do
       id={@id}
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
       role="alert"
-      class="toast toast-top toast-end z-50"
+      data-flash-kind={@staff_notice && to_string(@kind)}
+      data-flash-message={@staff_notice && msg}
+      class={[
+        "staff-toast staff-toast-end z-50",
+        if(@staff_notice, do: "staff-toast-bottom", else: "staff-toast-top")
+      ]}
       {@rest}
     >
       <div class={[
-        "alert w-80 sm:w-96 max-w-80 sm:max-w-96 text-wrap",
-        @kind == :info && "alert-info",
-        @kind == :error && "alert-error"
+        "staff-alert w-80 sm:w-96 max-w-80 sm:max-w-96 text-wrap",
+        @kind == :info && "staff-alert-info",
+        @kind == :error && "staff-alert-error"
       ]}>
         <.icon :if={@kind == :info} name="hero-information-circle" class="size-5 shrink-0" />
         <.icon :if={@kind == :error} name="hero-exclamation-circle" class="size-5 shrink-0" />
@@ -95,17 +97,19 @@ defmodule DelivestWeb.CoreComponents do
       <.button phx-click="go" variant="primary">Send!</.button>
       <.button navigate={~p"/"}>Home</.button>
   """
-  attr :rest, :global, include: ~w(href navigate patch method download name value disabled form)
+  attr :rest, :global,
+    include: ~w(href navigate patch method download name value disabled form type target rel)
+
   attr :class, :any
   attr :variant, :string, values: ~w(primary)
   slot :inner_block, required: true
 
   def button(%{rest: rest} = assigns) do
-    variants = %{"primary" => "btn-primary", nil => "btn-outline"}
+    variants = %{"primary" => "staff-button-primary", nil => "staff-button-outline"}
 
     assigns =
       assign_new(assigns, :class, fn ->
-        ["btn", Map.fetch!(variants, assigns[:variant])]
+        ["staff-button", Map.fetch!(variants, assigns[:variant])]
       end)
 
     if rest[:href] || rest[:navigate] || rest[:patch] do
@@ -167,12 +171,15 @@ defmodule DelivestWeb.CoreComponents do
     doc: "a form field struct retrieved from the form, for example: @form[:email]"
 
   attr :errors, :list, default: []
+  attr :checked_value, :string, default: "true"
+  attr :unchecked_value, :any, default: "false", doc: "Hidden unchecked value, or nil to omit it"
   attr :checked, :boolean, doc: "the checked flag for checkbox inputs"
   attr :prompt, :string, default: nil, doc: "the prompt for select inputs"
   attr :options, :list, doc: "the options to pass to Phoenix.HTML.Form.options_for_select/2"
   attr :multiple, :boolean, default: false, doc: "the multiple flag for select inputs"
   attr :class, :any, default: nil, doc: "the input class to use over defaults"
   attr :error_class, :any, default: nil, doc: "the input error class to use over defaults"
+  attr :calendar, :boolean, default: true
 
   attr :rest, :global,
     include: ~w(accept autocomplete capture cols disabled form list max maxlength min minlength
@@ -202,12 +209,13 @@ defmodule DelivestWeb.CoreComponents do
       end)
 
     ~H"""
-    <fieldset class="fieldset mb-2 w-full">
-      <label class="label cursor-pointer justify-start gap-3">
+    <fieldset data-slot="field" data-invalid={@errors != [] && "true"} class="staff-field mb-2 w-full">
+      <label data-slot="field-label" class="staff-field-label cursor-pointer justify-start gap-3">
         <input
+          :if={!is_nil(@unchecked_value)}
           type="hidden"
           name={@name}
-          value="false"
+          value={@unchecked_value}
           disabled={@rest[:disabled]}
           form={@rest[:form]}
         />
@@ -215,62 +223,76 @@ defmodule DelivestWeb.CoreComponents do
           type="checkbox"
           id={@id}
           name={@name}
-          value="true"
+          value={@checked_value}
           checked={@checked}
-          class={[@class || "checkbox checkbox-primary", @errors != [] && "checkbox-error!"]}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+          class={[@class || "staff-checkbox", @errors != [] && "staff-checkbox-error!"]}
           {@rest}
         />
-        <span class="label-text font-bold">{@label}</span>
+        <span class="staff-label-text font-medium">{@label}</span>
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
+        <.error :for={msg <- @errors}>{msg}</.error>
+      </div>
     </fieldset>
     """
   end
 
   def input(%{type: "select"} = assigns) do
     ~H"""
-    <fieldset class="fieldset mb-2 w-full">
-      <label :if={@label} for={@id} class="label">
-        <span class="label-text font-bold">{@label}</span>
+    <fieldset data-slot="field" data-invalid={@errors != [] && "true"} class="staff-field mb-2 w-full">
+      <label :if={@label} for={@id} data-slot="field-label" class="staff-field-label">
+        <span class="staff-label-text font-medium">{@label}</span>
       </label>
-      <select
-        id={@id}
-        name={@name}
-        class={[
-          "select w-full",
-          @errors != [] && "select-error border-error!",
-          @class,
-          @multiple && "h-auto py-2"
-        ]}
-        multiple={@multiple}
-        {@rest}
-      >
-        <option :if={@prompt} value="" disabled selected={@value in [nil, ""]}>
-          {@prompt}
-        </option>
-        {Phoenix.HTML.Form.options_for_select(@options, @value)}
-      </select>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.select_control id={@id} enhance={!@multiple}>
+        <select
+          id={@id}
+          name={@name}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+          class={[
+            "staff-select w-full",
+            @errors != [] && "staff-select-error border-error!",
+            @class,
+            @multiple && "h-auto py-2"
+          ]}
+          multiple={@multiple}
+          {@rest}
+        >
+          <option :if={@prompt} value="" disabled selected={@value in [nil, ""]}>
+            {@prompt}
+          </option>
+          {Phoenix.HTML.Form.options_for_select(@options, @value)}
+        </select>
+      </.select_control>
+      <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
+        <.error :for={msg <- @errors}>{msg}</.error>
+      </div>
     </fieldset>
     """
   end
 
   def input(%{type: "textarea"} = assigns) do
     ~H"""
-    <fieldset class="fieldset mb-2 w-full">
-      <label :if={@label} for={@id} class="label">
-        <span class="label-text font-bold">{@label}</span>
+    <fieldset data-slot="field" data-invalid={@errors != [] && "true"} class="staff-field mb-2 w-full">
+      <label :if={@label} for={@id} data-slot="field-label" class="staff-field-label">
+        <span class="staff-label-text font-medium">{@label}</span>
       </label>
       <textarea
         id={@id}
         name={@name}
+        aria-invalid={@errors != [] && "true"}
+        aria-describedby={@errors != [] && @id && "#{@id}-errors"}
         class={[
-          @class || "textarea w-full",
-          @errors != [] && (@error_class || "textarea-error border-error!")
+          @class || "staff-textarea w-full",
+          @errors != [] && (@error_class || "staff-textarea-error border-error!")
         ]}
         {@rest}
       >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
+        <.error :for={msg <- @errors}>{msg}</.error>
+      </div>
     </fieldset>
     """
   end
@@ -278,23 +300,128 @@ defmodule DelivestWeb.CoreComponents do
   # All other inputs text, datetime-local, url, password, etc. are handled here...
   def input(assigns) do
     ~H"""
-    <fieldset class="fieldset mb-2 w-full">
-      <label :if={@label} for={@id} class="label">
-        <span class="label-text font-bold">{@label}</span>
+    <fieldset data-slot="field" data-invalid={@errors != [] && "true"} class="staff-field mb-2 w-full">
+      <label :if={@label} for={@id} data-slot="field-label" class="staff-field-label">
+        <span class="staff-label-text font-medium">{@label}</span>
       </label>
-      <input
-        type={@type}
-        name={@name}
-        id={@id}
-        value={Phoenix.HTML.Form.normalize_value(@type, @value)}
-        class={[
-          @class || "input w-full",
-          @errors != [] && (@error_class || "input-error border-error!")
-        ]}
-        {@rest}
-      />
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <%= cond do %>
+        <% @calendar && @type in ["date", "datetime-local"] -> %>
+          <div class="staff-calendar-field">
+            {input_control(assigns)}
+            <.calendar_control
+              id={"calendar-#{@id || @name}"}
+              disabled={@rest[:disabled] || @rest[:readonly]}
+            />
+          </div>
+        <% @type == "search" -> %>
+          <.search_group>{input_control(assigns)}</.search_group>
+        <% true -> %>
+          {input_control(assigns)}
+      <% end %>
+      <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
+        <.error :for={msg <- @errors}>{msg}</.error>
+      </div>
     </fieldset>
+    """
+  end
+
+  defp input_control(assigns) do
+    ~H"""
+    <input
+      type={@type}
+      data-calendar-input={@calendar && @type in ["date", "datetime-local"]}
+      data-range-date={!@calendar && @type == "date"}
+      name={@name}
+      id={@id}
+      value={Phoenix.HTML.Form.normalize_value(@type, @value)}
+      aria-invalid={@errors != [] && "true"}
+      aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+      class={[
+        @class || "staff-input w-full",
+        @errors != [] && (@error_class || "staff-input-error border-error!")
+      ]}
+      {@rest}
+    />
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :fields, :list, default: []
+  attr :disabled, :boolean, default: false
+
+  def calendar_control(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      class="staff-calendar-control"
+      phx-hook="StaffCalendar"
+      phx-mounted={JS.ignore_attributes(["data-enhanced"])}
+      data-module="/assets/js/shadcn_staff.js"
+      data-fields={Jason.encode!(@fields)}
+      data-apply={gettext("Apply")}
+    >
+      <button
+        type="button"
+        data-calendar-trigger
+        disabled={@disabled}
+        class="staff-button staff-icon-button staff-button-ghost staff-button-sm"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        phx-mounted={JS.ignore_attributes(["aria-expanded"])}
+        aria-controls={"#{@id}-popup"}
+        aria-label={if length(@fields) == 2, do: gettext("Period"), else: gettext("Calendar")}
+        title={if length(@fields) == 2, do: gettext("Period"), else: gettext("Calendar")}
+      >
+        <.icon name="hero-calendar-days" class="size-4" />
+      </button>
+      <dialog
+        id={"#{@id}-popup"}
+        class="staff-calendar-popup"
+        phx-mounted={JS.ignore_attributes(["open"])}
+        aria-labelledby={"#{@id}-title"}
+      >
+        <div class="flex items-center justify-between border-b border-border px-3 py-1.5">
+          <h2 id={"#{@id}-title"} class="text-sm font-semibold">
+            {if length(@fields) == 2, do: gettext("Period"), else: gettext("Calendar")}
+          </h2>
+          <button
+            type="button"
+            data-calendar-close
+            class="staff-button staff-icon-button staff-button-ghost staff-button-sm"
+            aria-label={gettext("Close")}
+          >
+            <.icon name="hero-x-mark" class="size-4" />
+          </button>
+        </div>
+        <div id={"#{@id}-root"} phx-update="ignore" data-calendar-root />
+      </dialog>
+    </div>
+    """
+  end
+
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def search_group(assigns) do
+    ~H"""
+    <div data-slot="input-group" class={["staff-search-group", @class]}>
+      <span data-slot="input-group-addon" aria-hidden="true">
+        <.icon name="hero-magnifying-glass" class="size-4" />
+      </span>
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
+
+  attr :class, :any, default: nil
+
+  def skeleton(assigns) do
+    ~H"""
+    <div
+      data-slot="skeleton"
+      aria-hidden="true"
+      class={["rounded-md bg-base-200 motion-safe:animate-pulse", @class]}
+    />
     """
   end
 
@@ -349,7 +476,7 @@ defmodule DelivestWeb.CoreComponents do
         <.link
           :if={@back}
           navigate={@back}
-          class="btn btn-ghost btn-xs btn-square shrink-0"
+          class="staff-button staff-button-ghost staff-button-xs staff-icon-button shrink-0"
           title={gettext("Back")}
           aria-label={gettext("Back")}
         >
@@ -385,6 +512,28 @@ defmodule DelivestWeb.CoreComponents do
     """
   end
 
+  attr :id, :string, required: true
+  attr :class, :any, default: nil
+  attr :rest, :global, include: ~w(popover)
+  slot :inner_block, required: true
+
+  def action_menu_content(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      class={@class}
+      phx-hook="StaffActionDropdown"
+      data-module="/assets/js/staff_menus.js"
+      role="menu"
+      data-action-menu
+      data-slot="dropdown-menu-content"
+      {@rest}
+    >
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
+
   @doc """
   Renders the controls for a staff list page in one compact row.
 
@@ -407,7 +556,7 @@ defmodule DelivestWeb.CoreComponents do
       <.link
         :if={@back}
         navigate={@back}
-        class="btn btn-ghost btn-sm btn-square"
+        class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
         aria-label={gettext("Back")}
         title={gettext("Back")}
       ><.icon name="hero-arrow-left" class="size-4" /></.link>
@@ -424,15 +573,27 @@ defmodule DelivestWeb.CoreComponents do
         <details
           :if={@more_actions != []}
           id={@more_id || "#{@id}-more-actions"}
-          class="dropdown dropdown-end"
+          class="staff-popover-anchor staff-popover-anchor-end staff-toolbar-dropdown"
+          data-toolbar-dropdown
         >
-          <summary class="btn btn-ghost btn-sm cursor-pointer list-none">
+          <summary
+            data-slot="dropdown-menu-trigger"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            phx-mounted={JS.ignore_attributes(["aria-expanded"])}
+            aria-controls={"#{@more_id || @id <> "-more-actions"}-content"}
+            class="staff-button staff-button-ghost staff-button-sm cursor-pointer list-none"
+          >
             <.icon name="hero-ellipsis-horizontal" class="size-4" />
             {gettext("More")}
           </summary>
-          <div class="dropdown-content z-30 mt-1 flex max-h-[min(70vh,32rem)] min-w-52 flex-col items-start overflow-y-auto rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+          <.action_menu_content
+            id={"#{@more_id || @id <> "-more-actions"}-content"}
+            aria-label={gettext("More")}
+            class="staff-popover-content staff-toolbar-dropdown-content"
+          >
             {render_slot(@more_actions)}
-          </div>
+          </.action_menu_content>
         </details>
         {render_slot(@primary_action)}
       </div>
@@ -463,6 +624,28 @@ defmodule DelivestWeb.CoreComponents do
     """
   end
 
+  attr :id, :any, required: true
+  attr :enhance, :boolean, default: true
+  slot :inner_block, required: true
+
+  def select_control(assigns) do
+    ~H"""
+    <%= if @id && @enhance do %>
+      <span
+        id={"#{@id}-control"}
+        class="contents"
+        phx-hook="StaffSelect"
+        data-module="/assets/js/staff_select.js"
+      >
+        {render_slot(@inner_block)}
+        <span id={"#{@id}-picker"} class="contents" phx-update="ignore" data-select-root></span>
+      </span>
+    <% else %>
+      {render_slot(@inner_block)}
+    <% end %>
+    """
+  end
+
   attr :icon, :string, default: "hero-inbox"
   attr :title, :string, required: true
   attr :class, :any, default: nil
@@ -472,15 +655,23 @@ defmodule DelivestWeb.CoreComponents do
   def empty_state(assigns) do
     ~H"""
     <div
+      data-slot="empty"
       class={[
         "flex flex-col items-center justify-center gap-2 py-12 text-center text-base-content/50",
         @class
       ]}
       {@rest}
     >
-      <.icon name={@icon} class="size-10 stroke-1" />
-      <p class="text-sm font-medium">{@title}</p>
-      {render_slot(@inner_block)}
+      <div data-slot="empty-header" class="grid justify-items-center gap-2">
+        <span
+          data-slot="empty-media"
+          class="grid size-9 place-items-center rounded-md bg-base-200 text-base-content/65"
+        >
+          <.icon name={@icon} class="size-5" />
+        </span>
+        <p data-slot="empty-title" class="text-sm font-medium text-base-content/75">{@title}</p>
+      </div>
+      <div :if={@inner_block != []} data-slot="empty-content">{render_slot(@inner_block)}</div>
     </div>
     """
   end
@@ -491,7 +682,7 @@ defmodule DelivestWeb.CoreComponents do
 
   def card(assigns) do
     ~H"""
-    <div class={["rounded-box border border-base-300 bg-base-100", @class]} {@rest}>
+    <div data-slot="card" class={["rounded-box border border-base-300 bg-base-100", @class]} {@rest}>
       {render_slot(@inner_block)}
     </div>
     """
@@ -527,6 +718,9 @@ defmodule DelivestWeb.CoreComponents do
   attr :sticky_leading, :boolean, default: false
   attr :show_column_chooser, :boolean, default: true
 
+  attr :body_hook, :string, default: nil
+  attr :row_attrs, :any, default: nil
+
   attr :row_item, :any,
     default: &Function.identity/1,
     doc: "the function for mapping each row before calling the :col and :action slots"
@@ -555,14 +749,20 @@ defmodule DelivestWeb.CoreComponents do
         :if={@show_column_chooser and @variant != :foundation and Enum.any?(@col, & &1[:secondary])}
         class="staff-column-chooser text-sm"
       >
-        <summary class="btn btn-ghost btn-sm">{gettext("Visible columns")}</summary>
+        <summary class="staff-button staff-button-ghost staff-button-sm">
+          {gettext("Visible columns")}
+        </summary>
         <.table_column_chooser id={@id} columns={@col} staff_id={@staff_id} list_id={@list_id} />
       </details>
-      <div class="overflow-x-auto overflow-y-visible sm:border sm:border-base-300 rounded-box">
+      <div
+        data-slot="table-container"
+        class="overflow-x-auto overflow-y-visible sm:border sm:border-base-300 rounded-box"
+      >
         <table
           id={"#{@id}-table"}
+          data-slot="table"
           class={[
-            "table table-zebra table-sm max-sm:block",
+            "staff-table staff-table-zebra staff-table-sm max-sm:block",
             @sticky_leading && "table-leading-actions"
           ]}
           aria-label={gettext("Results")}
@@ -645,12 +845,14 @@ defmodule DelivestWeb.CoreComponents do
           </thead>
           <tbody
             id={@id}
+            phx-hook={@body_hook}
             phx-update={is_struct(@rows, Phoenix.LiveView.LiveStream) && "stream"}
             class="max-sm:block max-sm:space-y-2"
           >
             <tr
               :for={row <- @rows}
               id={@row_id && @row_id.(row)}
+              {@row_attrs && @row_attrs.(row) || %{}}
               class="max-sm:block max-sm:rounded-box max-sm:border max-sm:border-base-300 max-sm:bg-base-100! max-sm:px-1 max-sm:py-2"
             >
               <td :if={@variant == :foundation} class="max-sm:block">
@@ -764,9 +966,9 @@ defmodule DelivestWeb.CoreComponents do
 
   def list(assigns) do
     ~H"""
-    <ul class="list">
-      <li :for={item <- @item} class="list-row">
-        <div class="list-col-grow">
+    <ul class="staff-list">
+      <li :for={item <- @item} class="staff-list-row">
+        <div class="staff-list-col-grow">
           <div class="font-bold">{item.title}</div>
           <div>{render_slot(item)}</div>
         </div>
@@ -782,50 +984,76 @@ defmodule DelivestWeb.CoreComponents do
   attr :show, :boolean, default: false
   attr :title, :string, required: true
   attr :on_close, JS, required: true
+  attr :return_focus_id, :string, default: nil
   attr :wide, :boolean, default: false
+  attr :mobile_drawer, :boolean, default: false
   slot :inner_block, required: true
 
   def slide_over(assigns) do
     ~H"""
-    <div
-      class={["drawer drawer-end fixed inset-0 z-100", !@show && "hidden"]}
-      style="pointer-events: none;"
+    <dialog
+      id={"#{@id}-dialog"}
+      class="staff-dialog staff-sheet-dialog"
+      aria-labelledby={"#{@id}-sheet-title"}
+      phx-mounted={JS.ignore_attributes("open")}
     >
-      <input
-        id={"#{@id}-toggle"}
-        type="checkbox"
-        class="drawer-toggle"
-        checked={@show}
-        aria-hidden="true"
-      />
-      <div class="drawer-side" style="pointer-events: auto;">
-        <label for={"#{@id}-toggle"} class="drawer-overlay" phx-click={@on_close}></label>
-        <div class={[
-          "bg-base-100 text-base-content h-dvh w-full p-0 flex flex-col border-l border-base-300",
-          if(@wide, do: "max-w-2xl", else: "max-w-md")
-        ]}>
-          <div class="p-6 border-b border-base-300 flex items-center justify-between shrink-0">
-            <h2 class="text-xl font-display font-bold">{@title}</h2>
+      <div class="staff-sheet-side" data-mobile-drawer={@mobile_drawer}>
+        <button
+          type="button"
+          tabindex="-1"
+          class="staff-sheet-overlay"
+          data-slot="sheet-overlay"
+          aria-label={gettext("Close")}
+          phx-click={@on_close}
+          data-sheet-overlay
+        ></button>
+        <div
+          id={"#{@id}-sheet"}
+          data-slot="sheet-content"
+          data-open={to_string(@show)}
+          data-return-focus-id={@return_focus_id}
+          phx-hook="StaffSheet"
+          class={[
+            "bg-base-100 text-base-content h-dvh w-full p-0 flex flex-col border-l border-base-300",
+            if(@wide, do: "max-w-2xl", else: "max-w-md")
+          ]}
+        >
+          <div
+            :if={@mobile_drawer}
+            data-slot="drawer-handle"
+            class="staff-drawer-handle"
+            aria-hidden="true"
+          />
+          <div
+            data-slot="sheet-header"
+            class="p-4 sm:p-6 border-b border-base-300 flex items-center justify-between shrink-0 gap-3"
+          >
+            <h2 id={"#{@id}-sheet-title"} data-slot="sheet-title" class="text-lg font-semibold">
+              {@title}
+            </h2>
             <button
               type="button"
-              class="btn btn-ghost btn-square btn-sm"
+              class="staff-button staff-button-ghost staff-icon-button staff-button-sm"
               phx-click={@on_close}
+              autofocus
+              data-sheet-close
+              data-slot="sheet-close"
               aria-label={gettext("Close")}
             >
               <.icon name="hero-x-mark" class="size-5" />
             </button>
           </div>
-          <div class="flex-1 overflow-y-auto p-6">
+          <div class="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
             {render_slot(@inner_block)}
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
     """
   end
 
   @doc """
-  Renders a DaisyUI modal dynamically using LiveView state.
+  Renders a dialog controlled by LiveView state.
   """
   attr :id, :string, required: true
   attr :show, :boolean, default: false
@@ -837,24 +1065,50 @@ defmodule DelivestWeb.CoreComponents do
   attr :danger, :boolean, default: false
   slot :inner_block
 
+  def modal(%{on_confirm: %JS{}, inner_block: [], title: title, description: message} = assigns)
+      when is_binary(title) and is_binary(message) do
+    ~H"""
+    <DelivestWeb.Staff.Confirmation.dialog
+      :if={@show}
+      id={@id}
+      title={@title}
+      message={@description}
+      action={@confirm_label}
+      cancel={gettext("Cancel")}
+      danger={@danger}
+      stay_event={@on_cancel}
+      action_event={@on_confirm}
+      backdrop_dismiss
+    />
+    """
+  end
+
   def modal(assigns) do
     ~H"""
-    <div
+    <dialog
       id={@id}
-      class={["modal", @show && "modal-open"]}
-      phx-window-keydown={@show && @on_cancel}
-      phx-key="escape"
+      class={["staff-dialog", @show && "staff-dialog-open"]}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={@title && "#{@id}-title"}
+      aria-describedby={@description && "#{@id}-description"}
+      data-open={to_string(@show)}
+      phx-hook="FoundationDialog"
+      phx-mounted={JS.ignore_attributes("open")}
     >
-      <div class="modal-box border border-base-300">
-        <h3 :if={@title} class="font-bold text-lg">{@title}</h3>
-        <p :if={@description} class="py-4 text-base-content/70">{@description}</p>
+      <div data-slot="dialog-content" class="staff-dialog-content border border-base-300">
+        <h3 :if={@title} id={"#{@id}-title"} class="font-bold text-lg">{@title}</h3>
+        <p :if={@description} id={"#{@id}-description"} class="py-4 text-base-content/70">
+          {@description}
+        </p>
 
         {render_slot(@inner_block)}
 
-        <div :if={@on_confirm} class="modal-action">
+        <div :if={@on_confirm} class="staff-dialog-footer">
           <button
             type="button"
-            class="btn btn-outline btn-sm"
+            autofocus
+            class="staff-button staff-button-outline staff-button-sm"
             phx-click={@on_cancel}
           >
             {gettext("Cancel")}
@@ -862,7 +1116,11 @@ defmodule DelivestWeb.CoreComponents do
 
           <button
             type="button"
-            class={["btn btn-sm", @danger && "btn-error", !@danger && "btn-primary"]}
+            class={[
+              "staff-button staff-button-sm",
+              @danger && "staff-button-danger",
+              !@danger && "staff-button-primary"
+            ]}
             phx-click={@on_confirm}
           >
             {@confirm_label}
@@ -870,10 +1128,15 @@ defmodule DelivestWeb.CoreComponents do
         </div>
       </div>
 
-      <div class="modal-backdrop bg-black/50" phx-click={@on_cancel}>
-        <button type="button" class="cursor-default" aria-label={gettext("close")}></button>
-      </div>
-    </div>
+      <button
+        type="button"
+        tabindex="-1"
+        class="staff-dialog-overlay"
+        data-dialog-dismiss
+        phx-click={@on_cancel}
+        aria-label={gettext("Close")}
+      />
+    </dialog>
     """
   end
 
@@ -899,91 +1162,181 @@ defmodule DelivestWeb.CoreComponents do
     assigns = assign(assigns, :page_sizes, page_sizes)
 
     ~H"""
-    <div class="flex flex-col sm:flex-row items-center justify-between w-full gap-4 mt-4">
+    <div
+      data-slot="pagination"
+      class="flex flex-col sm:flex-row items-center justify-between w-full gap-4 mt-4"
+    >
       <div class="flex items-center gap-2">
         <span class="text-sm text-base-content/60">{gettext("Show")}</span>
         <form id={@id} phx-change="update_page_size">
-          <select name="page_size" class="select select-sm">
-            <%= for size <- @page_sizes do %>
-              <option value={size} selected={@meta.page_size == size}>{size}</option>
-            <% end %>
-          </select>
+          <.select_control id={"#{@id}-size"}>
+            <select
+              id={"#{@id}-size"}
+              name="page_size"
+              class="staff-select staff-select-sm"
+              aria-label={gettext("Page size")}
+            >
+              <%= for size <- @page_sizes do %>
+                <option value={size} selected={@meta.page_size == size}>{size}</option>
+              <% end %>
+            </select>
+          </.select_control>
         </form>
       </div>
 
-      <div :if={@meta.total_pages > 1} class="join">
-        <.link
-          patch={@path_fn.(%{"page" => @meta.current_page - 1})}
-          class={[
-            "join-item btn btn-sm btn-outline",
-            @meta.current_page <= 1 && "pointer-events-none opacity-50"
-          ]}
-          tabindex={if @meta.current_page <= 1, do: -1, else: 0}
-        >
-          «
-        </.link>
-        <button class="join-item btn btn-sm pointer-events-none btn-outline">
-          {gettext("Page %{current} of %{total}",
-            current: @meta.current_page,
-            total: @meta.total_pages
-          )}
-        </button>
-        <.link
-          patch={@path_fn.(%{"page" => @meta.current_page + 1})}
-          class={[
-            "join-item btn btn-sm btn-outline",
-            @meta.current_page >= @meta.total_pages && "pointer-events-none opacity-50"
-          ]}
-          tabindex={if @meta.current_page >= @meta.total_pages, do: -1, else: 0}
-        >
-          »
-        </.link>
-      </div>
+      <.pagination_navigation
+        current={@meta.current_page}
+        total={@meta.total_pages}
+        path_fn={@path_fn}
+      />
     </div>
     """
   end
 
-  @doc """
-  Renders a [Heroicon](https://heroicons.com).
+  attr :current, :integer, required: true
+  attr :total, :integer, required: true
+  attr :path_fn, :any, default: nil
+  attr :event, :string, default: nil
+  attr :label, :string, default: nil
 
-  Heroicons come in three styles – outline, solid, and mini.
-  By default, the outline style is used, but solid and mini may
-  be applied by using the `-solid` and `-mini` suffix.
+  def pagination_navigation(assigns) do
+    assigns = update(assigns, :label, &(&1 || gettext("Pagination")))
 
-  You can customize the size and colors of the icons by setting
-  width, height, and background color classes.
-
-  Icons are extracted from the `deps/heroicons` directory and bundled within
-  your compiled app.css by the plugin in `assets/vendor/heroicons.js`.
-
-  ## Examples
-
-      <.icon name="hero-x-mark" />
-      <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
-  """
-  attr :name, :string, required: true
-  attr :class, :any, default: "size-4"
-
-  def icon(%{name: "panel-left"} = assigns) do
     ~H"""
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      aria-hidden="true"
-      class={@class}
-    >
-      <rect x="3" y="4.5" width="18" height="15" rx="2" />
-      <path d="M9 4.5v15" />
-    </svg>
+    <nav :if={@total > 1} aria-label={@label} data-slot="pagination-nav">
+      <ul data-slot="pagination-content" class="flex items-center gap-1">
+        <li data-slot="pagination-item">
+          <.pagination_link
+            :if={@current > 1}
+            path={@path_fn && @path_fn.(%{"page" => @current - 1})}
+            event={@event}
+            page={@current - 1}
+            label={gettext("Previous")}
+            rel="prev"
+          >
+            <.icon name="hero-chevron-right" class="size-4 rotate-180" />
+          </.pagination_link>
+        </li>
+        <li
+          :for={page <- pagination_pages(@current, @total)}
+          data-slot="pagination-item"
+        >
+          <span :if={page == :gap} class="grid size-8 place-items-center" aria-hidden="true">…</span>
+          <span
+            :if={page == @current}
+            aria-current="page"
+            aria-label={gettext("Page %{current} of %{total}", current: page, total: @total)}
+            class="staff-button staff-button-sm staff-button-outline min-w-8"
+          >{page}</span>
+          <.pagination_link
+            :if={is_integer(page) && page != @current}
+            path={@path_fn && @path_fn.(%{"page" => page})}
+            event={@event}
+            page={page}
+            label={gettext("Page %{current} of %{total}", current: page, total: @total)}
+          >{page}</.pagination_link>
+        </li>
+        <li data-slot="pagination-item">
+          <.pagination_link
+            :if={@current < @total}
+            path={@path_fn && @path_fn.(%{"page" => @current + 1})}
+            event={@event}
+            page={@current + 1}
+            label={gettext("Next")}
+            rel="next"
+          >
+            <.icon name="hero-chevron-right" class="size-4" />
+          </.pagination_link>
+        </li>
+      </ul>
+    </nav>
     """
   end
 
-  def icon(%{name: "hero-" <> _} = assigns) do
+  attr :id, :string, default: nil
+  attr :path, :string, default: nil
+  attr :event, :string, default: nil
+  attr :page, :integer, default: nil
+  attr :rel, :string, default: nil
+  attr :label, :string, required: true
+  slot :inner_block, required: true
+
+  def pagination_link(assigns) do
     ~H"""
-    <span class={[@name, @class]} />
+    <%= if @path do %>
+      <.link
+        id={@id}
+        patch={@path}
+        rel={@rel}
+        data-slot="pagination-link"
+        aria-label={@label}
+        class="staff-button staff-button-ghost staff-button-sm min-w-8"
+      >{render_slot(@inner_block)}</.link>
+    <% else %>
+      <button
+        id={@id}
+        type="button"
+        phx-click={@event}
+        phx-value-page={@page}
+        data-slot="pagination-link"
+        aria-label={@label}
+        class="staff-button staff-button-ghost staff-button-sm min-w-8"
+      >{render_slot(@inner_block)}</button>
+    <% end %>
+    """
+  end
+
+  defp pagination_pages(current, total) do
+    [1, current, total]
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.chunk_every(2, 1)
+    |> Enum.flat_map(fn
+      [page, next] when next - page == 2 -> [page, page + 1]
+      [page, next] when next - page > 2 -> [page, :gap]
+      [page | _] -> [page]
+    end)
+  end
+
+  @doc """
+  Renders a Lucide icon as an inline, server-rendered SVG.
+
+  Size and color follow the supplied utility classes. Existing `hero-*` names
+  remain compatibility inputs and resolve to explicit Lucide equivalents.
+  The pinned geometry and license live in `priv/lucide`; no browser JS is needed.
+
+  ## Examples
+
+      <.icon name="x" />
+      <.icon name="refresh-cw" class="ml-1 size-3 motion-safe:animate-spin" />
+  """
+  attr :name, :string, required: true
+  attr :class, :any, default: "size-4"
+  attr :rest, :global
+
+  def icon(assigns) do
+    name = DelivestWeb.LucideIcons.resolve!(assigns.name)
+    assigns = assign(assigns, icon_name: name, svg_body: DelivestWeb.LucideIcons.body!(name))
+
+    ~H"""
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      data-lucide={@icon_name}
+      class={["lucide inline-block shrink-0", "lucide-#{@icon_name}", @class]}
+      {@rest}
+    >
+      {Phoenix.HTML.raw(@svg_body)}
+    </svg>
     """
   end
 

@@ -20,6 +20,14 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.Index do
   def render(assigns) do
     ~H"""
     <TabsComponent.render_tabs active={:metrics} staff={@current_staff} />
+    <.button
+      href={~p"/staff/metrics"}
+      target="_blank"
+      rel="noopener"
+      class="staff-button staff-button-outline my-4"
+    >
+      {gettext("Open metrics")}
+    </.button>
     <iframe
       id="staff-metrics-frame"
       title={gettext("Metrics")}

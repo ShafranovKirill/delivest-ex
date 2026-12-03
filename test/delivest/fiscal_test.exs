@@ -450,7 +450,7 @@ defmodule Delivest.FiscalTest do
       )
 
     assert lv |> element("#shown-order #receipt-#{receipt.id}") |> render() =~ "32: bad"
-    assert has_element?(lv, "#shown-order #order-balance-#{order.id}.badge-ghost")
+    assert has_element?(lv, "#shown-order #order-balance-#{order.id}.staff-badge-ghost")
     assert has_element?(lv, "#shown-order #order-payments-#{order.id}")
 
     retry_button = "#shown-order #receipt-#{receipt.id} button[phx-click=retry_receipt]"

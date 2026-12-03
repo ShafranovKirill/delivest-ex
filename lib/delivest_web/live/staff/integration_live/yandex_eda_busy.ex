@@ -10,7 +10,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaBusy do
 
   def plate(assigns) do
     ~H"""
-    <div id="yandex-eda-busy" role="alert" class="alert alert-warning">
+    <div id="yandex-eda-busy" role="alert" class="staff-alert staff-alert-warning">
       <.icon name="hero-clock" class="size-5" />
       <span>
         {gettext("Yandex Eda high demand: +%{minutes} min until %{time}",

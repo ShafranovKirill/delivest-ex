@@ -131,18 +131,27 @@ defmodule Delivest.Oms.Orders.StatusChange do
     end
   end
 
-  def revert(%Order{} = order, %Staff{} = staff, reason) do
+  def revert(%Order{} = order, %Staff{} = staff, reason, expected_transition_id \\ nil) do
     cond do
       not OrderFlow.can_revert?(staff, order) -> {:error, :forbidden}
       (locked = OrderLock.revert(order)) != :ok -> locked
-      true -> do_revert(order, staff, reason)
+      true -> do_revert(order, staff, reason, expected_transition_id)
     end
   end
 
-  defp do_revert(order, staff, reason) do
+  defp do_revert(order, staff, reason, expected_transition_id) do
     Multi.new()
     |> Multi.run(:locked, fn repo, _ -> lock_order(repo, order.id) end)
-    |> Multi.run(:transition, fn repo, %{locked: locked} -> last_transition(repo, locked) end)
+    |> Multi.run(:transition, fn repo, %{locked: locked} ->
+      with {:ok, transition} <- last_transition(repo, locked),
+           true <- is_nil(expected_transition_id) or expected_transition_id == transition.id,
+           :ok <- OrderLock.revert(locked) do
+        {:ok, transition}
+      else
+        false -> {:error, :transition_changed}
+        error -> error
+      end
+    end)
     |> Multi.update(:reverted, fn %{transition: transition} ->
       OrderTransition.revert_changeset(transition, staff.id, reason)
     end)

@@ -4,18 +4,21 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CancelOrderModal do
   alias Delivest.Oms.Order
 
   alias DelivestWeb.Staff.OrderLive.CancelReasons
+  alias DelivestWeb.Staff.OrderLive.Components.ActionDialog
 
-  attr :order, :map, default: nil
+  attr :order, :map, required: true
+  attr :error, :string, default: nil
 
   def cancel_order_modal(assigns) do
     assigns = assign(assigns, reasons: CancelReasons.selectable())
 
     ~H"""
-    <.modal
+    <ActionDialog.action_dialog
       id="cancel-order-modal"
-      show={@order != nil}
-      title={@order && gettext("Cancel order #%{number}", number: Order.short_number(@order))}
-      on_cancel={JS.push("dismiss_cancel")}
+      title={gettext("Cancel order #%{number}", number: Order.short_number(@order))}
+      description="Заказ перейдёт в статус «Отменён». Причина сохранится в истории."
+      error={@error}
+      dismiss="dismiss_cancel"
     >
       <.form
         :if={@order}
@@ -37,7 +40,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CancelOrderModal do
               name="cancel[reason]"
               value={reason}
               required
-              class="radio radio-sm radio-error"
+              class="staff-radio staff-radio-sm staff-radio-error"
             />
             <span class="text-sm">{CancelReasons.label(reason)}</span>
           </label>
@@ -47,16 +50,25 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CancelOrderModal do
           rows="2"
           maxlength="300"
           placeholder={gettext("Comment, if needed")}
-          class="textarea w-full"
+          class="staff-textarea w-full"
         ></textarea>
-        <div class="modal-action">
-          <button type="button" class="btn btn-ghost btn-sm" phx-click="dismiss_cancel">
+        <div class="staff-dialog-footer">
+          <button
+            type="button"
+            class="staff-button staff-button-ghost staff-button-sm"
+            phx-click="dismiss_cancel"
+            autofocus
+          >
             {gettext("Keep the order")}
           </button>
-          <button type="submit" class="btn btn-error btn-sm">{gettext("Cancel order")}</button>
+          <button
+            type="submit"
+            class="staff-button staff-button-danger staff-button-sm"
+            phx-disable-with={gettext("Saving…")}
+          >{gettext("Cancel order")}</button>
         </div>
       </.form>
-    </.modal>
+    </ActionDialog.action_dialog>
     """
   end
 end

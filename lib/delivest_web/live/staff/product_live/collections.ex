@@ -15,59 +15,41 @@ defmodule DelivestWeb.Staff.ProductLive.Collections do
 
   @impl true
   def render(assigns) do
+    assigns =
+      assign(assigns, :collections, [
+        %{
+          id: "collections-popular",
+          label: gettext("Popular products"),
+          description:
+            gettext(
+              "Build a popular selection manually or from sales over the last 30 days. Choose where customers see it."
+            ),
+          icon: "hero-fire",
+          path: ~p"/staff/b/#{assigns.current_branch}/menu/popular"
+        },
+        %{
+          id: "collections-suggested",
+          label: gettext("Recommended"),
+          description: gettext("Choose products to recommend to customers."),
+          icon: "hero-sparkles",
+          path: ~p"/staff/b/#{assigns.current_branch}/products/suggested"
+        }
+      ])
+
     ~H"""
-    <div id="collections-overview" class="grid gap-4 sm:grid-cols-2">
-      <section
-        id="collections-popular"
-        class="flex flex-col gap-4 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm"
-      >
-        <div class="flex items-start gap-3">
-          <span class="rounded-lg bg-primary/10 p-2 text-primary"><.icon
-            name="hero-fire"
-            class="size-5"
-          /></span>
-          <div>
-            <h2 class="text-lg font-semibold">{gettext("Popular products")}</h2>
-            <p class="mt-1 text-sm text-base-content/70">
-              {gettext(
-                "Build a popular selection manually or from sales over the last 30 days. Choose where customers see it."
-              )}
-            </p>
-          </div>
-        </div>
-        <.link
-          navigate={~p"/staff/b/#{@current_branch}/menu/popular"}
-          class="btn btn-outline btn-sm mt-auto self-start"
-        >
-          {gettext("Popular products")}
-          <.icon name="hero-arrow-right" class="size-4" />
-        </.link>
-      </section>
-      <section
-        id="collections-suggested"
-        class="flex flex-col gap-4 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm"
-      >
-        <div class="flex items-start gap-3">
-          <span class="rounded-lg bg-primary/10 p-2 text-primary"><.icon
-            name="hero-sparkles"
-            class="size-5"
-          /></span>
-          <div>
-            <h2 class="text-lg font-semibold">{gettext("Recommended")}</h2>
-            <p class="mt-1 text-sm text-base-content/70">
-              {gettext("Choose products to recommend to customers.")}
-            </p>
-          </div>
-        </div>
-        <.link
-          navigate={~p"/staff/b/#{@current_branch}/products/suggested"}
-          class="btn btn-outline btn-sm mt-auto self-start"
-        >
-          {gettext("Recommended")}
-          <.icon name="hero-arrow-right" class="size-4" />
-        </.link>
-      </section>
-    </div>
+    <section id="collections-overview">
+      <.table id="collections" rows={@collections} row_id={& &1.id}>
+        <:col :let={collection} label={gettext("Collections")}>
+          <.link navigate={collection.path} class="inline-flex items-center gap-2">
+            <.icon name={collection.icon} class="size-4 shrink-0" />
+            {collection.label}
+          </.link>
+        </:col>
+        <:col :let={collection} label={gettext("Description")}>
+          <span class="staff-muted">{collection.description}</span>
+        </:col>
+      </.table>
+    </section>
     """
   end
 end

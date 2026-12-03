@@ -158,13 +158,17 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
   test "a new branch is created from the page", %{conn: conn} do
     {:ok, lv, _html} = live(conn, ~p"/staff/branches/new")
     refute has_element?(lv, "#branch-delete-section")
+    assert has_element?(lv, "#branch-form #branch_form_address")
 
     assert {:error, {:live_redirect, %{to: "/staff/branches/fresh/edit"}}} =
              lv
-             |> form("#branch-form", branch_form: %{name: "Fresh", slug: "fresh"})
+             |> form("#branch-form",
+               branch_form: %{name: "Fresh", slug: "fresh", city: "Tyumen", address: "Lena 10"}
+             )
              |> render_submit()
 
-    assert Repo.get_by(Branch, slug: "fresh")
+    assert %{city: "Tyumen", address: "Lena 10"} =
+             Repo.get_by!(Branch, slug: "fresh") |> Repo.preload(:info) |> Map.fetch!(:info)
   end
 
   test "branch deletion stays collapsed, requires exact name, and resets on cancel", %{
@@ -384,7 +388,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
              Repo.get_by!(Branch, slug: "typed") |> Repo.preload(:info) |> Map.get(:info)
   end
 
-  test "the pickup board link is created in its section", %{conn: conn} do
+  test "creating a pickup board link and confirming its replacement", %{conn: conn} do
     insert(:branch, slug: "board")
 
     {:ok, lv, _html} = live(conn, ~p"/staff/branches/board/edit/board")
@@ -392,7 +396,18 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
 
     lv |> element("#board-reset") |> render_click()
 
-    assert lv |> element("#board-url") |> render() =~ "/board/"
+    first_link = lv |> element("#board-url") |> render()
+    assert first_link =~ "/board/"
+
+    lv |> element("#board-reset") |> render_click()
+    assert has_element?(lv, "#board-reset-dialog")
+    lv |> element("#board-reset-dialog button[phx-click='cancel_board_reset']") |> render_click()
+    assert lv |> element("#board-url") |> render() == first_link
+
+    lv |> element("#board-reset") |> render_click()
+    lv |> element("#board-reset-dialog button[phx-click='reset_board_token']") |> render_click()
+    refute has_element?(lv, "#board-reset-dialog")
+    refute lv |> element("#board-url") |> render() == first_link
   end
 
   test "unknown branch goes back to the list", %{conn: conn} do

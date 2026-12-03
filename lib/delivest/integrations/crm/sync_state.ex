@@ -50,6 +50,10 @@ defmodule Delivest.Integrations.Crm.SyncState do
            order = Repo.one(from(o in Order, where: o.id == ^initial.id, lock: "FOR UPDATE"))
 
            case order do
+             %{status: status, cancel_reason: reason}
+             when status == :completed or (status == :cancelled and reason == :not_confirmed) ->
+               Repo.rollback(:order_finished)
+
              %{crm: %{status: "pending"}} ->
                if Availability.crm_allowed?(
                     order.branch_id,

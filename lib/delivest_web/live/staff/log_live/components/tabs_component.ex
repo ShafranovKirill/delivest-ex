@@ -43,7 +43,10 @@ defmodule DelivestWeb.Staff.LogLive.Components.TabsComponent do
         :for={tab <- @tabs}
         id={"data-system-action-#{tab.id}"}
         navigate={if(tab.id == :events and @events_path, do: @events_path, else: tab.path)}
-        class={["btn btn-sm btn-ghost shrink-0 gap-2", @active == tab.id && "btn-active"]}
+        class={[
+          "staff-button staff-button-sm staff-button-ghost shrink-0 gap-2",
+          @active == tab.id && "staff-button-active"
+        ]}
         aria-current={@active == tab.id && "page"}
       >
         <.icon name={tab.icon} class="size-4" />

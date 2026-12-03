@@ -16,12 +16,16 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
 
   import DelivestWeb.Staff.ProductLive.ProductTags, only: [tag_checkboxes: 1]
 
-  alias DelivestWeb.Staff.ProductLive.ProductTags
+  alias DelivestWeb.Staff.ProductLive.{ProductPicker, ProductTags}
 
   @editable_fields ~w(name old_price price description quantity weight measure_unit calories proteins fats carbohydrates excise is_active is_combo category_id media_id slug tags stars_price stars_reward suggested)a
   @advanced_fields ~w(quantity weight measure_unit calories proteins fats carbohydrates excise tags suggested stars_price stars_reward crm_ids slug)a
 
   @impl true
+  def update(%{combo_picker_result: result}, socket) do
+    {:ok, apply_combo_picker_result(socket, result)}
+  end
+
   def update(assigns, socket) do
     previous_product_id = socket.assigns[:product] && socket.assigns[:product].id
     previous_action = socket.assigns[:action]
@@ -80,6 +84,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
         socket =
           socket
           |> assign(:form, to_form(changeset))
+          |> assign(:combo_picker, nil)
           |> assign(:category_options, category_options)
           |> assign(:crm_owner, Crm.menu_owner(branch_id, product && product.id))
           |> assign(:product_tags, Net.list_product_tags())
@@ -93,7 +98,10 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
           )
           |> assign(
             :combo_options,
-            if(product && product.is_combo, do: Combos.options(branch_id, product.id), else: [])
+            if(product && product.is_combo,
+              do: Combos.candidates(branch_id, product.id),
+              else: []
+            )
           )
           |> assign(:modifier_groups, Delivest.Net.Modifiers.list_groups())
           |> assign(
@@ -214,6 +222,19 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
      )}
   end
 
+  def handle_event("pick_combo_option", %{"group" => group, "index" => index}, socket) do
+    with false <- socket.assigns.readonly,
+         {:ok, group_index} <- parse_index(group),
+         {:ok, option_index} <- parse_index(index),
+         entry when is_map(entry) <- Enum.at(socket.assigns.combo_groups, group_index),
+         option when is_map(option) <- Enum.at(group_options(entry), option_index) do
+      selected = option["component_product_id"] || option[:component_product_id]
+      {:noreply, assign(socket, combo_picker: {group_index, option_index, selected})}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
   def handle_event("open_upload_modal", _, socket) do
     unless socket.assigns[:readonly], do: notify_parent({:open_upload_modal})
     {:noreply, socket}
@@ -304,7 +325,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
       assign(
         socket,
         :combo_options,
-        Combos.options(socket.assigns.branch_id, socket.assigns.product.id)
+        Combos.candidates(socket.assigns.branch_id, socket.assigns.product.id)
       )
     else
       socket
@@ -312,6 +333,30 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
   end
 
   defp maybe_load_combo_options(socket, _params), do: socket
+
+  defp apply_combo_picker_result(
+         %{assigns: %{combo_picker: {group, index, _}}} = socket,
+         {:saved, ids}
+       ) do
+    id = List.first(ids) || ""
+
+    socket
+    |> Phoenix.Component.update(:combo_groups, fn groups ->
+      List.update_at(groups, group, fn entry ->
+        options =
+          List.update_at(group_options(entry), index, fn option ->
+            option
+            |> Map.delete(:component_product_id)
+            |> Map.put("component_product_id", id)
+          end)
+
+        put_options(entry, options)
+      end)
+    end)
+    |> assign(:combo_picker, nil)
+  end
+
+  defp apply_combo_picker_result(socket, _), do: assign(socket, :combo_picker, nil)
 
   defp group_options(group), do: Map.get(group, "options", Map.get(group, :options, []))
 
@@ -621,7 +666,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
         type="button"
         phx-click="reload_latest"
         phx-target={@myself}
-        class="btn btn-outline mx-4"
+        class="staff-button staff-button-outline mx-4"
       >{gettext("Load latest version")}</button>
       <.form
         for={@form}
@@ -640,16 +685,6 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
             form_name={@form.name}
           />
           <.form_section id="product-main-section" title={gettext("Basics")}>
-            <input type="hidden" name={@form[:media_id].name} value={@form[:media_id].value} />
-
-            <DelivestWeb.Staff.MediaComponents.image_field
-              label={gettext("Product Image")}
-              media={@current_media}
-              url={Media.get_url(@current_media && @current_media.id)}
-              target={@myself}
-              readonly={@readonly}
-            />
-
             <p :if={@crm_owner} id="product-crm-owner" class="text-sm text-base-content/60">
               {gettext("Name, price and weight come from %{crm}", crm: @crm_owner)}
             </p>
@@ -661,22 +696,6 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
               required
               disabled={@crm_owner != nil}
             />
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <.input
-                field={@form[:price]}
-                type="text"
-                inputmode="decimal"
-                value={Money.input(@form[:price].value)}
-                label={gettext("Price")}
-                required
-                disabled={@crm_owner != nil}
-              />
-
-              <p class="text-xs text-base-content/60 sm:self-end sm:pb-3">
-                {gettext("Discounts are set in «Discounts & promo codes» by the product URL slug.")}
-              </p>
-            </div>
 
             <.input
               field={@form[:category_id]}
@@ -707,9 +726,9 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
               >
                 <div class="flex items-end gap-2">
                   <label class="flex-1">
-                    <span class="label-text">{gettext("Group name")}</span>
+                    <span class="staff-label-text">{gettext("Group name")}</span>
                     <input
-                      class="input input-bordered w-full"
+                      class="staff-input w-full"
                       name={"combo[groups][#{group_index}][name]"}
                       value={Map.get(group, "name", Map.get(group, :name))}
                     />
@@ -732,63 +751,68 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
                   </label>
                   <button
                     type="button"
-                    class="btn btn-ghost"
+                    class="staff-button staff-button-ghost"
                     phx-click="remove_combo_group"
                     phx-value-index={group_index}
                     phx-target={@myself}
                   >{gettext("Remove group")}</button>
                 </div>
-                <div
-                  :for={
-                    {option, option_index} <-
-                      Enum.with_index(Map.get(group, "options", Map.get(group, :options, [])))
-                  }
-                  class="flex flex-wrap items-end gap-2"
-                >
-                  <label class="flex-1">
-                    <span class="label-text">{gettext("Dish")}</span>
-                    <select
-                      name={"combo[groups][#{group_index}][options][#{option_index}][component_product_id]"}
-                      class="select select-bordered w-full"
-                    >
-                      <option value="">{gettext("Select a dish")}</option>
-                      <option
-                        :for={{name, id} <- @combo_options}
-                        value={id}
-                        selected={
-                          id ==
-                            Map.get(
-                              option,
-                              "component_product_id",
-                              Map.get(option, :component_product_id)
-                            )
-                        }
-                      >
-                        {name}
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    <span class="label-text">{gettext("Surcharge")}</span>
-                    <input
-                      class="input input-bordered w-24"
-                      name={"combo[groups][#{group_index}][options][#{option_index}][price]"}
-                      value={Map.get(option, "price", Map.get(option, :price, "0"))}
-                      inputmode="decimal"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    class="btn btn-ghost"
-                    phx-click="remove_combo_option"
-                    phx-value-group={group_index}
-                    phx-value-index={option_index}
-                    phx-target={@myself}
-                  >{gettext("Remove option")}</button>
+                <div class="overflow-x-auto" data-slot="table-container">
+                  <table class="staff-table" data-slot="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{gettext("Dish")}</th>
+                        <th scope="col">{gettext("Surcharge")}</th>
+                        <th scope="col"><span class="sr-only">{gettext("Actions")}</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr :for={{option, option_index} <- Enum.with_index(group_options(group))}>
+                        <% component_id =
+                          option["component_product_id"] || option[:component_product_id] %>
+                        <% dish = Enum.find(@combo_options, &(&1.id == component_id)) %>
+                        <td>
+                          <input
+                            type="hidden"
+                            name={"combo[groups][#{group_index}][options][#{option_index}][component_product_id]"}
+                            value={component_id}
+                          />
+                          <button
+                            type="button"
+                            class="staff-button staff-button-outline staff-button-sm"
+                            phx-click={
+                              JS.push_focus() |> JS.push("pick_combo_option", target: @myself)
+                            }
+                            phx-value-group={group_index}
+                            phx-value-index={option_index}
+                          >{if dish, do: dish.name, else: gettext("Select a dish")}</button>
+                        </td>
+                        <td>
+                          <input
+                            class="staff-input w-24"
+                            name={"combo[groups][#{group_index}][options][#{option_index}][price]"}
+                            value={Map.get(option, "price", Map.get(option, :price, "0"))}
+                            aria-label={gettext("Surcharge")}
+                            inputmode="decimal"
+                          />
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            class="staff-button staff-button-ghost"
+                            phx-click="remove_combo_option"
+                            phx-value-group={group_index}
+                            phx-value-index={option_index}
+                            phx-target={@myself}
+                          >{gettext("Remove option")}</button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
                 <button
                   type="button"
-                  class="btn btn-outline btn-sm"
+                  class="staff-button staff-button-outline staff-button-sm"
                   phx-click="add_combo_option"
                   phx-value-index={group_index}
                   phx-target={@myself}
@@ -796,7 +820,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
               </div>
               <button
                 type="button"
-                class="btn btn-outline"
+                class="staff-button staff-button-outline"
                 phx-click="add_combo_group"
                 phx-target={@myself}
               >{gettext("Add group")}</button>
@@ -813,6 +837,36 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
             <p class="text-xs text-base-content/60">
               {gettext("Unpublished products do not appear in the customer menu.")}
             </p>
+          </.form_section>
+
+          <.form_section id="product-price-section" title={gettext("Price")}>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <.input
+                field={@form[:price]}
+                type="text"
+                inputmode="decimal"
+                value={Money.input(@form[:price].value)}
+                label={gettext("Price")}
+                required
+                disabled={@crm_owner != nil}
+              />
+
+              <p class="text-xs text-base-content/60 sm:self-end sm:pb-3">
+                {gettext("Discounts are set in «Discounts & promo codes» by the product URL slug.")}
+              </p>
+            </div>
+          </.form_section>
+
+          <.form_section id="product-media-section" title={gettext("Media")}>
+            <input type="hidden" name={@form[:media_id].name} value={@form[:media_id].value} />
+
+            <DelivestWeb.Staff.MediaComponents.image_field
+              label={gettext("Product Image")}
+              media={@current_media}
+              url={Media.get_url(@current_media && @current_media.id)}
+              target={@myself}
+              readonly={@readonly}
+            />
           </.form_section>
 
           <details id="product-advanced-fields" open={@advanced_open}>
@@ -844,7 +898,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
               </div>
 
               <div>
-                <span class="label-text font-bold">{gettext("Nutrition per 100 g")}</span>
+                <span class="staff-label-text font-bold">{gettext("Nutrition per 100 g")}</span>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <.input
                     field={@form[:calories]}
@@ -890,7 +944,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
                 :if={@modifier_groups != [] and @form[:is_combo].value not in [true, "true"]}
                 class="space-y-2"
               >
-                <legend class="label-text font-bold">{gettext("Modifiers")}</legend>
+                <legend class="staff-label-text font-bold">{gettext("Modifiers")}</legend>
                 <input type="hidden" name="modifier_group_ids[]" value="" />
                 <div class="flex flex-wrap gap-2">
                   <label
@@ -902,7 +956,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
                       name="modifier_group_ids[]"
                       value={group.id}
                       checked={group.id in @modifier_group_ids}
-                      class="checkbox checkbox-xs checkbox-primary"
+                      class="staff-checkbox staff-checkbox-xs"
                     />
                     <span class="text-sm">{group.name}</span>
                   </label>
@@ -986,6 +1040,17 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
           readonly={@readonly}
         />
       </.form>
+      <.live_component
+        :if={@combo_picker}
+        module={ProductPicker}
+        id="combo-product-picker"
+        mode={:single}
+        title={gettext("Select a dish")}
+        products={@combo_options}
+        selected_ids={List.wrap(elem(@combo_picker, 2))}
+        on_save={fn ids -> send_update(__MODULE__, id: @id, combo_picker_result: {:saved, ids}) end}
+        on_cancel={fn -> send_update(__MODULE__, id: @id, combo_picker_result: :cancelled) end}
+      />
     </div>
     """
   end

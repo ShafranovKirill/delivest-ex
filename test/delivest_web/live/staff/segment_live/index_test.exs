@@ -197,6 +197,56 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     refute has_element?(view, "#segment-review-panel")
   end
 
+  test "draft conditions preview clients from selected branches before saving", %{
+    conn: conn,
+    branch: branch
+  } do
+    enable(branch)
+    other_branch = insert(:branch, is_active: true)
+    enable(other_branch)
+
+    for {id, name, phone} <- [
+          {branch.id, "Visible client", "+79990100541"},
+          {other_branch.id, "Other branch client", "+79990100542"}
+        ] do
+      order =
+        Delivest.OrderFixtures.order_fixture(id,
+          attrs: %{"customer_name" => name, "customer_phone" => phone}
+        )
+
+      Repo.update_all(from(o in Delivest.Oms.Order, where: o.id == ^order.id),
+        set: [status: :completed]
+      )
+    end
+
+    {:ok, view, _} = live(conn, ~p"/staff/segments/new")
+
+    view
+    |> form("#segment-settings-form",
+      segment: %{name: "Preview only", kind: "dynamic", scope: "branches"}
+    )
+    |> render_change()
+
+    view |> element("#branch-#{branch.id}") |> render_click()
+
+    view
+    |> form("#segment-settings-form", condition: %{metric: "order_count", op: "gte", value: "1"})
+    |> render_change()
+
+    render_async(view)
+    assert has_element?(view, "#segment-audience-sample tr", "Visible client")
+    refute has_element?(view, "#segment-audience-sample tr", "Other branch client")
+
+    view
+    |> form("#segment-settings-form", condition: %{metric: "order_count", op: "gte", value: "2"})
+    |> render_change()
+
+    render_async(view)
+    assert has_element?(view, "#segment-audience-count", "0")
+    refute has_element?(view, "#segment-audience-sample")
+    refute Repo.exists?(from s in Segment, where: s.name == "Preview only")
+  end
+
   test "explicit add does not duplicate a condition on review", %{conn: conn, branch: branch} do
     enable(branch)
     {:ok, view, _} = live(conn, ~p"/staff/segments/new")
@@ -355,17 +405,19 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     refute has_element?(view, "#segment-client-rows")
     view |> element("a[role='tab']", "Клиенты") |> render_click()
     assert length(Regex.scan(~r/id="client-row-[^"]+"/, render(view))) == 20
-    assert has_element?(view, "#segment-clients", "Страница 1 из 2")
+    assert has_element?(view, "#segment-clients-pagination-top [aria-current=page]", "1")
 
     view
     |> element(
-      "#segment-clients-pagination-top button[phx-click='client_page'][phx-value-page='2']"
+      "#segment-clients-pagination-top button[phx-click='client_page'][phx-value-page='2']",
+      "2"
     )
     |> render_click()
 
     assert length(Regex.scan(~r/id="client-row-[^"]+"/, render(view))) == 1
+    assert has_element?(view, "#segment-clients-pagination-top [aria-current=page]", "2")
     view |> element("#segment-client-rows-table th[data-column='phone'] a") |> render_click()
-    assert has_element?(view, "#segment-clients", "Страница 1 из 2")
+    assert has_element?(view, "#segment-clients-pagination-top [aria-current=page]", "1")
 
     assert has_element?(
              view,
@@ -395,7 +447,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
 
     view |> form("#segment-client-search", filter: %{search: "Guest 21"}) |> render_submit()
     assert has_element?(view, "#client-row-#{Enum.at(clients, 20).id}")
-    assert has_element?(view, "#segment-clients", "Страница 1 из 1")
+    refute has_element?(view, "#segment-clients-pagination-top [data-slot=pagination-nav]")
   end
 
   test "dynamic and read-only clients cannot open available mode or mutate", %{

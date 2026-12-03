@@ -29,7 +29,9 @@ config :delivest, DelivestWeb.Endpoint,
   secret_key_base: "psKKtXNZ4oNQRc9Mw2HSfDgy1HKK5tYpZq89TyAlr40byEfX0rcaoXydz5X6RAlu",
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:delivest, ~w(--sourcemap=inline --watch)]},
-    npm: ["run", "build:css", "--", "--watch", cd: Path.expand("../assets", __DIR__)]
+    esbuild_shadcn_staff:
+      {Esbuild, :install_and_run, [:shadcn_staff, ~w(--sourcemap=inline --watch)]},
+    tailwind: {Tailwind, :install_and_run, [:delivest, ~w(--watch)]}
   ]
 
 # ## SSL Support

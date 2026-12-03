@@ -24,7 +24,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
       )
 
     ~H"""
-    <div id={@id} class="space-y-2 rounded-box border border-base-300 bg-base-100 p-4 text-sm">
+    <.card id={@id} class="space-y-3 p-4 text-sm">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <.scope_badge scope={@state.scope} />
         {render_slot(@action)}
@@ -62,7 +62,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
         capabilities={@state.capabilities}
       />
       <.warning_rows id={"#{@id}-warnings"} warnings={@state.warnings} />
-    </div>
+    </.card>
     """
   end
 
@@ -85,7 +85,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
         id={"#{@id}-badge"}
         label={@credentials.text}
         tone={credential_tone(@credentials.state)}
-        class="badge-sm"
+        class="staff-badge-sm"
       />
     </div>
     """
@@ -104,7 +104,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
           id={"#{@id}-badge"}
           label={@connection.text}
           tone={connection_tone(@connection.state)}
-          class="badge-sm"
+          class="staff-badge-sm"
         />
         <span :if={@connection.checked_at} class="text-xs text-base-content/60">
           {format_time(@connection.checked_at, @branch)}
@@ -130,7 +130,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
           id={"#{@id}-#{usage_key(item.label)}-badge"}
           label={usage_text(item.state)}
           tone={usage_tone(item.state)}
-          class="badge-sm"
+          class="staff-badge-sm"
         />
         <p :if={item.detail} class="w-full text-xs text-base-content/60">{item.detail}</p>
       </div>
@@ -150,21 +150,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
         {gettext("Capabilities are independent of connection and branch settings.")}
       </p>
       <div :if={@provider in [:frontpad, :iiko, :rkeeper]} class="overflow-x-auto">
-        <table class="table table-xs mt-2">
-          <thead>
-            <tr>
-              <th>{gettext("Capability")}</th><th>Frontpad</th><th>iiko</th><th>r_keeper</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={{label, frontpad, iiko, rkeeper} <- @capabilities}>
-              <th>{label}</th>
-              <td>{capability_text(frontpad)}</td>
-              <td>{capability_text(iiko)}</td>
-              <td>{capability_text(rkeeper)}</td>
-            </tr>
-          </tbody>
-        </table>
+        <.table id={"#{@id}-rows"} rows={@capabilities}>
+          <:col :let={{label, _, _, _}} label={gettext("Capability")}>{label}</:col>
+          <:col :let={{_, value, _, _}} label="Frontpad">{capability_text(value)}</:col>
+          <:col :let={{_, _, value, _}} label="iiko">{capability_text(value)}</:col>
+          <:col :let={{_, _, _, value}} label="r_keeper">{capability_text(value)}</:col>
+        </.table>
         <p class="text-xs text-base-content/60">
           {gettext("Use the Frontpad catalog to match products.")}
         </p>

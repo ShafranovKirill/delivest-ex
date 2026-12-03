@@ -23,6 +23,10 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
       nil ->
         {:cancel, :order_not_found}
 
+      %{status: status, cancel_reason: reason}
+      when status == :completed or (status == :cancelled and reason == :not_confirmed) ->
+        {:cancel, :order_finished}
+
       %{crm: %{status: "sending"}} = order ->
         if attempt > 1 do
           SyncState.unknown(order, "Worker stopped after starting CRM delivery", attempt)
@@ -62,6 +66,9 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
 
               {:error, {:status, _status}} ->
                 {:cancel, :order_not_pending}
+
+              {:error, :order_finished} ->
+                {:cancel, :order_finished}
 
               {:error, reason} ->
                 {:error, reason}

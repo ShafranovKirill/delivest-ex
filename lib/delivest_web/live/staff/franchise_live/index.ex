@@ -1,8 +1,6 @@
 defmodule DelivestWeb.Staff.FranchiseLive.Index do
   use DelivestWeb, :live_view
 
-  import DelivestWeb.Staff.SettingsComponents
-
   alias Delivest.Franchise
   alias Delivest.Identity
   alias Delivest.InstanceBackup
@@ -387,64 +385,43 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
   @impl true
   def render(%{section: nil} = assigns) do
     ~H"""
+    <% {appearance, other} =
+      Enum.split_with(visible_sections(@current_staff), &(&1.id in [:brand, :logo, :images])) %>
+    <% other = [
+      %{
+        id: :android,
+        icon: "hero-device-phone-mobile",
+        title: "Android-приложение",
+        description: "Профили приложения, домены и публикация в RuStore."
+      },
+      %{
+        id: :printing,
+        icon: "hero-printer",
+        title: "Чеки и печать",
+        description: "Фискальные чеки, кухонные талоны и листы заказа для всех филиалов."
+      }
+      | other
+    ] %>
     <div class="space-y-8">
       <section
         id="franchise-appearance"
         aria-labelledby="franchise-appearance-heading"
-        class="space-y-5 rounded-box border border-base-300 bg-base-200/50 p-4 sm:p-6"
+        class="space-y-3"
       >
-        <h2 id="franchise-appearance-heading" class="text-xl font-semibold">
+        <h2 id="franchise-appearance-heading" class="text-lg font-semibold">
           {gettext("Appearance")}
         </h2>
-        <.settings_cards>
-          <.settings_card
-            :for={
-              section <-
-                Enum.filter(visible_sections(@current_staff), &(&1.id in [:brand, :logo, :images]))
-            }
-            id={"franchise-section-#{section.id}"}
-            navigate={~p"/staff/franchise/#{section.id}"}
-            icon={section.icon}
-            title={section.title}
-            description={section.description}
-          />
-        </.settings_cards>
+        <.section_table id="franchise-appearance-sections" sections={appearance} />
       </section>
       <section
         id="franchise-other-settings"
         aria-labelledby="franchise-other-settings-heading"
-        class="space-y-5 rounded-box border border-base-300 bg-base-100 p-4 sm:p-6"
+        class="space-y-3"
       >
-        <h2 id="franchise-other-settings-heading" class="text-xl font-semibold">
+        <h2 id="franchise-other-settings-heading" class="text-lg font-semibold">
           {gettext("Other settings")}
         </h2>
-        <.settings_cards>
-          <.settings_card
-            id="franchise-section-android"
-            navigate={~p"/staff/franchise/android"}
-            icon="hero-device-phone-mobile"
-            title="Android-приложение"
-            description="Профили приложения, домены и публикация в RuStore."
-          />
-          <.settings_card
-            id="franchise-section-printing"
-            navigate={~p"/staff/franchise/printing"}
-            icon="hero-printer"
-            title="Чеки и печать"
-            description="Фискальные чеки, кухонные талоны и листы заказа для всех филиалов."
-          />
-          <.settings_card
-            :for={
-              section <-
-                Enum.reject(visible_sections(@current_staff), &(&1.id in [:brand, :logo, :images]))
-            }
-            id={"franchise-section-#{section.id}"}
-            navigate={~p"/staff/franchise/#{section.id}"}
-            icon={section.icon}
-            title={section.title}
-            description={section.description}
-          />
-        </.settings_cards>
+        <.section_table id="franchise-other-sections" sections={other} />
       </section>
     </div>
     """
@@ -486,11 +463,16 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
             <p :if={backup_elapsed(@backup_job.status)} id="backup-duration" class="mt-2">
               {gettext("Elapsed %{seconds} seconds", seconds: backup_elapsed(@backup_job.status))}
             </p>
-            <ol id="backup-steps" class="mt-2 list-decimal pl-5">
-              <li :for={entry <- @backup_job.status["steps"] || []}>
-                {backup_step(entry["step"])} · {entry["updated_at"]}
-              </li>
-            </ol>
+            <div :if={@backup_job.status["steps"] not in [nil, []]} id="backup-steps" class="mt-3">
+              <.table
+                id="backup-job-steps"
+                rows={@backup_job.status["steps"] || []}
+                show_column_chooser={false}
+              >
+                <:col :let={entry} label={gettext("Step")}>{backup_step(entry["step"])}</:col>
+                <:col :let={entry} label={gettext("Updated at")}>{entry["updated_at"]}</:col>
+              </.table>
+            </div>
             <span :if={@backup_job.status["phase"] in ~w(failed interrupted)} id="backup-message">
               {backup_failure(@backup_job.status, @backup_job.request["action"])}
             </span>
@@ -498,7 +480,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
               :if={@backup_monitor && backup_monitor_link(@current_staff, @backup_job)}
               id="backup-monitor-link"
               href={backup_monitor_link(@current_staff, @backup_job)}
-              class="btn btn-outline btn-sm ml-3"
+              class="staff-button staff-button-outline staff-button-sm ml-3"
             >{gettext("Open recovery status")}</.link>
             <.link
               :if={
@@ -508,7 +490,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
               }
               id="backup-download"
               href={~p"/staff/franchise/instance-backup/#{@backup_job.id}"}
-              class="btn btn-outline btn-sm ml-3"
+              class="staff-button staff-button-outline staff-button-sm ml-3"
             >{gettext("Download archive")}</.link>
           </div>
           <button
@@ -516,7 +498,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
             type="button"
             phx-click="backup_export"
             disabled={!backup_available?(@backup_agent, @backup_job)}
-            class="btn btn-outline mt-4"
+            class="staff-button staff-button-outline mt-4"
           >
             {gettext("Create full backup")}
           </button>
@@ -535,7 +517,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
             phx-submit="backup_import"
             class="space-y-3"
           >
-            <.live_file_input upload={@uploads.instance_archive} class="file-input w-full" />
+            <.live_file_input upload={@uploads.instance_archive} class="staff-file-input w-full" />
             <p class="text-xs text-base-content/60">
               {gettext("TAR archive, up to %{size} GiB.", size: backup_size_gib())}
             </p>
@@ -562,7 +544,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
                 type="checkbox"
                 name="confirm"
                 value="replace"
-                class="checkbox checkbox-sm"
+                class="staff-checkbox staff-checkbox-sm"
               />
               {gettext("I understand this replaces the full instance")}
             </label>
@@ -574,13 +556,13 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
               name="target"
               type="text"
               autocomplete="off"
-              class="input w-full"
+              class="staff-input w-full"
             />
             <button
               id="backup-import"
               type="submit"
               disabled={!backup_available?(@backup_agent, @backup_job)}
-              class="btn btn-warning"
+              class="staff-button staff-button-warning"
             >
               {gettext("Restore archive")}
             </button>
@@ -597,7 +579,12 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
           >
             <p>{gettext("Reuse the archive from the last safely failed restore.")}</p>
             <label class="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="confirm" value="replace" class="checkbox checkbox-sm" />
+              <input
+                type="checkbox"
+                name="confirm"
+                value="replace"
+                class="staff-checkbox staff-checkbox-sm"
+              />
               {gettext("I understand this replaces the full instance")}
             </label>
             <label for="backup-retry-target" class="block text-sm font-medium">
@@ -608,12 +595,12 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
               name="target"
               type="text"
               autocomplete="off"
-              class="input w-full"
+              class="staff-input w-full"
             />
             <button
               id="backup-retry-import"
               type="submit"
-              class="btn btn-warning"
+              class="staff-button staff-button-warning"
               disabled={!@backup_agent}
             >
               {gettext("Retry restore with same archive")}
@@ -653,55 +640,76 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
         current_staff={@current_staff}
       />
 
-      <section
-        :if={@section.id == :documents}
-        class="p-5 bg-base-100 rounded-box border border-base-300"
-      >
-        <div id="legal-documents" class="divide-y divide-base-200">
-          <div
-            :for={document <- @documents}
-            id={"document-#{document.kind}"}
-            class="flex items-center gap-3 py-3"
-          >
-            <.icon name="hero-document-text" class="size-5 text-primary shrink-0" />
-            <div class="min-w-0 flex-1">
-              <p class="font-medium truncate">{FranchiseHelpers.document_title(document.kind)}</p>
-              <p class="text-xs text-base-content/50">
-                {if document.custom,
-                  do:
-                    gettext("Edited %{date}",
-                      date: OrderHelpers.local_datetime(document.updated_at)
-                    ),
-                  else: gettext("Default template")}
-              </p>
-            </div>
-            <.link
+      <div :if={@section.id == :documents} id="legal-documents" inert={@document != nil}>
+        <.table
+          id="franchise-documents"
+          rows={@documents}
+          row_id={fn document -> "document-#{document.kind}" end}
+          show_column_chooser={false}
+        >
+          <:col :let={document} label={gettext("Document")}>
+            <span class="font-medium">{FranchiseHelpers.document_title(document.kind)}</span>
+          </:col>
+          <:col :let={document} label={gettext("Version")}>
+            {if document.custom, do: gettext("Custom text"), else: gettext("Default template")}
+          </:col>
+          <:col :let={document} label={gettext("Updated at")}>
+            {if document.custom,
+              do: gettext("Edited %{date}", date: OrderHelpers.local_datetime(document.updated_at)),
+              else: "—"}
+          </:col>
+          <:action :let={document}>
+            <.button
+              id={"document-edit-#{document.kind}"}
               patch={~p"/staff/franchise/documents/#{document.kind}"}
-              class="btn btn-sm btn-ghost btn-square text-info"
-              title={gettext("Edit")}
-            >
-              <.icon name="hero-pencil-square" class="size-5" />
-            </.link>
-          </div>
-        </div>
-      </section>
+              class="staff-button staff-button-sm staff-button-ghost"
+            >{gettext("Edit")}</.button>
+          </:action>
+        </.table>
+      </div>
 
       <.slide_over
         id="document-slideover"
         show={@document != nil}
+        wide
+        return_focus_id={@document && "document-edit-#{@document.kind}"}
         title={if @document, do: FranchiseHelpers.document_title(@document.kind), else: ""}
         on_close={JS.patch(~p"/staff/franchise/documents")}
       >
         <.live_component
           :if={@document}
           module={DocumentFormComponent}
-          id={"document-#{@document.kind}"}
+          id={"document-editor-#{@document.kind}"}
           document={@document}
           current_staff={@current_staff}
           patch={~p"/staff/franchise/documents"}
         />
       </.slide_over>
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :sections, :list, required: true
+
+  defp section_table(assigns) do
+    ~H"""
+    <.table id={@id} rows={@sections} show_column_chooser={false}>
+      <:col :let={section} label={gettext("Settings")}>
+        <span class="flex items-center gap-2 font-medium">
+          <.icon name={section.icon} class="size-4 text-base-content/60" />
+          {section.title}
+        </span>
+      </:col>
+      <:col :let={section} label={gettext("Description")}>{section.description}</:col>
+      <:action :let={section}>
+        <.button
+          id={"franchise-section-#{section.id}"}
+          navigate={~p"/staff/franchise/#{section.id}"}
+          class="staff-button staff-button-outline staff-button-sm"
+        >{gettext("Open")}</.button>
+      </:action>
+    </.table>
     """
   end
 end

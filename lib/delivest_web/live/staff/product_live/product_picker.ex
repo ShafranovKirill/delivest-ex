@@ -134,34 +134,35 @@ defmodule DelivestWeb.Staff.ProductLive.ProductPicker do
       )
 
     ~H"""
-    <div
+    <dialog
       id={@id}
       role="dialog"
       aria-modal="true"
       aria-labelledby={"#{@id}-title"}
-      class="modal modal-open"
-      phx-window-keydown={JS.push("cancel", target: @myself)}
-      phx-key="escape"
-      phx-mounted={JS.focus_first(to: "##{@id}-focus")}
+      class="staff-dialog staff-dialog-open"
+      phx-hook="FoundationDialog"
+      phx-mounted={JS.ignore_attributes("open")}
       phx-remove={JS.pop_focus()}
     >
-      <.focus_wrap
+      <div
         id={"#{@id}-focus"}
-        class="modal-box flex max-h-[85dvh] max-w-4xl flex-col gap-4"
+        class="staff-dialog-content flex max-h-[85dvh] max-w-4xl flex-col gap-4"
       >
         <div class="flex items-center justify-between">
           <h2 id={"#{@id}-title"} class="shrink-0 text-lg font-bold">{@title}</h2><button
             type="button"
+            autofocus
+            data-dialog-dismiss
             aria-label={gettext("Close")}
             phx-click="cancel"
             phx-target={@myself}
-            class="btn btn-ghost btn-sm"
+            class="staff-button staff-button-ghost staff-button-sm"
           ><.icon name="hero-x-mark" class="size-5" /></button>
         </div>
         <div class="shrink-0 space-y-3 pt-3">
           <.form for={nil} id={"#{@id}-search"} phx-change="search" phx-target={@myself}>
             <.input
-              type="text"
+              type="search"
               name="search"
               value={@search}
               placeholder={gettext("Search products...")}
@@ -176,16 +177,14 @@ defmodule DelivestWeb.Staff.ProductLive.ProductPicker do
                 name="selected"
                 value="true"
                 checked={@only_selected}
-                class="checkbox checkbox-primary checkbox-sm"
+                class="staff-checkbox staff-checkbox-sm"
               />
               {gettext("Only selected")}
             </label>
           </.form>
         </div>
         <div id={"#{@id}-categories"} class="min-h-0 overflow-y-auto">
-          <p :if={@groups == []} class="py-6 text-center text-sm text-base-content/60">
-            {gettext("No products")}
-          </p>
+          <.empty_state :if={@groups == []} class="py-3" title={gettext("No products")} />
           <section
             :for={{category, products} <- @groups}
             id={"#{@id}-category-#{category}"}
@@ -195,7 +194,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductPicker do
               <input
                 :if={@mode == :multiple}
                 type="checkbox"
-                class="checkbox checkbox-primary checkbox-sm"
+                class="staff-checkbox staff-checkbox-sm"
                 checked={Enum.all?(products, &(&1.id in @draft_ids))}
                 aria-checked={
                   if Enum.any?(products, &(&1.id in @draft_ids)) and
@@ -227,8 +226,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductPicker do
                     type={if @mode == :single, do: "radio", else: "checkbox"}
                     class={
                       if @mode == :single,
-                        do: "radio radio-primary radio-sm",
-                        else: "checkbox checkbox-primary checkbox-sm"
+                        do: "staff-radio staff-radio-sm",
+                        else: "staff-checkbox staff-checkbox-sm"
                     }
                     name={"#{@id}-selection"}
                     checked={product.id in @draft_ids}
@@ -247,22 +246,31 @@ defmodule DelivestWeb.Staff.ProductLive.ProductPicker do
           <button
             :if={@mode == :single and @draft_ids != []}
             type="button"
-            class="btn btn-ghost"
+            class="staff-button staff-button-ghost"
             phx-click="clear"
             phx-target={@myself}
           >{gettext("Clear selection")}</button>
           <div class="ml-auto flex gap-2">
-            <button type="button" class="btn btn-outline" phx-click="cancel" phx-target={@myself}>{gettext(
-              "Cancel"
-            )}</button>
-            <button type="button" class="btn btn-primary" phx-click="save" phx-target={@myself}>
+            <button
+              type="button"
+              class="staff-button staff-button-outline"
+              phx-click="cancel"
+              phx-target={@myself}
+            >{gettext("Cancel")}</button>
+            <button
+              type="button"
+              class="staff-button staff-button-primary"
+              phx-click="save"
+              phx-target={@myself}
+            >
               {gettext("Add selected")}
             </button>
           </div>
         </div>
-      </.focus_wrap>
-      <div class="modal-backdrop bg-black/50" phx-click={JS.push("cancel", target: @myself)}></div>
-    </div>
+      </div>
+      <div class="staff-dialog-overlay bg-black/50" phx-click={JS.push("cancel", target: @myself)}>
+      </div>
+    </dialog>
     """
   end
 end

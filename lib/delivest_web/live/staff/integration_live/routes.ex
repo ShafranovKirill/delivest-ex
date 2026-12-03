@@ -91,7 +91,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Routes do
     <div class="space-y-6">
       <DelivestWeb.GatewayNote.gateway_summary branch={@current_branch} />
 
-      <div :if={is_nil(@provider)} id="routes-no-crm" class="alert">
+      <div :if={is_nil(@provider)} id="routes-no-crm" class="staff-alert">
         <.icon name="hero-information-circle" class="size-5" />
         <span>{gettext("No CRM is connected to this branch. All orders stay in the app.")}</span>
       </div>
@@ -103,109 +103,44 @@ defmodule DelivestWeb.Staff.IntegrationLive.Routes do
         branch={@current_branch}
       />
 
-      <div class="grid gap-3 lg:grid-cols-[1fr_8rem_1fr] lg:items-stretch">
-        <%= for source <- OrderSource.all() do %>
-          <.source_card
-            source={source}
-            label={source_label(source)}
-            icon={source_icon(source)}
-            stats={Map.get(@stats, source, %{orders: 0, failed: 0})}
-          />
-          <.route_link
-            source={source}
-            on={@provider && source in (@crm.sources || [])}
-            enabled={@can_edit and not is_nil(@provider)}
-            provider_name={@provider_name}
-          />
-        <% end %>
-        <div
-          class="order-last lg:order-none lg:col-start-3 lg:[grid-row:1/span_var(--rows)]"
-          style={"--rows: #{length(OrderSource.all())}"}
-        >
-          <.crm_card provider_name={@provider_name} />
-        </div>
-      </div>
-    </div>
-    """
-  end
-
-  attr :source, :string, required: true
-  attr :label, :string, required: true
-  attr :icon, :string, required: true
-  attr :stats, :map, required: true
-
-  defp source_card(assigns) do
-    ~H"""
-    <div
-      id={"route-source-#{@source}"}
-      class="card bg-base-100 border border-base-300 lg:col-start-1"
-    >
-      <div class="card-body flex-row items-center gap-3 p-4">
-        <span class="grid size-10 place-items-center rounded-box bg-base-200">
-          <.icon name={@icon} class="size-5" />
-        </span>
-        <div class="min-w-0 flex-1">
-          <p class="font-bold">{@label}</p>
-          <p class="text-sm text-base-content/60">
-            {gettext("Today: %{count}", count: @stats.orders)}
-            <span :if={@stats.failed > 0} class="text-error">
-              · {gettext("errors: %{count}", count: @stats.failed)}
-            </span>
-          </p>
-        </div>
-      </div>
-    </div>
-    """
-  end
-
-  attr :source, :string, required: true
-  attr :on, :boolean, required: true
-  attr :enabled, :boolean, required: true
-  attr :provider_name, :string, default: nil
-
-  defp route_link(assigns) do
-    ~H"""
-    <div class="flex items-center gap-2 px-2 lg:col-start-2 lg:px-0">
-      <span class={[
-        "hidden h-0 flex-1 border-t-2 lg:block",
-        if(@on, do: "border-primary", else: "border-dashed border-base-300")
-      ]} />
-      <label class="flex items-center gap-2 text-sm lg:flex-col lg:gap-1">
-        <input
-          id={"route-toggle-#{@source}"}
-          type="checkbox"
-          class="toggle toggle-primary toggle-sm"
-          checked={@on}
-          disabled={not @enabled}
-          phx-click="toggle"
-          phx-value-source={@source}
-        />
-        <span class="lg:hidden">
-          {if @provider_name, do: gettext("Send to %{crm}", crm: @provider_name)}
-        </span>
-      </label>
-      <span class={[
-        "hidden h-0 flex-1 border-t-2 lg:block",
-        if(@on, do: "border-primary", else: "border-dashed border-base-300")
-      ]} />
-    </div>
-    """
-  end
-
-  attr :provider_name, :string, default: nil
-
-  defp crm_card(assigns) do
-    ~H"""
-    <div id="route-crm" class="card h-full bg-base-100 border border-base-300">
-      <div class="card-body items-center justify-center gap-2 p-4 text-center">
-        <.icon name="hero-server-stack" class="size-8 text-base-content/60" />
-        <p class="font-bold">{@provider_name || gettext("No CRM")}</p>
-        <p class="text-sm text-base-content/60">
-          {if @provider_name,
-            do: gettext("Orders are sent here"),
-            else: gettext("Connect a CRM in integrations")}
-        </p>
-      </div>
+      <.table
+        id="order-route-rules"
+        rows={OrderSource.all()}
+        row_id={&"route-source-#{&1}"}
+      >
+        <:col :let={source} label={gettext("Source")}>
+          <span class="inline-flex items-center gap-2 font-medium">
+            <.icon name={source_icon(source)} class="size-4 text-base-content/70" />
+            {source_label(source)}
+          </span>
+        </:col>
+        <:col label={gettext("Destination")}>
+          <span>{@provider_name || gettext("No CRM")}</span>
+        </:col>
+        <:col :let={source} label={gettext("Orders")}>
+          <% stats = Map.get(@stats, source, %{orders: 0, failed: 0}) %>
+          <span class="tabular-nums">{gettext("Today: %{count}", count: stats.orders)}</span>
+          <span :if={stats.failed > 0} class="text-error">
+            · {gettext("errors: %{count}", count: stats.failed)}
+          </span>
+        </:col>
+        <:col :let={source} label={gettext("Status")}>
+          <% active? = not is_nil(@provider) and source in (@crm.sources || []) %>
+          <button
+            id={"route-toggle-#{source}"}
+            type="button"
+            role="switch"
+            aria-label={source_label(source)}
+            aria-checked={to_string(active?)}
+            data-slot="switch"
+            disabled={not @can_edit or is_nil(@provider)}
+            phx-click="toggle"
+            phx-value-source={source}
+          >
+            <span data-slot="switch-thumb" />
+          </button>
+        </:col>
+      </.table>
     </div>
     """
   end

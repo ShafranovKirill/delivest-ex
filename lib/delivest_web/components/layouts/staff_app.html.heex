@@ -21,18 +21,38 @@
   ]}
   data-staff-id={@current_staff && @current_staff.id}
 >
+  <a
+    href="#staff-main"
+    class="sr-only focus:not-sr-only focus:fixed focus:z-[80] focus:m-2 staff-button"
+  >
+    {gettext("Skip to content")}
+  </a>
+  <DelivestWeb.Staff.Confirmation.dialog
+    id="staff-action-confirmation"
+    role="alertdialog"
+    title={gettext("Confirm")}
+    message=""
+    cancel={gettext("Cancel")}
+    action={gettext("Confirm")}
+    stay_event={nil}
+    action_event={nil}
+    danger={false}
+    local_prompt
+  />
   <div id="staff-dirty-guard" phx-hook="StaffDirtyGuard" phx-update="ignore">
-    <dialog id="staff-unsaved-dialog" class="modal" aria-labelledby="staff-unsaved-title">
-      <div class="modal-box max-w-md">
+    <dialog id="staff-unsaved-dialog" class="staff-confirm" aria-labelledby="staff-unsaved-title">
+      <div data-slot="alert-dialog-content" class="staff-card w-full max-w-md p-6">
         <h2 id="staff-unsaved-title" class="text-lg font-semibold">
           {gettext("Unsaved changes")}
         </h2>
         <p class="mt-2 text-sm text-base-content/70">
           {gettext("Leave this page and discard your changes?")}
         </p>
-        <div class="modal-action">
-          <button id="staff-unsaved-stay" type="button" class="btn btn-ghost">{gettext("Stay")}</button>
-          <button id="staff-unsaved-leave" type="button" class="btn btn-error">{gettext("Leave")}</button>
+        <div class="mt-5 flex flex-wrap justify-end gap-2">
+          <button id="staff-unsaved-stay" type="button" class="staff-button">{gettext("Stay")}</button>
+          <button id="staff-unsaved-leave" type="button" class="staff-button staff-button-danger">{gettext(
+            "Leave"
+          )}</button>
         </div>
       </div>
     </dialog>
@@ -47,6 +67,7 @@
     page_title={assigns[:page_title]}
     workspace={assigns[:foundation_workspace] || false}
     kitchen_status={assigns[:kitchen_status]}
+    kitchen_late_orders={assigns[:kitchen_late_orders] || []}
   />
 
   <DelivestWeb.CommandPalette.command_palette
@@ -68,7 +89,10 @@
     }
   />
   <DelivestWeb.OverdueOrdersAlert.overdue_orders_alert orders={assigns[:overdue_orders] || []} />
-  <DelivestWeb.KitchenControl.kitchen_late_alert orders={assigns[:kitchen_late_orders] || []} />
+  <DelivestWeb.KitchenControl.kitchen_late_alert
+    :if={!DelivestWeb.StaffHeader.orders_route?(assigns[:current_path])}
+    orders={assigns[:kitchen_late_orders] || []}
+  />
   <DelivestWeb.ChannelCancelAlert.channel_cancel_alert orders={
     assigns[:channel_cancelled_orders] || []
   } />
@@ -112,9 +136,28 @@
       />
       {DelivestWeb.StaffHeader.page_navigation(assigns)}
     </div>
-    <main class="flex-1 min-w-0 p-4 sm:p-6">
+    <main
+      id="staff-main"
+      tabindex="-1"
+      class={[
+        "flex-1 min-w-0 p-4 sm:p-6",
+        assigns[:current_page] in ~w(categories popular products stops collections tags suggested clients segments)a &&
+          "staff-stage-two",
+        (assigns[:current_page] in ~w(statistics analytics_channels analytics_sources analytics_funnel analytics_customers analytics_comparison payments receipts stocks promotions loyalty marketing marketing_policies advertising_links)a or
+           match?(%{view: DelivestWeb.Staff.ReceiptLive.Printing}, assigns[:socket])) &&
+          "staff-stage-three",
+        String.match?(
+          DelivestWeb.StaffBranchPath.strip(assigns[:current_path] || ""),
+          ~r{^/staff/(?:delivery|integrations|franchise|employee|roles|logs|settings|diagnostics|branches(?!/select))(?:/|$)}
+        ) && "staff-stage-four",
+        String.match?(
+          DelivestWeb.StaffBranchPath.strip(assigns[:current_path] || ""),
+          ~r{^/staff/(?:orders|pos|kitchen|couriers|deliveries)(?:/|$)}
+        ) && "staff-stage-five"
+      ]}
+    >
       <div class="w-full">
-        <.flash_group flash={@flash} />
+        <.flash_group flash={@flash} staff />
         <div
           id={
             if DelivestWeb.StaffNav.active_setting(assigns[:current_path]), do: "settings-center"
@@ -122,6 +165,16 @@
           class="min-w-0"
         >
           <div class="min-w-0">
+            <DelivestWeb.StaffHeader.breadcrumbs
+              ancestors={
+                DelivestWeb.StaffHeader.breadcrumbs_for(
+                  assigns,
+                  navigation_branch,
+                  actual_scope_branch
+                )
+              }
+              current={assigns[:page_title]}
+            />
             <%= if page_header do %>
               {page_header}
             <% else %>

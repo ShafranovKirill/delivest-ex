@@ -32,14 +32,13 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     assert has_element?(lv, "#staff-header #command-palette-trigger")
     assert has_element?(lv, "#staff-header #header-sidebar-toggle[data-sidebar-toggle]")
     assert has_element?(lv, "#staff-header:not(.border-b)")
-    assert has_element?(lv, "#staff-header #header-sidebar-toggle.h-8")
-    assert has_element?(lv, "#staff-header #header-sidebar-toggle.btn-ghost.border")
+    assert has_element?(lv, "#staff-header #header-sidebar-toggle[aria-controls=main-sidebar]")
     assert has_element?(lv, "#staff-header #staff-header-separator[aria-hidden='true']")
-    assert has_element?(lv, "#staff-header #header-branch .staff-branch-trigger.h-8")
+    assert has_element?(lv, "#staff-header #header-branch .staff-branch-trigger")
     refute has_element?(lv, "#main-sidebar #header-branch")
     refute has_element?(lv, "#main-sidebar #command-palette-trigger")
     assert has_element?(lv, "#staff-profile-trigger[aria-expanded='false']")
-    assert has_element?(lv, "#staff-profile-menu[hidden] #orders-sound-toggle")
+    assert has_element?(lv, "#staff-profile-menu[popover=auto] #orders-sound-toggle")
     assert has_element?(lv, "#staff-profile-menu #header-push-toggle")
     assert has_element?(lv, "#staff-profile-menu a[href='/staff/auth/log_out']")
     assert has_element?(lv, "#staff-profile-menu #app-version")
@@ -128,7 +127,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     assert has_element?(
              products,
-             "#nav-section-main ul.menu > li > #sidebar-group-menu > summary#sidebar-group-menu-toggle"
+             "#nav-section-main [data-sidebar=menu] > li > #sidebar-group-menu > summary#sidebar-group-menu-toggle"
            )
 
     assert has_element?(
@@ -136,7 +135,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
              "#sidebar-group-menu ul > li > #sidebar-product-section-tab-tags"
            )
 
-    refute has_element?(products, "#sidebar-group-menu > .staff-sidebar-nav-link")
+    refute has_element?(products, "#sidebar-group-menu > a[data-sidebar=menu-button]")
 
     assert has_element?(
              products,

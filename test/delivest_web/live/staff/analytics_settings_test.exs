@@ -20,12 +20,19 @@ defmodule DelivestWeb.Staff.AnalyticsSettingsTest do
     assert Features.enabled?("analytics_funnel", {:branch, branch.id})
     assert has_element?(view, "#feature-toggle-analytics_funnel[aria-checked=true]")
     view |> element("#feature-toggle-analytics_funnel") |> render_click()
-    assert has_element?(view, "#feature-confirmation[role=dialog][aria-modal=true]")
-    assert has_element?(view, "#feature-confirmation[phx-key=escape]")
-    assert has_element?(view, "#feature-confirmation-focus")
-    assert has_element?(view, "#feature-cancel")
+
+    assert has_element?(
+             view,
+             "dialog#feature-confirmation-native[role=alertdialog][aria-modal=true]"
+           )
+
+    assert has_element?(
+             view,
+             "#feature-confirmation [data-dialog-dismiss][phx-click=cancel_change]"
+           )
+
     assert Features.enabled?("analytics_funnel", {:branch, branch.id})
-    view |> element("#feature-confirm") |> render_click()
+    view |> element("#feature-confirmation [data-dialog-confirm]") |> render_click()
     refute Features.enabled?("analytics_funnel", {:branch, branch.id})
     assert Features.enabled?("analytics_funnel", :franchise)
   end
@@ -87,10 +94,10 @@ defmodule DelivestWeb.Staff.AnalyticsSettingsTest do
     refute Features.enabled?("analytics_funnel", :franchise)
 
     {:ok, _} = Features.configure("analytics_funnel", {:branch, third.id}, true, actor: "host")
-    view |> element("#feature-confirm") |> render_click()
+    view |> element("#feature-confirmation [data-dialog-confirm]") |> render_click()
     assert has_element?(view, "#feature-confirmation", third.name)
     refute Features.enabled?("analytics_funnel", :franchise)
-    view |> element("#feature-confirm") |> render_click()
+    view |> element("#feature-confirmation [data-dialog-confirm]") |> render_click()
     assert Features.enabled?("analytics_funnel", {:branch, other.id})
     assert Features.enabled?("analytics_funnel", {:branch, third.id})
   end

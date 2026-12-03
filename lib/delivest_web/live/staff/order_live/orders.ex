@@ -2,12 +2,15 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   use DelivestWeb, :live_view
 
   alias Delivest.{Couriers, DeliveryMeasurement, Identity, LocalTime, Money}
+  alias Delivest.Fiscal.Receipt
   alias Delivest.Integrations.{Crm, StaffAccess, YandexEda}
   alias Delivest.Oms.{Order, OrderDeadline, Orders}
+  alias Delivest.Oms.Orders.StatusChange
   alias DelivestWeb.CourierPresence
   alias DelivestWeb.Staff.OrderLive.{OrdersQuery, StatusErrors}
 
   alias DelivestWeb.Staff.OrderLive.Components.{
+    ActionDialog,
     CancelOrderModal,
     OrderCardComponent,
     OrderCustomerModal,
@@ -40,11 +43,23 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
     {:ok,
      socket
      |> assign(
+       current_branch: branch,
        order_to_delete: nil,
+       action_error: nil,
+       paid_cancel: nil,
+       paid_cancel_error: nil,
+       receipt_confirmation: nil,
+       receipt_error: nil,
        order_to_cancel: nil,
        order_to_revert: nil,
        order_customer: nil,
        shown_id: nil,
+       list_error: false,
+       queue_empty: true,
+       meta: nil,
+       active_next_cursor: nil,
+       counts: %{},
+       busy_mode: nil,
        shown_order: nil,
        crm_retry_at: nil,
        crm_retry_timer: nil,
@@ -72,7 +87,11 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
       page: parsed.page,
       query: parsed.query,
       shown_id: params["id"],
-      order_customer: nil
+      order_customer: nil,
+      paid_cancel: nil,
+      paid_cancel_error: nil,
+      receipt_confirmation: nil,
+      receipt_error: nil
     )
     |> load()
   end
@@ -106,11 +125,12 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
           socket
           |> assign(
             meta: meta,
+            list_error: false,
+            queue_empty: orders == [],
             active_next_cursor: next_cursor,
             counts: counts,
             page_title: gettext("Orders")
           )
-          |> assign(receipt_alerts: receipt_alerts(socket.assigns.current_branch.id))
           |> assign(
             delivery_minutes: OrderDeadline.delivery_minutes(socket.assigns.current_branch.id)
           )
@@ -125,7 +145,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
         {:noreply, refresh_crm_retry(socket, true)}
 
       {:error, _meta} ->
-        {:noreply, push_patch(socket, to: ~p"/staff/b/#{socket.assigns.current_branch}/orders")}
+        {:noreply, assign(socket, :list_error, true)}
     end
   end
 
@@ -166,9 +186,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
     |> patch(socket)
   end
 
-  def handle_event("sort", %{"sort" => sort}, socket) do
-    socket.assigns.query |> Map.put("sort", sort) |> Map.drop(["page", "cursor"]) |> patch(socket)
-  end
+  def handle_event("retry_orders", _params, socket), do: load(socket)
 
   def handle_event("update_page_size", %{"page_size" => size}, socket) do
     socket.assigns.query
@@ -272,15 +290,46 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
     end
   end
 
-  def handle_event("confirm_paid_cancel", %{"order-id" => id}, socket) do
-    with {:ok, order} <- fetch_branch_order(socket, id),
-         {:ok, _delivery} <-
-           Couriers.confirm_cancel(Identity.fresh_staff(socket.assigns.current_staff), order) do
-      load(socket)
+  def handle_event("request_paid_cancel", %{"order-id" => id}, socket) do
+    with :ok <- authorize(socket, "orders.update"),
+         {:ok, %Order{deleted_at: nil} = order} <- fetch_branch_order(socket, id),
+         %{id: delivery_id, details: %{"cancel_price" => price}} <- Couriers.current(order) do
+      {:noreply,
+       assign(socket,
+         paid_cancel: %{order: order, delivery_id: delivery_id, price: price},
+         paid_cancel_error: nil
+       )}
     else
-      error -> failed(socket, error)
+      _error -> failed(socket, {:error, :not_available})
     end
   end
+
+  def handle_event(
+        "confirm_paid_cancel",
+        _params,
+        %{assigns: %{paid_cancel: %{order: order, delivery_id: delivery_id, price: price}}} =
+          socket
+      ) do
+    with {:ok, %Order{deleted_at: nil} = current} <- fetch_branch_order(socket, order.id),
+         %{id: ^delivery_id, details: %{"cancel_price" => ^price}} <- Couriers.current(current),
+         {:ok, _delivery} <-
+           Couriers.confirm_cancel(Identity.fresh_staff(socket.assigns.current_staff), current) do
+      socket |> assign(paid_cancel: nil, paid_cancel_error: nil) |> load()
+    else
+      error ->
+        message =
+          case error do
+            {:error, reason} -> StatusErrors.message(reason)
+            _changed -> "Стоимость или состояние заявки изменились. Откройте подтверждение снова."
+          end
+
+        {:noreply, assign(socket, :paid_cancel_error, message)}
+    end
+  end
+
+  def handle_event(event, _params, socket)
+      when event in ["confirm_paid_cancel", "dismiss_paid_cancel"],
+      do: {:noreply, assign(socket, paid_cancel: nil, paid_cancel_error: nil)}
 
   def handle_event("assign_courier", %{"order-id" => id, "courier_id" => courier_id}, socket) do
     with {:ok, order} <- fetch_branch_order(socket, id),
@@ -304,7 +353,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
 
   def handle_event("cancel_click", %{"order-id" => id}, socket) do
     case fetch_branch_order(socket, id) do
-      {:ok, order} -> {:noreply, assign(socket, order_to_cancel: order)}
+      {:ok, order} -> {:noreply, assign(socket, order_to_cancel: order, action_error: nil)}
       error -> failed(socket, error)
     end
   end
@@ -316,36 +365,44 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
          {:ok, _order} <- Orders.cancel_order(order, staff(socket), attrs) do
       socket |> assign(order_to_cancel: nil) |> load()
     else
-      error -> socket |> assign(order_to_cancel: nil) |> failed(error)
+      error -> socket |> assign(:action_error, StatusErrors.message(error)) |> load()
     end
   end
 
   def handle_event("dismiss_cancel", _params, socket),
-    do: {:noreply, assign(socket, order_to_cancel: nil)}
+    do: {:noreply, assign(socket, order_to_cancel: nil, action_error: nil)}
 
   def handle_event("revert_click", %{"order-id" => id}, socket) do
-    case fetch_branch_order(socket, id) do
-      {:ok, order} -> {:noreply, assign(socket, order_to_revert: order)}
-      error -> failed(socket, error)
+    with {:ok, order} <- fetch_branch_order(socket, id),
+         %{to: status} = transition <-
+           order.transitions
+           |> Enum.reject(& &1.reverted_at)
+           |> Enum.max_by(& &1.id, fn -> nil end),
+         true <- status == order.status do
+      {:noreply,
+       assign(socket, order_to_revert: %{order: order, transition: transition}, action_error: nil)}
+    else
+      _error -> failed(socket, {:error, :nothing_to_revert})
     end
   end
 
-  def handle_event("confirm_revert", %{"revert" => %{"reason" => reason}}, socket) do
-    with %Order{} = order <- socket.assigns.order_to_revert,
-         {:ok, _order} <-
-           Orders.revert_order_status(
-             order,
-             Identity.fresh_staff(socket.assigns.current_staff),
-             reason
-           ) do
-      socket |> assign(order_to_revert: nil) |> load()
-    else
-      error -> socket |> assign(order_to_revert: nil) |> failed(error)
+  def handle_event(
+        "confirm_revert",
+        %{"revert" => %{"reason" => reason}},
+        %{assigns: %{order_to_revert: %{order: order, transition: transition}}} = socket
+      ) do
+    staff = Identity.fresh_staff(socket.assigns.current_staff)
+
+    case StatusChange.revert(order, staff, reason, transition.id) do
+      {:ok, _order} -> socket |> assign(order_to_revert: nil) |> load()
+      error -> socket |> assign(:action_error, StatusErrors.message(error)) |> load()
     end
   end
+
+  def handle_event("confirm_revert", _params, socket), do: {:noreply, socket}
 
   def handle_event("dismiss_revert", _params, socket),
-    do: {:noreply, assign(socket, order_to_revert: nil)}
+    do: {:noreply, assign(socket, order_to_revert: nil, action_error: nil)}
 
   def handle_event("update_payment", %{"order-id" => id} = params, socket) do
     with :ok <- authorize(socket, "orders.update"),
@@ -365,11 +422,43 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   def handle_event("retry_receipt", %{"id" => id}, socket),
     do: receipt_action(socket, id, "finance.receipts_retry", &Delivest.Fiscal.retry/2)
 
-  def handle_event("correct_receipt", %{"id" => id}, socket),
-    do: receipt_action(socket, id, "admin", &Delivest.Fiscal.correct/2)
+  def handle_event(event, %{"id" => id}, socket)
+      when event in ["correct_receipt", "refund_receipt"] do
+    {permission, status, _action} = receipt_command(event)
 
-  def handle_event("refund_receipt", %{"id" => id}, socket),
-    do: receipt_action(socket, id, "finance.receipts_refund", &Delivest.Fiscal.refund/2)
+    with :ok <- authorize(socket, permission),
+         {:ok, %Receipt{kind: :sell, status: ^status} = receipt} <- branch_receipt(socket, id),
+         {:ok, %Order{deleted_at: nil} = order} <- fetch_branch_order(socket, receipt.order_id) do
+      {:noreply,
+       assign(socket,
+         receipt_confirmation: %{receipt: receipt, order: order, command: event},
+         receipt_error: nil
+       )}
+    else
+      error -> failed(socket, error)
+    end
+  end
+
+  def handle_event(
+        "confirm_receipt",
+        _params,
+        %{assigns: %{receipt_confirmation: %{command: command, receipt: receipt}}} = socket
+      ) do
+    {permission, status, action} = receipt_command(command)
+
+    with :ok <- authorize(socket, permission),
+         {:ok, %Receipt{kind: :sell, status: ^status} = current} <-
+           branch_receipt(socket, receipt.id),
+         {:ok, %Order{deleted_at: nil}} <- fetch_branch_order(socket, current.order_id),
+         {:ok, _receipt} <- action.(current, Identity.fresh_staff(socket.assigns.current_staff)) do
+      socket |> assign(receipt_confirmation: nil, receipt_error: nil) |> load()
+    else
+      error -> {:noreply, assign(socket, :receipt_error, receipt_error(error))}
+    end
+  end
+
+  def handle_event(event, _params, socket) when event in ["dismiss_receipt", "confirm_receipt"],
+    do: {:noreply, assign(socket, receipt_confirmation: nil, receipt_error: nil)}
 
   def handle_event("courier_code", %{"order-id" => id, "code" => code}, socket) do
     Identity.fresh_staff(socket.assigns.current_staff)
@@ -396,7 +485,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
 
   def handle_event("delete_click", %{"id" => id}, socket) do
     case fetch_branch_order(socket, id) do
-      {:ok, order} -> {:noreply, assign(socket, order_to_delete: order)}
+      {:ok, order} -> {:noreply, assign(socket, order_to_delete: order, action_error: nil)}
       _ -> {:noreply, put_flash(socket, :error, gettext("Failed to delete order"))}
     end
   end
@@ -415,14 +504,14 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
          socket |> assign(order_to_delete: nil) |> put_flash(:error, gettext("Permission denied"))}
 
       _ ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to delete order"))}
+        {:noreply, assign(socket, :action_error, gettext("Failed to delete order"))}
     end
   end
 
   def handle_event("confirm_delete", _, socket), do: {:noreply, socket}
 
   def handle_event("cancel_delete", _, socket),
-    do: {:noreply, assign(socket, order_to_delete: nil)}
+    do: {:noreply, assign(socket, order_to_delete: nil, action_error: nil)}
 
   @impl true
   def handle_info(:features_changed, socket) do
@@ -510,6 +599,42 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
 
   defp courier_code_error(_reason), do: gettext("Yandex Eda did not accept the request")
 
+  defp receipt_command("correct_receipt"), do: {"admin", :fail, &Delivest.Fiscal.correct/2}
+
+  defp receipt_command("refund_receipt"),
+    do: {"finance.receipts_refund", :done, &Delivest.Fiscal.refund/2}
+
+  defp branch_receipt(socket, id) do
+    branch_id = socket.assigns.current_branch.id
+
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         %Receipt{branch_id: ^branch_id} = receipt <- Delivest.Fiscal.get(uuid) do
+      {:ok, receipt}
+    else
+      _invalid -> {:error, :not_found}
+    end
+  end
+
+  defp receipt_error({:error, :forbidden}), do: gettext("Permission denied")
+
+  defp receipt_error({:error, :refund_online_payment}),
+    do: gettext("Refund the YooKassa payment first. The receipt is issued after confirmation.")
+
+  defp receipt_error(_reason), do: gettext("Failed to issue the receipt")
+
+  defp receipt_confirmation_text(%{command: "correct_receipt"}),
+    do: gettext("Issue a correction receipt? Make sure the original is not in ATOL.")
+
+  defp receipt_confirmation_text(%{command: "refund_receipt"}),
+    do: gettext("Refund the YooKassa payment first. The receipt is issued after confirmation.")
+
+  defp receipt_confirmation_title(%{command: command, order: order}) do
+    action =
+      if command == "correct_receipt", do: gettext("Correction"), else: gettext("Issue a refund")
+
+    action <> " · " <> gettext("Order #%{number}", number: Order.short_number(order))
+  end
+
   defp receipt_action(socket, id, permission, action) do
     branch_id = socket.assigns.current_branch.id
 
@@ -596,14 +721,13 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
     |> then(&orders_path(branch, &1))
   end
 
-  defp receipt_alerts(branch_id), do: length(Delivest.Fiscal.pending_alerts(branch_id))
-
   def staff_page_header(assigns), do: ~H""
 
   @impl true
   def render(assigns) do
     ~H"""
     <div id="orders-page" phx-hook="WorkspaceFullscreen" class="space-y-3 p-2 sm:p-3">
+      <h1 class="sr-only">{gettext("Orders")}</h1>
       <.card id="orders-filters" class="orders-toolbar gap-2 p-2 sm:p-3">
         <OrdersToolbar.orders_toolbar
           selected={@selected}
@@ -618,8 +742,9 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
         <button
           id="orders-fullscreen"
           type="button"
-          class="btn btn-sm btn-outline"
+          class="staff-button staff-button-sm staff-button-outline"
           aria-label={gettext("Full screen")}
+          title={gettext("Full screen")}
           aria-pressed="false"
           data-fullscreen-toggle
           data-enter-label={gettext("Full screen")}
@@ -627,10 +752,13 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
         >
           <.icon name="hero-arrows-pointing-out" class="size-4 orders-fullscreen-enter" />
           <.icon name="hero-arrows-pointing-in" class="size-4 orders-fullscreen-exit" />
+          <span class="orders-fullscreen-label orders-fullscreen-enter">{gettext("Full screen")}</span>
+          <span class="orders-fullscreen-label orders-fullscreen-exit">{gettext("Exit full screen")}</span>
         </button>
         <.link
+          :if={Identity.can?(@current_staff, "orders.create")}
           navigate={~p"/staff/b/#{@current_branch}/orders/new?#{@query}"}
-          class="orders-new-order staff-page-primary-action btn btn-sm btn-primary"
+          class="orders-new-order staff-page-primary-action staff-button staff-button-sm staff-button-primary"
           aria-label={gettext("New Order")}
         >
           <.icon name="hero-plus" class="size-4" />
@@ -642,68 +770,99 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
         branch_id={@current_branch.id}
       />
 
-      <div :if={@receipt_alerts > 0} id="receipt-alerts" role="alert" class="alert alert-error">
-        <.icon name="hero-exclamation-triangle" class="size-5" />
-        <span>
-          {ngettext(
-            "%{count} receipt is not issued",
-            "%{count} receipts are not issued",
-            @receipt_alerts
-          )}
-        </span>
-        <.link
-          navigate={~p"/staff/b/#{@current_branch}/finance/receipts?status=problem"}
-          class="btn btn-sm"
+      <div :if={@list_error} class="staff-alert staff-alert-error" role="alert">
+        <span>Не удалось загрузить заказы</span>
+        <button type="button" phx-click="retry_orders" class="staff-button staff-button-sm">
+          {gettext("Retry")}
+        </button>
+      </div>
+      <section id="orders-list" aria-label={gettext("Orders")}>
+        <.empty_state
+          :if={@queue_empty and not @list_error}
+          id="orders-empty"
+          title={
+            if(@query == %{},
+              do: gettext("No orders here yet"),
+              else: gettext("Nothing found")
+            )
+          }
+          class="py-16"
         >
-          {gettext("Open receipts")}
-        </.link>
-      </div>
-
-      <div id="orders" phx-update="stream" phx-hook=".OrdersReturnContext" class="space-y-3">
-        <div id="orders-empty" class="hidden only:block">
-          <.empty_state title={gettext("No orders here yet")} class="py-16" />
+          <.link
+            :if={@query != %{}}
+            patch={orders_path(@current_branch, %{})}
+            class="staff-button staff-button-sm staff-button-outline"
+          >
+            {gettext("Reset filters")}
+          </.link>
+          <.link
+            :if={@query == %{} and Identity.can?(@current_staff, "orders.create")}
+            navigate={~p"/staff/b/#{@current_branch}/orders/new"}
+            class="staff-button staff-button-sm staff-button-primary"
+          >
+            {gettext("New Order")}
+          </.link>
+        </.empty_state>
+        <div
+          id="orders"
+          phx-update="stream"
+          phx-hook=".OrdersReturnContext"
+          class="orders-queue-grid"
+        >
+          <OrderCardComponent.render_queue_card
+            :for={{id, order} <- @streams.orders}
+            id={id}
+            order={order}
+            current_staff={@current_staff}
+            current_branch={@current_branch}
+            printing={@printing}
+            return_query={@query}
+            delivery_minutes={@delivery_minutes}
+            couriers={@couriers}
+            estimable={@estimable}
+            own_couriers_enabled={@own_couriers_enabled}
+            capability_revision={@capability_revision}
+          />
         </div>
-        <OrderCardComponent.render_card
-          :for={{id, order} <- @streams.orders}
-          id={id}
-          order={order}
-          current_staff={@current_staff}
-          current_branch={@current_branch}
-          printing={@printing}
-          return_query={@query}
-          delivery_minutes={@delivery_minutes}
-          couriers={@couriers}
-          estimable={@estimable}
-          own_couriers_enabled={@own_couriers_enabled}
-          capability_revision={@capability_revision}
-        />
-      </div>
+      </section>
 
       <.pagination
-        :if={@selected.period != "active"}
+        :if={@selected.period != "active" and @meta != nil}
         meta={@meta}
         path_fn={&orders_path(@current_branch, Map.merge(@query, &1))}
         page_sizes={[25, 50, 100]}
       />
-      <div :if={@selected.period == "active"} class="flex justify-end gap-2 py-3">
-        <.link
-          :if={Map.has_key?(@query, "cursor")}
-          patch={orders_path(@current_branch, Map.delete(@query, "cursor"))}
-          class="btn btn-sm btn-outline"
-        >{gettext("First page")}</.link>
-        <.link
-          :if={@active_next_cursor}
-          patch={orders_path(@current_branch, Map.put(@query, "cursor", @active_next_cursor))}
-          class="btn btn-sm btn-outline"
-        >{gettext("Next page")}</.link>
-      </div>
+      <nav
+        :if={@selected.period == "active" && (Map.has_key?(@query, "cursor") || @active_next_cursor)}
+        data-slot="pagination"
+        aria-label={gettext("Pagination")}
+        class="flex justify-end py-3"
+      >
+        <ul data-slot="pagination-content" class="flex items-center gap-1">
+          <li :if={Map.has_key?(@query, "cursor")} data-slot="pagination-item">
+            <.pagination_link
+              path={orders_path(@current_branch, Map.delete(@query, "cursor"))}
+              label={gettext("First page")}
+            >{gettext("First page")}</.pagination_link>
+          </li>
+          <li :if={@active_next_cursor} data-slot="pagination-item">
+            <.pagination_link
+              path={orders_path(@current_branch, Map.put(@query, "cursor", @active_next_cursor))}
+              label={gettext("Next page")}
+              rel="next"
+            >{gettext("Next page")} <.icon name="hero-chevron-right" class="size-4" /></.pagination_link>
+          </li>
+        </ul>
+      </nav>
 
       <.slide_over
         id="order-slideover"
+        mobile_drawer
         show={@shown_order != nil}
         wide
         title={@shown_order && gettext("Order #%{number}", number: Order.short_number(@shown_order))}
         on_close={JS.patch(orders_path(@current_branch, @query))}
+        return_focus_id={@shown_id && "order-view-#{@shown_id}"}
       >
         <OrderCardComponent.render_card
           :if={@shown_order}
@@ -732,20 +891,69 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
         return_query={@query}
       />
 
-      <CancelOrderModal.cancel_order_modal order={@order_to_cancel} />
-      <RevertStatusModal.revert_status_modal order={@order_to_revert} />
+      <CancelOrderModal.cancel_order_modal
+        :if={@order_to_cancel}
+        order={@order_to_cancel}
+        error={@action_error}
+      />
+      <RevertStatusModal.revert_status_modal
+        :if={@order_to_revert}
+        request={@order_to_revert}
+        error={@action_error}
+      />
 
-      <.modal
+      <ActionDialog.action_dialog
+        :if={@paid_cancel}
+        id="paid-courier-cancel-dialog"
+        title={gettext("Cancel the courier and pay for it?")}
+        description={
+          gettext("Cancelling the Yandex courier is paid: %{price}",
+            price: Money.format(@paid_cancel.price)
+          )
+        }
+        error={@paid_cancel_error}
+        dismiss="dismiss_paid_cancel"
+        confirm="confirm_paid_cancel"
+        confirm_label={gettext("Confirm")}
+      >
+        <p>
+          {gettext("Order #%{number}", number: Order.short_number(@paid_cancel.order))} · {@current_branch.name}
+        </p>
+      </ActionDialog.action_dialog>
+      <ActionDialog.action_dialog
+        :if={@receipt_confirmation}
+        id="order-receipt-confirmation"
+        title={receipt_confirmation_title(@receipt_confirmation)}
+        description={receipt_confirmation_text(@receipt_confirmation)}
+        error={@receipt_error}
+        dismiss="dismiss_receipt"
+        confirm="confirm_receipt"
+        confirm_label={gettext("Confirm")}
+      >
+        <dl class="grid gap-2 text-sm">
+          <div>
+            <dt class="text-base-content/65">{gettext("Receipt")}</dt><dd class="break-all font-mono">
+              {@receipt_confirmation.receipt.uuid || @receipt_confirmation.receipt.id}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-base-content/65">{gettext("Amount")}</dt><dd class="font-mono font-semibold">
+              {Money.format(@receipt_confirmation.receipt.amount)}
+            </dd>
+          </div>
+        </dl>
+      </ActionDialog.action_dialog>
+      <ActionDialog.action_dialog
+        :if={@order_to_delete}
         id="delete-order-modal"
-        show={@order_to_delete != nil}
-        title={gettext("Delete Order")}
+        title={gettext("Delete Order") <> " #" <> to_string(Order.short_number(@order_to_delete))}
         description={
           gettext("Are you sure you want to delete this order? This action cannot be undone.")
         }
+        error={@action_error}
+        dismiss="cancel_delete"
+        confirm="confirm_delete"
         confirm_label={gettext("Delete")}
-        danger={true}
-        on_cancel={JS.push("cancel_delete")}
-        on_confirm={JS.push("confirm_delete")}
       />
 
       <script :type={Phoenix.LiveView.ColocatedHook} name=".OrdersReturnContext">
@@ -757,9 +965,11 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
             this.onOpen = (event) => {
               if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
                   event.shiftKey || event.altKey || !(event.target instanceof Element)) return
-              const link = event.target.closest('[id^="order-view-"]')
+              const link = event.target.closest('[data-order-open]')
               if (!link || !this.el.contains(link)) return
 
+              const sheet = this.page.querySelector('#order-slideover-sheet')
+              if (sheet) sheet.returnFocusTriggerId = link.id
               const fullscreen = this.page.matches(':fullscreen')
               this.returnContext = {
                 id: link.id,
@@ -768,11 +978,9 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
               }
             }
             this.el.addEventListener('click', this.onOpen)
-            if (this.drawerOpen) this.focusDrawerClose()
           },
           updated() {
             const open = this.drawerIsOpen()
-            if (open && !this.drawerOpen) this.focusDrawerClose()
             if (!open && this.drawerOpen && this.returnContext) {
               const context = this.returnContext
               this.returnContext = null
@@ -788,12 +996,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
             this.el.removeEventListener('click', this.onOpen)
           },
           drawerIsOpen() {
-            return this.page.querySelector('#order-slideover-toggle')?.checked === true
-          },
-          focusDrawerClose() {
-            requestAnimationFrame(() => {
-              this.page.querySelector('#order-slideover-toggle + .drawer-side button')?.focus()
-            })
+            return this.page.querySelector('#order-slideover-sheet')?.dataset.open === 'true'
           }
         }
       </script>

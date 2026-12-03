@@ -190,14 +190,19 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
         <button
           type="submit"
           form="popular-settings"
-          class={if(@mode == :manual, do: "btn btn-outline btn-sm", else: "btn btn-primary btn-sm")}
+          class={
+            if(@mode == :manual,
+              do: "staff-button staff-button-outline staff-button-sm",
+              else: "staff-button staff-button-primary staff-button-sm"
+            )
+          }
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
         <button
           :if={@mode == :manual}
           id="popular-add-products"
           type="button"
-          class="btn btn-primary btn-sm"
+          class="staff-button staff-button-primary staff-button-sm"
           phx-click={JS.push_focus() |> JS.push("open_picker")}
         >{gettext("Add products")}</button>
       </:primary_action>
@@ -207,7 +212,7 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
           id="popular-recalculate"
           type="button"
           phx-click="recalculate"
-          class="btn btn-ghost btn-sm justify-start"
+          class="staff-button staff-button-ghost staff-button-sm justify-start"
         >{gettext("Recalculate")}</button>
       </:more_actions>
     </.page_toolbar>
@@ -230,14 +235,14 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
         phx-change="settings"
         data-staff-dirty
         phx-submit="save_settings"
-        class="space-y-4 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5"
+        class="staff-card space-y-4 p-4 sm:p-5"
       >
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-sm font-semibold">{gettext("Collection settings")}</h2>
           <span
             :if={@settings_dirty}
             id="popular-settings-dirty"
-            class="badge badge-warning badge-outline"
+            class="staff-badge staff-badge-warning staff-badge-outline"
           >{gettext("Unsaved settings")}</span>
         </div>
 
@@ -249,7 +254,7 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
               options={mode_options()}
               label={gettext("How to choose products")}
               disabled={not @can_edit}
-              class="select select-bordered select-sm w-full"
+              class="staff-select staff-select-sm w-full"
             />
             <div :if={@draft_mode == :auto} class="flex items-end gap-3">
               <div class="w-36 shrink-0">
@@ -307,17 +312,15 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
         <p :if={@draft_mode != @mode and @mode != :off} class="text-sm text-base-content/60">
           {gettext("Save settings to apply the selected mode.")}
         </p>
-        <div
+        <.empty_state
           :if={@mode == :off}
           id="popular-off-empty"
-          class="rounded-box border border-dashed border-base-300 bg-base-100 px-4 py-5 text-sm text-base-content/70"
-        >
-          <%= if @draft_mode == :off do %>
-            {gettext("Choose how to build the collection, then save settings.")}
-          <% else %>
-            {gettext("Save settings to apply the selected mode.")}
-          <% end %>
-        </div>
+          title={
+            if @draft_mode == :off,
+              do: gettext("Choose how to build the collection, then save settings."),
+              else: gettext("Save settings to apply the selected mode.")
+          }
+        />
 
         <div :if={@mode != :off} class="space-y-3">
           <p :if={@mode == :auto} class="text-sm text-base-content/60">
@@ -333,68 +336,62 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
             {gettext("Set the order with the arrow buttons.")}
           </p>
 
-          <div
-            :if={@mode == :auto}
-            id="popular-preview-auto"
-            class="rounded-box border border-base-300 bg-base-100"
-          >
-            <ul class="divide-y divide-base-200">
-              <li :if={@picked == []} class="px-4 py-3 text-sm text-base-content/60">
-                {gettext("No products yet. Make sure there are sales in the last 30 days.")}
-              </li>
-              <li
-                :for={product <- @picked}
-                id={"popular-auto-#{product.id}"}
-                class="px-4 py-2 font-bold"
-              >
-                {product.name}
-              </li>
-            </ul>
-          </div>
-
-          <div
-            :if={@mode == :manual}
-            id="popular-picked"
-            class="rounded-box border border-base-300 bg-base-100"
-          >
-            <ul class="divide-y divide-base-200">
-              <li :if={@picked == []} class="px-4 py-3 text-sm text-base-content/60">
-                {gettext("No products picked yet.")}
-              </li>
-              <li
-                :for={product <- @picked}
-                id={"popular-picked-#{product.id}"}
-                class="flex items-center justify-between gap-2 px-4 py-2"
-              >
-                <span class="font-bold">{product.name}</span>
-                <span :if={@can_edit} class="flex items-center gap-1">
+          <section id={if(@mode == :auto, do: "popular-preview-auto", else: "popular-picked")}>
+            <.table
+              id="popular-positions"
+              rows={Enum.with_index(@picked, 1)}
+              row_id={
+                fn {product, _position} ->
+                  if @mode == :auto,
+                    do: "popular-auto-#{product.id}",
+                    else: "popular-picked-#{product.id}"
+                end
+              }
+              empty_title={
+                if @mode == :auto,
+                  do: gettext("No products yet. Make sure there are sales in the last 30 days."),
+                  else: gettext("No products picked yet.")
+              }
+            >
+              <:col :let={{_product, position}} label={gettext("Position")} numeric>
+                {position}
+              </:col>
+              <:col :let={{product, _position}} label={gettext("Product")}>
+                <.link navigate={~p"/staff/b/#{@current_branch}/products/#{product.id}"}>
+                  {product.name}
+                </.link>
+              </:col>
+              <:action :let={{product, position}} :if={@mode == :manual and @can_edit}>
+                <div class="flex flex-wrap justify-end gap-1">
                   <button
                     type="button"
                     phx-click="move"
                     phx-value-id={product.id}
                     phx-value-direction="up"
-                    class="btn btn-ghost btn-xs"
+                    class="staff-button staff-button-ghost staff-icon-button"
                     aria-label={gettext("Move up")}
-                  >↑</button>
+                    disabled={position == 1}
+                  ><.icon name="hero-chevron-up" /></button>
                   <button
                     type="button"
                     phx-click="move"
                     phx-value-id={product.id}
                     phx-value-direction="down"
-                    class="btn btn-ghost btn-xs"
+                    class="staff-button staff-button-ghost staff-icon-button"
                     aria-label={gettext("Move down")}
-                  >↓</button>
+                    disabled={position == length(@picked)}
+                  ><.icon name="hero-chevron-down" /></button>
                   <button
                     type="button"
                     phx-click="remove"
                     phx-value-id={product.id}
-                    class="btn btn-ghost btn-xs text-error"
+                    class="staff-button staff-button-ghost staff-icon-button text-error"
                     aria-label={gettext("Remove")}
-                  >✕</button>
-                </span>
-              </li>
-            </ul>
-          </div>
+                  ><.icon name="hero-x-mark" /></button>
+                </div>
+              </:action>
+            </.table>
+          </section>
         </div>
       </section>
       <.live_component

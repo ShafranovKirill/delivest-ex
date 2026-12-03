@@ -9,6 +9,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
 
   attr :cart, :map, required: true
   attr :out_of_stock, :boolean, default: false
+  attr :id, :string, default: "cart"
 
   def render_items(assigns) do
     ~H"""
@@ -27,86 +28,90 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
         <button
           type="button"
           phx-click="detach_cart"
-          class="btn btn-ghost btn-xs text-error hover:bg-error/10"
+          class="staff-button staff-button-ghost staff-button-xs text-error hover:bg-error/10"
         >
           <.icon name="hero-trash" class="size-3.5 mr-1" />
           {gettext("Clear Cart")}
         </button>
       </div>
 
-      <div class="space-y-2">
-        <div
-          :for={item <- @cart.items}
-          id={"cart-item-#{item_key(item)}"}
-          class={[
-            "flex items-center justify-between p-2.5 rounded-box border",
-            if(gift?(item),
-              do: "bg-success/10 border-success/30",
-              else: "bg-base-200/60 border-base-200"
-            )
-          ]}
-        >
-          <div class="flex-1 min-w-0 pr-2">
-            <p class="font-medium text-xs sm:text-sm truncate">
-              <.icon :if={gift?(item)} name="hero-gift" class="size-4 text-success" />
-              {item.name}
-            </p>
-            <p :if={Map.get(item, :modifiers, []) != []} class="text-xs text-base-content/60 truncate">
-              {Enum.map_join(item.modifiers, ", ", & &1.name)}
-            </p>
-            <p :if={gift?(item)} class="text-xs text-success font-medium mt-0.5">
-              {gettext("Gift × %{count}", count: item.quantity)}
-            </p>
-            <p :if={!gift?(item)} class="text-xs text-base-content/60 font-mono mt-0.5">
-              {item.price} × {item.quantity} =
-              <span :if={discounted?(item)} class="line-through opacity-60">{base_total(item)}</span>
-              <span class="font-bold text-base-content">{OrderHelpers.money(item.total_price)}</span>
-            </p>
-            <button
-              :if={@out_of_stock and !gift?(item)}
-              type="button"
-              phx-click="out_of_stock"
-              phx-value-product-id={Map.get(item, :key, item.product_id)}
-              title={gettext("Mark as unavailable and tell the client")}
-              class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-warning hover:underline"
-            >
-              <.icon name="hero-no-symbol" class="size-3.5" />
-              {gettext("Unavailable")}
-            </button>
-          </div>
-
-          <div :if={!gift?(item)} class="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              phx-click="remove_item"
-              phx-value-product-id={Map.get(item, :key, item.product_id)}
-              aria-label={gettext("Remove") <> " " <> item.name}
-              class="btn btn-xs btn-square btn-ghost"
-            >
-              <.icon name="hero-minus" class="size-3" />
-            </button>
-            <span class="w-5 text-center text-xs font-bold font-mono">{item.quantity}</span>
-            <button
-              type="button"
-              phx-click="add_item"
-              phx-value-product-id={Map.get(item, :key, item.product_id)}
-              aria-label={gettext("Add") <> " " <> item.name}
-              class="btn btn-xs btn-square btn-ghost"
-            >
-              <.icon name="hero-plus" class="size-3" />
-            </button>
-            <button
-              type="button"
-              phx-click="delete_item"
-              phx-value-product-id={Map.get(item, :key, item.product_id)}
-              aria-label={gettext("Delete") <> " " <> item.name}
-              class="btn btn-xs btn-square btn-ghost text-error"
-            >
-              <.icon name="hero-trash" class="size-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <table
+        id={"#{@id}-items"}
+        class="staff-table staff-table-xs w-full"
+        aria-label={gettext("Items in Cart")}
+      >
+        <thead class="bg-base-200/50 text-base-content/75">
+          <tr>
+            <th scope="col">{gettext("Products")}</th>
+            <th scope="col" class="text-center">{gettext("Quantity")}</th>
+            <th scope="col" class="text-right">{gettext("Total")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            :for={item <- @cart.items}
+            id={"#{@id}-item-#{item_key(item)}"}
+            class={gift?(item) && "bg-success/10"}
+          >
+            <td class="min-w-0 break-words">
+              <span class="font-medium text-sm">{item.name}</span>
+              <span :if={gift?(item)} class="staff-badge staff-badge-success staff-badge-xs">
+                <.icon name="hero-gift" class="size-3" /> {gettext("Gift")}
+              </span>
+              <p :if={Map.get(item, :modifiers, []) != []} class="mt-1 text-xs text-base-content/65">
+                {Enum.map_join(item.modifiers, ", ", &modifier_label/1)}
+              </p>
+              <button
+                :if={@out_of_stock and !gift?(item)}
+                id={"#{@id}-out-of-stock-#{Map.get(item, :key, item.product_id)}"}
+                type="button"
+                phx-click="out_of_stock"
+                phx-value-product-id={Map.get(item, :key, item.product_id)}
+                title={gettext("Mark as unavailable and tell the client")}
+                class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-warning hover:underline"
+              >
+                <.icon name="hero-no-symbol" class="size-3.5" /> {gettext("Unavailable")}
+              </button>
+            </td>
+            <td class="w-0 text-center tabular-nums">
+              <span :if={gift?(item)}>{item.quantity}</span>
+              <div :if={!gift?(item)} class="flex items-center justify-center">
+                <button
+                  type="button"
+                  phx-click="remove_item"
+                  phx-value-product-id={Map.get(item, :key, item.product_id)}
+                  aria-label={gettext("Remove") <> " " <> item.name}
+                  class="staff-button staff-button-xs staff-icon-button staff-button-ghost"
+                ><.icon name="hero-minus" class="size-3" /></button>
+                <span class="min-w-4 text-center font-medium">{item.quantity}</span>
+                <button
+                  type="button"
+                  phx-click="add_item"
+                  phx-value-product-id={Map.get(item, :key, item.product_id)}
+                  aria-label={gettext("Add") <> " " <> item.name}
+                  class="staff-button staff-button-xs staff-icon-button staff-button-ghost"
+                ><.icon name="hero-plus" class="size-3" /></button>
+              </div>
+            </td>
+            <td class="w-0 text-right whitespace-nowrap">
+              <p class="font-mono font-semibold tabular-nums">
+                {OrderHelpers.money(item.total_price)}
+              </p>
+              <p :if={discounted?(item)} class="text-base-content/60 line-through">
+                {OrderHelpers.money(base_total(item))}
+              </p>
+              <button
+                :if={!gift?(item)}
+                type="button"
+                phx-click="delete_item"
+                phx-value-product-id={Map.get(item, :key, item.product_id)}
+                aria-label={gettext("Delete") <> " " <> item.name}
+                class="staff-button staff-button-xs staff-icon-button staff-button-ghost text-error"
+              ><.icon name="hero-trash" class="size-3.5" /></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     """
   end
@@ -123,17 +128,22 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
         as={:promo}
         id={"#{@id}-form"}
         phx-submit="apply_promo"
-        class="join w-full"
+        class="staff-control-group w-full"
       >
         <input
+          id={"#{@id}-code"}
           type="text"
           name="promo[code]"
+          aria-label={gettext("Promo code")}
           placeholder={gettext("Promo code")}
           maxlength="32"
           autocomplete="off"
-          class="input input-sm join-item w-full font-mono uppercase"
+          class="staff-input staff-input-sm staff-control-group-item w-full font-mono uppercase"
         />
-        <button type="submit" class="btn btn-sm btn-primary join-item">{gettext("Apply")}</button>
+        <button
+          type="submit"
+          class="staff-button staff-button-sm staff-button-primary staff-control-group-item"
+        >{gettext("Apply")}</button>
       </.form>
 
       <div
@@ -152,7 +162,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
             {Enum.map_join(@cart.code.reasons, "; ", &ReasonText.unmet/1)}
           </p>
         </div>
-        <button type="button" phx-click="remove_promo" class="btn btn-ghost btn-xs btn-square">
+        <button
+          type="button"
+          phx-click="remove_promo"
+          class="staff-button staff-button-ghost staff-button-xs staff-icon-button"
+        >
           <.icon name="hero-x-mark" class="size-4" />
         </button>
       </div>
@@ -191,7 +205,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
           type="button"
           phx-click="switch_tab"
           phx-value-tab="cart"
-          class="btn btn-ghost btn-xs text-primary"
+          class="staff-button staff-button-ghost staff-button-xs text-primary"
         >
           {gettext("Edit")}
         </button>
@@ -208,6 +222,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
     </div>
     """
   end
+
+  defp modifier_label(%{name: name, quantity: quantity}) when quantity > 1,
+    do: "#{name} × #{quantity}"
+
+  defp modifier_label(%{name: name}), do: name
 
   defp gift?(item), do: Map.get(item, :gift, false)
 

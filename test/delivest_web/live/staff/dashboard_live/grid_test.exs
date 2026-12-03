@@ -29,7 +29,7 @@ defmodule DelivestWeb.Staff.DashboardLive.GridTest do
     assert has_element?(view, "#dashboard-save")
     view |> element("#dashboard-remove-hourly") |> render_click()
     refute has_element?(view, "#dashboard-widget-hourly")
-    assert has_element?(view, "#dashboard-add-hourly")
+    assert has_element?(view, "#dashboard-widget-visible-hourly:not([checked])")
   end
 
   test "reset is a draft that cancel restores and save persists", %{conn: conn} do

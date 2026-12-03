@@ -63,7 +63,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
     <.page_toolbar id="receipts-toolbar" title={gettext("Receipts")}>
       <:filters>
         <div class="flex min-w-0 flex-wrap items-center gap-2 min-[800px]:flex-nowrap">
-          <div class="tabs tabs-box max-w-64 shrink-0 flex-nowrap overflow-x-auto">
+          <div class="staff-tabs staff-tabs-box max-w-64 shrink-0 flex-nowrap overflow-x-auto">
             <.link
               :for={{value, label} <- @filters}
               id={"receipts-filter-#{value || "all"}"}
@@ -73,18 +73,20 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
                   Map.merge(@query, %{"status" => value && to_string(value), "page" => 1})
                 )
               }
-              class={["tab tab-sm", @status == value && "tab-active"]}
+              class={["staff-tab staff-tab-sm", @status == value && "staff-tab-active"]}
             >{label}</.link>
           </div>
           <.filter_bar
             id="receipts-filter"
             query={@query["search"] || ""}
             query_name="search"
+            query_placeholder={gettext("Search")}
             reset_path={receipt_path(assigns, %{})}
             event="filter"
             active={
               @status != nil or @query["from"] not in [nil, ""] or @query["to"] not in [nil, ""]
             }
+            history_filters={%{"from" => @query["from"], "to" => @query["to"]}}
             compact
           >
             <:filter>
@@ -94,8 +96,9 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
                   id="receipts-from"
                   name="from"
                   type="date"
+                  data-range-date
                   value={@query["from"]}
-                  class="input input-bordered input-sm w-32"
+                  class="staff-input staff-input-sm w-32"
                 />
               </div>
               <div>
@@ -104,10 +107,12 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
                   id="receipts-to"
                   name="to"
                   type="date"
+                  data-range-date
                   value={@query["to"]}
-                  class="input input-bordered input-sm w-32"
+                  class="staff-input staff-input-sm w-32"
                 />
               </div>
+              <.calendar_control id="receipts-calendar" fields={["from", "to"]} />
             </:filter>
           </.filter_bar>
         </div>
@@ -126,7 +131,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
         :if={Delivest.Gateway.crm?(@current_branch, :receipts)}
         id="receipts-external-owner"
         role="status"
-        class="alert alert-info"
+        class="staff-alert staff-alert-info"
       >
         {gettext(
           "New receipts are managed by the connected system. Existing fiscal obligations remain visible here."
@@ -143,7 +148,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
           <:col :let={{receipt, number}} label={gettext("Order")}>
             <.link
               navigate={~p"/staff/b/#{@current_branch}/orders/#{receipt.order_id}"}
-              class="link link-primary"
+              class="staff-link staff-link-primary"
             >
               {number}
             </.link>
@@ -155,21 +160,23 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
             <span class="tabular-nums">{Delivest.Money.format(receipt.amount)}</span>
           </:col>
           <:col :let={{receipt, _number}} label={gettext("Status")}>
-            <.status_badge
-              id={"receipt-status-#{receipt.id}"}
-              label={status(receipt.status)}
-              tone={status_tone(receipt.status)}
-              class="badge-sm whitespace-nowrap"
-            />
-            <a
-              :if={url = Receipt.ofd_url(receipt)}
-              href={url}
-              target="_blank"
-              class="link text-xs ml-2"
-            >
-              {gettext("OFD")}
-            </a>
-            <div :if={receipt.status == :fail} class="text-xs text-error">{receipt.error}</div>
+            <div class="min-w-0 space-y-1">
+              <.status_badge
+                id={"receipt-status-#{receipt.id}"}
+                label={status(receipt.status)}
+                tone={status_tone(receipt.status)}
+                class="staff-badge-sm whitespace-nowrap"
+              />
+              <a
+                :if={url = Receipt.ofd_url(receipt)}
+                href={url}
+                target="_blank"
+                class="staff-link text-xs ml-2"
+              >
+                {gettext("OFD")}
+              </a>
+              <div :if={receipt.status == :fail} class="text-xs text-error">{receipt.error}</div>
+            </div>
           </:col>
           <:col :let={{receipt, _number}} label={gettext("Created at")}>
             <span class="text-sm text-base-content/70">

@@ -158,6 +158,31 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
       assert has_element?(all, "#dashboard-order-#{a.id}")
     end
 
+    test "refreshing orders preserves an in-progress dashboard layout", %{conn: conn} do
+      branch = insert(:branch)
+      staff = insert(:staff, role: insert(:role, permissions: ["orders.read"]))
+      insert(:staff_branch, staff: staff, branch: branch)
+      original = Delivest.OrderFixtures.order_fixture(branch.id)
+      conn = init_test_session(conn, %{"staff_id" => staff.id})
+
+      {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
+      assert has_element?(view, "#dashboard-latest-table tbody #dashboard-order-#{original.id}")
+
+      view |> element("#dashboard-edit") |> render_click()
+      view |> element("#dashboard-widget-visible-in_work") |> render_click()
+      refute has_element?(view, "#dashboard-widget-visible-in_work[checked]")
+
+      new_order = Delivest.OrderFixtures.order_fixture(branch.id)
+      send(view.pid, :reload)
+
+      assert has_element?(view, "#dashboard-latest-table tbody #dashboard-order-#{new_order.id}")
+      assert has_element?(view, "#dashboard-catalog")
+      refute has_element?(view, "#dashboard-widget-visible-in_work[checked]")
+
+      view |> element("#dashboard-cancel") |> render_click()
+      assert has_element?(view, "#dashboard-widget-in_work")
+    end
+
     test "all-branch top products merges a product below fifth place in each branch", %{
       conn: conn
     } do

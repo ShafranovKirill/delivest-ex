@@ -241,7 +241,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
         <button
           type="submit"
           form="yandex-ads-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save")}
@@ -276,7 +276,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
             "Stored credentials could not be read. Enter new values for the marked fields; affected integration streams are paused."
           )}
         </p>
-        <.link navigate={~p"/staff/analytics/advertising"} class="link link-primary">{gettext(
+        <.link navigate={~p"/staff/analytics/advertising"} class="staff-link staff-link-primary">{gettext(
           "Advertising analytics"
         )}</.link>
       </section>
@@ -406,7 +406,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
         <a
           id="yandex-oauth-connect"
           href="/staff/integrations/yandex-ads/connect"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
         >
           {gettext("Connect with Yandex")}
         </a>
@@ -415,7 +415,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
           type="button"
           phx-click="check"
           disabled={@checks == :checking}
-          class="btn btn-outline"
+          class="staff-button staff-button-outline"
         >
           {if @checks == :checking,
             do: gettext("Checking..."),
@@ -435,7 +435,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
             type="button"
             phx-click="ensure_goal"
             disabled={not is_nil(@operation)}
-            class="btn btn-outline"
+            class="staff-button staff-button-outline"
           >
             {gettext("Find or create the completed order goal")}
           </button>
@@ -444,7 +444,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
             type="button"
             phx-click="refresh_token"
             disabled={not is_nil(@operation)}
-            class="btn btn-outline"
+            class="staff-button staff-button-outline"
           >
             {gettext("Refresh OAuth access")}
           </button>
@@ -453,7 +453,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
             type="button"
             phx-click="ensure_funnel_goals"
             disabled={not is_nil(@operation)}
-            class="btn btn-outline"
+            class="staff-button staff-button-outline"
           >
             {gettext("Configure menu and checkout goals")}
           </button>
@@ -483,7 +483,9 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
             class="flex flex-wrap items-end gap-2"
           >
             <.input field={@binding_search[:q]} label={gettext("Find a link or campaign")} />
-            <button type="submit" class="btn btn-outline btn-sm">{gettext("Search")}</button>
+            <button type="submit" class="staff-button staff-button-outline staff-button-sm">{gettext(
+              "Search"
+            )}</button>
           </.form>
           <.form
             for={@binding_form}
@@ -505,23 +507,26 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
               prompt={gettext("Choose a campaign")}
               label={gettext("Direct campaign")}
             />
-            <button type="submit" class="btn btn-primary btn-sm">{gettext("Save")}</button>
+            <button type="submit" class="staff-button staff-button-primary staff-button-sm">{gettext(
+              "Save"
+            )}</button>
           </.form>
-          <div id="advertising-bindings" phx-update="stream" class="space-y-2">
-            <div
-              :for={{id, binding} <- @streams.bindings}
-              id={id}
-              class="flex flex-wrap items-center gap-3 text-sm"
-            >
-              <span>{binding.link_name} → {binding.campaign_id}</span>
+          <.table id="advertising-bindings" rows={@streams.bindings}>
+            <:col :let={{_id, binding}} label={gettext("Trusted Delivest link")}>
+              {binding.link_name}
+            </:col>
+            <:col :let={{_id, binding}} label={gettext("Direct campaign")}>
+              {binding.campaign_id}
+            </:col>
+            <:action :let={{_id, binding}}>
               <button
                 type="button"
                 phx-click="unbind_campaign"
                 phx-value-link={binding.advertising_link_id}
-                class="btn btn-ghost btn-sm"
+                class="staff-button staff-button-ghost staff-button-sm"
               >{gettext("Remove mapping")}</button>
-            </div>
-          </div>
+            </:action>
+          </.table>
         <% end %>
       </section>
       <section
@@ -534,7 +539,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
           id="yandex-refresh-diagnostics"
           type="button"
           phx-click="refresh_diagnostics"
-          class="btn btn-outline btn-sm"
+          class="staff-button staff-button-outline staff-button-sm"
         >{gettext("Refresh")}</button>
         <p class="text-sm text-base-content/60">
           {gettext(
@@ -546,25 +551,27 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
             "Accepted, processed and matched are different outcomes. An unknown delivery is not retried as a new sale."
           )}
         </p>
-        <div id="advertising-conversions" phx-update="stream" class="space-y-2">
-          <div :for={{id, row} <- @streams.conversions} id={id} class="flex flex-wrap gap-3 text-sm">
-            <span>{channel_label(row.channel)}</span><span>{status_label(row.status)}</span><strong>{row.count}</strong>
-          </div>
-        </div>
+        <.table id="advertising-conversions" rows={@streams.conversions}>
+          <:col :let={{_id, row}} label={gettext("Channel")}>{channel_label(row.channel)}</:col>
+          <:col :let={{_id, row}} label={gettext("Status")}>{status_label(row.status)}</:col>
+          <:col :let={{_id, row}} label={gettext("Count")} numeric>{row.count}</:col>
+        </.table>
         <p class="mt-4 text-sm text-base-content/60">
           {gettext(
             "Recent delivery issues (up to 50). For an uncertain offline upload, enter its existing upload ID from Metrika to check processing without resending the sale."
           )}
         </p>
-        <div id="advertising-delivery-issues" phx-update="stream" class="mt-3 space-y-3">
-          <article
-            :for={{id, issue} <- @streams.delivery_issues}
-            id={id}
-            class="rounded-xl border border-base-300 p-3 space-y-2 text-sm"
-          >
-            <p class="break-all">{gettext("Order")}: {issue.order_id}</p>
-            <p>{channel_label(issue.channel)} · {status_label(issue.status)}</p>
-            <p class="break-words">{issue.reason} · {issue.provider_status}</p>
+        <.table id="advertising-delivery-issues" rows={@streams.delivery_issues}>
+          <:col :let={{_id, issue}} label={gettext("Order")}>
+            <code class="break-all">{issue.order_id}</code>
+          </:col>
+          <:col :let={{_id, issue}} label={gettext("Channel")}>{channel_label(issue.channel)}</:col>
+          <:col :let={{_id, issue}} label={gettext("Status")}>{status_label(issue.status)}</:col>
+          <:col :let={{_id, issue}} label={gettext("Reason")}>
+            <p class="break-words">{issue.reason}</p>
+            <p :if={issue.provider_status} class="text-base-content/70">{issue.provider_status}</p>
+          </:col>
+          <:action :let={{_id, issue}}>
             <.form
               :if={issue.status == "unknown" && issue.channel == "offline"}
               for={
@@ -586,10 +593,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
                 required
                 pattern="[0-9]{1,30}"
               />
-              <button type="submit" class="btn btn-outline btn-sm">{gettext("Check existing upload")}</button>
+              <button type="submit" class="staff-button staff-button-outline staff-button-sm">{gettext(
+                "Check existing upload"
+              )}</button>
             </.form>
-          </article>
-        </div>
+          </:action>
+        </.table>
       </section>
       <section
         :if={@settings.feed_enabled}
@@ -607,7 +616,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
             href={"/seo/branches/#{URI.encode(branch.slug, &URI.char_unreserved?/1)}/catalog.xml"}
             target="_blank"
             rel="noopener"
-            class="link link-primary"
+            class="staff-link staff-link-primary"
           >{branch.name}</a>
           <button
             type="button"
@@ -615,7 +624,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
             phx-click="register_feed"
             phx-value-branch={branch.id}
             disabled={not is_nil(@operation)}
-            class="btn btn-outline btn-sm ml-3"
+            class="staff-button staff-button-outline staff-button-sm ml-3"
           >
             {gettext("Register feed in Direct")}
           </button>

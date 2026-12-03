@@ -114,6 +114,12 @@ defmodule DelivestWeb.Staff.CourierLive.BoardTest do
     assert board |> element("#courier-#{ctx.courier.id}-cash") |> render() =~ "150"
 
     board |> element("#settle-#{ctx.courier.id}") |> render_click()
+    assert has_element?(board, "#courier-settlement dialog[role=alertdialog]", "150")
+    assert has_element?(board, "#courier-#{ctx.courier.id}-cash")
+    board |> element("#courier-settlement button[phx-click=cancel_settlement]") |> render_click()
+    assert has_element?(board, "#courier-#{ctx.courier.id}-cash")
+    board |> element("#settle-#{ctx.courier.id}") |> render_click()
+    board |> element("#courier-settlement button[phx-click=settle]") |> render_click()
 
     refute has_element?(board, "#courier-#{ctx.courier.id}-cash")
     assert render(board) =~ "Accepted 150"

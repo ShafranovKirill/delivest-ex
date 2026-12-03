@@ -16,6 +16,20 @@ defmodule DelivestWeb.Staff.ProductLive.OperationsTest do
     assert has_element?(view, "#sidebar-group-menu[open] #sidebar-product-section-tab-products")
     refute has_element?(view, "#staff-header[data-header-layout='product-tabs']")
     assert has_element?(view, "#workbook-export")
+
+    [template_url] =
+      view
+      |> element("#workbook-template")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("a")
+      |> LazyHTML.attribute("href")
+
+    [_, encoded] = String.split(template_url, ",", parts: 2)
+
+    assert {:ok, [%{values: %{"source_key" => "sample-sku", "is_active" => "false"}}]} =
+             encoded |> Base.decode64!() |> Delivest.Net.ProductWorkbook.decode()
+
     assert has_element?(view, "#workbook-upload-form")
     assert has_element?(view, "#copy-preview-form")
     view |> form("#copy-preview-form", %{"target_branch_id" => target.id}) |> render_submit()
@@ -23,6 +37,32 @@ defmodule DelivestWeb.Staff.ProductLive.OperationsTest do
     view |> form("#operations-apply-form") |> render_submit()
     assert has_element?(view, "#operations-result")
     assert length(Delivest.Relations.list_target_ids("Branch", target.id, "Product")) == 1
+  end
+
+  test "changing the destination discards the prepared copy preview", %{conn: conn} do
+    source = insert(:branch)
+    first_target = insert(:branch)
+    second_target = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    insert_branch_product(source.id, name: "Tea")
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => source.id})
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{source}/products/operations")
+
+    view
+    |> form("#copy-preview-form", %{"target_branch_id" => first_target.id})
+    |> render_submit()
+
+    assert has_element?(view, "#operations-preview", first_target.name)
+
+    view
+    |> form("#copy-preview-form", %{"target_branch_id" => second_target.id})
+    |> render_change()
+
+    refute has_element?(view, "#operations-preview")
+    render_click(view, "apply")
+    assert has_element?(view, "#operations-error")
+    assert Delivest.Relations.list_target_ids("Branch", first_target.id, "Product") == []
+    assert Delivest.Relations.list_target_ids("Branch", second_target.id, "Product") == []
   end
 
   test "back link returns to the same filtered products page", %{conn: conn} do

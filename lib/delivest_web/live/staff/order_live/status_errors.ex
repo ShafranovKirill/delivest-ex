@@ -72,8 +72,9 @@ defmodule DelivestWeb.Staff.OrderLive.StatusErrors do
   def message({:yandex_delivery, _status, _code}),
     do: gettext("Yandex Delivery is not responding, try again later")
 
-  def message(reason) when reason in [:finished, :backward, :skipped_step, :unreachable],
-    do: gettext("The order status has already changed, refresh the page")
+  def message(reason)
+      when reason in [:finished, :backward, :skipped_step, :unreachable, :transition_changed],
+      do: gettext("The order status has already changed, refresh the page")
 
   def message(%Ecto.Changeset{} = changeset) do
     if Keyword.has_key?(changeset.errors, :revert_reason),

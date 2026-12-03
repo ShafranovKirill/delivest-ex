@@ -53,7 +53,10 @@ defmodule DelivestWeb.Staff.AuthLive.Login do
       |> LoginForm.changeset(params)
       |> Map.put(:action, :validate)
 
-    {:noreply, assign(socket, form: to_form(changeset, as: "user"), error_message: nil)}
+    {:noreply,
+     socket
+     |> clear_flash(:error)
+     |> assign(form: to_form(changeset, as: "user"), error_message: nil)}
   end
 
   def handle_event("submit", %{"user" => params}, socket) do
@@ -85,87 +88,91 @@ defmodule DelivestWeb.Staff.AuthLive.Login do
     assigns = assign(assigns, :current_locale, Gettext.get_locale(DelivestWeb.Gettext))
 
     ~H"""
-    <div class="absolute right-4 top-4 z-10 flex items-center gap-2">
-      <.link
-        :if={@current_locale == "ru"}
-        href={~p"/locale/en"}
-        class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-base-300 bg-base-100/90 px-3 text-sm font-medium text-base-content shadow-sm backdrop-blur-sm transition hover:bg-base-200"
-      >
-        <span>🇬🇧</span>
-        <span>EN</span>
-      </.link>
-
-      <.link
-        :if={@current_locale == "en"}
-        href={~p"/locale/ru"}
-        class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-base-300 bg-base-100/90 px-3 text-sm font-medium text-base-content shadow-sm backdrop-blur-sm transition hover:bg-base-200"
-      >
-        <span>🇷🇺</span>
-        <span>RU</span>
-      </.link>
-
-      <label class="btn btn-ghost btn-sm btn-square swap swap-rotate h-10 w-10 rounded-lg border border-base-300 bg-base-100/90 shadow-sm backdrop-blur-sm hover:bg-base-200 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
-        <input
-          type="checkbox"
-          id="theme-toggle-login"
-          phx-hook="ThemeToggle"
-          class="theme-controller sr-only"
-          aria-label={gettext("Dark theme")}
-          value="dark"
-        />
-        <.icon name="hero-sun" class="swap-off h-5 w-5" />
-        <.icon name="hero-moon" class="swap-on h-5 w-5" />
-      </label>
-    </div>
-
-    <div class="min-h-screen flex-1 flex flex-col items-center justify-center px-4 pb-4 pt-20">
-      <div class="card w-full max-w-md">
-        <div class="card-body gap-4 p-6">
-          <div class="text-center">
-            <h1 class="text-2xl font-display font-bold uppercase">
-              {gettext("Welcome to Delivest CRM")}
-            </h1>
-            <p class="text-base-content/60 text-sm">
-              {gettext("Sign in to your account to continue")}
-            </p>
-          </div>
-
-          <%= if @error_message do %>
-            <div role="alert" class="alert alert-error ">
-              <.icon name="hero-exclamation-triangle" class="size-5 shrink-0" />
-              <span>{@error_message}</span>
-            </div>
-          <% end %>
-          <.form
-            id="user"
-            for={@form}
-            action={~p"/staff/auth/log_in"}
-            phx-change="validate"
-            phx-submit="submit"
-            phx-trigger-action={assigns[:trigger_action]}
-            class="flex flex-col gap-2"
-          >
-            <.input
-              field={@form[:login]}
-              type="text"
-              autocomplete="username"
-              label={gettext("login")}
-              placeholder={gettext("Enter your login")}
-            />
-            <.input
-              field={@form[:password]}
-              type="password"
-              autocomplete="current-password"
-              label={gettext("Password")}
-              placeholder="••••••••"
-            />
-            <button class="btn btn-primary w-full mt-4 phx-submit-loading:opacity-70">
-              {gettext("Log in")}
-              <.icon name="hero-chevron-right" />
-            </button>
-          </.form>
-        </div>
+    <div class="staff-auth relative grid min-h-dvh place-items-center px-4 pb-8 pt-20">
+      <div class="absolute right-4 top-4 flex items-center gap-2">
+        <.link
+          :if={@current_locale == "ru"}
+          href={~p"/locale/en"}
+          lang="en"
+          aria-label="English"
+          class="staff-button"
+        >EN</.link>
+        <.link
+          :if={@current_locale != "ru"}
+          href={~p"/locale/ru"}
+          lang="ru"
+          aria-label="Русский"
+          class="staff-button"
+        >RU</.link>
+        <label class="staff-button staff-icon-button staff-theme-toggle">
+          <input
+            type="checkbox"
+            id="theme-toggle-login"
+            phx-hook="ThemeToggle"
+            class="sr-only"
+            aria-label={gettext("Dark theme")}
+            value="dark"
+          />
+          <.icon name="hero-sun" class="size-4 dark:hidden" />
+          <.icon name="hero-moon" class="hidden size-4 dark:inline-block" />
+        </label>
       </div>
+
+      <section data-slot="card" class="staff-card w-full max-w-sm p-6 sm:p-8">
+        <div class="mb-7">
+          <div class="mb-5 flex items-center gap-2 text-sm font-semibold">
+            <img src={~p"/images/admin/icon.svg"} alt="" class="size-6" /> Delivest
+          </div>
+          <h1 class="text-2xl font-semibold tracking-tight">{gettext("Log in")}</h1>
+          <p class="staff-muted mt-2 text-sm">
+            {gettext("Sign in to your account to continue")}
+          </p>
+        </div>
+
+        <div
+          :if={@error_message || Phoenix.Flash.get(@flash, :error)}
+          id="staff-login-error"
+          role="alert"
+          class="staff-alert mb-5"
+        >
+          <.icon name="hero-exclamation-circle" class="size-4 shrink-0" />
+          <span>{@error_message || Phoenix.Flash.get(@flash, :error)}</span>
+        </div>
+
+        <.form
+          id="user"
+          for={@form}
+          action={~p"/staff/auth/log_in"}
+          phx-change="validate"
+          phx-submit="submit"
+          phx-trigger-action={@trigger_action}
+          class="staff-login-fields flex flex-col gap-4"
+        >
+          <.input
+            field={@form[:login]}
+            type="text"
+            autocomplete="username"
+            label={gettext("login")}
+            class="staff-input"
+            error_class="staff-input-error"
+          />
+          <.input
+            field={@form[:password]}
+            type="password"
+            autocomplete="current-password"
+            label={gettext("Password")}
+            class="staff-input"
+            error_class="staff-input-error"
+          />
+          <button
+            id="staff-login-submit"
+            class="staff-button staff-button-primary mt-1 w-full phx-submit-loading:opacity-70"
+          >
+            {gettext("Log in")}
+            <.icon name="hero-arrow-right" class="size-4" />
+          </button>
+        </.form>
+      </section>
     </div>
     """
   end

@@ -25,8 +25,9 @@ defmodule Delivest.Couriers do
   defdelegate balances(branch_id, courier_ids), to: Cash
   defdelegate empty_balance, to: Cash, as: :empty
 
-  def settle(%Staff{} = staff, branch_id, courier_id) do
-    with {:ok, _settlement} = result <- Cash.settle(staff, branch_id, courier_id),
+  def settle(%Staff{} = staff, branch_id, courier_id, expected_balance \\ nil) do
+    with {:ok, _settlement} = result <-
+           Cash.settle(staff, branch_id, courier_id, expected_balance),
          do: broadcast(result, branch_id)
   end
 

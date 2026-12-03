@@ -83,7 +83,7 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
 
     assert loading
            |> LazyHTML.from_fragment()
-           |> LazyHTML.query("#loading[role='status'] .loading[aria-hidden='true']")
+           |> LazyHTML.query("#loading[role='status'] [data-slot='skeleton'][aria-hidden='true']")
            |> LazyHTML.to_tree()
            |> Enum.any?()
 
@@ -113,8 +113,11 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
         target: "#owner"
       )
 
-    assert dialog =~ ~s(data-target="component")
-    assert dialog =~ ~s(phx-target="#owner")
+    buttons = LazyHTML.from_fragment(dialog)
+
+    for marker <- ["data-dialog-dismiss", "data-dialog-confirm"] do
+      assert LazyHTML.query(buttons, "button[#{marker}][phx-target='#owner']") |> Enum.any?()
+    end
   end
 
   test "money, phone and address fields keep domain presentation while using form fields" do

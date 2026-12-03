@@ -10,19 +10,21 @@ defmodule DelivestWeb.Staff.BranchLive.LocationFields do
     ~H"""
     <div class="space-y-3">
       <div class="relative">
-        <input
-          type="text"
+        <.input
+          id="branch-location-query"
+          type="search"
+          aria-label={gettext("Find the branch address")}
           name="location_query"
           value=""
           phx-debounce="500"
           autocomplete="off"
           placeholder={gettext("Find the branch address")}
-          class="input w-full"
+          class="staff-input w-full"
         />
         <ul
           :if={@suggestions != []}
           id="location-suggestions"
-          class="menu absolute z-20 mt-1 w-full rounded-box border border-base-300 bg-base-100 p-1 shadow"
+          class="staff-menu absolute z-20 mt-1 w-full rounded-box border border-base-300 bg-base-100 p-1 shadow"
         >
           <li :for={{address, index} <- Enum.with_index(@suggestions)}>
             <button

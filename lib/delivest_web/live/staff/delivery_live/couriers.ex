@@ -94,7 +94,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Couriers do
           type="submit"
           form="couriers-form"
           data-staff-save="edit"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>

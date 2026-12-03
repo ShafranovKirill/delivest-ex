@@ -520,14 +520,18 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
       back={if @page == :index, do: ~p"/staff/franchise", else: ~p"/staff/franchise/printing"}
     >
       <:actions :if={@page in [:kitchen, :customer]}>
-        <button type="button" phx-click="preview_pdf" class="btn btn-outline btn-sm">Пробный PDF</button>
+        <button
+          type="button"
+          phx-click="preview_pdf"
+          class="staff-button staff-button-outline staff-button-sm"
+        >Пробный PDF</button>
         <button
           :if={@can_edit}
           id="save-printing"
           type="button"
           phx-click="save"
           phx-disable-with={gettext("Saving...")}
-          class="btn btn-primary btn-sm"
+          class="staff-button staff-button-primary staff-button-sm"
         >Сохранить</button>
       </:actions>
     </.page_header>
@@ -574,7 +578,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
 
     ~H"""
     <div id="printing-settings-page" phx-hook="PrintingPdf" class="space-y-6">
-      <div :if={@legacy_conflict} role="alert" class="alert alert-warning">
+      <div :if={@legacy_conflict} role="alert" class="staff-alert staff-alert-warning">
         <div>
           В филиалах разные шаблоны. Выберите основу: после сохранения шаблон станет общим для всей франшизы.
           <div class="mt-3 flex flex-wrap gap-2">
@@ -583,84 +587,81 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
               type="button"
               phx-click="load_branch_template"
               phx-value-branch_id={branch.id}
-              class="btn btn-sm btn-outline"
+              class="staff-button staff-button-sm staff-button-outline"
             >{branch.name}</button>
           </div>
         </div>
       </div>
       <%= if @page == :index do %>
-        <div class="grid gap-5 lg:grid-cols-3">
-          <section id="preset-fiscal" class="card border border-base-300 bg-base-100 shadow-sm">
-            <div class="card-body">
-              <div class="text-3xl">◉</div>
-              <h2 class="card-title">Фискальные чеки</h2>
-              <p class="text-sm text-base-content/60">Выпуск чеков и подключение АТОЛ по филиалам</p>
-              <div class="mt-3 flex items-center gap-2">
-                <span class="badge badge-outline">{if @fiscal_enabled,
-                  do: "Включены",
-                  else: "Выключены"}</span>
-              </div>
-              <div class="card-actions mt-auto pt-6">
-                <input
-                  :if={@can_edit}
-                  id="fiscal-toggle"
-                  type="checkbox"
-                  role="switch"
-                  aria-label="Выпуск фискальных чеков"
-                  checked={@fiscal_enabled}
-                  phx-click="fiscal_toggle"
-                  class="toggle toggle-sm toggle-primary self-center"
-                />
-                <.link navigate={~p"/staff/franchise/printing/fiscal"} class="btn btn-primary btn-sm">Настроить</.link>
-              </div>
-            </div>
-          </section>
-          <section
-            :for={kind <- [:kitchen, :customer]}
-            id={"preset-#{kind}"}
-            class="card border border-base-300 bg-base-100 shadow-sm"
-          >
-            <div class="card-body">
-              <div class="text-3xl">{if kind == :kitchen, do: "▤", else: "▧"}</div>
-              <h2 class="card-title">{title(kind)}</h2>
-              <p class="text-sm text-base-content/60">
-                {if kind == :kitchen,
-                  do: "Состав и порядок печати для кухни",
-                  else: "Макет документа для клиента"}
-              </p>
-              <div class="mt-3">
-                <span class="badge badge-outline">{if kind_enabled?(@settings, kind),
-                  do: "Включён",
-                  else: "Выключен"}</span>
-              </div>
-              <div class="card-actions mt-auto pt-6">
-                <input
-                  :if={@can_edit}
-                  type="checkbox"
-                  role="switch"
-                  aria-label={title(kind)}
-                  checked={kind_enabled?(@settings, kind)}
-                  phx-click="toggle_enabled"
-                  phx-value-type={kind}
-                  disabled={@legacy_conflict}
-                  class="toggle toggle-sm toggle-primary self-center"
-                />
-                <.link navigate={~p"/staff/franchise/printing/#{kind}"} class="btn btn-primary btn-sm">Настроить</.link>
-              </div>
-            </div>
-          </section>
-        </div>
+        <.table id="printing-presets" rows={[:kitchen, :customer]} row_id={&"preset-#{&1}"}>
+          <:col :let={kind} label={gettext("Name")}>
+            <.link navigate={~p"/staff/franchise/printing/#{kind}"}>
+              {title(kind)}
+            </.link>
+          </:col>
+          <:col :let={kind} label={gettext("Description")}>
+            {if kind == :kitchen,
+              do: "Состав и порядок печати для кухни",
+              else: "Макет документа для клиента"}
+          </:col>
+          <:col :let={kind} label={gettext("Status")}>
+            <span class="staff-badge staff-badge-outline">
+              {if kind_enabled?(@settings, kind), do: "Включён", else: "Выключен"}
+            </span>
+          </:col>
+          <:action :let={kind}>
+            <input
+              :if={@can_edit}
+              type="checkbox"
+              role="switch"
+              aria-label={title(kind)}
+              checked={kind_enabled?(@settings, kind)}
+              phx-click="toggle_enabled"
+              phx-value-type={kind}
+              disabled={@legacy_conflict}
+              class="staff-switch staff-switch-sm self-center"
+            />
+            <.link
+              navigate={~p"/staff/franchise/printing/#{kind}"}
+              class="staff-button staff-button-outline staff-button-sm"
+            >Настроить</.link>
+          </:action>
+        </.table>
+
+        <.card id="preset-fiscal" class="space-y-3 p-4">
+          <h2 class="font-semibold">Фискальные чеки</h2>
+          <p class="text-sm text-base-content/60">Выпуск чеков и подключение АТОЛ по филиалам</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="staff-badge staff-badge-outline">{if @fiscal_enabled,
+              do: "Включены",
+              else: "Выключены"}</span>
+            <input
+              :if={@can_edit}
+              id="fiscal-toggle"
+              type="checkbox"
+              role="switch"
+              aria-label="Выпуск фискальных чеков"
+              checked={@fiscal_enabled}
+              phx-click="fiscal_toggle"
+              class="staff-switch staff-switch-sm"
+            />
+            <.link
+              navigate={~p"/staff/franchise/printing/fiscal"}
+              class="staff-button staff-button-outline staff-button-sm"
+            >Настроить</.link>
+          </div>
+        </.card>
       <% else %>
         <%= if @page == :fiscal do %>
           <div class="grid gap-3 md:grid-cols-2">
             <.link
               :for={branch <- @staff_branches}
               navigate={~p"/staff/b/#{branch}/integrations/fiscal"}
-              class="card border border-base-300 bg-base-100 hover:border-primary"
-            ><div class="card-body">
-              <h3 class="font-semibold">{branch.name}</h3><span class="badge badge-sm">{fiscal_status(
+              class="staff-card border border-base-300 bg-base-100 hover:border-primary"
+            ><div class="staff-card-body">
+              <h3 class="font-semibold">{branch.name}</h3><span class="staff-badge staff-badge-sm">{fiscal_status(
                 branch
-              )}</span><span class="link text-sm">Настроить АТОЛ →</span>
+              )}</span><span class="staff-link text-sm">Настроить АТОЛ →</span>
             </div></.link>
           </div>
         <% else %>
@@ -668,8 +669,8 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
             id="printing-editor-workspace"
             class="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[175px_minmax(0,1fr)_220px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_280px]"
           >
-            <aside class="card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
-              <div class="card-body p-4">
+            <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
+              <div class="staff-card-body p-4">
                 <h2 class="font-semibold">Блоки</h2>
                 <button
                   :for={block <- available_blocks(@layout, @kind)}
@@ -678,7 +679,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
                   phx-value-action="add_block"
                   phx-value-block={block}
                   disabled={not @can_edit}
-                  class="btn btn-outline btn-sm justify-start"
+                  class="staff-button staff-button-outline staff-button-sm justify-start"
                 >+ {label(block)}</button>
               </div>
             </aside>
@@ -789,28 +790,20 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
                 >+ Строка</button>
               </div>
             </div>
-            <aside class="card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
-              <div class="card-body p-4">
+            <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
+              <div class="staff-card-body p-4">
                 <h3 class="font-semibold">Настройки</h3>
                 <form id="editor-settings" phx-change="editor_change" class="space-y-4">
-                  <label class="form-control block"><span class="label-text">Формат бумаги</span><select
+                  <.input
+                    id="print-editor-paper"
+                    type="select"
                     name="editor[paper]"
-                    class="select select-bordered select-sm w-full"
+                    label="Формат бумаги"
+                    options={[{"58 мм", "roll58"}, {"80 мм", "roll80"}, {"A4", "a4"}, {"A5", "a5"}]}
+                    value={to_string(@preset.paper)}
                     disabled={not @can_edit}
-                  ><option
-                    :for={
-                      {text, value} <- [
-                        {"58 мм", "roll58"},
-                        {"80 мм", "roll80"},
-                        {"A4", "a4"},
-                        {"A5", "a5"}
-                      ]
-                    }
-                    value={value}
-                    selected={to_string(@preset.paper) == value}
-                  >
-                    {text}
-                  </option></select></label>
+                    class="staff-select-sm"
+                  />
                   <div :if={@selected_block} class="space-y-3 border-t border-base-300 pt-4">
                     <div class="flex items-center justify-between">
                       <h4 class="font-medium">{label(@selected_block["type"])}</h4><button
@@ -821,70 +814,63 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
                         class="text-xs text-red-600"
                       >Удалить</button>
                     </div>
-                    <label class="form-control block"><span class="label-text">Выравнивание</span><select
+                    <.input
+                      id="print-editor-align"
+                      type="select"
                       name="editor[align]"
-                      class="select select-bordered select-sm w-full"
+                      label="Выравнивание"
+                      options={[{"Слева", "left"}, {"По центру", "center"}, {"Справа", "right"}]}
+                      value={@selected_block["align"]}
                       disabled={not @can_edit}
-                    ><option
-                      :for={
-                        {text, value} <- [
-                          {"Слева", "left"},
-                          {"По центру", "center"},
-                          {"Справа", "right"}
-                        ]
-                      }
-                      value={value}
-                      selected={@selected_block["align"] == value}
-                    >
-                      {text}
-                    </option></select></label>
-                    <label class="form-control block"><span class="label-text">Размер текста, px</span><input
+                      class="staff-select-sm"
+                    />
+                    <label class="form-control block"><span class="staff-label-text">Размер текста, px</span><input
                       name="editor[font_size]"
                       type="number"
                       min="8"
                       max="48"
                       value={@selected_block["font_size"]}
-                      class="input input-bordered input-sm w-full"
+                      class="staff-input staff-input-sm w-full"
                       disabled={not @can_edit}
                     /></label>
-                    <label class="form-control block"><span class="label-text">Ширина блока, доли из 12</span><input
+                    <label class="form-control block"><span class="staff-label-text">Ширина блока, доли из 12</span><input
                       name="editor[width]"
                       type="number"
                       min="1"
                       max="12"
                       value={@selected_block["width"]}
-                      class="input input-bordered input-sm w-full"
+                      class="staff-input staff-input-sm w-full"
                       disabled={not @can_edit}
                     /></label>
-                    <label :if={@selected_block["type"] == "qr"} class="form-control block"><span class="label-text">Размер QR, мм</span><input
+                    <label :if={@selected_block["type"] == "qr"} class="form-control block"><span class="staff-label-text">Размер QR, мм</span><input
                       name="editor[qr_size]"
                       type="number"
                       min="10"
                       max="100"
                       value={@selected_block["qr_size"] || 35}
-                      class="input input-bordered input-sm w-full"
+                      class="staff-input staff-input-sm w-full"
                       disabled={not @can_edit}
                     /></label>
-                    <label :if={@selected_block["type"] == "logo"} class="form-control block"><span class="label-text">Ширина логотипа, мм</span><input
+                    <label :if={@selected_block["type"] == "logo"} class="form-control block"><span class="staff-label-text">Ширина логотипа, мм</span><input
                       name="editor[logo_width]"
                       type="number"
                       min="10"
                       max="150"
                       value={@selected_block["logo_width"] || 55}
-                      class="input input-bordered input-sm w-full"
+                      class="staff-input staff-input-sm w-full"
                       disabled={not @can_edit}
                     /></label>
-                    <label :if={@selected_block["type"] == "text"} class="form-control block"><span class="label-text">Текст блока</span><textarea
+                    <label :if={@selected_block["type"] == "text"} class="form-control block"><span class="staff-label-text">Текст блока</span><textarea
                       name="editor[text]"
                       maxlength="1000"
-                      class="textarea textarea-bordered w-full"
+                      class="staff-textarea w-full"
                       disabled={not @can_edit}
                     >{@selected_block["text"]}</textarea></label>
                   </div>
                   <div :if={"free_text" in block_types(@layout)} class="border-t border-base-300 pt-4">
-                    <label class="form-control block"><span class="label-text">Свободный текст</span><textarea
+                    <label class="form-control block"><span class="staff-label-text">Свободный текст</span><textarea
                       name="editor[free_text]"
-                      class="textarea textarea-bordered w-full"
+                      class="staff-textarea w-full"
                       disabled={not @can_edit}
                     >{@preset.free_text}</textarea></label>
                   </div>
@@ -892,28 +878,25 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
                     :if={"qr" in block_types(@layout)}
                     class="space-y-3 border-t border-base-300 pt-4"
                   >
-                    <label class="form-control block"><span class="label-text">Ссылка QR</span><select
+                    <.input
+                      id="print-editor-qr_kind"
+                      type="select"
                       name="editor[qr_kind]"
-                      class="select select-bordered select-sm w-full"
+                      label="Ссылка QR"
+                      options={[
+                        {"Меню филиала", "menu"},
+                        {"Отзывы", "review"},
+                        {"Своя ссылка", "custom"}
+                      ]}
+                      value={to_string(@preset.qr_kind)}
                       disabled={not @can_edit}
-                    ><option
-                      :for={
-                        {text, value} <- [
-                          {"Меню филиала", "menu"},
-                          {"Отзывы", "review"},
-                          {"Своя ссылка", "custom"}
-                        ]
-                      }
-                      value={value}
-                      selected={to_string(@preset.qr_kind) == value}
-                    >
-                      {text}
-                    </option></select></label>
-                    <label :if={@preset.qr_kind in [:review, :custom]} class="form-control block"><span class="label-text">HTTPS ссылка</span><input
+                      class="staff-select-sm"
+                    />
+                    <label :if={@preset.qr_kind in [:review, :custom]} class="form-control block"><span class="staff-label-text">HTTPS ссылка</span><input
                       name="editor[qr_url]"
                       type="url"
                       value={@preset.qr_url}
-                      class="input input-bordered input-sm w-full"
+                      class="staff-input staff-input-sm w-full"
                       disabled={not @can_edit}
                     /></label>
                   </div>

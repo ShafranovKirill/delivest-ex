@@ -46,15 +46,12 @@ defmodule Delivest.Integrations.Crm.SilencePollerTest do
     |> Repo.update!()
   end
 
-  test "targets are the branches with Frontpad", %{branch: branch} do
-    assert branch.id in SilencePoller.targets()
-  end
-
-  test "an order silent past its deadline gets an alert", %{branch: branch} do
+  test "an accepted order without further status updates stays unchanged", %{branch: branch} do
     order = sent_order(branch, 120)
+    before_poll = Repo.reload!(order)
 
     assert :done = SilencePoller.poll(branch.id)
-    assert Crm.alert?(Repo.reload!(order))
+    assert Repo.reload!(order) == before_poll
   end
 
   test "an order inside its deadline is left alone", %{branch: branch} do
@@ -72,12 +69,38 @@ defmodule Delivest.Integrations.Crm.SilencePollerTest do
     refute Crm.alert?(Repo.reload!(order))
   end
 
-  test "an acknowledged alert is not raised again on an order that already has one", %{
+  test "actionable CRM errors stay visible", %{
     branch: branch
   } do
     order = sent_order(branch, 120, %{alert: "check"})
 
     SilencePoller.poll(branch.id)
     assert Repo.reload!(order).crm.alert == "check"
+  end
+
+  test "clears only retired silence warnings in both locales, including final orders", %{
+    branch: branch
+  } do
+    for locale <- ["en", "ru"], status <- [:accepted, :preparing, :completed, :cancelled] do
+      order = sent_order(branch, 120)
+
+      message =
+        if locale == "ru",
+          do:
+            "Frontpad давно не менял статус заказа #{order.number}. Проверьте заказ во Frontpad",
+          else:
+            "Frontpad has not changed the status of order #{order.number} for a long time. Check the order in Frontpad"
+
+      order =
+        order
+        |> Ecto.Changeset.change(status: status)
+        |> Order.crm_changeset(%{alert: message})
+        |> Repo.update!()
+
+      assert SilencePoller.legacy_alert?(order)
+      assert branch.id in SilencePoller.targets()
+      assert :done = SilencePoller.poll(branch.id)
+      assert %{status: ^status, crm: %{alert: nil}} = Repo.reload!(order)
+    end
   end
 end

@@ -25,7 +25,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.FooterComponent do
           type="button"
           phx-click="switch_tab"
           phx-value-tab="cart"
-          class="btn btn-outline btn-square lg:hidden"
+          class="staff-button staff-button-outline staff-icon-button lg:hidden"
           aria-label={gettext("Back")}
         >
           <.icon name="hero-arrow-left" class="size-4" />
@@ -35,7 +35,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.FooterComponent do
           form="order-details-form"
           phx-disable-with={gettext("Saving…")}
           disabled={@cart.items == []}
-          class="btn btn-primary flex-1 justify-between h-12"
+          class="staff-button staff-button-primary flex-1 justify-between h-12"
         >
           <span class="flex items-center gap-1.5">
             <.icon name="hero-check" class="size-5" />

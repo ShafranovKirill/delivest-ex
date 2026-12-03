@@ -5,7 +5,7 @@
 .dashboard-editor-list { display: grid; gap: .4rem; min-width: 0; }
 .dashboard-editor-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-width: 0; border: 1px solid var(--color-base-300); border-radius: var(--radius-field); padding: .4rem .5rem .4rem .75rem; }
 .dashboard-editor-row > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dashboard-editor-row .btn { flex: 0 0 auto; }
+.dashboard-editor-row .staff-button { flex: 0 0 auto; }
 .dashboard-editor-touch-hint { display: none; }
 @media (min-width: 1280px) {
   .dashboard-editor-workspace { grid-template-columns: minmax(0, 1fr) 16rem; }

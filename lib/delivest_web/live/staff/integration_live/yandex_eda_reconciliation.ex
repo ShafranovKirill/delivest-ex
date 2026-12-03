@@ -6,6 +6,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaReconciliation do
   alias Delivest.Money
   alias DelivestWeb.Staff.OrderLive.OrderHelpers
 
+  attr :branch, :map, required: true
   attr :date, Date, required: true
   attr :result, :any, default: nil
 
@@ -25,8 +26,14 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaReconciliation do
       </div>
 
       <form id="yandex-eda-reconcile" phx-submit="reconcile" class="flex items-end gap-3">
-        <.input name="date" type="date" label={gettext("Day")} value={Date.to_iso8601(@date)} />
-        <button type="submit" class="btn" phx-disable-with={gettext("Loading...")}>
+        <.input
+          id="yandex-eda-reconciliation-date"
+          name="date"
+          type="date"
+          label={gettext("Day")}
+          value={Date.to_iso8601(@date)}
+        />
+        <button type="submit" class="staff-button" phx-disable-with={gettext("Loading...")}>
           <.icon name="hero-arrows-right-left" class="size-4" />
           {gettext("Reconcile")}
         </button>
@@ -55,29 +62,36 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaReconciliation do
           )}
         </p>
 
-        <ul :if={result.problems != []} class="divide-y divide-base-300 text-sm">
-          <li
-            :for={row <- result.problems}
-            id={"yandex-eda-reconciliation-#{row.eats_id}"}
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
-          >
-            <span class="font-mono">{row.eats_id}</span>
-            <span :if={row.order} class="font-mono text-primary">#{row.order.number}</span>
-            <span class="badge badge-sm badge-warning">{problem_label(row.problem)}</span>
-            <span :if={row.remote} class="text-base-content/60">
-              {remote_status(row.remote["status"])} · {OrderHelpers.money(items_cost(row.remote))}
-            </span>
-            <span :if={row.order} class="text-base-content/60">
-              {gettext("ours")}: {OrderHelpers.status_label(row.order.status)}
-            </span>
-            <span :if={row.cancel_reason} class="text-base-content/60">
-              {gettext("Reason")}: {row.cancel_reason}
-            </span>
-            <span :if={row.cost_diff} class="text-error">
-              {gettext("Items cost differs by %{amount}", amount: OrderHelpers.money(row.cost_diff))}
-            </span>
-          </li>
-        </ul>
+        <.table
+          :if={result.problems != []}
+          id="yandex-eda-reconciliation-rows"
+          rows={result.problems}
+          row_id={&"yandex-eda-reconciliation-#{&1.eats_id}"}
+        >
+          <:col :let={row} label={gettext("Order in Yandex")}><code>{row.eats_id}</code></:col>
+          <:col :let={row} label={gettext("Order")}>
+            <.link
+              :if={row.order}
+              navigate={~p"/staff/b/#{@branch}/orders/#{row.order.id}"}
+              class="staff-link staff-link-primary"
+            >#{row.order.number}</.link>
+          </:col>
+          <:col :let={row} label={gettext("Status")}>
+            <span class="staff-badge staff-badge-sm staff-badge-warning">{problem_label(row.problem)}</span>
+          </:col>
+          <:col :let={row} label={gettext("Details")}>
+            <div class="space-y-1 text-base-content/70">
+              <p :if={row.remote}>
+                {remote_status(row.remote["status"])} · {OrderHelpers.money(items_cost(row.remote))}
+              </p>
+              <p :if={row.order}>{gettext("ours")}: {OrderHelpers.status_label(row.order.status)}</p>
+              <p :if={row.cancel_reason}>{gettext("Reason")}: {row.cancel_reason}</p>
+              <p :if={row.cost_diff} class="text-error">
+                {gettext("Items cost differs by %{amount}", amount: OrderHelpers.money(row.cost_diff))}
+              </p>
+            </div>
+          </:col>
+        </.table>
       </.async_result>
     </section>
     """

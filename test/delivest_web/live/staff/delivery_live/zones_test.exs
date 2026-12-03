@@ -116,7 +116,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonesTest do
            ] =
              Delivery.list_zones(branch.id)
 
-    assert has_element?(lv, "#delivery-zone-#{zone.id}", "150 ₽")
+    assert has_element?(lv, "#delivery-zone-row-#{zone.id}", "150 ₽")
 
     moved =
       put_in(@square, ["coordinates"], [[[37.0, 55.0], [39.0, 55.0], [38.0, 56.0], [37.0, 55.0]]])

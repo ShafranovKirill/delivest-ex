@@ -23,6 +23,17 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
     lv |> element("#product-combo-editor button[phx-click='add_combo_group']") |> render_click()
 
     lv
+    |> element(
+      "#product-combo-editor button[phx-value-group='0'][phx-value-index='0'][phx-click*='pick_combo_option']"
+    )
+    |> render_click()
+
+    lv |> element("#combo-product-picker button[phx-click='collapse']") |> render_click()
+    lv |> element("#combo-product-picker-product-#{dish.id} input") |> render_click()
+    lv |> element("#combo-product-picker button[phx-click='save']") |> render_click()
+    assert has_element?(lv, "#product-combo-editor button", dish.name)
+
+    lv
     |> form("#product-form",
       product: %{name: "Lunch combo", price: "450", is_combo: true},
       combo: %{
@@ -346,22 +357,15 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
     {:ok, lv, _} = live(conn, list)
     assert has_element?(lv, "#products a", "Read only")
     lv |> element("#products a", "Read only") |> render_click()
-    {show_url, _flash} = assert_redirect(lv)
+    show_url = assert_patch(lv)
     assert URI.parse(show_url).path == ~p"/staff/b/#{branch}/products/#{product.id}"
-    {:ok, show, _} = live(conn, show_url)
-
-    assert has_element?(
-             show,
-             "#product-edit-page #product-form.product-readonly-form fieldset[disabled]"
-           )
-
-    assert has_element?(show, "#product-dish-section")
-    refute has_element?(show, "#product-edit-link")
-    refute has_element?(show, "#product-form button[type=submit]")
-    refute has_element?(show, "#product-form button[phx-click='open_upload_modal']")
-    show |> element("#product-back-to-list") |> render_click()
-    {return_url, _flash} = assert_redirect(show)
-    assert URI.parse(return_url).fragment == "product-row-#{product.id}"
+    assert has_element?(lv, "#product-details-sheet[data-open=true]", "Read only")
+    assert has_element?(lv, "#product-details-content", "44.0")
+    refute has_element?(lv, "#product-edit-link")
+    refute has_element?(lv, "#product-form")
+    assert has_element?(lv, "#product-back-to-list[href$='#product-row-#{product.id}']")
+    lv |> element("#product-back-to-list") |> render_click()
+    return_url = assert_patch(lv)
 
     assert return_url
            |> URI.parse()
@@ -369,8 +373,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
            |> URI.decode_query()
            |> Map.fetch!("search") == "Read"
 
-    {:ok, back, _} = live(conn, return_url)
-    assert has_element?(back, "#products a", "Read only")
+    assert has_element?(lv, "#products a", "Read only")
+    refute has_element?(lv, "#product-details-sheet")
   end
 
   test "CRM owned product rejects forged changes to name price and weight", %{conn: conn} do
@@ -467,7 +471,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
         lv
         |> render()
         |> LazyHTML.from_fragment()
-        |> LazyHTML.query(".join a:last-child")
+        |> LazyHTML.query("[data-slot=pagination] a[rel='next']")
         |> LazyHTML.attribute("href")
         |> List.first()
 
@@ -476,7 +480,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       assert query["search"] == "Match"
       refute String.contains?(next_href, "filters[")
 
-      lv |> element(".join a:last-child") |> render_click()
+      lv |> element("[data-slot=pagination] a[rel='next']") |> render_click()
       assert_patch(lv, next_href)
       assert length(product_row_ids(lv)) == 1
       assert product_row_ids(lv) -- first_page_ids == product_row_ids(lv)
@@ -598,14 +602,14 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       assert is_nil(Repo.reload!(product).deleted_at)
       assert has_element?(lv, "#product-selection-bar")
       render_hook(lv, "bulk_delete_click", %{})
-      assert has_element?(lv, "#bulk-delete-products-modal.modal-open")
+      assert has_element?(lv, "#bulk-delete-products-modal [data-dialog-confirm]")
 
       lv |> element("#product-selection-bar-clear") |> render_click()
       refute has_element?(lv, "#product-selection-bar")
-      refute has_element?(lv, "#bulk-delete-products-modal.modal-open")
+      refute has_element?(lv, "#bulk-delete-products-modal [data-dialog-confirm]")
 
       refute has_element?(lv, "#product-selection-bar")
-      refute has_element?(lv, "#bulk-delete-products-modal.modal-open")
+      refute has_element?(lv, "#bulk-delete-products-modal [data-dialog-confirm]")
       assert has_element?(lv, "#products input[form='product-selection']:not(:checked)")
       render_hook(lv, "select_products", %{"ids" => %{"invalid" => product.id}})
       refute has_element?(lv, "#product-selection-bar")
@@ -629,7 +633,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       |> element("#product-selection-bar button[phx-click='bulk_delete_click']")
       |> render_click()
 
-      assert has_element?(lv, "#bulk-delete-products-modal.modal-open")
+      assert has_element?(lv, "#bulk-delete-products-modal [data-dialog-confirm]")
       render_hook(lv, "confirm_bulk_delete", %{})
 
       assert Repo.reload!(product).deleted_at
@@ -758,8 +762,12 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
       {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products?search=Menu")
       lv |> element(delete) |> render_click()
-      assert has_element?(lv, "#delete-product-modal.modal-open", "Menu target")
-      lv |> element("#delete-product-modal .modal-action button.btn-error") |> render_click()
+      assert has_element?(lv, "#delete-product-modal", "Menu target")
+
+      lv
+      |> element("#delete-product-modal .staff-dialog-footer button.staff-button-danger")
+      |> render_click()
+
       assert Repo.reload!(product).deleted_at != nil
     end
 
@@ -963,13 +971,13 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/products")
 
       lv
-      |> element("#product-stop-actions-#{soup.id} button[phx-value-period=today]")
+      |> element("#product-stop-#{soup.id} button[phx-value-period=today]")
       |> render_click()
 
       assert render(lv) =~ "Stop until"
       assert Delivest.Net.Stops.stopped?(branch.id, soup.id)
 
-      lv |> element("#product-stop-actions-#{soup.id} button[phx-click=resume]") |> render_click()
+      lv |> element("#product-stop-#{soup.id} button[phx-click=resume]") |> render_click()
       refute Delivest.Net.Stops.stopped?(branch.id, soup.id)
     end
 

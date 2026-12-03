@@ -34,7 +34,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
   test "the sidebar switches between accessible branches in place", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.own}/products")
 
-    assert has_element?(lv, "#staff-header #header-branch-#{ctx.own.id}.menu-active")
+    assert has_element?(lv, "#staff-header #header-branch-#{ctx.own.id}.staff-menu-active")
 
     assert has_element?(
              lv,
@@ -85,8 +85,8 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
       init_test_session(ctx.conn, %{"staff_id" => ctx.staff.id, "active_branch_id" => ctx.own.id})
 
     {:ok, all, _} = live(conn, ~p"/staff/dashboard")
-    assert has_element?(all, "#header-branch-all.menu-active")
-    assert has_element?(all, "#header-branch-all", "Whole franchise")
+    assert has_element?(all, "#header-branch-all.staff-menu-active")
+    assert has_element?(all, "#header-branch-all", "All branches")
     assert has_element?(all, ~s(#main-sidebar a[href="/staff/dashboard"]))
     refute has_element?(all, ~s(#main-sidebar a[href="/staff/b/#{ctx.own.slug}/dashboard"]))
 

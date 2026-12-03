@@ -243,24 +243,28 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
           query_name="search"
           query_placeholder={gettext("Search products...")}
           reset_path={~p"/staff/b/#{@current_branch}/products/stops"}
+          history_filters={%{category_id: @category_id}}
           active={@category_id != ""}
           compact
         >
           <:filter>
-            <select
-              name="category_id"
-              aria-label={gettext("Category")}
-              class="select select-bordered select-sm w-full sm:w-40"
-            >
-              <option value="">{gettext("All categories")}</option>
-              <option
-                :for={category <- @categories}
-                value={category.id}
-                selected={@category_id == category.id}
+            <.select_control id="product-stop_list-category-id">
+              <select
+                id="product-stop_list-category-id"
+                name="category_id"
+                aria-label={gettext("Category")}
+                class="staff-select staff-select-sm w-full sm:w-40"
               >
-                {category.name}
-              </option>
-            </select>
+                <option value="">{gettext("All categories")}</option>
+                <option
+                  :for={category <- @categories}
+                  value={category.id}
+                  selected={@category_id == category.id}
+                >
+                  {category.name}
+                </option>
+              </select>
+            </.select_control>
           </:filter>
         </.filter_bar>
       </:filters>
@@ -269,7 +273,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
           :if={@can_edit}
           id="stop-add-products"
           type="button"
-          class="btn btn-primary btn-sm"
+          class="staff-button staff-button-primary staff-button-sm"
           phx-click={JS.push_focus() |> JS.push("open_picker")}
         >{gettext("Add products")}</button>
       </:primary_action>

@@ -102,14 +102,14 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="flex min-h-[calc(100dvh-var(--staff-header-height)-2rem)] flex-col justify-center sm:min-h-[calc(100dvh-var(--staff-header-height)-3rem)]">
+    <div class="max-w-2xl">
       <.form
         for={@form}
         id="address-settings"
         phx-change="change"
         data-staff-dirty
         phx-submit="save"
-        class="mx-auto w-full max-w-xl space-y-5 rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:space-y-6 sm:p-8"
+        class="space-y-5 rounded-lg border border-base-300 bg-base-100 p-4 sm:p-6"
       >
         <.error_summary
           id="address-settings-errors"
@@ -120,12 +120,13 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
           id="address-method-section"
           title={gettext("How customers choose a delivery address")}
         >
-          <fieldset class="grid gap-2 sm:grid-cols-2 sm:gap-3">
+          <fieldset data-slot="radio-group" class="grid gap-2 sm:grid-cols-2 sm:gap-3">
             <legend class="sr-only">{gettext("How customers choose a delivery address")}</legend>
             <label class="flex min-h-14 cursor-pointer items-center gap-3 rounded-box border border-base-300 px-4 py-3 text-sm font-medium has-checked:border-primary has-checked:bg-primary/5">
               <input
                 type="radio"
-                class="radio radio-primary radio-sm shrink-0"
+                data-slot="radio-group-item"
+                class="size-4 shrink-0 accent-primary"
                 name="address[map_address]"
                 value="true"
                 checked={@map_mode}
@@ -136,7 +137,8 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
             <label class="flex min-h-14 cursor-pointer items-center gap-3 rounded-box border border-base-300 px-4 py-3 text-sm font-medium has-checked:border-primary has-checked:bg-primary/5">
               <input
                 type="radio"
-                class="radio radio-primary radio-sm shrink-0"
+                data-slot="radio-group-item"
+                class="size-4 shrink-0 accent-primary"
                 name="address[map_address]"
                 value="false"
                 checked={not @map_mode}
@@ -148,12 +150,12 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
 
           <div :if={@map_mode} class="space-y-2 rounded-box bg-base-200/60 p-4 text-sm">
             <p>{gettext("Customers confirm their address on the map before checkout.")}</p>
-            <p :if={not @dadata_active} class="text-warning">
+            <p :if={not @dadata_active} role="alert" class="text-warning">
               {gettext("Configure DaData before enabling map selection.")}
             </p>
             <.link
               navigate={~p"/staff/b/#{@current_branch}/integrations/dadata"}
-              class="link link-primary"
+              class="staff-link staff-link-primary"
             >
               {gettext("DaData integration settings")}
             </.link>
@@ -161,7 +163,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
 
           <div
             :if={not @map_mode}
-            class="space-y-3 rounded-box bg-base-200/60 p-4 [&_.checkbox]:shrink-0 [&_.label-text]:whitespace-normal"
+            class="space-y-3 rounded-box bg-base-200/60 p-4 [&_.staff-checkbox]:shrink-0 [&_.staff-label-text]:whitespace-normal"
           >
             <.input
               field={@form[:show_city]}
@@ -183,7 +185,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
               </span>
               <.link
                 navigate={~p"/staff/b/#{@current_branch}/delivery/zones"}
-                class="link link-primary"
+                class="staff-link staff-link-primary"
               >
                 {gettext("Edit delivery prices")}
               </.link>
@@ -195,7 +197,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
           <button
             type="submit"
             data-staff-save="edit"
-            class="btn btn-primary min-h-12 w-full sm:w-auto sm:min-w-32"
+            class="staff-button staff-button-primary min-h-12 w-full sm:w-auto sm:min-w-32"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}

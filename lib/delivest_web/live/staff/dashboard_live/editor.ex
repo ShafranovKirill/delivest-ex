@@ -14,7 +14,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Editor do
     ~H"""
     <aside
       id="dashboard-catalog"
-      class="dashboard-editor-panel rounded-box border border-base-300 bg-base-100 p-4"
+      class="dashboard-editor-panel staff-card p-4"
     >
       <div class="mb-4">
         <h2 class="text-lg font-semibold">{gettext("Widgets")}</h2>
@@ -29,67 +29,20 @@ defmodule DelivestWeb.Staff.DashboardLive.Editor do
         </p>
       </div>
       <div class="space-y-4">
-        <section aria-label={gettext("Visible widgets")}>
-          <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/60">
-            {gettext("Visible widgets")}
-          </h3>
-          <div class="dashboard-editor-list">
-            <%= for id <- @allowed_widgets, MapSet.member?(@visible, id) do %>
-              <div class="dashboard-editor-row">
-                <span
-                  id={"dashboard-catalog-title-#{id}"}
-                  class="min-w-0 truncate text-sm font-medium"
-                >{Gettext.gettext(DelivestWeb.Gettext, Map.fetch!(@widget_titles, id))}</span>
-                <button
-                  id={"dashboard-hide-#{id}"}
-                  type="button"
-                  phx-click="dashboard_remove"
-                  phx-value-id={id}
-                  class="btn btn-xs btn-ghost"
-                  aria-describedby={"dashboard-catalog-title-#{id}"}
-                >
-                  <.icon name="hero-eye-slash" class="size-4" />{gettext("Hide")}
-                </button>
-              </div>
-            <% end %>
-            <p
-              :if={MapSet.disjoint?(@visible, MapSet.new(@allowed_widgets))}
-              class="px-3 py-2 text-sm text-base-content/60"
-            >
-              {gettext("No visible widgets")}
-            </p>
-          </div>
-        </section>
-        <section aria-label={gettext("Hidden widgets")}>
-          <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/60">
-            {gettext("Hidden widgets")}
-          </h3>
-          <div class="dashboard-editor-list">
-            <%= for id <- @allowed_widgets, not MapSet.member?(@visible, id) do %>
-              <div class="dashboard-editor-row">
-                <span
-                  id={"dashboard-catalog-title-#{id}"}
-                  class="min-w-0 truncate text-sm text-base-content/70"
-                >{Gettext.gettext(DelivestWeb.Gettext, Map.fetch!(@widget_titles, id))}</span>
-                <button
-                  id={"dashboard-add-#{id}"}
-                  type="button"
-                  phx-click="dashboard_add"
-                  phx-value-id={id}
-                  class="btn btn-xs btn-outline"
-                  aria-describedby={"dashboard-catalog-title-#{id}"}
-                >
-                  <.icon name="hero-plus" class="size-4" />{gettext("Show")}
-                </button>
-              </div>
-            <% end %>
-            <p
-              :if={Enum.all?(@allowed_widgets, &MapSet.member?(@visible, &1))}
-              class="px-3 py-2 text-sm text-base-content/60"
-            >
-              {gettext("All widgets are visible")}
-            </p>
-          </div>
+        <section aria-label={gettext("Visible widgets")} class="dashboard-editor-list">
+          <label :for={id <- @allowed_widgets} class="staff-checkbox-row">
+            <input
+              id={"dashboard-widget-visible-#{id}"}
+              type="checkbox"
+              class="staff-checkbox"
+              checked={MapSet.member?(@visible, id)}
+              phx-click={
+                if(MapSet.member?(@visible, id), do: "dashboard_remove", else: "dashboard_add")
+              }
+              phx-value-id={id}
+            />
+            <span>{Gettext.gettext(DelivestWeb.Gettext, Map.fetch!(@widget_titles, id))}</span>
+          </label>
         </section>
         <section
           :if={@allowed_actions != []}
@@ -108,7 +61,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Editor do
               phx-click="dashboard_action"
               phx-value-id={id}
               aria-pressed={to_string(id in @layout.actions)}
-              class={["btn btn-xs", if(id in @layout.actions, do: "btn-primary", else: "btn-outline")]}
+              class={["staff-button", id in @layout.actions && "staff-button-primary"]}
             >
               <.icon name={elem(Map.fetch!(@action_titles, id), 1)} class="size-4" />
               {Gettext.gettext(DelivestWeb.Gettext, elem(Map.fetch!(@action_titles, id), 0))}
@@ -140,7 +93,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Editor do
         phx-value-id={@item.id}
         phx-value-direction="up"
         aria-label={gettext("Move up")}
-        class="btn btn-xs btn-ghost dashboard-mobile-move"
+        class="staff-button staff-icon-button staff-button-ghost dashboard-mobile-move"
       ><.icon name="hero-arrow-up" class="size-4" /></button>
       <button
         id={"dashboard-move-down-#{@item.id}"}
@@ -149,7 +102,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Editor do
         phx-value-id={@item.id}
         phx-value-direction="down"
         aria-label={gettext("Move down")}
-        class="btn btn-xs btn-ghost dashboard-mobile-move"
+        class="staff-button staff-icon-button staff-button-ghost dashboard-mobile-move"
       ><.icon name="hero-arrow-down" class="size-4" /></button>
       <button
         id={"dashboard-remove-#{@item.id}"}
@@ -157,7 +110,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Editor do
         phx-click="dashboard_remove"
         phx-value-id={@item.id}
         aria-label={gettext("Hide widget")}
-        class="btn btn-xs btn-ghost"
+        class="staff-button staff-icon-button staff-button-ghost"
       ><.icon name="hero-x-mark" class="size-4" /></button>
     </div>
     """

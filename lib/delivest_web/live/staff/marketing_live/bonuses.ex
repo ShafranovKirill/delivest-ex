@@ -50,7 +50,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Bonuses do
           type="submit"
           form="common-bonuses-form"
           data-staff-save="edit"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save common settings")}
@@ -83,17 +83,17 @@ defmodule DelivestWeb.Staff.MarketingLive.Bonuses do
         <p class="text-sm text-base-content/60">
           {gettext("Choose an available branch to manage its bonus program and reward products.")}
         </p>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <.link
-            :for={branch <- @bonus_branches}
-            id={"bonus-branch-#{branch.id}"}
-            navigate={~p"/staff/b/#{branch}/loyalty"}
-            class="card border border-base-300 bg-base-100 p-4 hover:border-primary"
-          >{branch.name}</.link>
-        </div>
-        <p :if={@bonus_branches == []} class="text-sm text-base-content/60">
-          {gettext("No branches available")}
-        </p>
+        <.table
+          id="bonus-branches"
+          rows={@bonus_branches}
+          empty_title={gettext("No branches available")}
+        >
+          <:col :let={branch} label={gettext("Branch")}>
+            <.link id={"bonus-branch-#{branch.id}"} navigate={~p"/staff/b/#{branch}/loyalty"}>
+              {branch.name}
+            </.link>
+          </:col>
+        </.table>
       </section>
     </div>
     """

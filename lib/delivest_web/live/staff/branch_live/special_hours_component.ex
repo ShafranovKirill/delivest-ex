@@ -65,31 +65,35 @@ defmodule DelivestWeb.Staff.BranchLive.SpecialHoursComponent do
         </p>
       </div>
 
-      <ul class="space-y-1">
-        <li
-          :for={{date, day} <- days(@branch)}
-          id={"special-day-#{date}"}
-          class="flex items-center justify-between gap-2 rounded-box bg-base-200/40 px-3 py-2 text-sm"
-        >
-          <span class="font-medium">{date}</span>
+      <.table
+        id="special-hours-days"
+        rows={days(@branch)}
+        row_id={fn {date, _day} -> "special-day-#{date}" end}
+        show_column_chooser={false}
+        empty_title={gettext("No records yet")}
+      >
+        <:col :let={{date, _day}} label={gettext("Date")}>
+          <time datetime={date} class="font-medium">{date}</time>
+        </:col>
+        <:col :let={{_date, day}} label={gettext("Working Hours")}>
           <span :if={day["enabled"]}>
             {day["open"]}–{day["close"]}
             <small :if={day["order_until"]} class="block text-base-content/70">
               {gettext("Accept orders until")} {day["order_until"]}
             </small>
           </span>
-          <span :if={!day["enabled"]} class="text-error">{gettext("Closed")}</span>
-          <button
+          <span :if={!day["enabled"]}>{gettext("Closed")}</span>
+        </:col>
+        <:action :let={{date, _day}}>
+          <.button
             type="button"
             phx-click="remove"
             phx-value-date={date}
             phx-target={@myself}
-            class="btn btn-ghost btn-xs"
-          >
-            {gettext("Remove")}
-          </button>
-        </li>
-      </ul>
+            class="staff-button staff-button-ghost staff-button-sm"
+          >{gettext("Remove")}</.button>
+        </:action>
+      </.table>
 
       <form
         id="special-hours-form"
@@ -98,35 +102,69 @@ defmodule DelivestWeb.Staff.BranchLive.SpecialHoursComponent do
         phx-target={@myself}
         class="grid grid-cols-2 items-end gap-2 sm:grid-cols-6"
       >
-        <input type="date" name="date" required class="input input-sm sm:col-span-2" />
-        <label class="grid gap-1 text-xs">
-          {gettext("Opening time")}
-          <input type="time" name="open" class="input input-sm w-full" />
-        </label>
-        <label class="grid gap-1 text-xs">
-          {gettext("Closing time")}
-          <input type="time" name="close" class="input input-sm w-full" />
-        </label>
-        <label class="grid gap-1 text-xs">
-          {gettext("Accept orders until")}
-          <input type="time" name="order_until" class="input input-sm w-full" />
-        </label>
-        <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="closed" value="true" class="checkbox checkbox-sm" />
-          {gettext("Closed")}
-        </label>
-        <fieldset class="col-span-2 sm:col-span-6 flex flex-wrap gap-3">
+        <div class="sm:col-span-2 [&>fieldset]:mb-0">
+          <.input
+            id="special-hours-date"
+            type="date"
+            name="date"
+            value=""
+            aria-label={gettext("Day")}
+            required
+            class="staff-input staff-input-sm w-full"
+          />
+        </div>
+        <.input
+          id="special-hours-open"
+          type="time"
+          name="open"
+          value={nil}
+          label={gettext("Opening time")}
+          class="staff-input staff-input-sm w-full"
+        />
+        <.input
+          id="special-hours-close"
+          type="time"
+          name="close"
+          value={nil}
+          label={gettext("Closing time")}
+          class="staff-input staff-input-sm w-full"
+        />
+        <.input
+          id="special-hours-order-until"
+          type="time"
+          name="order_until"
+          value={nil}
+          label={gettext("Accept orders until")}
+          class="staff-input staff-input-sm w-full"
+        />
+        <.input
+          id="special-hours-closed"
+          type="checkbox"
+          name="closed"
+          label={gettext("Closed")}
+          checked={false}
+          unchecked_value={nil}
+          class="staff-checkbox staff-checkbox-sm"
+        />
+        <fieldset class="col-span-2 sm:col-span-6 flex flex-wrap gap-3 [&>fieldset]:w-auto">
           <legend class="text-sm font-medium">{gettext("Also apply to branches")}</legend>
-          <label
+          <.input
             :for={target <- @targets}
             :if={target.id != @branch.id}
-            class="flex gap-2 items-center text-sm"
-          >
-            <input type="checkbox" name="branches[]" value={target.id} class="checkbox checkbox-sm" />
-            {target.name}
-          </label>
+            id={"special-hours-target-#{target.id}"}
+            type="checkbox"
+            name="branches[]"
+            checked={false}
+            checked_value={target.id}
+            unchecked_value={nil}
+            label={target.name}
+            class="staff-checkbox staff-checkbox-sm"
+          />
         </fieldset>
-        <button type="submit" class="btn btn-sm btn-primary col-span-2 sm:col-span-6">
+        <button
+          type="submit"
+          class="staff-button staff-button-sm staff-button-primary col-span-2 sm:col-span-6"
+        >
           {gettext("Add the day")}
         </button>
       </form>

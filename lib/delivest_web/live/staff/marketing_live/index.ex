@@ -1194,10 +1194,20 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
   end
 
   def staff_page_header(assigns) do
+    title =
+      case assigns.live_action do
+        :new -> gettext("New policy")
+        :show -> assigns.policy.name
+        :edit -> gettext("Edit «%{name}»", name: assigns.policy.name)
+        :index -> gettext("Marketing policies")
+      end
+
+    assigns = assign(assigns, :header_title, title)
+
     ~H"""
     <.page_header
       navigation_label={gettext("Marketing areas")}
-      title={gettext("Marketing policies")}
+      title={@header_title}
       subtitle={gettext("Customers")}
     >
       <:actions>
@@ -1207,14 +1217,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
           type="button"
           phx-click="recalculate_marketing"
           phx-disable-with={gettext("Starting…")}
-          class="btn btn-outline"
+          class="staff-button staff-button-outline"
         >{if @calculation && @calculation.state in [:queued, :running],
           do: gettext("Check calculation"),
           else: gettext("Calculate rewards now")}</button>
         <.link
           :if={@can_manage and @live_action == :index}
           navigate={branch_path(~p"/staff/marketing/new", @navigation_branch)}
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
         >{gettext("New policy")}</.link>
       </:actions>
     </.page_header>
@@ -1247,11 +1257,17 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       <div :if={@live_action == :index} id="marketing-list-filter" class="flex flex-wrap gap-2">
         <.link
           patch={branch_path(~p"/staff/marketing/policies", @navigation_branch)}
-          class={["btn btn-sm", if(@deleted_filter, do: "btn-outline", else: "btn-primary")]}
+          class={[
+            "staff-button staff-button-sm",
+            if(@deleted_filter, do: "staff-button-outline", else: "staff-button-primary")
+          ]}
         >{gettext("Working list")}</.link>
         <.link
           patch={branch_path(~p"/staff/marketing/policies?deleted=1", @navigation_branch)}
-          class={["btn btn-sm", if(@deleted_filter, do: "btn-primary", else: "btn-outline")]}
+          class={[
+            "staff-button staff-button-sm",
+            if(@deleted_filter, do: "staff-button-primary", else: "staff-button-outline")
+          ]}
         >{gettext("Deleted policies")}</.link>
       </div>
       <.empty_state
@@ -1277,18 +1293,25 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
           >{policy.name}</.link>
         </:col>
         <:col :let={{_id, policy}} label={gettext("Status")}>
-          <span class="badge badge-soft">{policy_status_label(policy)}</span>
+          <span class="staff-badge staff-badge-soft">{policy_status_label(policy)}</span>
         </:col>
         <:col :let={{_id, policy}} label={gettext("Scope")}>{scope_label(policy.scope)}</:col>
         <:col :let={{_id, policy}} label={gettext("Issued")}>
           {gettext("%{count} issues", count: policy.issued_count)}
         </:col>
+        <:action :let={{_id, policy}}>
+          <.link
+            :if={@can_manage and policy.status in [:draft, :paused] and is_nil(policy.deleted_at)}
+            navigate={branch_path(~p"/staff/marketing/#{policy.id}/edit", @navigation_branch)}
+            class="staff-button staff-button-outline staff-button-sm"
+          >{gettext("Edit")}</.link>
+        </:action>
       </.table>
       <button
         :if={@live_action == :index and @policy_after}
         id="marketing-more-policies"
         phx-click="more_policies"
-        class="btn btn-outline"
+        class="staff-button staff-button-outline"
       >{gettext("More policies")}</button>
 
       <section
@@ -1347,23 +1370,35 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
           />
           <div
             :if={@live_action == :edit and not is_nil(@policy.activated_at)}
-            class="fieldset mb-2 w-full"
+            class="staff-field mb-2 w-full"
           >
-            <span class="label label-text font-bold">{gettext("Scope")}</span>
+            <span class="staff-field-label staff-label-text font-bold">{gettext("Scope")}</span>
             <p class="rounded-lg border border-base-300 bg-base-200 px-3 py-2 text-sm">
               {scope_label(@policy.scope)}
             </p>
           </div>
-          <.input
-            field={@form[:segment_id]}
-            type="select"
-            label={gettext("Audience segment")}
-            options={[{gettext("Select a segment"), ""} | Enum.map(@segments, &{&1.name, &1.id})]}
-          />
+          <div class="staff-combobox-field min-w-0">
+            <.input
+              field={@form[:segment_id]}
+              type="select"
+              label={gettext("Audience segment")}
+              options={[{gettext("Select a segment"), ""} | Enum.map(@segments, &{&1.name, &1.id})]}
+            />
+            <div
+              id="marketing-segment-picker"
+              phx-hook="StaffSelectCombobox"
+              phx-update="ignore"
+              data-module={~p"/assets/js/shadcn_combobox.js"}
+              data-select={@form[:segment_id].id}
+              data-label={gettext("Audience segment")}
+              data-empty={gettext("Nothing found")}
+            >
+            </div>
+          </div>
           <.link
             :if={@draft["segment_id"] != "" and Identity.can?(@current_staff, "segments.read")}
             navigate={~p"/staff/segments/#{@draft["segment_id"]}"}
-            class="link link-primary"
+            class="staff-link staff-link-primary"
           >
             {gettext("Open audience segment")}
           </.link>
@@ -1372,7 +1407,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             type="button"
             id="marketing-more-segments"
             phx-click="more_segments"
-            class="btn btn-outline"
+            class="staff-button staff-button-outline"
           >{gettext("More segments")}</button>
           <div class="md:col-span-2 rounded-xl bg-base-200 p-4">
             <p class="mb-2 font-medium">{gettext("Policy branches")}</p>
@@ -1383,6 +1418,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                 type="button"
                 phx-click="toggle_branch"
                 phx-value-id={branch.id}
+                aria-pressed={to_string(branch.id in @selected_branches)}
                 class={[
                   "rounded-full border px-3 py-1 text-sm transition",
                   branch.id in @selected_branches && "border-primary bg-primary/10 text-primary"
@@ -1391,14 +1427,16 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               <span
                 :for={branch <- (@policy && @policy.branches) || []}
                 :if={@live_action == :edit and not is_nil(@policy.activated_at)}
-                class="badge badge-outline"
+                class="staff-badge staff-badge-outline"
               >{branch.name}</span>
             </div>
             <p class="mt-2 text-xs text-base-content/60">
               {gettext("A network-wide policy does not need selected branches.")}
             </p>
           </div>
-          <button id="marketing-next-audience" class="btn btn-primary md:col-span-2">{gettext("Next")}</button>
+          <button id="marketing-next-audience" class="staff-button staff-button-primary md:col-span-2">{gettext(
+            "Next"
+          )}</button>
         </.form>
 
         <div :if={@step == 2} class="space-y-4">
@@ -1433,8 +1471,12 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               {gettext("Choose one reward. A promo code expires with the policy reward.")}
             </p>
             <div class="md:col-span-2 flex gap-2">
-              <button type="button" phx-click="back" class="btn btn-outline">{gettext("Back")}</button>
-              <button id="marketing-next-reward" class="btn btn-primary">{gettext("Next")}</button>
+              <button type="button" phx-click="back" class="staff-button staff-button-outline">{gettext(
+                "Back"
+              )}</button>
+              <button id="marketing-next-reward" class="staff-button staff-button-primary">{gettext(
+                "Next"
+              )}</button>
             </div>
           </.form>
           <.form
@@ -1448,7 +1490,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               type="text"
               label={gettext("Search promotions by name")}
             />
-            <button class="btn btn-outline self-end">{gettext("Search")}</button>
+            <button class="staff-button staff-button-outline self-end">{gettext("Search")}</button>
           </.form>
         </div>
 
@@ -1476,6 +1518,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               type="button"
               phx-click="toggle_channel"
               phx-value-id={id}
+              aria-pressed={to_string(id in @channels)}
               class={[
                 "mr-2 rounded-full border px-3 py-1 text-sm",
                 id in @channels && "border-primary bg-primary/10 text-primary"
@@ -1490,8 +1533,12 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             required
           />
           <div class="md:col-span-2 flex gap-2">
-            <button type="button" phx-click="back" class="btn btn-outline">{gettext("Back")}</button>
-            <button id="marketing-next-message" class="btn btn-primary">{gettext("Next")}</button>
+            <button type="button" phx-click="back" class="staff-button staff-button-outline">{gettext(
+              "Back"
+            )}</button>
+            <button id="marketing-next-message" class="staff-button staff-button-primary">{gettext(
+              "Next"
+            )}</button>
           </div>
         </.form>
 
@@ -1560,9 +1607,9 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
           />
           <div
             :if={@live_action == :edit and not is_nil(@policy.activated_at)}
-            class="fieldset mb-2 w-full"
+            class="staff-field mb-2 w-full"
           >
-            <span class="label label-text font-bold">{gettext("First run")}</span>
+            <span class="staff-field-label staff-label-text font-bold">{gettext("First run")}</span>
             <p class="rounded-lg border border-base-300 bg-base-200 px-3 py-2 text-sm">
               {initial_mode_label(@policy.initial_mode)}
             </p>
@@ -1574,8 +1621,12 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             label={gettext("Issue limit (optional)")}
           />
           <div class="md:col-span-2 flex gap-2">
-            <button type="button" phx-click="back" class="btn btn-outline">{gettext("Back")}</button>
-            <button id="marketing-next-limits" class="btn btn-primary">{gettext("Review")}</button>
+            <button type="button" phx-click="back" class="staff-button staff-button-outline">{gettext(
+              "Back"
+            )}</button>
+            <button id="marketing-next-limits" class="staff-button staff-button-primary">{gettext(
+              "Review"
+            )}</button>
           </div>
         </.form>
 
@@ -1598,7 +1649,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                 minlength="2"
                 label={gettext("Search customers by name or phone")}
               />
-              <button class="btn btn-outline">{gettext("Search")}</button>
+              <button class="staff-button staff-button-outline">{gettext("Search")}</button>
             </.form>
             <p :if={@draft["segment_id"] == ""} class="text-sm text-base-content/60">
               {gettext("Choose an audience segment before searching.")}
@@ -1609,22 +1660,29 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                 type="button"
                 phx-click="add_excluded_client"
                 phx-value-id={client.id}
-                class="btn btn-outline btn-sm"
+                class="staff-button staff-button-outline staff-button-sm"
               >{client.label}</button>
             </div>
-            <p :if={@excluded_clients == []} class="text-sm text-base-content/60">
-              {gettext("No customers excluded")}
-            </p>
-            <div id="marketing-excluded-clients" class="flex flex-wrap gap-2">
-              <button
-                :for={client <- @excluded_clients}
-                type="button"
-                phx-click="remove_excluded_client"
-                phx-value-id={client.id}
-                aria-label={gettext("Remove %{name}", name: client.label)}
-                class="rounded-full border border-primary bg-primary/10 px-3 py-1 text-sm text-primary"
-              >{client.label} ×</button>
-            </div>
+            <.empty_state
+              :if={@excluded_clients == []}
+              class="py-3"
+              title={gettext("No customers excluded")}
+            />
+            <.table
+              :if={@excluded_clients != []}
+              id="marketing-excluded-clients"
+              rows={@excluded_clients}
+            >
+              <:col :let={client} label={gettext("Client")}>
+                <button
+                  type="button"
+                  phx-click="remove_excluded_client"
+                  phx-value-id={client.id}
+                  aria-label={gettext("Remove %{name}", name: client.label)}
+                  class="staff-button staff-button-ghost staff-button-sm text-error"
+                >{client.label} ×</button>
+              </:col>
+            </.table>
           </div>
           <div class="space-y-3">
             <h3 class="font-semibold">{gettext("Exclude groups")}</h3>
@@ -1640,7 +1698,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                 minlength="2"
                 label={gettext("Search groups by name")}
               />
-              <button class="btn btn-outline">{gettext("Search")}</button>
+              <button class="staff-button staff-button-outline">{gettext("Search")}</button>
             </.form>
             <div id="marketing-segment-results" class="flex flex-wrap gap-2">
               <button
@@ -1648,22 +1706,29 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                 type="button"
                 phx-click="add_excluded_segment"
                 phx-value-id={segment.id}
-                class="btn btn-outline btn-sm"
+                class="staff-button staff-button-outline staff-button-sm"
               >{segment.label}</button>
             </div>
-            <p :if={@excluded_segments == []} class="text-sm text-base-content/60">
-              {gettext("No groups excluded")}
-            </p>
-            <div id="marketing-excluded-segments" class="flex flex-wrap gap-2">
-              <button
-                :for={segment <- @excluded_segments}
-                type="button"
-                phx-click="remove_excluded_segment"
-                phx-value-id={segment.id}
-                aria-label={gettext("Remove %{name}", name: segment.label)}
-                class="rounded-full border border-primary bg-primary/10 px-3 py-1 text-sm text-primary"
-              >{segment.label} ×</button>
-            </div>
+            <.empty_state
+              :if={@excluded_segments == []}
+              class="py-3"
+              title={gettext("No groups excluded")}
+            />
+            <.table
+              :if={@excluded_segments != []}
+              id="marketing-excluded-segments"
+              rows={@excluded_segments}
+            >
+              <:col :let={segment} label={gettext("Audience segment")}>
+                <button
+                  type="button"
+                  phx-click="remove_excluded_segment"
+                  phx-value-id={segment.id}
+                  aria-label={gettext("Remove %{name}", name: segment.label)}
+                  class="staff-button staff-button-ghost staff-button-sm text-error"
+                >{segment.label} ×</button>
+              </:col>
+            </.table>
           </div>
         </div>
 
@@ -1699,17 +1764,18 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             )}
           </p>
           <div class="flex gap-2">
-            <button type="button" phx-click="back" class="btn btn-outline">{gettext("Back")}</button>
-            <button id="marketing-save" type="button" phx-click="save" class="btn btn-primary">{if @live_action ==
-                                                                                                     :edit,
-                                                                                                   do:
-                                                                                                     gettext(
-                                                                                                       "Save changes"
-                                                                                                     ),
-                                                                                                   else:
-                                                                                                     gettext(
-                                                                                                       "Save draft and continue"
-                                                                                                     )}</button>
+            <button type="button" phx-click="back" class="staff-button staff-button-outline">{gettext(
+              "Back"
+            )}</button>
+            <button
+              id="marketing-save"
+              type="button"
+              phx-click="save"
+              class="staff-button staff-button-primary"
+            >{if @live_action ==
+                   :edit,
+                 do: gettext("Save changes"),
+                 else: gettext("Save draft and continue")}</button>
           </div>
         </div>
       </section>
@@ -1744,14 +1810,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                     is_nil(Map.get(@policy, :deleted_at))
                 }
                 navigate={branch_path(~p"/staff/marketing/#{@policy.id}/edit", @navigation_branch)}
-                class="btn btn-outline"
+                class="staff-button staff-button-outline"
               >{gettext("Edit")}</.link>
               <button
                 :if={@can_delete and is_nil(Map.get(@policy, :deleted_at))}
                 id="marketing-delete"
                 type="button"
                 phx-click="open_delete"
-                class="btn btn-outline text-error"
+                class="staff-button staff-button-outline text-error"
               >{gettext("Delete")}</button>
               <button
                 :if={@can_report}
@@ -1760,7 +1826,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                 phx-click="toggle_report"
                 aria-controls="marketing-report-panel"
                 aria-expanded={to_string(@report_open)}
-                class="btn btn-outline"
+                class="staff-button staff-button-outline"
               >{gettext("Report")}</button>
             </div>
           </div>
@@ -1808,7 +1874,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               type="button"
               phx-click="preview"
               phx-disable-with={gettext("Starting…")}
-              class="btn btn-outline"
+              class="staff-button staff-button-outline"
             >{if @preview && @preview.status == :pending,
               do: gettext("Check calculation"),
               else: gettext("Calculate audience now")}</button>
@@ -1817,14 +1883,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               id="marketing-activate"
               phx-click="status"
               phx-value-action="activate"
-              class="btn btn-primary"
+              class="staff-button staff-button-primary"
             >{gettext("Activate")}</button>
             <button
               :if={@policy.status in [:active, :initializing]}
               id="marketing-pause"
               phx-click="status"
               phx-value-action="pause"
-              class="btn btn-outline"
+              class="staff-button staff-button-outline"
             >{gettext("Pause")}</button>
           </div>
           <div
@@ -1858,8 +1924,12 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             phx-submit="report"
             class="mt-3 grid gap-3 sm:grid-cols-4"
           >
-            <.input field={@report_form[:from]} type="date" label={gettext("From")} />
-            <.input field={@report_form[:to]} type="date" label={gettext("To")} />
+            <.input field={@report_form[:from]} type="date" calendar={false} label={gettext("From")} />
+            <.input field={@report_form[:to]} type="date" calendar={false} label={gettext("To")} />
+            <.calendar_control
+              id="marketing-report-calendar"
+              fields={[@report_form[:from].name, @report_form[:to].name]}
+            />
             <.input
               field={@report_form[:branch_id]}
               type="select"
@@ -1868,7 +1938,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             />
             <button
               id="marketing-report"
-              class="btn btn-outline self-end"
+              class="staff-button staff-button-outline self-end"
             >{gettext("Show")}</button>
           </.form>
           <button
@@ -1876,7 +1946,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             type="button"
             phx-click="recalculate_report"
             phx-disable-with={gettext("Starting…")}
-            class="btn btn-outline btn-sm mt-3"
+            class="staff-button staff-button-outline staff-button-sm mt-3"
           >{if @report && @report.status == :pending,
             do: gettext("Check calculation"),
             else: gettext("Calculate now")}</button>
@@ -2016,23 +2086,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               </p>
               <p>{gettext("SMS unavailable: %{value}", value: @report.data["sms_unavailable"])}</p>
             </div>
-            <table id="marketing-report-daily" class="w-full text-left text-sm">
-              <thead>
-                <tr>
-                  <th class="py-2">{gettext("Date")}</th><th>{gettext("Issues")}</th><th>
-                    {gettext("Orders")}
-                  </th><th>{gettext("Revenue")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr :for={day <- @report.data["series"]}>
-                  <td class="border-t py-2">{day["day"]}</td><td class="border-t">{day["issued"]}</td>
-                  <td class="border-t">{day["linked_orders"]}</td><td class="border-t">
-                    {OrderHelpers.money(day["linked_net_revenue"])}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <.table id="marketing-report-daily" rows={@report.data["series"] || []}>
+              <:col :let={day} label={gettext("Date")}>{day["day"]}</:col>
+              <:col :let={day} label={gettext("Issues")} numeric>{day["issued"]}</:col>
+              <:col :let={day} label={gettext("Orders")} numeric>{day["linked_orders"]}</:col>
+              <:col :let={day} label={gettext("Revenue")} numeric>
+                {OrderHelpers.money(day["linked_net_revenue"])}
+              </:col>
+            </.table>
           </div>
           <div id="marketing-compare" class="mt-6 border-t pt-4">
             <h4 class="font-medium">{gettext("Compare policies")}</h4>
@@ -2058,14 +2119,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               id="marketing-more-comparison-policies"
               type="button"
               phx-click="more_comparison_policies"
-              class="btn btn-outline mt-3"
+              class="staff-button staff-button-outline mt-3"
             >{gettext("More policies")}</button>
             <button
               id="marketing-compare-run"
               type="button"
               phx-click="compare"
               phx-disable-with={gettext("Starting…")}
-              class="btn btn-outline mt-3"
+              class="staff-button staff-button-outline mt-3"
             >{gettext("Compare")}</button>
             <p
               :if={@comparison && @comparison.status == :pending}
@@ -2090,41 +2151,23 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                   revenue: OrderHelpers.money(@comparison.data["linked_net_revenue"])
                 )}
               </p>
-              <table class="w-full text-left">
-                <thead>
-                  <tr>
-                    <th>{gettext("Date")}</th><th>{gettext("Orders")}</th><th>
-                      {gettext("Revenue")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={day <- @comparison.data["series"]}>
-                    <td>{day["day"]}</td><td>{day["linked_orders"]}</td><td>
-                      {OrderHelpers.money(day["linked_net_revenue"])}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <.table id="marketing-compare-daily" rows={@comparison.data["series"] || []}>
+                <:col :let={day} label={gettext("Date")}>{day["day"]}</:col>
+                <:col :let={day} label={gettext("Orders")} numeric>{day["linked_orders"]}</:col>
+                <:col :let={day} label={gettext("Revenue")} numeric>
+                  {OrderHelpers.money(day["linked_net_revenue"])}
+                </:col>
+              </.table>
               <h5 class="font-medium">{gettext("Return branch")}</h5>
-              <table class="w-full text-left">
-                <thead>
-                  <tr>
-                    <th>{gettext("Branch")}</th><th>{gettext("Orders")}</th><th>
-                      {gettext("Revenue")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={branch <- @comparison.data["return_branches"] || []}>
-                    <td>{branch_label(@branches, branch["branch_id"])}</td><td>
-                      {branch["linked_orders"]}
-                    </td><td>
-                      {OrderHelpers.money(branch["linked_net_revenue"])}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <.table id="marketing-compare-branches" rows={@comparison.data["return_branches"] || []}>
+                <:col :let={branch} label={gettext("Branch")}>
+                  {branch_label(@branches, branch["branch_id"])}
+                </:col>
+                <:col :let={branch} label={gettext("Orders")} numeric>{branch["linked_orders"]}</:col>
+                <:col :let={branch} label={gettext("Revenue")} numeric>
+                  {OrderHelpers.money(branch["linked_net_revenue"])}
+                </:col>
+              </.table>
             </div>
           </div>
           <p class="mt-3 text-xs text-base-content/60">
@@ -2134,50 +2177,25 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
           </p>
         </div>
       </section>
-      <div
+      <DelivestWeb.Staff.Confirmation.dialog
         :if={@pending_delete}
         id="marketing-delete-dialog"
-        class="modal modal-open"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="marketing-delete-title"
-        phx-window-keydown="cancel_delete"
-        phx-key="escape"
-        phx-mounted={JS.focus(to: "#marketing-cancel-delete")}
-        phx-remove={JS.focus(to: "#marketing-delete")}
-      >
-        <.focus_wrap
-          id="marketing-delete-focus"
-          class="modal-box max-w-lg border border-base-300 bg-base-100 text-base-content"
-        >
-          <h3 id="marketing-delete-title" class="text-lg font-semibold">
-            {gettext("Delete «%{name}»?", name: @pending_delete.name)}
-          </h3>
-          <p class="mt-3 text-sm text-base-content/75">
-            {if @pending_delete.started,
-              do:
-                gettext(
-                  "The policy will stop and disappear from the working list. History, reports, and issued rewards will remain."
-                ),
-              else: gettext("This draft will be deleted permanently.")}
-          </p>
-          <div class="modal-action">
-            <button
-              id="marketing-cancel-delete"
-              type="button"
-              phx-click="cancel_delete"
-              class="btn btn-ghost"
-            >{gettext("Cancel")}</button>
-            <button
-              id="marketing-confirm-delete"
-              type="button"
-              phx-click="confirm_delete"
-              class="btn btn-error"
-              phx-disable-with={gettext("Deleting...")}
-            >{gettext("Delete")}</button>
-          </div>
-        </.focus_wrap>
-      </div>
+        focus_return_id="marketing-delete"
+        title={gettext("Delete «%{name}»?", name: @pending_delete.name)}
+        message={
+          if @pending_delete.started,
+            do:
+              gettext(
+                "The policy will stop and disappear from the working list. History, reports, and issued rewards will remain."
+              ),
+            else: gettext("This draft will be deleted permanently.")
+        }
+        action={gettext("Delete")}
+        pending_label={gettext("Deleting...")}
+        cancel={gettext("Cancel")}
+        stay_event="cancel_delete"
+        action_event="confirm_delete"
+      />
     </div>
     """
   end

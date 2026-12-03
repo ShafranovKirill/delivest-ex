@@ -623,8 +623,45 @@ defmodule Mix.Tasks.Admin.Inventory do
           ]
       end)
 
-    (direct ++ nested ++ names ++ filter_bar_search ++ dynamic_fields)
+    (direct ++
+       nested ++ table_input_fields(source, path) ++ names ++ filter_bar_search ++ dynamic_fields)
     |> Enum.uniq_by(&{&1["field"], &1["form"], &1["binding"]})
+  end
+
+  # A table can pass a concrete FormField through its row to the editor slot.
+  # Only index a row's field key when the slot actually renders it as an input.
+  defp table_input_fields(source, path) do
+    Regex.scan(~r/<\.table\b([^>]+)>(.*?)<\/\.table>/s, source, return: :index)
+    |> Enum.flat_map(fn [_, {attributes_at, attributes_size}, {slots_at, slots_size}] ->
+      attributes = binary_part(source, attributes_at, attributes_size)
+      slots = binary_part(source, slots_at, slots_size)
+
+      with [_, {rows_at, rows_size}] <-
+             Regex.run(~r/\brows=\{(\[.*?\])\}/s, attributes, return: :index),
+           true <-
+             Enum.any?(Regex.scan(~r/<:col\b([^>]+)>(.*?)<\/:col>/s, slots), &row_field_input?/1) do
+        rows = binary_part(attributes, rows_at, rows_size)
+
+        Regex.scan(~r/\bfield:\s*(@?\w+)\[:(\w+)\]/, rows, return: :index)
+        |> Enum.map(fn [{offset, _}, {bind_at, bind_size}, {field_at, field_size}] ->
+          %{
+            "field" => binary_part(rows, field_at, field_size),
+            "binding" => binary_part(rows, bind_at, bind_size),
+            "form" => path,
+            "source" => "#{path}:#{line_at(source, attributes_at + rows_at + offset)}"
+          }
+        end)
+      else
+        _ -> []
+      end
+    end)
+  end
+
+  defp row_field_input?([_, attributes, body]) do
+    case Regex.run(~r/:let=\{(\w+)\}/, attributes) do
+      [_, row] -> Regex.match?(~r/<\.input\b[^>]*?\bfield=\{#{row}\.field\}/s, body)
+      _ -> false
+    end
   end
 
   defp read_braced_expression(source, start) do

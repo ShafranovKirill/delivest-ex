@@ -9,13 +9,17 @@ defmodule DelivestWeb.OverdueOrdersAlert do
 
   def overdue_orders_alert(assigns) do
     ~H"""
-    <div
+    <dialog
       :if={@orders != []}
       id="overdue-orders"
-      class="modal modal-open"
+      aria-labelledby="overdue-orders-title"
+      role="alertdialog"
+      phx-hook="FoundationDialog"
+      phx-mounted={JS.ignore_attributes("open")}
+      class="staff-dialog"
     >
-      <div class="modal-box max-w-lg border border-error/40">
-        <h3 class="flex items-center gap-2 text-lg font-bold text-error">
+      <div class="staff-dialog-content max-w-lg border border-error/40">
+        <h3 id="overdue-orders-title" class="flex items-center gap-2 text-lg font-bold text-error">
           <.icon name="hero-bell-alert" class="size-6" />
           {gettext("Orders are not confirmed in time")}
         </h3>
@@ -46,7 +50,7 @@ defmodule DelivestWeb.OverdueOrdersAlert do
               <button
                 id={"overdue-confirm-#{order.id}"}
                 type="button"
-                class="btn btn-primary btn-sm"
+                class="staff-button staff-button-primary staff-button-sm"
                 phx-click="overdue_confirm"
                 phx-value-id={order.id}
               >
@@ -55,7 +59,7 @@ defmodule DelivestWeb.OverdueOrdersAlert do
               <button
                 id={"overdue-cancel-#{order.id}"}
                 type="button"
-                class="btn btn-error btn-outline btn-sm"
+                class="staff-button staff-button-danger staff-button-outline staff-button-sm"
                 phx-click="overdue_cancel"
                 phx-value-id={order.id}
                 data-confirm={gettext("Cancel the order? The aggregator will see it cancelled.")}
@@ -65,7 +69,7 @@ defmodule DelivestWeb.OverdueOrdersAlert do
               <button
                 id={"overdue-keep-#{order.id}"}
                 type="button"
-                class="btn btn-ghost btn-sm"
+                class="staff-button staff-button-ghost staff-button-sm"
                 phx-click="overdue_keep"
                 phx-value-id={order.id}
               >
@@ -75,8 +79,7 @@ defmodule DelivestWeb.OverdueOrdersAlert do
           </li>
         </ul>
       </div>
-      <div class="modal-backdrop bg-black/50"></div>
-    </div>
+    </dialog>
     """
   end
 end

@@ -22,15 +22,18 @@ defmodule DelivestWeb.StaffProfileMenu do
       <button
         id="staff-profile-trigger"
         type="button"
+        popovertarget="staff-profile-menu"
         data-profile-trigger
-        aria-haspopup="true"
+        aria-haspopup="menu"
         aria-controls="staff-profile-menu"
         aria-expanded="false"
+        phx-mounted={JS.ignore_attributes(["aria-expanded"])}
         aria-label={gettext("Profile: %{name}", name: @staff_name)}
         title={@staff_name}
-        class="staff-profile-trigger flex w-full min-w-0 items-center gap-2 rounded-field p-1 text-left hover:bg-base-200 aria-expanded:bg-base-200"
+        data-slot="sidebar-menu-button"
+        class="staff-profile-trigger"
       >
-        <span class="flex size-8 shrink-0 items-center justify-center rounded-field bg-primary text-sm font-bold text-primary-content">
+        <span class="staff-menu-avatar staff-avatar">
           {@initial}
         </span>
         <span class="staff-sidebar-label min-w-0 flex-1">
@@ -38,7 +41,7 @@ defmodule DelivestWeb.StaffProfileMenu do
           <span class="block truncate text-xs text-base-content/60">{@current_staff.role.name}</span>
         </span>
         <.icon
-          name="hero-chevron-right"
+          name="hero-chevron-up-down"
           class="staff-sidebar-label staff-profile-chevron size-4 shrink-0 text-base-content/55"
         />
       </button>
@@ -46,22 +49,41 @@ defmodule DelivestWeb.StaffProfileMenu do
       <ul
         id="staff-profile-menu"
         data-profile-menu
-        hidden
-        class="staff-profile-menu menu rounded-box bg-base-100 p-2"
+        data-action-menu
+        data-module="/assets/js/staff_menus.js"
+        popover="auto"
+        phx-hook="StaffProfileDropdown"
+        role="menu"
+        aria-labelledby="staff-profile-trigger"
+        data-slot="dropdown-menu-content"
+        class="staff-profile-menu"
       >
-        <li class="menu-title">{gettext("Language")}</li>
-        <li>
-          <.link :if={@current_locale == "ru"} href={~p"/locale/en"}>🇬🇧 English</.link>
-          <.link :if={@current_locale != "ru"} href={~p"/locale/ru"}>🇷🇺 Русский</.link>
+        <li role="presentation" data-slot="dropdown-menu-label" class="staff-menu-identity">
+          <span class="staff-menu-avatar staff-avatar">{@initial}</span>
+          <span class="min-w-0"><span class="block truncate font-medium">{@staff_name}</span><span class="block truncate text-xs staff-muted">{@current_staff.role.name}</span></span>
         </li>
-        <li :if={can?(@current_staff, "orders.read")} class="menu-title">{gettext("New orders")}</li>
-        <li :if={can?(@current_staff, "orders.read")}>
+        <li role="separator" class="staff-menu-separator"></li>
+        <li role="presentation" class="staff-menu-section">{gettext("Language")}</li>
+        <li role="none">
+          <.link :if={@current_locale == "ru"} href={~p"/locale/en"}><.icon
+            name="hero-language"
+            class="size-4"
+          /><span>English</span><span class="staff-menu-shortcut">EN</span></.link>
+          <.link :if={@current_locale != "ru"} href={~p"/locale/ru"}><.icon
+            name="hero-language"
+            class="size-4"
+          /><span>Русский</span><span class="staff-menu-shortcut">RU</span></.link>
+        </li>
+        <li :if={can?(@current_staff, "orders.read")} role="none" class="staff-menu-section">
+          {gettext("New orders")}
+        </li>
+        <li :if={can?(@current_staff, "orders.read")} role="none">
           <DelivestWeb.OrderSoundToggle.order_sound_toggle />
         </li>
-        <li class="menu-title">{gettext("This device")}</li>
-        <li><DelivestWeb.StaffPushToggle.staff_push_toggle id="header-push-toggle" /></li>
-        <li class="menu-title">{gettext("Theme")}</li>
-        <li class="dark:hidden">
+        <li role="none" class="staff-menu-section">{gettext("This device")}</li>
+        <li role="none"><DelivestWeb.StaffPushToggle.staff_push_toggle id="header-push-toggle" /></li>
+        <li role="none" class="staff-menu-section">{gettext("Theme")}</li>
+        <li role="none" class="dark:hidden">
           <button
             id="header-theme-dark"
             type="button"
@@ -71,7 +93,7 @@ defmodule DelivestWeb.StaffProfileMenu do
             <.icon name="hero-moon" class="size-4" /> {gettext("Dark Mode")}
           </button>
         </li>
-        <li class="hidden dark:block">
+        <li role="none" class="hidden dark:block">
           <button
             id="header-theme-light"
             type="button"
@@ -81,18 +103,20 @@ defmodule DelivestWeb.StaffProfileMenu do
             <.icon name="hero-sun" class="size-4" /> {gettext("Light Mode")}
           </button>
         </li>
-        <li>
+        <li role="separator" class="staff-menu-separator"></li>
+        <li role="none">
           <.link
             href={~p"/staff/auth/log_out"}
             method="delete"
-            class="text-error hover:bg-error/10 font-medium"
+            class="staff-menu-destructive"
           >
-            {gettext("Log out")}
+            <.icon name="hero-arrow-right-on-rectangle" class="size-4" /> {gettext("Log out")}
           </.link>
         </li>
         <li
           id="app-version"
-          class="border-t border-base-300 px-3 pt-2 text-xs font-mono text-base-content/40"
+          role="presentation"
+          class="staff-menu-version"
         >
           v{Application.get_env(:delivest, :version, "dev")}
         </li>

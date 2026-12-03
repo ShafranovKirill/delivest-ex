@@ -19,10 +19,10 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
 
     assert has_element?(lv, "#staff-header #command-palette-trigger[aria-label]")
     refute has_element?(lv, "#main-sidebar #command-palette-trigger")
-    assert has_element?(lv, "#command-item-page-orders")
-    assert has_element?(lv, "#command-item-page-orders span.text-sm", "Orders")
-    assert has_element?(lv, "#command-item-page-orders_new span.text-sm", "Orders")
-    assert has_element?(lv, "#command-item-page-clients")
+    assert has_element?(lv, "#command-source-page-orders")
+    assert has_element?(lv, "#command-source-page-orders span.text-sm", "Orders")
+    assert has_element?(lv, "#command-source-page-orders_new span.text-sm", "Orders")
+    assert has_element?(lv, "#command-source-page-clients")
   end
 
   test "aliases open the canonical settings forms", %{conn: conn, branch: branch} do
@@ -32,7 +32,7 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
 
     assert has_element?(
              lv,
-             "#command-item-page-frontpad[href='/staff/b/#{branch.slug}/integrations/frontpad']"
+             "#command-source-page-frontpad[href='/staff/b/#{branch.slug}/integrations/frontpad']"
            )
 
     refute has_element?(lv, "#settings-navigation #settings-nav-frontpad")
@@ -42,27 +42,27 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
 
     assert has_element?(
              lv,
-             "#command-item-page-delivery_settings[href='/staff/b/#{branch.slug}/delivery']"
+             "#command-source-page-delivery_settings[href='/staff/b/#{branch.slug}/delivery']"
            )
 
     lv |> form("#command-palette-form", %{query: "график"}) |> render_change()
 
     assert has_element?(
              lv,
-             "#command-item-page-branch_settings[href='/staff/branches/#{branch.slug}/edit']"
+             "#command-source-page-branch_settings[href='/staff/branches/#{branch.slug}/edit']"
            )
 
     lv |> form("#command-palette-form", %{query: "бренд"}) |> render_change()
-    assert has_element?(lv, "#command-item-page-franchise[href='/staff/franchise']")
+    assert has_element?(lv, "#command-source-page-franchise[href='/staff/franchise']")
 
     lv |> form("#command-palette-form", %{query: "права"}) |> render_change()
-    assert has_element?(lv, "#command-item-page-roles[href='/staff/roles']")
+    assert has_element?(lv, "#command-source-page-roles[href='/staff/roles']")
 
     lv |> form("#command-palette-form", %{query: "бонусы"}) |> render_change()
 
     assert has_element?(
              lv,
-             "#command-item-page-loyalty[href='/staff/marketing/bonuses?branch=#{branch.slug}']"
+             "#command-source-page-loyalty[href='/staff/marketing/bonuses?branch=#{branch.slug}']"
            )
   end
 
@@ -75,7 +75,7 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
 
     assert has_element?(
              network,
-             "#command-item-page-data_transfer[href='/staff/settings/data-transfer']"
+             "#command-source-page-data_transfer[href='/staff/settings/data-transfer']"
            )
 
     {:ok, scoped, _} = live(conn, "/staff/settings?branch=#{branch.slug}")
@@ -83,7 +83,7 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
 
     assert has_element?(
              scoped,
-             "#command-item-page-data_transfer[href='/staff/settings/data-transfer?branch=#{branch.slug}']"
+             "#command-source-page-data_transfer[href='/staff/settings/data-transfer?branch=#{branch.slug}']"
            )
   end
 
@@ -94,9 +94,9 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
 
     lv |> form("#command-palette-form", %{query: "marg"}) |> render_change()
 
-    assert has_element?(lv, "#command-item-client-#{client.id}")
-    assert has_element?(lv, "#command-item-product-#{product.id}")
-    refute has_element?(lv, "#command-item-page-orders")
+    assert has_element?(lv, "#command-source-client-#{client.id}")
+    assert has_element?(lv, "#command-source-product-#{product.id}")
+    refute has_element?(lv, "#command-source-page-orders")
   end
 
   test "shows an empty state when nothing matches", %{conn: conn, branch: branch} do
@@ -113,7 +113,7 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
 
     lv |> form("#command-palette-form", %{query: "cli"}) |> render_change()
 
-    assert has_element?(lv, "#command-item-page-clients")
+    assert has_element?(lv, "#command-source-page-clients")
   end
 
   test "finds the clients page in Russian", %{conn: conn} do
@@ -122,7 +122,7 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
 
     lv |> form("#command-palette-form", %{query: "кли"}) |> render_change()
 
-    assert has_element?(lv, "#command-item-page-clients")
+    assert has_element?(lv, "#command-source-page-clients")
   end
 
   test "network palette asks for a branch and does not search entities in a saved branch", %{
@@ -138,16 +138,20 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
         "/staff/clients"
       )
 
-    assert has_element?(network, "#command-item-page-products[href='#{chooser}']")
+    assert has_element?(network, "#command-source-page-products[href='#{chooser}']")
 
-    assert has_element?(network, "#command-item-page-orders_new[href^='/staff/branches/select?']")
-    assert has_element?(network, "#command-item-page-orders_new[href*='orders%2Fnew']")
+    assert has_element?(
+             network,
+             "#command-source-page-orders_new[href^='/staff/branches/select?']"
+           )
+
+    assert has_element?(network, "#command-source-page-orders_new[href*='orders%2Fnew']")
 
     network |> form("#command-palette-form", %{query: "Margherita"}) |> render_change()
-    refute has_element?(network, "#command-item-product-#{product.id}")
+    refute has_element?(network, "#command-source-product-#{product.id}")
 
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
     scoped |> form("#command-palette-form", %{query: "Margherita"}) |> render_change()
-    assert has_element?(scoped, "#command-item-product-#{product.id}")
+    assert has_element?(scoped, "#command-source-product-#{product.id}")
   end
 end

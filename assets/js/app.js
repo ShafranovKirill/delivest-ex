@@ -1,3 +1,4 @@
+import { StaffActionDropdown, StaffProfileDropdown } from "./staff_action_menu";
 import "phoenix_html";
 import { Socket } from "phoenix";
 import { LiveSocket } from "phoenix_live_view";
@@ -9,6 +10,7 @@ import { ZoneMap } from "./hooks/zone_map";
 import { Alarm, ring } from "./hooks/alarm";
 import { KitchenScreen } from "./hooks/kitchen_screen";
 import { WorkspaceFullscreen } from "./hooks/workspace_fullscreen";
+import { PosSaleRecovery } from "./hooks/pos_sale_recovery";
 import { PickupBoard } from "./hooks/pickup_board";
 import { CourierMap } from "./hooks/courier_map";
 import { CourierLocation } from "./hooks/courier_location";
@@ -18,10 +20,16 @@ import { HeaderScroll } from "./hooks/header_scroll";
 import { FoundationDialog } from "./hooks/foundation_dialog";
 import { FoundationColumns } from "./hooks/foundation_columns";
 import { FoundationDirty } from "./hooks/foundation_dirty";
+import { ShadcnCombobox, StaffBranchCombobox, StaffSelectCombobox } from "./hooks/shadcn_combobox";
 import { StaffDirtyGuard } from "./hooks/staff_dirty_guard";
+import { StaffSelect } from "./hooks/staff_select";
+import { StaffCalendar, StaffToast } from "./hooks/shadcn_staff";
+import { StaffSheet } from "./hooks/staff_sheet";
+import { StaffFilterHistory } from "./hooks/staff_filter_history";
 import { ActiveSectionNav } from "./hooks/active_section_nav";
 import { AnalyticsChart } from "./hooks/analytics_chart";
 import { DashboardGrid } from "./hooks/dashboard_grid";
+import { ThemeToggle } from "./hooks/theme_toggle";
 
 let Uploaders = {};
 
@@ -57,23 +65,6 @@ Uploaders.S3 = function (entries, onViewError) {
 
     xhr.send(entry.file);
   });
-};
-
-const ThemeToggle = {
-  mounted() {
-    this.el.checked = document.documentElement.getAttribute("data-theme") === "dark";
-
-    this.el.addEventListener("change", (e) => {
-      const theme = e.target.checked ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", theme);
-      document.documentElement.setAttribute("data-theme-source", "user");
-      localStorage.setItem("phx:theme", theme);
-    });
-  },
-
-  updated() {
-    this.el.checked = document.documentElement.getAttribute("data-theme") === "dark";
-  },
 };
 
 export const SortableCategories = {
@@ -280,7 +271,8 @@ const liveSocket = new LiveSocket("/live", Socket, {
         if (from.hasAttribute("style")) to.setAttribute("style", from.getAttribute("style"));
         for (const name of from.classList) {
           if (name.startsWith("ui-") || name.startsWith("gridstack-") || name.startsWith("gs-") ||
-              name === "dashboard-grid-compact" || name === "dashboard-grid-mobile") to.classList.add(name);
+              name === "dashboard-grid-compact" || name === "dashboard-grid-mobile" ||
+              name === "dashboard-grid-ready") to.classList.add(name);
         }
         if (from.classList.contains("grid-stack-item")) {
           for (const handle of from.querySelectorAll(":scope > .ui-resizable-handle")) {
@@ -307,6 +299,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     Alarm,
     KitchenScreen,
     WorkspaceFullscreen,
+    PosSaleRecovery,
     PickupBoard,
     CourierMap,
     CourierLocation,
@@ -319,7 +312,17 @@ const liveSocket = new LiveSocket("/live", Socket, {
     FoundationDialog,
     FoundationColumns,
     FoundationDirty,
+    ShadcnCombobox,
+    StaffBranchCombobox,
+    StaffSelectCombobox,
     StaffDirtyGuard,
+    StaffSheet,
+    StaffSelect,
+    StaffProfileDropdown,
+    StaffActionDropdown,
+    StaffCalendar,
+    StaffToast,
+    StaffFilterHistory,
   },
 });
 
@@ -332,9 +335,28 @@ if ("serviceWorker" in navigator && location.pathname.startsWith("/staff")) {
 const staffDesktop = () => window.matchMedia("(min-width: 720px)").matches;
 
 function syncSidebarToggle() {
-  const expanded = staffDesktop()
-    ? !root.hasAttribute("data-sidebar-collapsed")
-    : root.hasAttribute("data-sidebar-open");
+  const desktop = staffDesktop();
+  if (desktop) root.removeAttribute("data-sidebar-open");
+  const sheetOpen = !desktop && root.hasAttribute("data-sidebar-open");
+  const iconRail = desktop && root.hasAttribute("data-sidebar-collapsed");
+  const expanded = desktop ? !iconRail : sheetOpen;
+  const sidebar = document.getElementById("main-sidebar");
+  if (sidebar) {
+    if (sheetOpen) {
+      sidebar.setAttribute("role", "dialog");
+      sidebar.setAttribute("aria-modal", "true");
+    } else {
+      sidebar.removeAttribute("role");
+      sidebar.removeAttribute("aria-modal");
+    }
+    sidebar.querySelectorAll('summary[data-sidebar="menu-button"]').forEach((trigger) => {
+      if (iconRail) trigger.setAttribute("aria-expanded", "false");
+      else trigger.removeAttribute("aria-expanded");
+    });
+  }
+  document.querySelectorAll("#staff-header, .staff-shell-content").forEach((element) => {
+    element.inert = sheetOpen;
+  });
   document.querySelectorAll("[data-sidebar-toggle]").forEach((button) => {
     const label = expanded ? button.dataset.collapseLabel : button.dataset.expandLabel;
     button.setAttribute("aria-expanded", String(expanded));
@@ -363,15 +385,20 @@ function restoreSidebarFocus() {
   });
 }
 
+function setDesktopSidebarCollapsed(collapsed) {
+  root.toggleAttribute("data-sidebar-collapsed", collapsed);
+  localStorage.setItem("sidebar_collapsed", collapsed);
+}
+
 window.addEventListener("sidebar:toggle", () => {
   const focused = document.activeElement;
   if (staffDesktop()) {
-    const collapsed = root.toggleAttribute("data-sidebar-collapsed");
-    localStorage.setItem("sidebar_collapsed", collapsed);
+    setDesktopSidebarCollapsed(!root.hasAttribute("data-sidebar-collapsed"));
   } else {
     const open = root.toggleAttribute("data-sidebar-open");
-    if (open) document.getElementById("sidebar-home")?.focus({ preventScroll: true });
-    else document.getElementById("header-sidebar-toggle")?.focus({ preventScroll: true });
+    syncSidebarToggle();
+    document.getElementById(open ? "sidebar-home" : "header-sidebar-toggle")
+      ?.focus({ preventScroll: true });
   }
   syncSidebarToggle();
   focusVisibleSidebarToggle(focused);
@@ -379,8 +406,7 @@ window.addEventListener("sidebar:toggle", () => {
 
 window.addEventListener("sidebar:toggle-collapse", () => {
   const focused = document.activeElement;
-  const collapsed = root.toggleAttribute("data-sidebar-collapsed");
-  localStorage.setItem("sidebar_collapsed", collapsed);
+  setDesktopSidebarCollapsed(!root.hasAttribute("data-sidebar-collapsed"));
   syncSidebarToggle();
   focusVisibleSidebarToggle(focused);
 });
@@ -394,21 +420,16 @@ window.addEventListener("sidebar:toggle-open", () => {
     document.getElementById("header-sidebar-toggle")?.focus({ preventScroll: true });
 });
 
-function setProfileOpen(open) {
-  const button = document.querySelector("[data-profile-trigger]");
-  const menu = document.querySelector("[data-profile-menu]");
-  if (!button || !menu) return;
-  button.setAttribute("aria-expanded", String(open));
-  menu.hidden = !open;
-  if (open) requestAnimationFrame(() => menu.querySelector("a, button")?.focus());
-}
-
 document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-profile-trigger]")) {
-    const button = document.querySelector("[data-profile-trigger]");
-    setProfileOpen(button?.getAttribute("aria-expanded") !== "true");
-  } else if (!event.target.closest("#staff-profile")) {
-    setProfileOpen(false);
+  document.querySelectorAll("details[data-toolbar-dropdown][open]").forEach((dropdown) => {
+    if (!dropdown.contains(event.target) || event.target.closest("a[href]")) dropdown.open = false;
+  });
+  const groupTrigger = event.target.closest('#main-sidebar details > summary[data-sidebar="menu-button"]');
+  if (groupTrigger && staffDesktop() && root.hasAttribute("data-sidebar-collapsed")) {
+    event.preventDefault();
+    setDesktopSidebarCollapsed(false);
+    groupTrigger.parentElement.open = true;
+    syncSidebarToggle();
   }
   if (!staffDesktop() && root.hasAttribute("data-sidebar-open") &&
       event.target.closest("#main-sidebar a")) {
@@ -426,17 +447,31 @@ document.addEventListener("delivest:show-intake", (event) => event.target.showMo
 document.addEventListener("delivest:close-intake", (event) => event.target.close());
 
 document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented) return;
+  if (event.key === "Tab" && !staffDesktop() && root.hasAttribute("data-sidebar-open") &&
+      !document.querySelector("dialog[open]")) {
+    const focusable = [...document.querySelectorAll(
+      "#main-sidebar :is(a[href], button:not(:disabled), summary, input:not(:disabled))"
+    )].filter((node) => node.getClientRects().length);
+    const edge = event.shiftKey ? focusable[0] : focusable.at(-1);
+    if (edge && document.activeElement === edge) {
+      event.preventDefault();
+      (event.shiftKey ? focusable.at(-1) : focusable[0]).focus();
+    }
+  }
   if (event.key === "Escape") {
+    if (event.target.closest(".staff-calendar-popup")) return;
     const intakeClose = document.querySelector("#intake-dialog[open] #intake-close");
     if (intakeClose) {
       event.preventDefault();
       intakeClose.click();
       return;
     }
-    const button = document.querySelector("[data-profile-trigger]");
-    if (button?.getAttribute("aria-expanded") === "true") {
-      setProfileOpen(false);
-      button.focus();
+    const toolbarDropdown = event.target.closest("details[data-toolbar-dropdown][open]");
+    if (toolbarDropdown) {
+      event.preventDefault();
+      toolbarDropdown.open = false;
+      toolbarDropdown.querySelector("summary")?.focus({ preventScroll: true });
       return;
     }
     if (event.target.closest("#command-palette") ||
@@ -451,15 +486,11 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-document.addEventListener("focusin", (event) => {
-  if (!event.target.closest("#staff-profile")) setProfileOpen(false);
-});
-
 window.addEventListener("resize", syncSidebarToggle);
 window.addEventListener("phx:page-loading-start", (event) => {
   if (["redirect", "patch"].includes(event.detail?.kind)) {
     root.removeAttribute("data-sidebar-open");
-    setProfileOpen(false);
+    document.querySelector("[data-profile-menu]:popover-open")?.hidePopover();
     syncSidebarToggle();
   }
 });
@@ -528,3 +559,15 @@ if (process.env.NODE_ENV === "development") {
     },
   );
 }
+
+// The browser owns modal focus and background inertness for LiveView dialogs.
+document.addEventListener("staff:open-dialog", ({ target }) => {
+  if (!target.open) target.showModal();
+});
+
+document.addEventListener("cancel", (event) => {
+  const action = event.target.querySelector?.("[data-staff-dialog-cancel]");
+  if (!action || action.closest("dialog") !== event.target) return;
+  event.preventDefault();
+  action.click();
+}, true);

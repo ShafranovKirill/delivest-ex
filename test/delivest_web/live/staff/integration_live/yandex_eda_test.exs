@@ -45,6 +45,28 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaTest do
              YandexEda.get_branch_settings(branch.id)
   end
 
+  test "cancelling credential rotation preserves access for every branch", %{conn: conn} do
+    settings = push_credentials()
+    branch = yandex_branch()
+    conn = sign_in(conn, branch, ["admin"])
+
+    {:ok, lv, html} = live(conn, ~p"/staff/integrations/yandex-eda")
+    refute html =~ settings.push_client_secret
+
+    lv |> element("#yandex-eda-rotate") |> render_click()
+    assert has_element?(lv, "#yandex-eda-rotation-dialog[role=alertdialog]")
+    assert YandexEda.get_settings().client_secret == settings.client_secret
+
+    lv |> element("#yandex-eda-rotation-dialog [data-staff-dialog-cancel]") |> render_click()
+    refute has_element?(lv, "#yandex-eda-rotation-dialog")
+    assert YandexEda.get_settings().client_secret == settings.client_secret
+
+    lv |> element("#yandex-eda-rotate") |> render_click()
+    lv |> form("#yandex-eda-rotation-confirm") |> render_submit()
+    refute has_element?(lv, "#yandex-eda-rotation-dialog")
+    refute YandexEda.get_settings().client_secret == settings.client_secret
+  end
+
   test "products are switched off for the channel", %{conn: conn} do
     branch = yandex_branch()
     product = menu_product(branch, menu_category(branch))
@@ -128,6 +150,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaTest do
 
     assert render_async(lv) =~ "27.10 12:00"
 
+    lv |> element("#yandex-eda-open-pause") |> render_click()
+    lv |> element("#yandex-eda-pause-dialog [data-staff-dialog-cancel]") |> render_click()
+    refute has_element?(lv, "#yandex-eda-pause-dialog")
+    refute_received {:push, "/block", _}
+
+    lv |> element("#yandex-eda-open-pause") |> render_click()
     lv |> form("#yandex-eda-pause-form", minutes: "60", tag: "too_busy") |> render_submit()
     assert_received {:push, "/block", %{"tag" => "too_busy"}}
 

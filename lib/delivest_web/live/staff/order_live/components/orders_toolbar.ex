@@ -16,36 +16,76 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrdersToolbar do
       >
         <div class="orders-search-field min-w-0">
           <label for="orders-search" class="sr-only">{gettext("Search")}</label>
-          <input
-            id="orders-search"
-            type="search"
-            name="search"
-            value={@selected.search}
-            placeholder={gettext("Number, phone, name or address")}
-            phx-debounce="350"
-            class="input input-sm w-full"
-          />
+          <.search_group>
+            <input
+              id="orders-search"
+              type="search"
+              name="search"
+              value={@selected.search}
+              placeholder={gettext("Number, phone, name or address")}
+              phx-debounce="350"
+              class="staff-input staff-input-sm w-full"
+            />
+          </.search_group>
         </div>
-        <label for="orders-period" class="sr-only">{gettext("Period")}</label>
-        <select id="orders-period" name="period" class="select select-sm">
-          <option
-            :for={{value, label} <- periods()}
-            value={value}
-            selected={@selected.period == value}
+        <div class="orders-period-field min-w-0">
+          <label for="orders-period" class="sr-only">{gettext("Period")}</label>
+          <.select_control id="orders-period">
+            <select id="orders-period" name="period" class="staff-select staff-select-sm w-full">
+              <option
+                :for={{value, label} <- periods()}
+                value={value}
+                selected={@selected.period == value}
+              >
+                {label}
+              </option>
+            </select>
+          </.select_control>
+          <details
+            :if={@selected.period == "custom"}
+            id="orders-custom-period"
+            name="orders-toolbar-menu"
+            class="orders-custom-period"
+            open={@selected.date_from == "" or @selected.date_to == ""}
+            data-incomplete-range={to_string(@selected.date_from == "" or @selected.date_to == "")}
+            phx-hook=".OrderDateRange"
+            phx-mounted={JS.ignore_attributes("open")}
           >
-            {label}
-          </option>
-        </select>
-        <input :if={@selected.sold} type="hidden" name="sold" value="true" />
-        <div :if={@selected.hour != nil} class="flex items-center gap-1.5 whitespace-nowrap text-xs">
-          <input type="hidden" name="hour" value={@selected.hour} />
-          <span class="rounded-full bg-primary/10 px-2.5 py-1 font-medium text-primary">
-            {gettext("Hour")}: {String.pad_leading(to_string(@selected.hour), 2, "0")}:00
-          </span>
-          <.link patch={@reset_path} aria-label={gettext("Reset")} class="btn btn-ghost btn-xs px-1">
-            <.icon name="hero-x-mark" class="size-3.5" />
-          </.link>
+            <summary
+              class="orders-date-trigger staff-button staff-button-sm staff-button-outline"
+              aria-label={gettext("Period")}
+              title={gettext("Period")}
+            >
+              <.icon name="hero-calendar-days" class="size-4 shrink-0" />
+              <span class="orders-date-label sr-only">{gettext("From")} — {gettext("To")}</span>
+            </summary>
+            <div class="orders-date-panel rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
+              <div class="orders-date-range flex min-w-0 items-center gap-1">
+                <label for="orders-date-from" class="sr-only">{gettext("From")}</label>
+                <input
+                  id="orders-date-from"
+                  type="date"
+                  data-range-date
+                  name="date_from"
+                  value={@selected.date_from}
+                  class="staff-input staff-input-sm min-w-0 w-32"
+                />
+                <span class="text-base-content/40">—</span>
+                <label for="orders-date-to" class="sr-only">{gettext("To")}</label>
+                <input
+                  id="orders-date-to"
+                  type="date"
+                  data-range-date
+                  name="date_to"
+                  value={@selected.date_to}
+                  class="staff-input staff-input-sm min-w-0 w-32"
+                />
+                <.calendar_control id="orders-range-calendar" fields={["date_from", "date_to"]} />
+              </div>
+            </div>
+          </details>
         </div>
+        <input :if={@selected.sold} type="hidden" name="sold" value="true" />
         {render_slot(@inner_block)}
         <details
           id="orders-extra-filters"
@@ -53,60 +93,89 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrdersToolbar do
           class="orders-extra-filters"
           phx-mounted={JS.ignore_attributes("open")}
         >
-          <summary class="btn btn-sm btn-outline" aria-label={gettext("Filters")}>
+          <summary
+            class="staff-button staff-button-sm staff-button-outline"
+            aria-label={gettext("Filters")}
+            title={gettext("Filters")}
+          >
             <.icon name="hero-funnel" class="size-4 shrink-0" />
             <span class="orders-filter-label">{gettext("Filters")}</span>
+            <span
+              :if={
+                @selected.problem or @selected.receiving != "" or @selected.payment != "" or
+                  @selected.source != "" or @selected.hour != nil
+              }
+              class="size-1.5 rounded-full bg-primary"
+              aria-hidden="true"
+            />
           </summary>
           <div class="orders-filter-panel rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
             <div class="orders-filter-fields grid gap-2">
+              <label for="orders-hour" class="text-xs font-medium">{gettext("Hour")}</label>
+              <.select_control id="orders-hour">
+                <select id="orders-hour" name="hour" class="staff-select staff-select-sm w-full">
+                  <option value="">{gettext("All")}</option>
+                  <option :for={hour <- 0..23} value={hour} selected={@selected.hour == hour}>
+                    {String.pad_leading(to_string(hour), 2, "0")}:00
+                  </option>
+                </select>
+              </.select_control>
               <label for="orders-receiving" class="sr-only">{gettext("Receiving")}</label>
-              <select
-                id="orders-receiving"
-                name="receiving"
-                class="select select-sm w-full"
-              >
-                <option value="">{gettext("All receiving types")}</option>
-                <option value="dine_in" selected={@selected.receiving == "dine_in"}>
-                  {gettext("Dine in")}
-                </option>
-                <option value="delivery" selected={@selected.receiving == "delivery"}>
-                  {gettext("Delivery")}
-                </option>
-                <option value="pickup" selected={@selected.receiving == "pickup"}>
-                  {gettext("Pickup")}
-                </option>
-              </select>
-              <label for="orders-payment" class="sr-only">{gettext("Payment")}</label>
-              <select
-                id="orders-payment"
-                name="payment"
-                class="select select-sm w-full"
-              >
-                <option value="">{gettext("All payment methods")}</option>
-                <option value="cash" selected={@selected.payment == "cash"}>{gettext("Cash")}</option>
-                <option value="card_offline" selected={@selected.payment == "card_offline"}>
-                  {gettext("Card")}
-                </option>
-                <option value="online" selected={@selected.payment == "online"}>
-                  {gettext("Online")}
-                </option>
-              </select>
-              <label for="orders-source" class="sr-only">{gettext("Source")}</label>
-              <select
-                id="orders-source"
-                name="source"
-                class="select select-sm w-full"
-              >
-                <option value="">{gettext("All sources")}</option>
-                <option
-                  :for={source <- Delivest.Oms.OrderSource.all()}
-                  value={source}
-                  selected={@selected.source == source}
+              <.select_control id="orders-receiving">
+                <select
+                  id="orders-receiving"
+                  name="receiving"
+                  class="staff-select staff-select-sm w-full"
                 >
-                  {source_label(source)}
-                </option>
-              </select>
-              <label class="label cursor-pointer gap-1.5 whitespace-nowrap py-0">
+                  <option value="">{gettext("All receiving types")}</option>
+                  <option value="dine_in" selected={@selected.receiving == "dine_in"}>
+                    {gettext("Dine in")}
+                  </option>
+                  <option value="delivery" selected={@selected.receiving == "delivery"}>
+                    {gettext("Delivery")}
+                  </option>
+                  <option value="pickup" selected={@selected.receiving == "pickup"}>
+                    {gettext("Pickup")}
+                  </option>
+                </select>
+              </.select_control>
+              <label for="orders-payment" class="sr-only">{gettext("Payment")}</label>
+              <.select_control id="orders-payment">
+                <select
+                  id="orders-payment"
+                  name="payment"
+                  class="staff-select staff-select-sm w-full"
+                >
+                  <option value="">{gettext("All payment methods")}</option>
+                  <option value="cash" selected={@selected.payment == "cash"}>
+                    {gettext("Cash")}
+                  </option>
+                  <option value="card_offline" selected={@selected.payment == "card_offline"}>
+                    {gettext("Card")}
+                  </option>
+                  <option value="online" selected={@selected.payment == "online"}>
+                    {gettext("Online")}
+                  </option>
+                </select>
+              </.select_control>
+              <label for="orders-source" class="sr-only">{gettext("Source")}</label>
+              <.select_control id="orders-source">
+                <select
+                  id="orders-source"
+                  name="source"
+                  class="staff-select staff-select-sm w-full"
+                >
+                  <option value="">{gettext("All sources")}</option>
+                  <option
+                    :for={source <- Delivest.Oms.OrderSource.all()}
+                    value={source}
+                    selected={@selected.source == source}
+                  >
+                    {source_label(source)}
+                  </option>
+                </select>
+              </.select_control>
+              <label class="staff-field-label cursor-pointer gap-1.5 whitespace-nowrap py-0">
                 <input type="hidden" name="problem" value="false" />
                 <input
                   id="orders-problem"
@@ -114,27 +183,13 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrdersToolbar do
                   name="problem"
                   value="true"
                   checked={@selected.problem}
-                  class="checkbox checkbox-sm"
+                  class="staff-checkbox staff-checkbox-sm"
                 />
                 <span class="text-sm">{gettext("Needs attention")}</span>
               </label>
-              <div class="orders-sort flex items-center">
-                <div class="join" role="radiogroup" aria-label={gettext("Sort")}>
-                  <button
-                    :for={{value, label, icon} <- sorts()}
-                    id={"orders-sort-#{value}"}
-                    type="button"
-                    role="radio"
-                    aria-checked={to_string(@selected.sort == value)}
-                    phx-click="sort"
-                    phx-value-sort={value}
-                    class={["join-item btn btn-sm", @selected.sort == value && "btn-active"]}
-                  >
-                    <.icon name={icon} class="size-4" /> {label}
-                  </button>
-                </div>
-              </div>
-              <button type="submit" class="btn btn-sm btn-outline">{gettext("Apply")}</button>
+              <button type="submit" class="staff-button staff-button-sm staff-button-outline">{gettext(
+                "Apply"
+              )}</button>
               <.link
                 :if={
                   @selected.period != "today" or @selected.problem or @selected.receiving != "" or
@@ -143,35 +198,20 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrdersToolbar do
                     @selected.hour != nil or @selected.sold
                 }
                 patch={@reset_path}
-                class="btn btn-sm btn-ghost"
+                class="staff-button staff-button-sm staff-button-ghost"
               >{gettext("Reset")}</.link>
             </div>
           </div>
         </details>
-        <div
-          :if={@selected.period == "custom"}
-          class="orders-date-range flex min-w-0 items-center gap-1"
-        >
-          <label for="orders-date-from" class="sr-only">{gettext("From")}</label>
-          <input
-            id="orders-date-from"
-            type="date"
-            name="date_from"
-            value={@selected.date_from}
-            class="input input-sm min-w-0 w-32"
-          />
-          <span class="text-base-content/40">—</span>
-          <label for="orders-date-to" class="sr-only">{gettext("To")}</label>
-          <input
-            id="orders-date-to"
-            type="date"
-            name="date_to"
-            value={@selected.date_to}
-            class="input input-sm min-w-0 w-32"
-          />
-        </div>
       </form>
     </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".OrderDateRange">
+      export default {
+        mounted() {
+          if (this.el.dataset.incompleteRange === "true") this.el.open = true
+        }
+      }
+    </script>
     """
   end
 
@@ -185,13 +225,6 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrdersToolbar do
       {"month", gettext("Month")},
       {"all", gettext("All")},
       {"custom", gettext("Custom")}
-    ]
-  end
-
-  defp sorts do
-    [
-      {"urgency", gettext("By urgency"), "hero-fire"},
-      {"time", gettext("By time"), "hero-clock"}
     ]
   end
 

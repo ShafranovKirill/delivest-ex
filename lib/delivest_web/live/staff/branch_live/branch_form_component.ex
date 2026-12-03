@@ -217,13 +217,21 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   def render(assigns) do
     ~H"""
     <div>
-      <div :if={@conflict} id="branch-form-conflict" role="alert" class="alert alert-warning mb-4">
+      <div
+        :if={@conflict}
+        id="branch-form-conflict"
+        role="alert"
+        class="staff-alert staff-alert-warning mb-4"
+      >
         <span>{gettext(
           "Settings changed elsewhere. Your draft is still here; reload current settings to start again."
         )}</span>
-        <button type="button" phx-click="reload" phx-target={@myself} class="btn btn-sm btn-ghost">{gettext(
-          "Reload settings"
-        )}</button>
+        <button
+          type="button"
+          phx-click="reload"
+          phx-target={@myself}
+          class="staff-button staff-button-sm staff-button-ghost"
+        >{gettext("Reload settings")}</button>
       </div>
       <.form
         for={@form}
@@ -250,9 +258,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
                 label={gettext("Branch code")}
                 placeholder={gettext("MSK1")}
                 maxlength="6"
-                class="input w-full uppercase"
+                class="staff-input w-full uppercase"
               />
-              <.input field={@form[:phone_number]} type="text" label={gettext("Phone Number")} />
+              <.input field={@form[:phone_number]} type="tel" label={gettext("Phone Number")} />
               <div class="flex items-end gap-2">
                 <.input
                   field={@form[:manual_rating]}
@@ -264,7 +272,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
                 />
                 <button
                   type="button"
-                  class="btn btn-ghost"
+                  class="staff-button staff-button-ghost"
                   phx-click="clear_rating"
                   phx-target={@myself}
                 >
@@ -278,11 +286,19 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
                 options={DelivestWeb.Staff.TimezoneOptions.branch_options()}
               />
             </div>
-            <.input field={@form[:is_active]} type="checkbox" label={gettext("Active")} />
+            <.input
+              field={@form[:is_active]}
+              type="checkbox"
+              role="switch"
+              class="staff-switch"
+              label={gettext("Active")}
+            />
             <div id="branch-maintenance-settings" class="border-t border-base-300 pt-4 space-y-2">
               <.input
                 field={@form[:maintenance_enabled]}
                 type="checkbox"
+                role="switch"
+                class="staff-switch"
                 label={gettext("Maintenance for this branch")}
               />
               <p
@@ -302,9 +318,26 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
 
           <.inputs_for :let={method} :if={@section.id == :fulfillment} field={@form[:fulfillment]}>
             <div class="space-y-4">
-              <.input field={method[:delivery]} type="checkbox" label={gettext("Delivery")} />
-              <.input field={method[:pickup]} type="checkbox" label={gettext("Pickup")} />
-              <.input field={method[:dine_in]} type="checkbox" label={gettext("Dine in")} />
+              <.table
+                id="branch-fulfillment-methods"
+                show_column_chooser={false}
+                rows={[
+                  %{field: method[:delivery], label: gettext("Delivery")},
+                  %{field: method[:pickup], label: gettext("Pickup")},
+                  %{field: method[:dine_in], label: gettext("Dine in")}
+                ]}
+              >
+                <:col :let={row} label={gettext("Fulfillment")}>{row.label}</:col>
+                <:col :let={row} label={gettext("Active")}>
+                  <.input
+                    field={row.field}
+                    type="checkbox"
+                    role="switch"
+                    class="staff-switch"
+                    aria-label={row.label}
+                  />
+                </:col>
+              </.table>
               <div class="border-t border-base-300 pt-4">
                 <.input
                   field={method[:client_cancellation]}
@@ -326,7 +359,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
           </.inputs_for>
 
           <.location_fields
-            :if={@section.id == :location}
+            :if={@section.id == :location or @action == :new}
             form={@form}
             map={@address_map}
             suggestions={@location_suggestions}
@@ -348,7 +381,13 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
           </p>
 
           <.inputs_for :let={kitchen} :if={@section.id == :kitchen} field={@form[:kitchen]}>
-            <.input field={kitchen[:enabled]} type="checkbox" label={gettext("Kitchen works")} />
+            <.input
+              field={kitchen[:enabled]}
+              type="checkbox"
+              role="switch"
+              class="staff-switch"
+              label={gettext("Kitchen works")}
+            />
             <div class="grid gap-4 sm:grid-cols-2">
               <.input
                 field={kitchen[:lead_minutes]}
@@ -359,15 +398,27 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
             </div>
           </.inputs_for>
 
-          <div :if={@section.id == :links} class="grid gap-4 sm:grid-cols-3">
-            <.input field={@form[:vk_url]} type="text" label={gettext("VK Link")} />
-            <.input field={@form[:whatsapp_url]} type="text" label={gettext("WhatsApp Link")} />
-            <.input field={@form[:instagram_url]} type="text" label={gettext("Instagram Link")} />
-          </div>
+          <.table
+            :if={@section.id == :links}
+            id="branch-links"
+            show_column_chooser={false}
+            rows={[
+              %{field: @form[:vk_url], channel: "VK", label: gettext("VK Link")},
+              %{field: @form[:whatsapp_url], channel: "WhatsApp", label: gettext("WhatsApp Link")},
+              %{field: @form[:instagram_url], channel: "Instagram", label: gettext("Instagram Link")}
+            ]}
+          >
+            <:col :let={row} label={gettext("Channel")}>{row.channel}</:col>
+            <:col :let={row} label={gettext("Link")}>
+              <.input field={row.field} type="text" aria-label={row.label} />
+            </:col>
+          </.table>
         </.form_section>
 
         <div class="flex justify-end gap-3 border-t border-base-300 py-4">
-          <.link navigate={cancel_path(assigns)} class="btn btn-ghost">{gettext("Cancel")}</.link>
+          <.link navigate={cancel_path(assigns)} class="staff-button staff-button-ghost">{gettext(
+            "Cancel"
+          )}</.link>
         </div>
       </.form>
 

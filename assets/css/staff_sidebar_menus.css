@@ -1,0 +1,122 @@
+/* Phoenix adaptation of shadcn/ui sidebar-07 NavUser and DropdownMenu recipes.
+   https://ui.shadcn.com/docs/components/sidebar
+   https://ui.shadcn.com/docs/components/dropdown-menu */
+@layer components {
+  .staff-profile-trigger {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+  .staff-profile-trigger:hover,
+  .staff-profile-trigger[aria-expanded="true"] { background: var(--staff-accent); }
+  .staff-menu-avatar {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--staff-border);
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .staff-profile-menu[hidden] { display: none; }
+  .staff-profile-menu, .staff-branch-menu {
+    position: fixed;
+    inset: auto;
+    z-index: 90;
+    width: min(20rem, calc(100vw - 1rem));
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: 0.25rem;
+    border: 1px solid var(--staff-border);
+    border-radius: 0.625rem;
+    background: var(--staff-popover);
+    color: var(--staff-foreground);
+    box-shadow: 0 4px 6px -4px rgb(0 0 0 / 10%), 0 12px 24px -8px rgb(0 0 0 / 16%);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .staff-menu-identity {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    font-weight: 400;
+  }
+  .staff-menu-separator { height: 1px; margin: 0.25rem -0.25rem; background: var(--staff-border); }
+  .staff-menu-section { padding: 0.375rem 0.5rem 0.25rem; color: var(--staff-muted-fg); font-size: 0.6875rem; font-weight: 500; }
+  .staff-profile-menu .staff-menu-section:not(:first-child) { margin-top: 0.25rem; }
+  .staff-profile-menu li > :is(a, button), .staff-dropdown-item {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.25rem;
+    text-align: start;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 400;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .staff-profile-menu li > :is(a, button):is(:hover, :focus-visible),
+  .staff-dropdown-item:is(:hover, :focus-visible),
+  .staff-branch-options .staff-menu-active { background: var(--staff-accent); }
+  .staff-profile-menu li > :is(a, button):focus-visible,
+  .staff-dropdown-item:focus-visible { outline: 2px solid var(--staff-ring); outline-offset: -2px; }
+  .staff-profile-menu li > :is(a, button) svg,
+  .staff-dropdown-item svg { flex-shrink: 0; color: var(--staff-muted-fg); }
+  .staff-menu-shortcut { margin-inline-start: auto; color: var(--staff-muted-fg); font-size: 0.6875rem; }
+  .staff-profile-menu .staff-menu-destructive { margin-top: 0.25rem; color: var(--staff-destructive); }
+  .staff-profile-menu .staff-menu-destructive svg { color: inherit; }
+  .staff-profile-menu .staff-menu-destructive:is(:hover, :focus-visible) { background: color-mix(in oklch, var(--staff-destructive) 10%, transparent); }
+  .staff-menu-version { margin-top: 0.25rem; padding: 0.375rem 0.5rem 0.125rem; border-top: 1px solid var(--staff-border); color: var(--staff-muted-fg); font-size: 0.625rem; font-variant-numeric: tabular-nums; }
+  .staff-profile-menu :is(.sound-on, .sound-off) { min-width: 0; }
+  .staff-profile-menu #orders-sound-toggle svg { margin-inline-end: 0.25rem; }
+  .staff-profile-menu #header-push-toggle > span { align-items: flex-start; }
+  .staff-profile-menu #header-push-toggle svg { margin-top: 0.125rem; }
+  .staff-profile-menu #header-push-toggle[data-state="loading"]::after { content: "…"; color: var(--staff-muted-fg); }
+  .staff-branch-switcher { position: relative; width: fit-content; max-width: 100%; min-width: 7.5rem; }
+  .staff-branch-trigger, .staff-branch-static {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    height: 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline: 0.625rem;
+    border: 1px solid var(--staff-border);
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    list-style: none;
+    cursor: pointer;
+  }
+  .staff-branch-static { cursor: default; }
+  .staff-branch-trigger::-webkit-details-marker { display: none; }
+  .staff-branch-trigger:hover, .staff-branch-switcher[open] > summary { background: var(--staff-accent); }
+  .staff-branch-options { display: grid; gap: 0.125rem; padding: 0; margin: 0; list-style: none; }
+  .staff-branch-fallback { max-width: 7rem; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--staff-muted-fg); font-size: 0.6875rem; }
+  .staff-branch-menu #header-branch-picker { padding: 0.25rem; margin-bottom: 0.25rem; border-bottom: 1px solid var(--staff-border); }
+  .staff-profile-trigger:focus-visible, .staff-branch-trigger:focus-visible { outline: 2px solid var(--staff-ring); outline-offset: 2px; }
+  @media (pointer: coarse) {
+    .staff-profile-menu li > :is(a, button), .staff-dropdown-item { min-height: 2.5rem; }
+  }
+}
+
+.staff-profile-menu[popover] { left: .5rem; bottom: 3.5rem; }

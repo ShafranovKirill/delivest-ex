@@ -186,7 +186,6 @@ defmodule DelivestWeb.Staff.LogLive.Index do
   def render(assigns) do
     assigns =
       assign(assigns,
-        levels: @levels,
         subject_types: EventText.subject_types(),
         events?: assigns.live_action in [:events, :data_system],
         events_path:
@@ -198,6 +197,13 @@ defmodule DelivestWeb.Staff.LogLive.Index do
                 assigns.settings_scope_branch && assigns.settings_scope_branch.slug
               )
           )
+      )
+
+    assigns =
+      assign(
+        assigns,
+        :level_options,
+        if(assigns.live_action == :errors, do: ~w(error critical alert emergency), else: @levels)
       )
 
     ~H"""
@@ -216,111 +222,133 @@ defmodule DelivestWeb.Staff.LogLive.Index do
         class="staff-compact-filter flex min-w-0 flex-wrap items-center gap-2"
       >
         <%= if @events? do %>
-          <select
-            name="type"
-            aria-label={gettext("All sections")}
-            class="select select-sm w-full sm:w-48"
-          >
-            <option value="">{gettext("All sections")}</option>
-            <option
-              :for={{value, label} <- @subject_types}
-              value={value}
-              selected={@filters["type"] == value}
+          <.select_control id="log-index-type">
+            <select
+              id="log-index-type"
+              name="type"
+              aria-label={gettext("All sections")}
+              class="staff-select staff-select-sm w-full sm:w-48"
             >
-              {label}
-            </option>
-          </select>
-
-          <select
-            name="action"
-            aria-label={gettext("All events")}
-            class="select select-sm w-full sm:w-52"
-          >
-            <option value="">{gettext("All events")}</option>
-            <optgroup :for={{section, actions} <- @options.actions} label={section}>
+              <option value="">{gettext("All sections")}</option>
               <option
-                :for={{label, value} <- actions}
+                :for={{value, label} <- @subject_types}
                 value={value}
-                selected={@filters["action"] == value}
+                selected={@filters["type"] == value}
               >
                 {label}
               </option>
-            </optgroup>
-          </select>
+            </select>
+          </.select_control>
 
-          <select
-            name="actor"
-            aria-label={gettext("All employees")}
-            class="select select-sm w-full sm:w-48"
-          >
-            <option value="">{gettext("All employees")}</option>
-            <option
-              :for={{id, name} <- @options.actors}
-              value={id}
-              selected={@filters["actor"] == id}
+          <.select_control id="log-index-action">
+            <select
+              id="log-index-action"
+              name="action"
+              aria-label={gettext("All events")}
+              class="staff-select staff-select-sm w-full sm:w-52"
             >
-              {name}
-            </option>
-          </select>
+              <option value="">{gettext("All events")}</option>
+              <optgroup :for={{section, actions} <- @options.actions} label={section}>
+                <option
+                  :for={{label, value} <- actions}
+                  value={value}
+                  selected={@filters["action"] == value}
+                >
+                  {label}
+                </option>
+              </optgroup>
+            </select>
+          </.select_control>
 
-          <select
-            name="branch"
-            aria-label={gettext("All branches")}
-            class="select select-sm w-full sm:w-44"
-          >
-            <option value="">{gettext("All branches")}</option>
-            <option
-              :for={{id, name} <- Enum.sort_by(@options.branches, &elem(&1, 1))}
-              value={id}
-              selected={@filters["branch"] == id}
+          <.select_control id="log-index-actor">
+            <select
+              id="log-index-actor"
+              name="actor"
+              aria-label={gettext("All employees")}
+              class="staff-select staff-select-sm w-full sm:w-48"
             >
-              {name}
-            </option>
-          </select>
+              <option value="">{gettext("All employees")}</option>
+              <option
+                :for={{id, name} <- @options.actors}
+                value={id}
+                selected={@filters["actor"] == id}
+              >
+                {name}
+              </option>
+            </select>
+          </.select_control>
 
-          <select name="sort" aria-label={gettext("Sort")} class="select select-sm w-full sm:w-44">
-            {Phoenix.HTML.Form.options_for_select(sort_options(), @filters["sort"] || "")}
-          </select>
+          <.select_control id="log-index-branch">
+            <select
+              id="log-index-branch"
+              name="branch"
+              aria-label={gettext("All branches")}
+              class="staff-select staff-select-sm w-full sm:w-44"
+            >
+              <option value="">{gettext("All branches")}</option>
+              <option
+                :for={{id, name} <- Enum.sort_by(@options.branches, &elem(&1, 1))}
+                value={id}
+                selected={@filters["branch"] == id}
+              >
+                {name}
+              </option>
+            </select>
+          </.select_control>
+
+          <.select_control id="log-index-sort">
+            <select
+              id="log-index-sort"
+              name="sort"
+              aria-label={gettext("Sort")}
+              class="staff-select staff-select-sm w-full sm:w-44"
+            >
+              {Phoenix.HTML.Form.options_for_select(sort_options(), @filters["sort"] || "")}
+            </select>
+          </.select_control>
 
           <button
             :if={Map.drop(@filters, ["page", "page_size"]) != %{}}
             type="button"
-            class="btn btn-ghost btn-sm"
+            class="staff-button staff-button-ghost staff-button-sm"
             phx-click="reset_events"
           >
             <.icon name="hero-x-mark" class="size-4" /> {gettext("Reset")}
           </button>
         <% end %>
 
-        <input
-          :if={!@events?}
-          type="search"
-          name="q"
-          aria-label={gettext("Search")}
-          value={@filters["q"]}
-          placeholder={gettext("Search in messages...")}
-          class="input input-sm w-full sm:max-w-sm"
-          phx-debounce="500"
-        />
+        <.search_group :if={!@events?}>
+          <input
+            type="search"
+            name="q"
+            aria-label={gettext("Search")}
+            value={@filters["q"]}
+            placeholder={gettext("Search in messages...")}
+            class="staff-input staff-input-sm w-full sm:max-w-sm"
+            phx-debounce="500"
+          />
+        </.search_group>
 
-        <select
-          :if={@live_action == :raw}
-          name="level"
-          aria-label={gettext("Level")}
-          class="select select-sm w-full sm:w-44"
-        >
-          <option value="">{gettext("All levels")}</option>
-          <option :for={level <- @levels} value={level} selected={@filters["level"] == level}>
-            {level}
-          </option>
-        </select>
+        <.select_control :if={@live_action in [:raw, :errors]} id="log-index-level">
+          <select
+            id="log-index-level"
+            name="level"
+            aria-label={gettext("Level")}
+            class="staff-select staff-select-sm w-full sm:w-44"
+          >
+            <option value="">{gettext("All levels")}</option>
+            <option :for={level <- @level_options} value={level} selected={@filters["level"] == level}>
+              {level}
+            </option>
+          </select>
+        </.select_control>
         <button
           :if={
             !@events? and
               Map.drop(@filters, ["page", "page_size"]) != %{}
           }
           type="button"
-          class="btn btn-ghost btn-sm"
+          class="staff-button staff-button-ghost staff-button-sm"
           phx-click="reset_entries"
         >
           <.icon name="hero-x-mark" class="size-4" /> {gettext("Reset")}
@@ -330,6 +358,7 @@ defmodule DelivestWeb.Staff.LogLive.Index do
       <EventsComponent.render_events
         :if={@events?}
         events={@streams.rows}
+        meta={@meta}
         branches={@options.branches}
         actor_path={
           actor_path(@live_action, @filters, @settings_scope_branch && @settings_scope_branch.slug)
@@ -339,6 +368,7 @@ defmodule DelivestWeb.Staff.LogLive.Index do
       <EntriesComponent.render_entries
         :if={@live_action in [:raw, :errors]}
         entries={@streams.rows}
+        meta={@meta}
         staff_id={to_string(@current_staff.id)}
       />
 

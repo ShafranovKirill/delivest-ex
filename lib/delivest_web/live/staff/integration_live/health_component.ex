@@ -55,7 +55,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.HealthComponent do
             :if={@checkable?}
             id={"#{@id}-check"}
             type="button"
-            class="btn btn-sm"
+            class="staff-button staff-button-sm"
             phx-click="check"
             phx-target={@myself}
             phx-disable-with={gettext("Checking...")}

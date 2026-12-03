@@ -63,7 +63,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductTags do
 
     ~H"""
     <fieldset class="space-y-2">
-      <legend class="label-text font-bold">{gettext("Tags")}</legend>
+      <legend class="staff-label-text font-bold">{gettext("Tags")}</legend>
       <input type="hidden" name={@field.name <> "[]"} value="" />
       <div class="flex flex-wrap gap-2">
         <label
@@ -75,7 +75,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductTags do
             name={@field.name <> "[]"}
             value={tag.id}
             checked={tag.id in @selected}
-            class="checkbox checkbox-xs checkbox-primary"
+            class="staff-checkbox staff-checkbox-xs"
           />
           <.tag_icon tag={tag} class="size-4" />
           <span class="text-sm">{tag.name}</span>
@@ -83,7 +83,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductTags do
       </div>
       <p class="text-xs text-base-content/60">
         {gettext("Shown on the product card on the website.")}
-        <.link navigate={~p"/staff/b/#{@branch}/products/tags"} class="link">
+        <.link navigate={~p"/staff/b/#{@branch}/products/tags"} class="staff-link">
           {gettext("Manage tags")}
         </.link>
       </p>

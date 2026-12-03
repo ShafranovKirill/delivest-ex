@@ -1,4 +1,5 @@
 defmodule DelivestWeb.Staff.AdvertisingLive.Index do
+  import DelivestWeb.Staff.FoundationComponents, only: [status_badge: 1]
   import DelivestWeb.Staff.MarketingLive.Navigation
   use DelivestWeb, :live_view
 
@@ -19,7 +20,8 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
            form: form(),
            error: nil,
            next_cursor: page.next_cursor,
-           has_more: page.has_more
+           has_more: page.has_more,
+           links_empty?: page.links == []
          )
          |> stream(:links, page.links)}
 
@@ -58,7 +60,7 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
       {:ok, link} ->
         {:noreply,
          socket
-         |> assign(form: form(), error: nil)
+         |> assign(form: form(), error: nil, links_empty?: false)
          |> stream_insert(:links, link, at: 0)
          |> push_event("staff:form-saved", %{})}
 
@@ -103,7 +105,7 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
       subtitle={@current_branch.name}
     >
       <:actions>
-        <button type="submit" form="advertising-link-form" class="btn btn-primary">{gettext(
+        <button type="submit" form="advertising-link-form" class="staff-button staff-button-primary">{gettext(
           "Create link"
         )}</button>
       </:actions>
@@ -129,32 +131,26 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
         phx-change="validate"
         data-staff-dirty
         phx-submit="create"
-        class="rounded-2xl border border-base-300 p-5 grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end"
+        data-slot="card"
+        class="rounded-box border p-5 grid gap-4 md:grid-cols-2 md:items-end"
       >
         <.input field={@form[:campaign]} type="text" label={gettext("Campaign slug")} required />
         <.input field={@form[:name]} type="text" label={gettext("Link name")} required />
       </.form>
       <p :if={@error} id="advertising-link-error" role="alert" class="text-error">{@error}</p>
 
-      <div id="advertising-links" phx-update="stream" class="grid gap-3">
-        <div
-          :for={{id, link} <- @streams.links}
-          id={id}
-          class="rounded-2xl border border-base-300 p-4 space-y-3"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p class="font-semibold">{link.name}</p>
-              <p class="text-sm text-base-content/60">{link.campaign}</p>
-            </div>
-            <span class="badge badge-outline">{if link.archived_at,
-              do: gettext("Archived"),
-              else: if(link.enabled, do: gettext("Enabled"), else: gettext("Disabled"))}</span>
-          </div>
-          <div class="flex gap-2">
+      <.table id="advertising-links" rows={@streams.links}>
+        <:col :let={{_id, link}} label={gettext("Name")}>
+          <span class="font-semibold">{link.name}</span>
+        </:col>
+        <:col :let={{_id, link}} label={gettext("Campaign")}>
+          {link.campaign}
+        </:col>
+        <:col :let={{_id, link}} label={gettext("Advertising URL")}>
+          <div class="flex min-w-0 flex-wrap items-center gap-2">
             <input
               id={"advertising-url-#{link.id}"}
-              class="input w-full"
+              class="staff-input min-w-0 flex-1"
               readonly
               value={url(~p"/r/#{link.token}")}
               aria-label={gettext("Advertising URL")}
@@ -162,7 +158,7 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
             <button
               id={"advertising-copy-#{link.id}"}
               type="button"
-              class="btn btn-outline"
+              class="staff-button staff-button-outline"
               phx-hook="CopyLink"
               data-url={url(~p"/r/#{link.token}")}
               data-status-id={"advertising-copy-status-#{link.id}"}
@@ -177,20 +173,35 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
             class="text-sm"
           >
           </p>
-          <div :if={is_nil(link.archived_at)} class="flex gap-2">
+        </:col>
+        <:col :let={{_id, link}} label={gettext("Status")}>
+          <.status_badge
+            id={"advertising-status-#{link.id}"}
+            tone={if link.enabled && is_nil(link.archived_at), do: :success, else: :muted}
+            label={
+              cond do
+                link.archived_at -> gettext("Archived")
+                link.enabled -> gettext("Enabled")
+                true -> gettext("Disabled")
+              end
+            }
+          />
+        </:col>
+        <:action :let={{_id, link}}>
+          <div :if={is_nil(link.archived_at)} class="flex flex-wrap justify-end gap-2 xl:w-max">
             <.link
               id={"advertising-statistics-#{link.id}"}
               navigate={
                 ~p"/staff/b/#{@current_branch}/statistics?#{%{tab: "sources", link_id: link.id}}"
               }
-              class="btn btn-sm btn-outline"
+              class="staff-button staff-button-sm staff-button-outline"
             >
               {gettext("View source statistics")}
             </.link>
             <button
               id={"advertising-toggle-#{link.id}"}
               type="button"
-              class="btn btn-sm btn-outline"
+              class="staff-button staff-button-sm staff-button-outline"
               phx-click="toggle"
               phx-value-id={link.id}
               phx-value-enabled={to_string(!link.enabled)}
@@ -198,21 +209,33 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
             <button
               id={"advertising-archive-#{link.id}"}
               type="button"
-              class="btn btn-sm btn-ghost"
+              class="staff-button staff-button-sm staff-button-ghost"
               phx-click="archive"
               phx-value-id={link.id}
               data-confirm={gettext("Archive this link?")}
             >{gettext("Archive")}</button>
           </div>
-        </div>
-      </div>
-      <button
+        </:action>
+      </.table>
+      <.empty_state :if={@links_empty?} title={gettext("No advertising links yet")} />
+      <nav
         :if={@has_more}
-        id="advertising-load-more"
-        type="button"
-        class="btn btn-outline"
-        phx-click="load_more"
-      >{gettext("Load more")}</button>
+        data-slot="pagination"
+        aria-label={gettext("Pagination")}
+        class="flex justify-end"
+      >
+        <ul data-slot="pagination-content">
+          <li data-slot="pagination-item">
+            <.pagination_link
+              id="advertising-load-more"
+              event="load_more"
+              label={gettext("Load more")}
+            >
+              {gettext("Load more")} <.icon name="hero-chevron-right" class="size-4 rotate-90" />
+            </.pagination_link>
+          </li>
+        </ul>
+      </nav>
     </div>
     """
   end

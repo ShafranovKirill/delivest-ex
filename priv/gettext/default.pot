@@ -13653,3 +13653,412 @@ msgstr ""
 
 msgid "Closing time"
 msgstr ""
+
+#: lib/delivest_web/components/layouts/staff_app.html.heex:28
+#, elixir-autogen
+msgid "Skip to content"
+msgstr ""
+
+#: lib/delivest_web/components/staff/app/staff_header.ex:85
+#, elixir-autogen, elixir-format
+msgid "Breadcrumb"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/bulk.ex:394
+#, elixir-autogen, elixir-format
+msgid "Add a row to enter a product."
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:840
+#, elixir-autogen, elixir-format
+msgid "Add option"
+msgstr ""
+
+#: lib/delivest_web/live/staff/category_live/categories.ex:228
+#, elixir-autogen, elixir-format
+msgid "Back to categories"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:742
+#, elixir-autogen, elixir-format
+msgid "Choose one dish from each required group. Optional groups can be skipped."
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:733
+#, elixir-autogen, elixir-format
+msgid "Combo"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:740
+#: lib/delivest_web/live/staff/product_live/products.ex:596
+#, elixir-autogen, elixir-format
+msgid "Combo components"
+msgstr ""
+
+#: lib/delivest_web/live/staff/client_live/clients.ex:280
+#: lib/delivest_web/live/staff/product_live/products.ex:719
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex:237
+#: lib/delivest_web/live/staff/staff_live/staffs.ex:208
+#, elixir-autogen, elixir-format
+msgid "Create"
+msgstr ""
+
+#: lib/delivest_web/live/staff/category_live/categories.ex:360
+#: lib/delivest_web/live/staff/product_live/modifiers.ex:546
+#: lib/delivest_web/live/staff/product_live/products.ex:891
+#: lib/delivest_web/live/staff/product_live/tags.ex:193
+#, elixir-autogen, elixir-format
+msgid "Delete %{name}"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:733
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:785
+#: lib/delivest_web/live/staff/product_live/products.ex:600
+#, elixir-autogen, elixir-format
+msgid "Dish"
+msgstr ""
+
+#: lib/delivest_web/live/staff/category_live/categories.ex:349
+#: lib/delivest_web/live/staff/product_live/modifiers.ex:526
+#: lib/delivest_web/live/staff/product_live/products.ex:881
+#: lib/delivest_web/live/staff/product_live/tags.ex:184
+#, elixir-autogen, elixir-format
+msgid "Edit %{name}"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:750
+#, elixir-autogen, elixir-format
+msgid "Group name"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/products.ex:605
+#, elixir-autogen, elixir-format
+msgid "Links"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/products.ex:553
+#, elixir-autogen, elixir-format
+msgid "Old price"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/bulk.ex:316
+#, elixir-autogen, elixir-format
+msgid "Paste a range from a spreadsheet into the first cell of the destination range."
+msgstr ""
+
+#: lib/delivest_web/live/staff/menu_live/popular.ex:353
+#, elixir-autogen, elixir-format
+msgid "Position"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:732
+#, elixir-autogen, elixir-format
+msgid "Product type"
+msgstr ""
+
+#: lib/delivest_web/live/staff/client_live/client_codes_component.ex:82
+#: lib/delivest_web/live/staff/client_live/client_codes_component.ex:112
+#, elixir-autogen, elixir-format
+msgid "Promotion"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:779
+#, elixir-autogen, elixir-format
+msgid "Remove group"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:828
+#, elixir-autogen, elixir-format
+msgid "Remove option"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/bulk.ex:339
+#, elixir-autogen, elixir-format
+msgid "Row"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:809
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:1039
+#, elixir-autogen, elixir-format
+msgid "Select a dish"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/modifiers.ex:372
+#, elixir-autogen, elixir-format
+msgid "Selection limits"
+msgstr ""
+
+#: lib/delivest_web/live/staff/client_live/clients.ex:293
+#, elixir-autogen, elixir-format
+msgid "Sort clients"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/modifiers.ex:491
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:786
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:816
+#: lib/delivest_web/live/staff/product_live/products.ex:601
+#, elixir-autogen, elixir-format
+msgid "Surcharge"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/products.ex:613
+#, elixir-autogen, elixir-format
+msgid "Type"
+msgstr ""
+
+#: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:111
+msgid "%{count} min"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/journal_component.ex:98
+msgid "%{duration} ms"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/menu_import_component.ex:93
+msgid "Action"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:477
+msgid "Actual state"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:192
+msgid "Availability"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:659
+msgid "Board link"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/branch_form_component.ex:403
+#: lib/delivest_web/live/staff/integration_live/yandex_ads.ex:551
+#: lib/delivest_web/live/staff/integration_live/yandex_ads.ex:564
+msgid "Channel"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:181
+msgid "Command"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:108
+msgid "Compare the provider record before confirming or retrying a delivery."
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:233
+msgid "Confirm execution"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:234
+msgid "Confirm retry"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:191
+msgid "Confirmed at provider"
+msgstr ""
+
+#: lib/delivest_web/live/staff/log_live/components/entries_component.ex:34
+msgid "Context"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/yandex_ads.ex:553
+msgid "Count"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:649
+msgid "Custom text"
+msgstr ""
+
+#: lib/delivest_web/live/staff/staff_live/staffs.ex:303
+msgid "Delete %{name}? This will revoke their access."
+msgstr ""
+
+#: lib/delivest_web/live/staff/role_live/roles.ex:249
+msgid "Delete the role %{name}? This action cannot be undone."
+msgstr ""
+
+#: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:114
+msgid "Delivery price"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:16
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:107
+msgid "Delivery recovery"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:459
+msgid "Desired state"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/routes.ex:117
+msgid "Destination"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/yandex_eda_reconciliation.ex:76
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:123
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:310
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:327
+msgid "Details"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:645
+msgid "Document"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:126
+#: lib/delivest_web/live/staff/log_live/components/events_component.ex:41
+msgid "Event"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:149
+msgid "Execution confirmed"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/data_transfer.ex:103
+msgid "Export or import"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:453
+msgid "Feature"
+msgstr ""
+
+#: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:212
+msgid "Free from %{sum}"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/journal_component.ex:77
+msgid "Incoming"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:185
+msgid "Integration"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/branch_form_component.ex:404
+msgid "Link"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:223
+msgid "Mark execution confirmed"
+msgstr ""
+
+#: lib/delivest_web/live/staff/log_live/components/events_component.ex:15
+msgid "No audit events"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:153
+msgid "No blocked deliveries"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:195
+msgid "No commands needing review"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/menu_import_component.ex:90
+msgid "No differences"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:184
+msgid "No integrations"
+msgstr ""
+
+#: lib/delivest_web/live/staff/log_live/components/entries_component.ex:12
+msgid "No log entries"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:173
+msgid "No orders needing review"
+msgstr ""
+
+#: lib/delivest_web/live/staff/log_live/components/events_component.ex:43
+msgid "Object"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:676
+msgid "Open board"
+msgstr ""
+
+#: lib/delivest_web/live/staff/diagnostics_live/index.ex:24
+msgid "Open metrics"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/yandex_eda_reconciliation.ex:65
+msgid "Order in Yandex"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/journal_component.ex:77
+msgid "Outgoing"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:224
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:260
+msgid "Retry after checking"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:86
+msgid "Review blocked deliveries"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/yandex_eda_access.ex:35
+msgid "Show secret"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/data_transfer.ex:100
+msgid "Snapshot"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:472
+msgid "Step"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:129
+msgid "Subscriber"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/dadata.ex:132
+msgid "The settings are shared by every branch."
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:473
+#: lib/delivest_web/live/staff/franchise_live/index.ex:651
+msgid "Updated at"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:607
+#: lib/delivest_web/live/staff/franchise_live/image_uploads.ex:103
+msgid "Upload progress"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:215
+msgid "Verify this exact delivery before proceeding."
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:648
+msgid "Version"
+msgstr ""
+
+#: lib/delivest_web/live/staff/delivery_live/zones.ex:537
+msgid "Map tiles are unavailable. You can still view and edit zone boundaries."
+msgstr ""
+
+#: lib/delivest_web/live/staff/staff_live/staff_form_component.ex:201
+#: lib/delivest_web/live/staff/staff_live/staffs.ex:251
+msgid "Employee name"
+msgstr ""
+
+msgid "Employee"
+msgstr ""
+
+msgid "Accept cash"
+msgstr ""
+
+msgid "The balance changed. Review it and confirm again."
+msgstr ""
+
+msgid "Invalid amount"
+msgstr ""
+
+msgid "Map tiles are unavailable."
+msgstr ""
+
+msgid "Calendar"
+msgstr ""

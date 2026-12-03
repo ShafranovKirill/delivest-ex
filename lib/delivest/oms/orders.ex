@@ -125,18 +125,38 @@ defmodule Delivest.Oms.Orders do
   end
 
   def list_client_orders(client_id, branch_scope, limit \\ 50) do
-    Order
-    |> where([o], o.client_id == ^client_id and is_nil(o.deleted_at))
-    |> then(fn query ->
-      case branch_scope do
-        :all -> query
-        ids -> where(query, [o], o.branch_id in ^ids)
-      end
-    end)
+    client_orders_query(client_id, branch_scope)
     |> order_by([o], desc: o.inserted_at, desc: o.id)
     |> limit(^limit)
     |> preload(items: :modifiers)
     |> Repo.all()
+  end
+
+  def paginate_client_orders(client_id, branch_scope, page, page_size)
+      when is_integer(page) and page > 0 and page_size in [25, 50, 100] do
+    query = client_orders_query(client_id, branch_scope)
+    total = Repo.aggregate(query, :count)
+    pages = max(1, div(total + page_size - 1, page_size))
+    page = min(page, pages)
+
+    orders =
+      query
+      |> order_by([o], desc: o.inserted_at, desc: o.id)
+      |> limit(^page_size)
+      |> offset(^((page - 1) * page_size))
+      |> preload(:items)
+      |> Repo.all()
+
+    {orders, %{page: page, page_size: page_size, pages: pages, total: total}}
+  end
+
+  defp client_orders_query(client_id, branch_scope) do
+    query = where(Order, [o], o.client_id == ^client_id and is_nil(o.deleted_at))
+
+    case branch_scope do
+      :all -> query
+      ids -> where(query, [o], o.branch_id in ^ids)
+    end
   end
 
   def list_guest_orders(branch_id, phone, extension, limit)

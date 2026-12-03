@@ -327,7 +327,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     network_conn = init_test_session(conn, %{"staff_id" => network_staff.id})
     {:ok, allowed, _} = live(network_conn, chooser)
     assert has_element?(allowed, "#branch-select-all")
-    assert has_element?(allowed, "#branch-select-all-go[href*='from=']", "Go")
+    assert has_element?(allowed, "#branch-select-all-go[href*='from=']", "All branches")
 
     selected =
       get(network_conn, "/staff/branches/all?" <> URI.encode_query(%{"from" => source}))

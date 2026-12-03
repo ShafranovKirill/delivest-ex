@@ -23,6 +23,31 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
     end
   end
 
+  test "React combobox island accepts only fixture selections through the server", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/staff/foundation-gallery?view=list")
+
+    assert has_element?(
+             view,
+             "#gallery-shadcn-combobox-root[phx-hook='ShadcnCombobox'][phx-update='ignore']"
+           )
+
+    assert has_element?(view, "#gallery-shadcn-selection", "No product selected")
+
+    render_hook(view, "shadcn_combobox_select", %{"value" => "Mushroom soup"})
+    assert has_element?(view, "#gallery-shadcn-selection", "Server selected: Mushroom soup")
+    assert has_element?(view, "#gallery-shadcn-combobox-root[data-selection='Mushroom soup']")
+
+    view |> element("#gallery-tabs a", "Settings") |> render_click()
+    view |> element("#gallery-tabs a", "List") |> render_click()
+    assert has_element?(view, "#gallery-shadcn-combobox-root[data-selection='Mushroom soup']")
+
+    render_hook(view, "shadcn_combobox_select", %{"value" => "Unknown product"})
+    assert has_element?(view, "#gallery-shadcn-selection", "Server selected: Mushroom soup")
+
+    render_hook(view, "shadcn_combobox_select", %{"value" => nil})
+    assert has_element?(view, "#gallery-shadcn-selection", "No product selected")
+  end
+
   test "URL query filters on server, reset clears it and selection is page scoped", %{conn: conn} do
     {:ok, view, _} = live(conn, "/staff/foundation-gallery?view=list&page=2")
     assert has_element?(view, "#gallery-products-row-p1") == false

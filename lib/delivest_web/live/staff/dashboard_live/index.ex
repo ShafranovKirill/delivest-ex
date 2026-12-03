@@ -262,7 +262,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
     ~H"""
     <div id="staff-page-header" class="flex w-full flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
-        <h1 class="text-2xl font-semibold text-base-content">
+        <h1 class="text-2xl font-semibold tracking-tight">
           {gettext("Today")}, {DayLabel.format(@today)}
         </h1>
         <.link
@@ -278,28 +278,28 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
           id="dashboard-edit"
           type="button"
           phx-click="dashboard_edit"
-          class="staff-page-primary-action btn btn-sm btn-outline"
+          class="staff-button staff-page-primary-action"
         ><.icon name="hero-pencil-square" class="size-4" />{gettext("Customize")}</button>
         <button
           :if={@editing_dashboard}
           id="dashboard-save"
           type="button"
           phx-click="dashboard_save"
-          class="staff-page-primary-action btn btn-sm btn-primary"
+          class="staff-button staff-button-primary staff-page-primary-action"
         >{gettext("Save layout")}</button>
         <button
           :if={@editing_dashboard}
           id="dashboard-cancel"
           type="button"
           phx-click="dashboard_cancel"
-          class="btn btn-sm btn-ghost"
+          class="staff-button staff-button-ghost"
         >{gettext("Cancel")}</button>
         <button
           :if={@editing_dashboard}
           id="dashboard-reset"
           type="button"
           phx-click="dashboard_reset"
-          class="btn btn-sm btn-ghost"
+          class="staff-button staff-button-ghost"
         >{gettext("Reset to default")}</button>
       </div>
     </div>
@@ -706,6 +706,11 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
       actions: quick_actions,
       statistics_action: statistics_action,
       branch_summary: branch_summary,
+      branch_names:
+        if(assigns.live_action == :all,
+          do: Map.new(assigns.dashboard_branches, &{&1.id, &1.name}),
+          else: %{}
+        ),
       can_stats: assigns.can_stats,
       can_orders: assigns.can_orders,
       no_hourly_sales: hourly_rows == [],
@@ -864,11 +869,15 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
           role="status"
           aria-label={gettext("Loading...")}
         >
-          <span class="loading loading-spinner loading-lg" aria-hidden="true"></span>
+          <div class="grid w-full grid-cols-2 gap-3 sm:grid-cols-3">
+            <.skeleton :for={_ <- 1..3} class="h-28 last:hidden sm:last:block" />
+          </div>
         </div>
-        <.card :if={@visible_widgets == []} class="p-8 text-center text-base-content/60">
-          {gettext("Your dashboard is empty. Customize it to add widgets.")}
-        </.card>
+        <.empty_state
+          :if={@visible_widgets == []}
+          class="py-10"
+          title={gettext("Your dashboard is empty. Customize it to add widgets.")}
+        />
       </div>
     </div>
     """

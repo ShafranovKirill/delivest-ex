@@ -199,8 +199,9 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
       <:primary_action>
         <.link
           :if={Identity.can?(@current_staff, "stocks.create")}
+          id="stock-create"
           patch={~p"/staff/b/#{@current_branch}/stocks/new"}
-          class="btn btn-primary btn-sm"
+          class="staff-button staff-button-primary staff-button-sm"
         >
           <.icon name="hero-plus" class="size-5" />
           {gettext("Create Banner")}
@@ -217,94 +218,101 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
       <p class="text-sm text-base-content/60">
         {gettext("Photos shown as stories on the website. Drag and drop to reorder.")}
       </p>
-      <div id="stocks-list" phx-hook="SortableStocks" class="space-y-3">
-        <%= for stock <- @stocks do %>
-          <div
-            class="flex items-center justify-between p-3 bg-base-100 rounded-box border border-base-300 cursor-default"
-            data-id={stock.id}
-            data-order={stock.order}
-          >
-            <div class="flex items-center gap-4 min-w-0">
-              <span class="drag-handle cursor-grab hover:text-primary text-base-content/50 p-1 shrink-0">
-                <.icon name="hero-bars-3" class="w-5 h-5" />
-              </span>
+      <.table
+        id="stocks-list"
+        rows={@stocks}
+        row_id={&"stock-#{&1.id}"}
+        body_hook="SortableStocks"
+        row_attrs={fn stock -> %{"data-id" => stock.id, "data-order" => stock.order} end}
+        empty_title={gettext("No banners yet")}
+      >
+        <:col :let={stock} label={gettext("Preview")}>
+          <div class="flex items-center gap-2">
+            <span class="drag-handle cursor-grab hover:text-primary text-base-content/50 p-1 shrink-0">
+              <.icon name="hero-bars-3" class="w-5 h-5" />
+            </span>
 
-              <div class="w-16 h-12 rounded-field bg-base-200 overflow-hidden shrink-0 border border-base-300 flex items-center justify-center">
-                <%= if stock.media do %>
-                  <img
-                    src={Delivest.Media.thumb_url_from_file(stock.media)}
-                    alt=""
-                    class="w-full h-full object-cover"
-                  />
-                <% else %>
-                  <.icon name="hero-photo" class="w-6 h-6 opacity-30" />
-                <% end %>
-              </div>
-
-              <div class="flex flex-col min-w-0">
-                <span class="font-medium text-base truncate">
-                  <%= if stock.text && stock.text != "" do %>
-                    {stock.text}
-                  <% else %>
-                    <span class="italic opacity-50">{gettext("No description")}</span>
-                  <% end %>
-                </span>
-
-                <div class="flex items-center gap-2 mt-0.5">
-                  <%= if stock.is_active do %>
-                    <span class="badge badge-success badge-xs">{gettext("Active")}</span>
-                  <% else %>
-                    <span class="badge badge-error badge-xs text-error-content">{gettext("Inactive")}</span>
-                  <% end %>
-                  <span
-                    :if={match?(%Delivest.Net.Product{}, stock.product)}
-                    class="badge badge-ghost badge-xs gap-1"
-                  >
-                    <.icon name="hero-link" class="size-3" />
-                    {stock.product.name}
-                  </span>
-                  <span
-                    :if={
-                      stock.is_active and
-                        match?(%Delivest.Net.Product{is_active: false}, stock.product)
-                    }
-                    class="badge badge-warning badge-xs"
-                  >{gettext("Linked product is unpublished")}</span>
-                  <span class="text-xs opacity-50">{Calendar.strftime(stock.inserted_at, "%d.%m.%Y")}</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-1 shrink-0">
-              <.link
-                :if={Identity.can?(@current_staff, "stocks.update")}
-                patch={~p"/staff/b/#{@current_branch}/stocks/#{stock.id}/edit"}
-                class="btn btn-sm btn-ghost btn-square text-info"
-                title={gettext("Edit")}
-                aria-label={gettext("Edit")}
-              >
-                <.icon name="hero-pencil-square" class="w-5 h-5" />
-              </.link>
-
-              <button
-                :if={Identity.can?(@current_staff, "stocks.delete")}
-                type="button"
-                phx-click="delete_click"
-                phx-value-id={stock.id}
-                class="btn btn-sm btn-ghost btn-square text-error"
-                title={gettext("Delete")}
-                aria-label={gettext("Delete")}
-              >
-                <.icon name="hero-trash" class="w-5 h-5" />
-              </button>
+            <div class="w-16 h-12 rounded-field bg-base-200 overflow-hidden shrink-0 border border-base-300 flex items-center justify-center">
+              <%= if stock.media do %>
+                <img
+                  src={Delivest.Media.thumb_url_from_file(stock.media)}
+                  alt=""
+                  class="w-full h-full object-cover"
+                />
+              <% else %>
+                <.icon name="hero-photo" class="w-6 h-6 opacity-30" />
+              <% end %>
             </div>
           </div>
-        <% end %>
-      </div>
-      <.empty_state :if={@stocks == []} title={gettext("No banners yet")} />
+        </:col>
+        <:col :let={stock} label={gettext("Description")}>
+          <span class="font-medium text-base truncate">
+            <%= if stock.text && stock.text != "" do %>
+              {stock.text}
+            <% else %>
+              <span class="italic opacity-50">{gettext("No description")}</span>
+            <% end %>
+          </span>
+        </:col>
+        <:col :let={stock} label={gettext("Product")}>
+          <span
+            :if={match?(%Delivest.Net.Product{}, stock.product)}
+            class="staff-badge staff-badge-ghost staff-badge-xs gap-1"
+          >
+            <.icon name="hero-link" class="size-3" />
+            {stock.product.name}
+          </span>
+          <span
+            :if={
+              stock.is_active and
+                match?(%Delivest.Net.Product{is_active: false}, stock.product)
+            }
+            class="staff-badge staff-badge-warning staff-badge-xs"
+          >{gettext("Linked product is unpublished")}</span>
+        </:col>
+        <:col :let={stock} label={gettext("Status")}>
+          <%= if stock.is_active do %>
+            <span class="staff-badge staff-badge-success staff-badge-xs">{gettext("Active")}</span>
+          <% else %>
+            <span class="staff-badge staff-badge-error staff-badge-xs text-error-content">{gettext(
+              "Inactive"
+            )}</span>
+          <% end %>
+        </:col>
+        <:col :let={stock} label={gettext("Order")} numeric>
+          {stock.order}
+        </:col>
+        <:action :let={stock}>
+          <div class="flex items-center gap-1 sm:w-max">
+            <.link
+              :if={Identity.can?(@current_staff, "stocks.update")}
+              id={"stock-edit-#{stock.id}"}
+              patch={~p"/staff/b/#{@current_branch}/stocks/#{stock.id}/edit"}
+              class="staff-button staff-button-sm staff-button-ghost staff-icon-button text-info"
+              title={gettext("Edit")}
+              aria-label={gettext("Edit")}
+            >
+              <.icon name="hero-pencil-square" class="w-5 h-5" />
+            </.link>
+
+            <button
+              :if={Identity.can?(@current_staff, "stocks.delete")}
+              type="button"
+              phx-click="delete_click"
+              phx-value-id={stock.id}
+              class="staff-button staff-button-sm staff-button-ghost staff-icon-button text-error"
+              title={gettext("Delete")}
+              aria-label={gettext("Delete")}
+            >
+              <.icon name="hero-trash" class="w-5 h-5" />
+            </button>
+          </div>
+        </:action>
+      </.table>
 
       <.slide_over
         id="stock-slideover"
+        return_focus_id={if @stock && @stock.id, do: "stock-edit-#{@stock.id}", else: "stock-create"}
         show={@live_action in [:new, :edit]}
         title={@page_title}
         on_close={JS.patch(~p"/staff/b/#{@current_branch}/stocks")}

@@ -78,9 +78,6 @@
   "integration_live/iiko.ex" =>
     {"lib/delivest/integrations/crm/branch_settings.ex", "Settings / Integrations / Iiko",
      "integration_live/iiko.ex"},
-  "integration_live/index.ex" =>
-    {"integration capability toggle operations", "Settings / Features and connections",
-     "integration_live/index.ex"},
   "integration_live/rkeeper.ex" =>
     {"lib/delivest/integrations/crm/branch_settings.ex", "Settings / Integrations / Rkeeper",
      "integration_live/rkeeper.ex"},
@@ -181,6 +178,9 @@
      "product_live/products.ex"},
   "product_live/stop_list.ex" =>
     {"stock stop list search filters", "Menu / Stock stops", "product_live/stop_list.ex"},
+  "product_live/suggested.ex" =>
+    {"recommended product list search", "Menu / Collections / Recommended",
+     "product_live/suggested.ex"},
   "product_live/tags.ex" =>
     {"lib/delivest/net/product_tag.ex", "Menu / Tags", "product_live/tags.ex"},
   "promotion_live/issued_codes_component.ex" =>

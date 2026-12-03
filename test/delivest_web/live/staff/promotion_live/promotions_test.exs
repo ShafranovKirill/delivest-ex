@@ -243,7 +243,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionsTest do
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/promotions/new/full?template=bundle")
     assert has_element?(lv, "#condition-0")
     assert has_element?(lv, "#condition-1")
-    assert has_element?(lv, "#builder-e0-value[value='']")
+    assert has_element?(lv, "label[for='builder-match']")
+    assert has_element?(lv, "select#builder-match[name='builder[match]']")
+    assert has_element?(lv, "#builder-e0-value[value=''][aria-label][inputmode='decimal']")
+    assert has_element?(lv, "#builder-c0-count[type='number'][aria-label][min='1'][max='99']")
     assert has_element?(lv, "#promotion-kind input[value=personal_code]")
 
     lv |> form("#promotion-form", promotion: %{name: "Bundle", code: "BUNDLE"}) |> render_submit()
@@ -252,6 +255,14 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionsTest do
     choose_product(lv, "#builder-c0-picker", cola)
     choose_product(lv, "#builder-c1-picker", cola)
     lv |> element("#add-condition button[phx-value-type=subtotal]") |> render_click()
+    assert has_element?(lv, "select#builder-c2-op[aria-label]")
+
+    assert has_element?(
+             lv,
+             "#builder-c2-value[aria-label][inputmode='decimal'][aria-describedby='builder-c2-unit']"
+           )
+
+    assert has_element?(lv, "#builder-c2-unit", "₽")
 
     bundle_form = [
       promotion: %{name: "Bundle", code: "BUNDLE"},
@@ -397,7 +408,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionsTest do
     |> render_click()
 
     lv
-    |> element("#promotion-product-picker button.btn-outline[phx-click=cancel]")
+    |> element("#promotion-product-picker button.staff-button-outline[phx-click=cancel]")
     |> render_click()
 
     refute has_element?(lv, ~s(#condition-0 input[value="cola"]))

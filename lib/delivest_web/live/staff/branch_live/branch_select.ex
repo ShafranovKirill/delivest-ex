@@ -89,86 +89,100 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
 
   defp branch_choices(assigns) do
     ~H"""
-    <div id="branch-select-page" class="space-y-6">
-      <div :if={@kitchen_only?} id="branch-select-kitchen-note" class="alert alert-info mb-4">
-        <.icon name="hero-information-circle" class="size-5" />
-        <span>
+    <div id="branch-select-page" class="max-w-4xl space-y-4">
+      <div
+        :if={@kitchen_only?}
+        id="branch-select-kitchen-note"
+        class="staff-alert staff-alert-neutral"
+      >
+        <.icon name="hero-information-circle" class="size-4 shrink-0" />
+        <p>
           {gettext(
             "You work in the kitchen. A branch opens only when its kitchen is on and works in the app."
           )}
-        </span>
+        </p>
       </div>
 
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <div
-          :if={@network_path}
-          id="branch-select-all"
-          class="card border border-base-300 bg-base-100"
+      <div :if={@network_path} id="branch-select-all" class="flex justify-end">
+        <.link
+          id="branch-select-all-go"
+          href={@network_path}
+          class="staff-button staff-button-primary"
         >
-          <div class="card-body gap-3">
-            <h2 id="branch-select-all-title" class="card-title">{gettext("All branches")}</h2>
-            <.link
-              id="branch-select-all-go"
-              href={@network_path}
-              aria-describedby="branch-select-all-title"
-              class="btn btn-sm btn-outline self-start"
+          <.icon name="hero-building-office-2" class="size-4" />
+          {gettext("All branches")}
+        </.link>
+      </div>
+
+      <div :if={@entries != []} data-slot="table-container" class="staff-card overflow-x-auto">
+        <table id="branch-select-table" class="staff-table">
+          <thead>
+            <tr>
+              <th scope="col">{gettext("Branch")}</th>
+              <th scope="col" class="hidden sm:table-cell">{gettext("Address")}</th>
+              <th scope="col"><span class="sr-only">{gettext("Actions")}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              :for={%{branch: branch, kitchen?: available?} <- @entries}
+              id={
+                if(available?,
+                  do: "branch-select-card-#{branch.id}",
+                  else: "branch-select-disabled-#{branch.id}"
+                )
+              }
             >
-              {gettext("Go")}
-            </.link>
-          </div>
-        </div>
-        <%= for %{branch: branch, kitchen?: kitchen?} <- @entries do %>
-          <%= if kitchen? do %>
-            <div
-              id={"branch-select-card-#{branch.id}"}
-              class="card border border-base-300 bg-base-100"
-            >
-              <div class="card-body gap-3">
-                <h2 id={"branch-select-title-#{branch.id}"} class="card-title">{branch.name}</h2>
+              <th scope="row" class="font-medium">
+                <span id={"branch-select-title-#{branch.id}"}>{branch.name}</span>
+                <p :if={branch.info && branch.info.address} class="staff-muted mt-1 text-xs sm:hidden">
+                  {branch.info.address}
+                </p>
+                <p :if={!available?} class="mt-1 text-xs text-error">
+                  {KitchenAccess.message(branch)}
+                </p>
+              </th>
+              <td class="staff-muted hidden sm:table-cell">
+                {(branch.info && branch.info.address) || "—"}
+              </td>
+              <td class="text-right">
                 <.link
+                  :if={available?}
                   id={"branch-select-go-#{branch.id}"}
                   href={select_path(branch, @to, @from)}
                   aria-describedby={"branch-select-title-#{branch.id}"}
-                  class="btn btn-sm btn-outline self-start"
-                >{gettext("Go")}</.link>
-              </div>
-            </div>
-          <% else %>
-            <div
-              id={"branch-select-disabled-#{branch.id}"}
-              class="card border border-dashed border-base-300 bg-base-200/40"
-            >
-              <div class="card-body gap-3">
-                <h2 class="card-title text-base-content/60">{branch.name}</h2>
-                <p class="text-sm text-error">{KitchenAccess.message(branch)}</p>
-              </div>
-            </div>
-          <% end %>
-        <% end %>
+                  class="staff-button"
+                >
+                  {gettext("Go")}
+                  <.icon name="hero-arrow-right" class="size-4" />
+                </.link>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      <div
+      <.empty_state
         :if={@entries == []}
-        class="mt-6 p-6 rounded-box border border-base-300 bg-base-100 shadow-sm"
-      >
-        <p class="text-sm text-base-content/70">
-          {gettext(
+        class="py-3"
+        title={
+          gettext(
             "You do not have access to any active branches. Please contact your system administrator."
-          )}
-        </p>
-      </div>
+          )
+        }
+      />
 
       <div
         :if={@kitchen_only? and not @available?}
         id="branch-select-no-kitchen"
-        class="mt-6 space-y-4 rounded-box border border-base-300 bg-base-100 p-6 shadow-sm"
+        class="staff-card space-y-4 p-6"
       >
-        <p class="text-sm text-base-content/70">
+        <p class="staff-muted text-sm">
           {gettext(
             "None of your branches has a kitchen available in the app. Please contact your system administrator or log out."
           )}
         </p>
-        <.link href={~p"/staff/auth/log_out"} method="delete" class="btn btn-outline">
+        <.link href={~p"/staff/auth/log_out"} method="delete" class="staff-button">
           {gettext("Log out")}
         </.link>
       </div>

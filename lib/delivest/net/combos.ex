@@ -36,6 +36,18 @@ defmodule Delivest.Net.Combos do
   end
 
   def options(branch_id, product_id) do
+    branch_id
+    |> eligible_products(product_id)
+    |> Enum.map(&{&1.name, &1.id})
+  end
+
+  def candidates(branch_id, product_id) do
+    branch_id
+    |> eligible_products(product_id)
+    |> Repo.preload(:category)
+  end
+
+  defp eligible_products(branch_id, product_id) do
     ids = Relations.list_target_ids("Branch", branch_id, "Product")
 
     branch_id
@@ -43,7 +55,6 @@ defmodule Delivest.Net.Combos do
     |> Map.values()
     |> Enum.reject(&(&1.is_combo or &1.id == product_id))
     |> Enum.sort_by(&{&1.name, &1.id})
-    |> Enum.map(&{&1.name, &1.id})
   end
 
   @doc "Replaces the private groups of a combo inside the product save transaction."

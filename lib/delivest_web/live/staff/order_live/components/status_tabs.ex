@@ -23,12 +23,17 @@ defmodule DelivestWeb.Staff.OrderLive.Components.StatusTabs do
 
     ~H"""
     <nav id="order-status-tabs" aria-label={gettext("Status")}>
-      <details class="dropdown w-full" name="orders-toolbar-menu">
+      <details class="staff-popover-anchor w-full" name="orders-toolbar-menu" data-toolbar-dropdown>
         <summary
           id="order-status-select"
+          data-slot="dropdown-menu-trigger"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="order-status-options"
+          phx-mounted={JS.ignore_attributes(["aria-expanded"])}
           class={[
-            "btn btn-sm btn-outline w-full justify-between",
-            @selected != "" && "btn-active"
+            "staff-button staff-button-sm staff-button-outline w-full justify-between",
+            @selected != "" && "staff-button-active"
           ]}
           aria-label={"#{gettext("Status")} — #{@selected_label}"}
           title={@selected_label}
@@ -37,7 +42,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.StatusTabs do
           <span class="orders-status-label truncate">{@selected_label}</span>
           <.icon name="hero-chevron-down" class="orders-status-chevron size-4 shrink-0" />
         </summary>
-        <div class="orders-status-menu dropdown-content z-20 mt-1 max-h-80 min-w-48 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+        <.action_menu_content
+          id="order-status-options"
+          aria-label={gettext("Status")}
+          class="orders-status-menu staff-popover-content z-20 mt-1 max-h-80 min-w-48 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+        >
           <.tab
             id="order-status-tab-all"
             label={gettext("All")}
@@ -53,7 +62,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.StatusTabs do
             active={@selected == Atom.to_string(status)}
             to={@path_fn.(%{"status" => Atom.to_string(status)})}
           />
-        </div>
+        </.action_menu_content>
       </details>
     </nav>
     """
@@ -79,9 +88,9 @@ defmodule DelivestWeb.Staff.OrderLive.Components.StatusTabs do
     >
       {@label}
       <span class={[
-        "badge badge-sm font-mono",
+        "staff-badge staff-badge-sm font-mono",
         @active && "border-transparent bg-base-100 text-base-content",
-        !@active && "badge-ghost"
+        !@active && "staff-badge-ghost"
       ]}>
         {@count}
       </span>

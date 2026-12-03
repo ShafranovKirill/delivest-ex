@@ -6,6 +6,12 @@ const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 const FALLBACK = [37.6176, 55.7558];
 const BLANK_IMAGE = { width: 1, height: 1, data: new Uint8Array(4) };
 const DRAFT_COLOR = "#111827";
+const BASEMAP_TIMEOUT_MS = 5000;
+const OFFLINE_STYLE = {
+  version: 8,
+  sources: {},
+  layers: [{ id: "background", type: "background", paint: { "background-color": "#e7edf4" } }],
+};
 
 const color = (feature) => feature.properties.color || DRAFT_COLOR;
 const opacity = (feature) => (feature.properties.enabled === false ? 0.08 : 0.25);
@@ -43,7 +49,21 @@ export const ZoneMap = {
 
     if (point) new maplibregl.Marker({ color: "#dc2626" }).setLngLat(point).addTo(this.map);
 
-    this.map.on("load", () => this.setupDraw());
+    const fallback = () => {
+      if (this.draw || this.usingOfflineStyle) return;
+      this.usingOfflineStyle = true;
+      this.el.parentElement.querySelector("[data-zone-map-fallback]")?.removeAttribute("hidden");
+      this.map.setStyle(OFFLINE_STYLE, { diff: false });
+    };
+
+    this.basemapTimer = window.setTimeout(fallback, BASEMAP_TIMEOUT_MS);
+    this.map.on("error", () => {
+      if (!this.map.getStyle()) fallback();
+    });
+    this.map.once("load", () => {
+      window.clearTimeout(this.basemapTimer);
+      this.setupDraw();
+    });
 
     this.handleEvent("zones:reset", ({ zones, selected }) => {
       this.zones = zones;
@@ -139,6 +159,7 @@ export const ZoneMap = {
   },
 
   destroyed() {
+    window.clearTimeout(this.basemapTimer);
     this.draw?.stop();
     this.map?.remove();
   },

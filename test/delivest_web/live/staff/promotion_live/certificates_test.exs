@@ -26,6 +26,9 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/promotions/new/full")
     assert has_element?(lv, "#promotion-crm-certificate select[name='certificate[provider]']")
+    assert has_element?(lv, "label[for='promotion-certificate-provider']", "CRM")
+    assert has_element?(lv, "#promotion-certificate-provider option[value='rkeeper'][disabled]")
+    assert has_element?(lv, "#promotion-certificate-code[disabled]")
 
     form = %{
       promotion: %{
@@ -42,6 +45,9 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
       certificate: %{provider: "frontpad"}
     )
     |> render_change()
+
+    assert has_element?(lv, "#promotion-certificate-provider option[value='frontpad'][selected]")
+    assert has_element?(lv, "#promotion-certificate-code:not([disabled])")
 
     lv
     |> form("#promotion-form",
@@ -199,6 +205,10 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
     |> form("#frontpad-certificates form", certificate: %{code: ""})
     |> render_submit()
 
-    assert has_element?(lv, "#frontpad-certificates .alert-error", "Укажите номер сертификата")
+    assert has_element?(
+             lv,
+             "#frontpad-certificates .staff-alert-error",
+             "Укажите номер сертификата"
+           )
   end
 end

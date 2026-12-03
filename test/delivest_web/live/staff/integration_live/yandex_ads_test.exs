@@ -5,7 +5,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
   import Delivest.Factory
 
   alias Delivest.Repo
-  alias Delivest.Features
+  alias Delivest.{Features, Identity}
   alias Delivest.Integrations.YandexAds
 
   setup %{conn: conn} do
@@ -256,12 +256,16 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
 
   test "network reader keeps results access without settings mutation controls", %{
     conn: conn,
-    branch: branch
+    branch: branch,
+    staff: admin
   } do
     staff =
       insert(:staff, role: insert(:role, permissions: ["statistics.read", "statistics.network"]))
 
-    insert(:staff_branch, staff: staff, branch: branch)
+    for accessible_branch <- Identity.list_branch_for_staff(Repo.preload(admin, :role)) do
+      insert(:staff_branch, staff: staff, branch: accessible_branch)
+    end
+
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
     {:ok, view, _} = live(conn, ~p"/staff/analytics/advertising")
     assert has_element?(view, "#advertising-campaign-report")

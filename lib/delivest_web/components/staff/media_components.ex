@@ -9,10 +9,10 @@ defmodule DelivestWeb.Staff.MediaComponents do
 
   def image_field(assigns) do
     ~H"""
-    <fieldset class="fieldset w-full">
-      <legend class="fieldset-legend">{@label}</legend>
+    <fieldset class="staff-field w-full">
+      <legend class="staff-field-legend">{@label}</legend>
       <div class="flex flex-wrap items-center gap-4">
-        <div class="avatar">
+        <div class="staff-avatar-frame">
           <div class="flex size-24 items-center justify-center overflow-hidden rounded-box border border-base-300 bg-base-200">
             <img :if={@url} src={@url} alt={@label} class="size-full object-cover" />
             <span :if={!@url} class="text-xs text-base-content/60">{gettext("No image")}</span>
@@ -23,7 +23,7 @@ defmodule DelivestWeb.Staff.MediaComponents do
             type="button"
             phx-click="open_upload_modal"
             phx-target={@target}
-            class="btn btn-outline btn-sm"
+            class="staff-button staff-button-outline staff-button-sm"
           >
             <.icon name="hero-photo" class="size-4" />
             {if @media, do: gettext("Change Image"), else: gettext("Upload Image")}
