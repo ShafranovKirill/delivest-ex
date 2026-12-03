@@ -108,7 +108,7 @@ defmodule Delivest.MixProject do
       "ecto.rollback": [&prepare_ui_migration_history/1, "ecto.rollback"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind delivest", "esbuild delivest"],
+      "assets.build": ["compile", "tailwind delivest", "esbuild delivest", "esbuild shadcn_pilot"],
       "assets.deploy": [
         "tailwind delivest --minify",
         "esbuild delivest --minify",

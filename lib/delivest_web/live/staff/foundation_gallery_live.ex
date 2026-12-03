@@ -77,6 +77,7 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
        allow_leave: false,
        bulk_pending: false,
        bulk_result: nil,
+       shadcn_selection: nil,
        columns: @columns,
        integrations: integration_fixtures()
      )
@@ -151,6 +152,17 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
   end
 
   @impl true
+  def handle_event("shadcn_combobox_select", %{"value" => value}, socket)
+      when value in ["Classic pizza", "Mushroom soup", "Orange juice"] do
+    {:noreply, assign(socket, :shadcn_selection, value)}
+  end
+
+  def handle_event("shadcn_combobox_select", %{"value" => nil}, socket) do
+    {:noreply, assign(socket, :shadcn_selection, nil)}
+  end
+
+  def handle_event("shadcn_combobox_select", _params, socket), do: {:noreply, socket}
+
   def handle_event("filter", %{"q" => q}, socket) do
     list = ListState.change(socket.assigns.list, %{query: q})
     {:noreply, push_patch(socket, to: gallery_path(socket.assigns.gallery_view, list))}
@@ -587,6 +599,22 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
       </section>
 
       <section :if={@gallery_view == "list"} id="gallery-list" class="space-y-4">
+        <div id="gallery-shadcn-combobox" class="rounded-box border border-base-300 bg-base-100 p-4">
+          <h2 class="mb-2 text-sm font-medium">React Combobox pilot</h2>
+          <div
+            id="gallery-shadcn-combobox-root"
+            phx-hook="ShadcnCombobox"
+            phx-update="ignore"
+            data-module={~p"/assets/js/shadcn_combobox.js"}
+            data-selection={@shadcn_selection}
+          >
+          </div>
+          <p id="gallery-shadcn-selection" role="status" class="mt-2 text-sm">
+            {if @shadcn_selection,
+              do: "Server selected: #{@shadcn_selection}",
+              else: "No product selected"}
+          </p>
+        </div>
         <div id="gallery-density" class="flex gap-2">
           <button
             type="button"

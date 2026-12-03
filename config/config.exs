@@ -100,6 +100,10 @@ config :esbuild,
       ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --alias:@=.),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
+  ],
+  shadcn_pilot: [
+    args: ~w(js/shadcn_combobox.jsx --bundle --format=esm --target=es2022 --outfile=../priv/static/assets/js/shadcn_combobox.js --alias:@=.),
+    cd: Path.expand("../assets", __DIR__)
   ]
 
 # Configure tailwind (the version is required)

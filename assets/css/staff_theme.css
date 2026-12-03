@@ -1,4 +1,38 @@
 /* Palette values from satnaing/shadcn-admin, src/styles/theme.css (MIT). */
+.foundation-shell #gallery-shadcn-combobox,
+[data-slot="combobox-content"] {
+  --pilot-background: var(--color-base-100);
+  --pilot-foreground: var(--color-base-content);
+  --pilot-input: var(--color-base-300);
+  --pilot-ring: var(--color-primary);
+  --pilot-border: var(--color-base-300);
+  --pilot-popover: var(--color-base-100);
+  --pilot-muted: color-mix(in srgb, var(--color-base-content) 65%, transparent);
+  --pilot-accent: var(--color-base-200);
+  --color-accent: var(--pilot-accent);
+  --color-accent-foreground: var(--pilot-foreground);
+}
+
+[data-slot="combobox-content"] {
+  --color-base-100: oklch(1 0 0);
+  --color-base-200: oklch(.968 .007 247.896);
+  --color-base-300: oklch(.929 .013 255.508);
+  --color-base-content: oklch(.129 .042 264.695);
+  --color-primary: oklch(.208 .042 265.755);
+}
+
+[data-theme="dark"] [data-slot="combobox-content"] {
+  --color-base-100: oklch(.129 .042 264.695);
+  --color-base-200: oklch(.279 .041 260.031);
+  --color-base-300: oklch(1 0 0 / 10%);
+  --color-base-content: oklch(.984 .003 247.858);
+  --color-primary: oklch(.929 .013 255.508);
+}
+
+.foundation-workspace #gallery-shadcn-combobox [data-slot="input-group-control"]:focus-visible {
+  outline: none;
+}
+
 .foundation-shell {
   --color-base-100: oklch(1 0 0);
   --color-base-200: oklch(.968 .007 247.896);

@@ -9,6 +9,17 @@
 @source "../js";
 @source "../../lib/delivest_web/";
 
+@theme inline {
+  --color-background: var(--pilot-background);
+  --color-foreground: var(--pilot-foreground);
+  --color-input: var(--pilot-input);
+  --color-ring: var(--pilot-ring);
+  --color-border: var(--pilot-border);
+  --color-popover: var(--pilot-popover);
+  --color-popover-foreground: var(--pilot-foreground);
+  --color-muted-foreground: var(--pilot-muted);
+}
+
 @plugin "../vendor/heroicons";
 
 @plugin "daisyui";

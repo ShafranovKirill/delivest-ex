@@ -18,6 +18,7 @@ import { HeaderScroll } from "./hooks/header_scroll";
 import { FoundationDialog } from "./hooks/foundation_dialog";
 import { FoundationColumns } from "./hooks/foundation_columns";
 import { FoundationDirty } from "./hooks/foundation_dirty";
+import { ShadcnCombobox } from "./hooks/shadcn_combobox";
 import { StaffDirtyGuard } from "./hooks/staff_dirty_guard";
 import { ActiveSectionNav } from "./hooks/active_section_nav";
 import { AnalyticsChart } from "./hooks/analytics_chart";
@@ -319,6 +320,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     FoundationDialog,
     FoundationColumns,
     FoundationDirty,
+    ShadcnCombobox,
     StaffDirtyGuard,
   },
 });
