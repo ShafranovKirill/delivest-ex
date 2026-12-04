@@ -1973,7 +1973,7 @@
           "products.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:1193",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:1206",
       "target_section": "Settings / Integrations"
     },
     {
@@ -2090,7 +2090,7 @@
           "products.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:1221",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:1234",
       "target_section": "Settings / Integrations"
     },
     {
@@ -2121,7 +2121,7 @@
           "products.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:1068",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:1081",
       "target_section": "Settings / Integrations"
     },
     {
@@ -21753,7 +21753,7 @@
       "in_flight_obligation": "Advisory single-flight and revision-conditional publication prevent stale clean snapshots without locking order writes during calculation",
       "on_disable": "No optional feature disable callback; dirty or missing history falls back to source queries",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:51",
+      "source": "config/config.exs:52",
       "worker_process": "Delivest.Analytics.SalesCacheWorker"
     },
     {
@@ -21765,8 +21765,20 @@
       "in_flight_obligation": "Due schedule may already have Runner job; Runner checkpoint cancels disabled generation",
       "on_disable": "Feature.disable triggers Background.feature_changed; dispatcher skips disabled scope",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:48",
+      "source": "config/config.exs:49",
       "worker_process": "Delivest.Background.Dispatcher"
+    },
+    {
+      "disposition": "retain; review job-specific gate",
+      "enable_gate": "Branch status reconciliation, Frontpad order availability, order deadline and branch closing time",
+      "external_call": "Enqueues due Frontpad status checks without contacting the provider",
+      "frequency": "* * * * *",
+      "id": "cron:Delivest.Integrations.Frontpad.ReconciliationScheduler::* * * * *",
+      "in_flight_obligation": "Open orders are checked once per stage; closing takes priority when the shift has ended",
+      "on_disable": "Disabled branches stop scheduling; queued checks revalidate settings",
+      "producer_scheduler": "Oban cron at config/config.exs",
+      "source": "config/config.exs:36",
+      "worker_process": "Delivest.Integrations.Frontpad.ReconciliationScheduler"
     },
     {
       "disposition": "retain; review job-specific gate",
@@ -21777,7 +21789,7 @@
       "in_flight_obligation": "Pending fiscal receipts remain independent obligations",
       "on_disable": "Mode change removes future target",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:45",
+      "source": "config/config.exs:46",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -21789,7 +21801,7 @@
       "in_flight_obligation": "Partial Frontpad catalog refresh must preserve previous snapshot/issue state until next result",
       "on_disable": "Provider change removes future target",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:40",
+      "source": "config/config.exs:41",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -21801,7 +21813,7 @@
       "in_flight_obligation": "Alert is persisted diagnostic state; accepted orders remain separate provider obligations",
       "on_disable": "Provider change removes future target",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:41",
+      "source": "config/config.exs:42",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -21813,7 +21825,7 @@
       "in_flight_obligation": "Cleared local stop state and other-provider sync results are committed operations; pending Frontpad refresh remains separate",
       "on_disable": "Frontpad stop sync off clears local stop state; active Frontpad handled by separate refresh job",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:37",
+      "source": "config/config.exs:38",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -21825,7 +21837,7 @@
       "in_flight_obligation": "No business transaction in poll; cached health may become stale",
       "on_disable": "Disabled settings skip external call",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:46",
+      "source": "config/config.exs:47",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -21837,7 +21849,7 @@
       "in_flight_obligation": "Already sent orders still require status reconciliation by child PollWorker",
       "on_disable": "Inactive branch removes future target but queued PollWorker remains",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:43",
+      "source": "config/config.exs:44",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -21849,7 +21861,7 @@
       "in_flight_obligation": "Existing delivery claim must reconcile externally before terminal state",
       "on_disable": "Inactive branch drops from future target list",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:42",
+      "source": "config/config.exs:43",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -21861,7 +21873,7 @@
       "in_flight_obligation": "Existing aggregator busy state can persist remotely until explicitly changed",
       "on_disable": "Unconfigured branch skips external call",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:44",
+      "source": "config/config.exs:45",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -21873,7 +21885,7 @@
       "in_flight_obligation": "Pending payment/refund outcome must reconcile by provider ID",
       "on_disable": "Missing config removes future target; existing reconciliation job may retry",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:47",
+      "source": "config/config.exs:48",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -21885,7 +21897,7 @@
       "in_flight_obligation": "Children recheck configuration before external request; no historical conversion backfill",
       "on_disable": "Disabled costs skip import scheduling; retention continues",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:50",
+      "source": "config/config.exs:51",
       "worker_process": "Delivest.Integrations.YandexAds.ScheduleWorker"
     },
     {
@@ -21897,7 +21909,7 @@
       "in_flight_obligation": "Queued expiry notices/deliveries must finish or record skipped/expired; no silent deletion",
       "on_disable": "No feature disable callback",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:36",
+      "source": "config/config.exs:37",
       "worker_process": "Delivest.Loyalty.ExpiryNoticeWorker"
     },
     {
@@ -21921,7 +21933,7 @@
       "in_flight_obligation": "Already queued send/ready jobs recheck order state; accepted order still needs kitchen outcome",
       "on_disable": "No feature disable callback",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:38",
+      "source": "config/config.exs:39",
       "worker_process": "Delivest.Oms.Kitchen.DispatchWorker"
     },
     {
@@ -21945,7 +21957,7 @@
       "in_flight_obligation": "Submitted payment must retain pending state and reconcile when connection returns",
       "on_disable": "Unconfigured path skips new poll, no cancellation callback",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:39",
+      "source": "config/config.exs:40",
       "worker_process": "Delivest.Payments.Online.PollWorker"
     },
     {
@@ -21957,7 +21969,7 @@
       "in_flight_obligation": "Previously published popular entries persist until refresh/explicit setting change",
       "on_disable": "No feature disable callback",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:49",
+      "source": "config/config.exs:50",
       "worker_process": "Delivest.Popular.RefreshWorker"
     },
     {
@@ -22336,6 +22348,34 @@
       ],
       "source": "lib/delivest/integrations/crm/sync_worker.ex",
       "worker_process": "Delivest.Integrations.Crm.SyncWorker"
+    },
+    {
+      "disposition": "retain; review job-specific gate",
+      "enable_gate": "Branch status reconciliation, Frontpad order availability, order deadline and branch closing time",
+      "external_call": "Enqueues due Frontpad status checks without contacting the provider",
+      "frequency": "* * * * *",
+      "id": "worker:Delivest.Integrations.Frontpad.ReconciliationScheduler",
+      "in_flight_obligation": "Open orders are checked once per stage; closing takes priority when the shift has ended",
+      "on_disable": "Disabled branches stop scheduling; queued checks revalidate settings",
+      "producer_scheduler": [
+        "config/config.exs Oban cron"
+      ],
+      "source": "lib/delivest/integrations/frontpad/reconciliation_scheduler.ex",
+      "worker_process": "Delivest.Integrations.Frontpad.ReconciliationScheduler"
+    },
+    {
+      "disposition": "retain; review job-specific gate",
+      "enable_gate": "Rechecks enabled branch, due stage, open order, and recorded checks; uses the shared Frontpad throttle",
+      "external_call": "Reads an individual order status through Frontpad get_status",
+      "frequency": "event-driven",
+      "id": "worker:Delivest.Integrations.Frontpad.ReconciliationWorker",
+      "in_flight_obligation": "A failed or ambiguous result is logged for operator review; a known result may advance the order",
+      "on_disable": "Rechecks settings and the order before applying a result",
+      "producer_scheduler": [
+        "lib/delivest/integrations/frontpad/reconciliation_scheduler.ex:120"
+      ],
+      "source": "lib/delivest/integrations/frontpad/reconciliation_worker.ex",
+      "worker_process": "Delivest.Integrations.Frontpad.ReconciliationWorker"
     },
     {
       "disposition": "retain; review job-specific gate",
@@ -23134,6 +23174,7 @@
         "api_key",
         "delivery_article",
         "price_override",
+        "status_reconciliation",
         "sync_stops",
         "webhook_token"
       ]
@@ -26454,7 +26495,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "field-expression:codes[mark]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:925",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:938",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -26475,7 +26516,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "field-expression:codes[method]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:904",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:917",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -26496,7 +26537,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "field-expression:codes[status]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:878",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:891",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -26582,7 +26623,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "payments",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:900",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:913",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -26614,6 +26655,27 @@
       "current_forms": [
         "lib/delivest_web/live/staff/integration_live/frontpad.ex"
       ],
+      "default": "false",
+      "disposition": "retain canonical editor in Settings / Integrations / Frontpad",
+      "expression": null,
+      "field": "status_reconciliation",
+      "id": "form:lib/delivest_web/live/staff/integration_live/frontpad.ex:frontpad:status_reconciliation",
+      "name_template": null,
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
+      "required": "no literal validate_required call for field",
+      "resolved_field": "status_reconciliation",
+      "schema_field": "schema:lib/delivest/integrations/frontpad/settings.ex:status_reconciliation",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:869",
+      "target_section": "Settings / Integrations / Frontpad",
+      "type": "literal staff form control",
+      "validation": []
+    },
+    {
+      "binding": "frontpad",
+      "canonical_form": "lib/delivest_web/live/staff/integration_live/frontpad.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/integration_live/frontpad.ex"
+      ],
       "default": "not declared in control/owner schema",
       "disposition": "retain canonical editor in Settings / Integrations / Frontpad",
       "expression": null,
@@ -26624,7 +26686,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "statuses",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:874",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:887",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -26666,7 +26728,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "tags",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:921",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:934",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -26708,7 +26770,7 @@
       "required": "not applicable: transient search/query input",
       "resolved_field": "q",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:1223",
+      "source": "lib/delivest_web/live/staff/integration_live/frontpad.ex:1236",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -36252,7 +36314,7 @@
       "field": "delivery_article",
       "id": "schema:lib/delivest/integrations/frontpad/settings.ex:delivery_article",
       "owner": "lib/delivest/integrations/frontpad/settings.ex",
-      "source": "lib/delivest/integrations/frontpad/settings.ex:16",
+      "source": "lib/delivest/integrations/frontpad/settings.ex:17",
       "type": ":string"
     },
     {
@@ -36261,6 +36323,14 @@
       "id": "schema:lib/delivest/integrations/frontpad/settings.ex:price_override",
       "owner": "lib/delivest/integrations/frontpad/settings.ex",
       "source": "lib/delivest/integrations/frontpad/settings.ex:14",
+      "type": ":boolean"
+    },
+    {
+      "default": "false",
+      "field": "status_reconciliation",
+      "id": "schema:lib/delivest/integrations/frontpad/settings.ex:status_reconciliation",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
+      "source": "lib/delivest/integrations/frontpad/settings.ex:16",
       "type": ":boolean"
     },
     {
@@ -39806,6 +39876,22 @@
       "owner": "lib/delivest/oms/order/crm_sync.ex",
       "source": "lib/delivest/oms/order/crm_sync.ex:12",
       "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "frontpad_closing_checked_at",
+      "id": "schema:lib/delivest/oms/order/crm_sync.ex:frontpad_closing_checked_at",
+      "owner": "lib/delivest/oms/order/crm_sync.ex",
+      "source": "lib/delivest/oms/order/crm_sync.ex:26",
+      "type": ":utc_datetime"
+    },
+    {
+      "default": "not declared",
+      "field": "frontpad_overdue_checked_at",
+      "id": "schema:lib/delivest/oms/order/crm_sync.ex:frontpad_overdue_checked_at",
+      "owner": "lib/delivest/oms/order/crm_sync.ex",
+      "source": "lib/delivest/oms/order/crm_sync.ex:25",
+      "type": ":utc_datetime"
     },
     {
       "default": "not declared",

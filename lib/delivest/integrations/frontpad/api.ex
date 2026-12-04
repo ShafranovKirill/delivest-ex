@@ -18,6 +18,56 @@ defmodule Delivest.Integrations.Frontpad.Api do
     |> products()
   end
 
+  def get_status(secret, external_id) do
+    "/api/index.php?get_status"
+    |> Client.post([{"secret", secret}, {"order_id", external_id}],
+      base_url: @base_url,
+      format: :form,
+      journal: :frontpad
+    )
+    |> decode()
+    |> status()
+  end
+
+  defp status({:ok, %{"result" => "success"} = body}) do
+    name = nonempty_status(body["status"])
+
+    code =
+      [body["status_code"], body["code"], body["status"]]
+      |> Enum.find_value(&numeric_status/1)
+
+    if name || code do
+      {:ok, %{status: name || code, code: code}}
+    else
+      {:error, {:unexpected_response, body}}
+    end
+  end
+
+  defp status({:ok, %{"result" => "error", "error" => error}}),
+    do: {:error, {:frontpad, error}}
+
+  defp status({:ok, body}), do: {:error, {:unexpected_response, body}}
+  defp status(error), do: error
+
+  defp nonempty_status(value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> nil
+      status -> status
+    end
+  end
+
+  defp nonempty_status(value) when is_integer(value), do: to_string(value)
+  defp nonempty_status(_value), do: nil
+
+  defp numeric_status(value) when is_integer(value) and value >= 0, do: to_string(value)
+
+  defp numeric_status(value) when is_binary(value) do
+    value = String.trim(value)
+    if value != "" and String.match?(value, ~r/^\d+$/), do: value
+  end
+
+  defp numeric_status(_value), do: nil
+
   def get_certificate(secret, certificate) do
     "/api/index.php?get_certificate"
     |> Client.post([{"secret", secret}, {"certificate", certificate}],

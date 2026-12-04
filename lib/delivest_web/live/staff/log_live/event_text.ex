@@ -91,6 +91,7 @@ defmodule DelivestWeb.Staff.LogLive.EventText do
       "sent_to_crm" -> gettext("Sent to CRM")
       "status_changed" -> gettext("Status changed")
       "crm_status_changed" -> gettext("Status changed in CRM")
+      "frontpad_reconciled" -> gettext("Checked in Frontpad")
       "crm_failed" -> gettext("Not sent to CRM")
       "issued" -> gettext("Code issued")
       "revoked" -> gettext("Code revoked")
@@ -109,6 +110,9 @@ defmodule DelivestWeb.Staff.LogLive.EventText do
 
   defp text("order.crm_status_changed", b),
     do: gettext("Order %{subject} status changed in CRM: %{changes}", b)
+
+  defp text("order.frontpad_reconciled", b),
+    do: gettext("Order %{subject} checked in Frontpad: %{changes}", b)
 
   defp text("order.crm_failed", b), do: gettext("Order %{subject} not sent to CRM: %{error}", b)
   defp text("order.crm_cancel", b), do: gettext("Order %{subject} cancelled in CRM", b)

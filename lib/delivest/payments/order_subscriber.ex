@@ -17,6 +17,8 @@ defmodule Delivest.Payments.OrderSubscriber do
   def events, do: ["order.status_changed"]
 
   @impl true
+  def handle(%{payload: %{"to" => "completed", "settle_on_completion" => false}}), do: :ok
+
   def handle(event) do
     case Repo.get(Order, event.aggregate_id) do
       %Order{deleted_at: nil} = order -> order |> payments() |> run(order)

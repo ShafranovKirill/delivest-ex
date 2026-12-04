@@ -249,14 +249,22 @@ defmodule Delivest.Oms.Orders.StatusChange do
       |> status(steps, Keyword.get(opts, :attrs, %{}))
 
     reason = Keyword.get(opts, :reason)
+    settle_on_completion = Keyword.get(opts, :settle_on_completion, true)
 
     with {:ok, updated} <- repo.update(changeset),
          {:ok, updated} <- Delivest.DeliveryMeasurement.record_handover(repo, updated, steps, by),
          :ok <- record(repo, updated, steps, by, reason),
-         {:ok, _payments} <- Delivest.Payments.on_status(repo, updated, steps, by),
-         {:ok, _event} <- OrderEvents.status_changed(repo, updated, steps, by, reason) do
+         {:ok, _payments} <- apply_payments(repo, updated, steps, by, settle_on_completion),
+         {:ok, _event} <-
+           OrderEvents.status_changed(repo, updated, steps, by, reason, settle_on_completion) do
       {:ok, %{order: updated, steps: steps, changed?: changeset.changes != %{}}}
     end
+  end
+
+  defp apply_payments(repo, order, steps, by, settle_on_completion) do
+    if settle_on_completion or not match?({_, :completed}, List.last(steps)),
+      do: Delivest.Payments.on_status(repo, order, steps, by),
+      else: {:ok, nil}
   end
 
   defp extra(changeset, nil), do: changeset
