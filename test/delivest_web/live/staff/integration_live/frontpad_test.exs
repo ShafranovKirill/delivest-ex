@@ -64,6 +64,34 @@ defmodule DelivestWeb.Staff.IntegrationLive.FrontpadTest do
     assert %{app: "1500", yandex_eda: "1363", paid_online: "1291", staff: nil} = frontpad.tags
   end
 
+  test "status reconciliation is off by default and can be saved", %{conn: conn} do
+    branch = insert(:branch)
+
+    {:ok, lv, _html} =
+      live(
+        sign_in(conn, branch, ["integrations.read", "integrations.update"]),
+        ~p"/staff/b/#{branch}/integrations/frontpad"
+      )
+
+    assert has_element?(
+             lv,
+             "#frontpad-settings input[name='crm[frontpad][status_reconciliation]']"
+           )
+
+    refute has_element?(
+             lv,
+             "#frontpad-settings input[name='crm[frontpad][status_reconciliation]'][checked]"
+           )
+
+    lv
+    |> form("#frontpad-settings",
+      crm: %{frontpad: %{api_key: "secret", status_reconciliation: "true"}}
+    )
+    |> render_submit()
+
+    assert Crm.get_branch_settings(branch.id).frontpad.status_reconciliation
+  end
+
   test "letters in codes are rejected", %{conn: conn} do
     branch = insert(:branch)
 

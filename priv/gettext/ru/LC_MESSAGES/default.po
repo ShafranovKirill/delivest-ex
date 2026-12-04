@@ -14621,3 +14621,24 @@ msgstr "Подложка карты недоступна."
 
 msgid "Calendar"
 msgstr "Календарь"
+
+msgid "Check Frontpad order status before closing"
+msgstr "Сверять статусы заказов во Frontpad"
+
+msgid "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. If Frontpad confirms it is still not ready at closing, the order is cancelled automatically."
+msgstr "После согласования с Frontpad проверка запускается через 30 минут после срока заказа и при закрытии филиала. Если при закрытии Frontpad подтверждает, что заказ ещё не готов, Delivest отменяет его. Оплаченные заказы и заказы с онлайн-платежом в процессе остаются на ручную проверку."
+
+msgid "Frontpad confirmed the order was not ready at closing"
+msgstr "Frontpad подтвердил, что заказ не готов к закрытию филиала"
+
+msgid "Status verified in Frontpad"
+msgstr "Статус подтверждён во Frontpad"
+
+msgid "Could not reconcile the order status automatically. Check the order in Frontpad."
+msgstr "Не удалось обновить статус автоматически. Проверьте заказ во Frontpad."
+
+msgid "Checked in Frontpad"
+msgstr "Проверен во Frontpad"
+
+msgid "Order %{subject} checked in Frontpad: %{changes}"
+msgstr "Заказ %{subject} проверен во Frontpad: %{changes}"

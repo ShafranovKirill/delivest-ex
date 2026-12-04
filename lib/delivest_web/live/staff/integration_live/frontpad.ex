@@ -864,6 +864,19 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
             </p>
           </div>
 
+          <div class="space-y-1">
+            <.input
+              field={frontpad[:status_reconciliation]}
+              type="checkbox"
+              label={gettext("Check Frontpad order status before closing")}
+            />
+            <p class="text-xs text-base-content/60">
+              {gettext(
+                "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. If Frontpad confirms it is still not ready at closing, the order is cancelled automatically."
+              )}
+            </p>
+          </div>
+
           <div class="space-y-2">
             <p class="text-sm font-medium">{gettext("Frontpad status codes")}</p>
             <p class="text-xs text-base-content/60">

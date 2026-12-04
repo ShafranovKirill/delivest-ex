@@ -33,6 +33,7 @@ config :delivest, Oban,
   crontab: [
     {"* * * * *", Delivest.Maintenance.DispatchWorker},
     {"5 * * * *", Delivest.Oms.Workers.StaleOrderWorker},
+    {"* * * * *", Delivest.Integrations.Frontpad.ReconciliationScheduler},
     {"0 10 * * *", Delivest.Loyalty.ExpiryNoticeWorker},
     {"*/10 * * * *", Delivest.Integrations.Poller.Worker, args: %{poller: "crm_stops"}},
     {"*/5 * * * *", Delivest.Oms.Kitchen.DispatchWorker},

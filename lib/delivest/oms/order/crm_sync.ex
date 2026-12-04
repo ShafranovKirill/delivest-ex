@@ -22,6 +22,8 @@ defmodule Delivest.Oms.Order.CrmSync do
     field :remote_status, :string
     field :remote_status_code, :string
     field :remote_status_at, :utc_datetime
+    field :frontpad_overdue_checked_at, :utc_datetime
+    field :frontpad_closing_checked_at, :utc_datetime
   end
 
   def changeset(sync, attrs) do
@@ -41,7 +43,9 @@ defmodule Delivest.Oms.Order.CrmSync do
       :alert,
       :remote_status,
       :remote_status_code,
-      :remote_status_at
+      :remote_status_at,
+      :frontpad_overdue_checked_at,
+      :frontpad_closing_checked_at
     ])
     |> validate_required([:provider, :status])
     |> validate_inclusion(:status, @statuses)

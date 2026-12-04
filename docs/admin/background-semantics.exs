@@ -68,6 +68,16 @@
      "CRM availability generation and atomic pending-to-sending claim are checked before delivery",
      "Settings changes cancel stale queued jobs and expose an explicit unsent retry",
      "Started request is not automatically replayed; unresolved external outcome becomes visible unknown"},
+  "worker:Delivest.Integrations.Frontpad.ReconciliationScheduler" =>
+    {"Enqueues due Frontpad status checks without contacting the provider",
+     "Branch status reconciliation, Frontpad order availability, order deadline and branch closing time",
+     "Disabled branches stop scheduling; queued checks revalidate settings",
+     "Open orders are checked once per stage; closing takes priority when the shift has ended"},
+  "worker:Delivest.Integrations.Frontpad.ReconciliationWorker" =>
+    {"Reads an individual order status through Frontpad get_status",
+     "Rechecks enabled branch, due stage, open order, and recorded checks; uses the shared Frontpad throttle",
+     "Rechecks settings and the order before applying a result",
+     "A failed or ambiguous result is logged for operator review; a known result may advance the order"},
   "worker:Delivest.Integrations.Inbox.Worker" =>
     {"Calls provider inbox handler for received webhook/message",
      "Message and handler lookup; no global feature gate in worker",

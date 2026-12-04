@@ -35,7 +35,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
   def review_due?(%Order{} = order, %BranchInfo{} = info, now) do
     OrderFlow.active?(order) and
       (order.status != :created or order.awaiting_payment or protected_payment?(order.payments)) and
-      expired?(acceptance_deadline(info, order), now)
+      expired?(closing_deadline(info, order), now)
   end
 
   def review_due?(_order, _info, _now), do: false
@@ -83,7 +83,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
 
   defp eligible?(repo, %Order{status: :created, deleted_at: nil} = order, now) do
     info = repo.one(from(i in BranchInfo, where: i.branch_id == ^order.branch_id))
-    deadline = acceptance_deadline(info, order)
+    deadline = closing_deadline(info, order)
 
     cond do
       not is_nil(order.crm) and not unanswered_frontpad?(order) -> {:error, :crm_managed}
@@ -137,9 +137,9 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
 
   # A branch without a definite closing time needs an operator decision. A
   # 24-hour schedule also has no unambiguous end of day, so leave it open.
-  defp acceptance_deadline(nil, _order), do: nil
+  def closing_deadline(nil, _order), do: nil
 
-  defp acceptance_deadline(%BranchInfo{} = info, order) do
+  def closing_deadline(%BranchInfo{} = info, order) do
     zone = LocalTime.timezone(info)
 
     date =
