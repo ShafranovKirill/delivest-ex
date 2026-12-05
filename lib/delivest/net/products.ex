@@ -1,7 +1,7 @@
 defmodule Delivest.Net.Products do
   import Ecto.Query
 
-  alias Delivest.Net.{Category, Product, ProductCrmIds, SharedOwnership}
+  alias Delivest.Net.{Catalogs, Category, Product, ProductCrmIds, SharedOwnership}
   alias Ecto.Multi
   alias Delivest.{Repo, Identity, Relations}
   alias Delivest.Audit
@@ -202,6 +202,9 @@ defmodule Delivest.Net.Products do
   def persist_create(staff, branch_id, attrs) do
     if Identity.authorize(staff, "products.create", branch_id) == :ok do
       Multi.new()
+      |> Multi.run(:tag_membership, fn _repo, _changes ->
+        {:ok, lock_tag_changes(attrs)}
+      end)
       |> Multi.insert(
         :product,
         %Product{}
@@ -243,6 +246,8 @@ defmodule Delivest.Net.Products do
     if Delivest.Features.enabled?("product_import", {:branch, branch_id}) and
          Identity.authorize(staff, "products.create", branch_id) == :ok do
       Repo.transaction(fn ->
+        Catalogs.lock_tag_membership(:assign)
+
         {products, _categories} =
           Enum.map_reduce(rows, %{}, &import_row(staff, branch_id, &1, &2))
 
@@ -429,7 +434,12 @@ defmodule Delivest.Net.Products do
       changeset
       |> maybe_put_crm_ids(crm_branch_id)
       |> then(&if(shared_change?, do: &1 |> put_slug() |> put_order(), else: &1))
-      |> then(&SharedOwnership.write(branch_ids, fn -> Repo.update(&1) end))
+      |> then(fn changeset ->
+        SharedOwnership.write(branch_ids, fn ->
+          lock_tag_changes(changeset.changes)
+          Repo.update(changeset)
+        end)
+      end)
       |> case do
         {:ok, updated_product} ->
           {:ok, {updated_product, branch_ids}}
@@ -440,6 +450,12 @@ defmodule Delivest.Net.Products do
     else
       {:error, :forbidden}
     end
+  end
+
+  defp lock_tag_changes(attrs) do
+    if Map.has_key?(attrs, :tags) or Map.has_key?(attrs, "tags"),
+      do: Catalogs.lock_tag_membership(:assign),
+      else: :ok
   end
 
   def get_branch_product_by_slug(branch_id, slug) when is_binary(slug) do

@@ -87,6 +87,8 @@ defmodule Delivest.Net.ProductOperations do
            ),
          :ok <- unchanged?(preview, fresh) do
       Repo.transaction(fn ->
+        Catalogs.lock_tag_membership(:assign)
+
         Repo.query!("SELECT pg_advisory_xact_lock(hashtext($1))", [
           "product-operations:" <> branch_id
         ])

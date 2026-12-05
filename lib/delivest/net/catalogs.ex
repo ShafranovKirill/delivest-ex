@@ -4,7 +4,7 @@ defmodule Delivest.Net.Catalogs do
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Channels
   alias Delivest.Net
-  alias Delivest.Net.{MenuView, Product, ProductModifierGroup}
+  alias Delivest.Net.{MenuView, ModifierGroup, Product, ProductModifierGroup}
   alias Delivest.Relations.EntityRelation
   alias Delivest.Repo
   alias Delivest.Popular
@@ -56,6 +56,21 @@ defmodule Delivest.Net.Catalogs do
     :ok
   end
 
+  def lock_modifier_groups([]), do: :ok
+
+  def lock_modifier_groups(group_ids) do
+    Repo.all(
+      from(g in ModifierGroup,
+        where: g.id in ^group_ids,
+        order_by: g.id,
+        select: g.id,
+        lock: "FOR UPDATE"
+      )
+    )
+
+    :ok
+  end
+
   def branches_using_modifier_groups([]), do: []
 
   def branches_using_modifier_groups(group_ids) do
@@ -70,6 +85,24 @@ defmodule Delivest.Net.Catalogs do
         select: r.from_id
       )
     )
+  end
+
+  # Tag edits collect affected branches before changing metadata or removing
+  # assignments. Product writes can run together but must wait for that edit.
+  def lock_tag_membership(:edit) do
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      "catalog_tag_membership"
+    ])
+
+    :ok
+  end
+
+  def lock_tag_membership(:assign) do
+    Repo.query!("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))", [
+      "catalog_tag_membership"
+    ])
+
+    :ok
   end
 
   def branches_using_tag(nil), do: []

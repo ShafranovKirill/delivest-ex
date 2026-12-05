@@ -6,7 +6,7 @@ defmodule Delivest.Net.ProductEditor do
   alias Delivest.{Audit, Gateway, Identity, Repo}
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Crm
-  alias Delivest.Net.{BranchScope, Combos, Modifiers, Product, ProductCrmIds, Products}
+  alias Delivest.Net.{BranchScope, Catalogs, Combos, Modifiers, Product, ProductCrmIds, Products}
   alias Delivest.Net.ProductEditor.Snapshot
 
   @editable_fields ~w(name old_price price description quantity weight measure_unit calories proteins fats carbohydrates excise is_active is_combo category_id media_id slug tags stars_price stars_reward suggested)a
@@ -40,6 +40,9 @@ defmodule Delivest.Net.ProductEditor do
 
     with {:ok, _} <- apply_action(changeset, action) do
       Repo.transaction(fn ->
+        if action == :insert or Map.has_key?(changeset.changes, :tags),
+          do: Catalogs.lock_tag_membership(:assign)
+
         result =
           if snapshot do
             update(staff, branch_id, snapshot, changeset, group_ids, combos)

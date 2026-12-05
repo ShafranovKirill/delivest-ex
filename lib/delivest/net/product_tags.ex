@@ -155,7 +155,13 @@ defmodule Delivest.Net.ProductTags do
   end
 
   defp write_tag(tag_id, write) do
-    Catalogs.write_scoped(fn -> Catalogs.branches_using_tag(tag_id) end, write)
+    Catalogs.write_scoped(
+      fn ->
+        Catalogs.lock_tag_membership(:edit)
+        Catalogs.branches_using_tag(tag_id)
+      end,
+      write
+    )
   end
 
   defp authorized(staff, fun) do

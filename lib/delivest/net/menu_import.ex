@@ -46,7 +46,15 @@ defmodule Delivest.Net.MenuImport do
       plan = diff(branch_id, provider, menu)
 
       Repo.transaction(fn ->
-        affected_branches = affected_branches(branch_id, provider, categories, products, plan)
+        product_links = linked(branch_id, provider, "product")
+        hidden_ids = Enum.map(plan.hidden, & &1.id)
+        product_ids = Enum.flat_map(products, &List.wrap(product_links[&1.external_id]))
+        affected_ids = product_ids ++ hidden_ids
+
+        lock_import_products(affected_ids)
+
+        affected_branches =
+          affected_branches(branch_id, provider, categories, products, affected_ids)
 
         category_ids =
           categories
@@ -55,14 +63,11 @@ defmodule Delivest.Net.MenuImport do
             {category.external_id, upsert_category(branch_id, provider, category, index)}
           end)
 
-        linked = linked(branch_id, provider, "product")
-
         Enum.each(products, fn product ->
-          id = upsert_product(branch_id, provider, product, linked, category_ids)
+          id = upsert_product(branch_id, provider, product, product_links, category_ids)
           Enum.each(Enum.with_index(product.groups), &upsert_group(branch_id, provider, id, &1))
         end)
 
-        hidden_ids = Enum.map(plan.hidden, & &1.id)
         Repo.update_all(from(p in Product, where: p.id in ^hidden_ids), set: [is_active: false])
 
         Catalogs.bump_versions(affected_branches)
@@ -89,8 +94,18 @@ defmodule Delivest.Net.MenuImport do
     end
   end
 
-  defp affected_branches(branch_id, provider, categories, products, plan) do
-    local = affected_local_branches(branch_id, provider, categories, products, plan)
+  defp lock_import_products([]), do: :ok
+
+  defp lock_import_products(ids) do
+    Repo.all(
+      from p in Product, where: p.id in ^ids, order_by: p.id, select: p.id, lock: "FOR UPDATE"
+    )
+
+    :ok
+  end
+
+  defp affected_branches(branch_id, provider, categories, products, product_ids) do
+    local = affected_local_branches(branch_id, provider, categories, product_ids)
 
     groups = Enum.flat_map(products, & &1.groups)
 
@@ -110,28 +125,28 @@ defmodule Delivest.Net.MenuImport do
             not is_nil(id),
             do: id
 
-      modifier_group_ids =
-        Repo.all(from m in Modifier, where: m.id in ^modifier_ids, select: m.group_id)
+      group_ids = Enum.uniq(group_ids ++ modifier_groups(modifier_ids))
+      Catalogs.lock_modifier_groups(group_ids)
 
-      Enum.uniq(local ++ Catalogs.branches_using_modifier_groups(group_ids ++ modifier_group_ids))
+      if not Enum.all?(modifier_groups(modifier_ids), &(&1 in group_ids)),
+        do: Repo.rollback(:catalog_conflict)
+
+      Enum.uniq(local ++ Catalogs.branches_using_modifier_groups(group_ids))
     end
   end
 
-  defp affected_local_branches(branch_id, provider, categories, products, plan) do
-    product_links = linked(branch_id, provider, "product")
-    category_links = linked(branch_id, provider, "category")
+  defp modifier_groups([]), do: []
 
-    product_ids =
-      Enum.map(products, &Map.get(product_links, &1.external_id)) ++
-        Enum.map(plan.hidden, & &1.id)
+  defp modifier_groups(ids),
+    do: Repo.all(from m in Modifier, where: m.id in ^ids, select: m.group_id)
+
+  defp affected_local_branches(branch_id, provider, categories, product_ids) do
+    category_links = linked(branch_id, provider, "category")
 
     category_ids = Enum.map(categories, &Map.get(category_links, &1.external_id))
 
     ([branch_id] ++
-       Enum.flat_map(
-         Enum.reject(product_ids, &is_nil/1),
-         &SharedOwnership.branches("Product", &1)
-       ) ++
+       Enum.flat_map(product_ids, &SharedOwnership.branches("Product", &1)) ++
        Enum.flat_map(
          Enum.reject(category_ids, &is_nil/1),
          &SharedOwnership.branches("Category", &1)
