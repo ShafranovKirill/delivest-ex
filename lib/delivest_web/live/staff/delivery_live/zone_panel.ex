@@ -3,7 +3,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
 
   alias Delivest.Money
   alias Delivest.Delivery.Conditions
-  alias DelivestWeb.Staff.DeliveryLive.Zones
+  alias DelivestWeb.Staff.DeliveryLive.ZoneFields
 
   attr :zones, :list, required: true
   attr :selected_id, :string, default: nil
@@ -177,7 +177,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
           label={gettext("Delivers")}
           disabled={not @can_edit}
         />
-        <Zones.conditions form={@form} disabled={not @can_edit} stacked />
+        <ZoneFields.conditions form={@form} disabled={not @can_edit} stacked />
         <.input
           field={@form[:delivery_minutes]}
           type="number"

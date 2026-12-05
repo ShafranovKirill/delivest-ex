@@ -4,16 +4,21 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
   use Gettext, backend: DelivestWeb.Gettext
 
   alias Delivest.{Couriers, Identity, LocalTime, Payments}
-  alias Delivest.Integrations.YandexDelivery
   alias Delivest.Integrations.{Channels, Crm}
   alias Delivest.Integrations.Crm.SyncState
   alias Delivest.Integrations.YandexEda.OrderConfirmation
-  alias Delivest.Fiscal.Receipt
   alias Delivest.Oms.{OrderFlow, OrderLock}
   alias Delivest.Oms.Workers.StaleOrderWorker
   alias DelivestWeb.Staff.OrderLive.{CancelReasons, NextStep, OrderHelpers}
-  alias DelivestWeb.Staff.CourierLive.LocationComponents
-  alias DelivestWeb.Staff.OrderLive.Components.OrderClock
+
+  alias DelivestWeb.Staff.OrderLive.Components.{
+    OrderClock,
+    OrderDelivery,
+    OrderPayments,
+    OrderReceipts
+  }
+
+  embed_templates "order_card/*"
 
   attr :id, :string, required: true
   attr :order, :map, required: true
@@ -65,198 +70,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
       |> prepare()
       |> assign(:deadline, OrderClock.display_deadline(assigns.order, assigns.delivery_minutes))
 
-    ~H"""
-    <article
-      id={@id}
-      data-status={@status}
-      data-capability-revision={@capability_revision}
-      class="orders-queue-card"
-      aria-label={gettext("Order #%{number}", number: Delivest.Oms.Order.short_number(@order))}
-    >
-      <header class="orders-card-heading">
-        <div class="orders-card-price">
-          <strong>{OrderHelpers.money(@order.total_amount)}</strong>
-          <.payment_badge order={@order} />
-          <span>{queue_payment_method(@order.payment_method)}</span>
-        </div>
-        <.link
-          id={"order-view-#{@order.id}"}
-          patch={~p"/staff/b/#{@current_branch}/orders/#{@order.id}?#{@return_query}"}
-          title={@order.number}
-          data-order-open
-          aria-label={gettext("Order #%{number}", number: Delivest.Oms.Order.short_number(@order))}
-          class="orders-card-number order-card-number"
-        >
-          #{Delivest.Oms.Order.short_number(@order)}
-        </.link>
-        <div class="orders-card-meta">
-          <time datetime={DateTime.to_iso8601(@order.inserted_at)}>
-            <span class="orders-card-created-label">Создан</span> {OrderHelpers.order_time_in_zone(
-              @order.inserted_at,
-              @timezone
-            )}
-          </time>
-          <span
-            :if={source_label(@order)}
-            id={"order-source-#{@order.id}"}
-          >
-            {source_label(@order)}
-          </span>
-        </div>
-        <div class="orders-card-fulfillment">
-          <.icon name={fulfillment_icon(@order.fulfillment_type)} class="size-4" />
-          <span>{OrderHelpers.fulfillment_label(@order.fulfillment_type)}</span>
-          <span :if={queue_courier(@order, @delivery)}>{queue_courier(@order, @delivery)}</span>
-        </div>
-        <div class="orders-card-deadline">
-          <time
-            :if={@status not in [:accepted, :preparing, :ready, :delivering]}
-            datetime={DateTime.to_iso8601(@deadline)}
-          >
-            {gettext("due %{time}", time: OrderHelpers.local_time(@deadline, @timezone))}
-          </time>
-          <OrderClock.order_clock
-            order={@order}
-            status={@status}
-            delivery_minutes={@delivery_minutes}
-            timezone={@timezone}
-          />
-          <.acceptance_deadline order={@order} timezone={@timezone} />
-        </div>
-      </header>
-      <section class="orders-card-summary">
-        <div class="orders-card-client">
-          <.customer order={@order} compact />
-        </div>
-        <p
-          :if={@order.fulfillment_type == :delivery and @address not in ["", "—"]}
-          class="orders-card-address"
-        >
-          <.icon name="hero-map-pin" class="size-4 shrink-0" />
-          <span>{@address}</span>
-        </p>
-        <p :if={@order.comment not in [nil, ""]} class="orders-card-comment">{@order.comment}</p>
-        <details
-          :if={@order.items != []}
-          id={"#{@id}-products"}
-          class="orders-card-products"
-          phx-mounted={JS.ignore_attributes("open")}
-        >
-          <summary>
-            <.icon name="hero-shopping-bag" class="size-4" />
-            <span>Состав · {Enum.reduce(@order.items, 0, &(&1.quantity + &2))}</span>
-            <.icon name="hero-chevron-down" class="orders-card-products-chevron size-4" />
-          </summary>
-          <ul class="orders-card-product-list">
-            <li :for={item <- @order.items}>
-              <span class="orders-card-product-name">
-                <strong>{item.quantity}×</strong>
-                <.icon :if={item.gift} name="hero-gift" class="size-3.5 text-success" />
-                <span>{item.title}</span>
-                <small :for={name <- Delivest.Oms.OrderItem.modifier_names(item)}>+ {name}</small>
-              </span>
-              <span>{OrderHelpers.money(item.price * item.quantity)}</span>
-            </li>
-          </ul>
-        </details>
-      </section>
-      <p
-        :if={@status == :cancelled and CancelReasons.description(@order)}
-        id={"order-cancel-reason-#{@order.id}"}
-        class="orders-card-cancellation"
-      >
-        {CancelReasons.description(@order)}
-      </p>
-      <p
-        :if={@crm_managed and (visible_crm_alert?(@order) or Crm.cash_closed?(@order))}
-        class="orders-card-error"
-      >
-        {if Crm.cash_closed?(@order),
-          do: SyncState.cash_closed_alert(@current_branch.name, @order.crm.status == "failed"),
-          else: @order.crm.alert}
-      </p>
-      <footer class="orders-card-footer">
-        <div class="orders-card-status">
-          <.status_control
-            order={@order}
-            delivery={@delivery}
-            current_staff={@current_staff}
-            last={@last}
-            crm_managed={@crm_managed}
-            part={:state}
-          />
-          <span :if={channel_cancel_unseen?(@order, @last)} class="orders-card-error">
-            {gettext("Cancelled by %{channel}", channel: Channels.name(@order.source))}
-          </span>
-        </div>
-        <div class="orders-card-actions">
-          <.status_control
-            order={@order}
-            delivery={@delivery}
-            current_staff={@current_staff}
-            last={@last}
-            crm_managed={@crm_managed}
-            part={:next}
-          />
-          <.status_control
-            order={@order}
-            delivery={@delivery}
-            current_staff={@current_staff}
-            last={@last}
-            crm_managed={@crm_managed}
-            part={:secondary}
-          />
-          <.link
-            id={"order-open-#{@order.id}"}
-            data-order-open
-            patch={~p"/staff/b/#{@current_branch}/orders/#{@order.id}?#{@return_query}"}
-            class="staff-button staff-button-outline staff-button-sm"
-          >{gettext("More details")}</.link>
-          <button
-            :if={Identity.can?(@current_staff, "orders.delete")}
-            type="button"
-            phx-click="delete_click"
-            phx-value-id={@order.id}
-            class="staff-button staff-button-ghost staff-icon-button staff-button-sm"
-            title={gettext("Delete Order")}
-            aria-label={gettext("Delete Order")}
-          >
-            <.icon name="hero-trash" class="size-4" />
-          </button>
-        </div>
-      </footer>
-      <ol
-        id={"order-history-#{@order.id}"}
-        class="orders-card-history"
-        aria-label={gettext("Order history")}
-      >
-        <li class="orders-card-history-created">
-          <span class="orders-card-history-dot bg-info" />
-          <span>Создан</span>
-          <time datetime={DateTime.to_iso8601(@order.inserted_at)}>{OrderHelpers.local_time(
-            @order.inserted_at,
-            @timezone
-          )}</time>
-        </li>
-        <li
-          :for={transition <- @history}
-          id={"order-transition-#{transition.id}"}
-          class={transition.reverted_at && "line-through opacity-60"}
-          title={
-            transition.revert_reason &&
-              gettext("Reverted: %{reason}", reason: transition.revert_reason)
-          }
-        >
-          <span class={["orders-card-history-dot", OrderHelpers.status_dot(transition.to)]} />
-          <span>{OrderHelpers.status_label(transition.to)}</span>
-          <time datetime={DateTime.to_iso8601(transition.inserted_at)}>{OrderHelpers.local_time(
-            transition.inserted_at,
-            @timezone
-          )}</time>
-        </li>
-      </ol>
-    </article>
-    """
+    queue(assigns)
   end
 
   defp visible_crm_alert?(order),
@@ -516,7 +330,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
         </.form>
       </div>
 
-      <.courier_panel
+      <OrderDelivery.panel
         :if={
           @delivery != nil or @yandex_claim != nil or
             (Couriers.assignable?(@order) and (@own_couriers_enabled or @estimable))
@@ -531,8 +345,8 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
         can_manage={Identity.can?(@current_staff, "orders.update")}
       />
 
-      <.courier_location
-        :if={@positions && tracked?(@delivery)}
+      <OrderDelivery.location
+        :if={@positions && OrderDelivery.tracked?(@delivery)}
         order={@order}
         delivery={@delivery}
         positions={@positions}
@@ -764,8 +578,18 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
         <span class="font-medium">Идентификатор операции</span>
         <code class="break-all font-mono">{@order.idempotency_key}</code>
       </div>
-      <.payments :if={@expanded} order={@order} />
-      <.receipts order={@order} current_staff={@current_staff} expanded={@expanded} />
+      <OrderPayments.payments
+        :if={@expanded}
+        order_id={@order.id}
+        branch_id={@order.branch_id}
+        payments={@order.payments}
+      />
+      <OrderReceipts.receipts
+        order_id={@order.id}
+        receipts={@order.receipts}
+        current_staff={@current_staff}
+        expanded={@expanded}
+      />
 
       <section :if={@history != []} class={@expanded && "order-card-detail-section"}>
         <h3 :if={@expanded} class="order-card-section-title">{gettext("Order history")}</h3>
@@ -904,61 +728,6 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
 
   defp payment_badge(assigns), do: ~H""
 
-  defp payments(%{order: %{payments: [_ | _]}} = assigns) do
-    ~H"""
-    <section class="order-card-detail-section">
-      <h3 class="order-card-section-title">{gettext("Payment")}</h3>
-      <div class="overflow-x-auto">
-        <table
-          id={"order-payments-#{@order.id}"}
-          class="staff-table staff-table-xs"
-          aria-label={gettext("Payment")}
-        >
-          <thead>
-            <tr>
-              <th scope="col">{gettext("Payment method")}</th>
-              <th scope="col" class="text-right">{gettext("Amount")}</th>
-              <th scope="col">{gettext("Status")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={payment <- @order.payments} id={"payment-#{payment.id}"}>
-              <td>
-                <p class="font-medium">{method_label(payment.method)}</p>
-                <p :if={payment.paid_at} class="text-base-content/65 tabular-nums">
-                  {OrderHelpers.order_time(payment.paid_at, @order.branch_id)}
-                </p>
-              </td>
-              <td class="text-right tabular-nums">
-                <p class="whitespace-nowrap">{Delivest.Money.format(payment.amount)}</p>
-                <p
-                  :if={payment.cash_given && payment.cash_given > payment.amount}
-                  class="text-base-content/65"
-                >
-                  Сдача {Delivest.Money.format(payment.cash_given - payment.amount)}
-                </p>
-              </td>
-              <td>
-                <span class={["staff-badge staff-badge-xs", payment_status_badge(payment.status)]}>
-                  {payment_status_label(payment.status)}
-                </span>
-                <p
-                  :for={refund <- payment.refunds}
-                  class={["mt-1", refund.status != :failed && "text-error"]}
-                >
-                  {gettext("refund %{amount}", amount: Delivest.Money.format(refund.amount))}
-                </p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-    """
-  end
-
-  defp payments(assigns), do: ~H""
-
   defp balance_label(:paid), do: gettext("Paid")
   defp balance_label(:partially_paid), do: gettext("Partially paid")
   defp balance_label(:unpaid), do: gettext("Not paid")
@@ -969,149 +738,6 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
   defp balance_badge(:partially_paid), do: "staff-badge-warning"
   defp balance_badge(:unpaid), do: "staff-badge-ghost"
   defp balance_badge(_balance), do: "staff-badge-error"
-
-  defp method_label(:cash), do: gettext("Cash")
-  defp method_label(:card), do: gettext("Card")
-  defp method_label(:online), do: gettext("Online")
-  defp method_label(:sbp), do: gettext("SBP")
-  defp method_label(:certificate), do: gettext("Certificate")
-  defp method_label(:aggregator), do: gettext("Aggregator")
-
-  defp payment_status_label(:pending), do: gettext("Awaiting payment")
-  defp payment_status_label(:authorized), do: gettext("Authorized")
-  defp payment_status_label(:paid), do: gettext("Paid")
-  defp payment_status_label(:failed), do: gettext("Failed")
-  defp payment_status_label(:cancelled), do: gettext("Cancelled")
-
-  defp payment_status_badge(:paid), do: "staff-badge-success"
-  defp payment_status_badge(:pending), do: "staff-badge-ghost"
-  defp payment_status_badge(:authorized), do: "staff-badge-info"
-  defp payment_status_badge(_status), do: "staff-badge-error"
-
-  defp receipts(%{order: %{receipts: [_ | _]}} = assigns) do
-    ~H"""
-    <section class={@expanded && "order-card-detail-section"}>
-      <h3 :if={@expanded} class="order-card-section-title">{gettext("Receipts")}</h3>
-      <div class="overflow-x-auto">
-        <table
-          id={"order-receipts-#{@order.id}"}
-          class="staff-table staff-table-xs"
-          aria-label={gettext("Receipts")}
-        >
-          <thead>
-            <tr>
-              <th scope="col">{gettext("Receipt")}</th>
-              <th scope="col" class="text-right">{gettext("Amount")}</th>
-              <th scope="col">{gettext("Status")}</th>
-              <th scope="col">{gettext("Actions")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={receipt <- @order.receipts} id={"receipt-#{receipt.id}"}>
-              <td class="font-medium">{receipt_kind(receipt.kind)}</td>
-              <td class="text-right tabular-nums whitespace-nowrap">
-                {Delivest.Money.format(receipt.amount)}
-              </td>
-              <td>
-                <span class={["staff-badge staff-badge-xs", receipt_badge(receipt.status)]}>
-                  {receipt_status(receipt.status)}
-                </span>
-                <p
-                  :if={receipt.status == :fail}
-                  class="mt-1 text-error break-words"
-                  title={receipt.error}
-                >
-                  {receipt.error}
-                </p>
-              </td>
-              <td>
-                <div class="flex flex-wrap gap-1">
-                  <a
-                    :if={Receipt.ofd_url(receipt)}
-                    href={Receipt.ofd_url(receipt)}
-                    target="_blank"
-                    rel="noopener"
-                    class="staff-link"
-                  >
-                    {gettext("Receipt")}
-                  </a>
-                  <button
-                    :if={
-                      receipt.status == :fail and not retried?(@order.receipts, receipt) and
-                        Identity.can?(@current_staff, "finance.receipts_retry")
-                    }
-                    type="button"
-                    phx-click="retry_receipt"
-                    phx-disable-with={gettext("Saving…")}
-                    phx-value-id={receipt.id}
-                    class="staff-button staff-button-ghost staff-button-xs"
-                  >
-                    {gettext("Retry")}
-                  </button>
-                  <button
-                    :if={
-                      receipt.kind == :sell and receipt.status == :fail and
-                        not retried?(@order.receipts, receipt) and
-                        Identity.admin_staff?(@current_staff)
-                    }
-                    type="button"
-                    phx-click="correct_receipt"
-                    phx-value-id={receipt.id}
-                    class="staff-button staff-button-ghost staff-button-xs text-error"
-                  >
-                    {gettext("Correction")}
-                  </button>
-                  <button
-                    :if={
-                      receipt.kind == :sell and receipt.status == :done and
-                        not refunded?(@order.receipts, receipt) and
-                        Identity.can?(@current_staff, "finance.receipts_refund")
-                    }
-                    type="button"
-                    phx-click="refund_receipt"
-                    phx-value-id={receipt.id}
-                    class="staff-button staff-button-ghost staff-button-xs text-error"
-                  >
-                    {gettext("Issue a refund")}
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-    """
-  end
-
-  defp receipts(assigns), do: ~H""
-
-  defp receipt_kind(:sell), do: gettext("Sale receipt")
-  defp receipt_kind(:sell_refund), do: gettext("Refund receipt")
-  defp receipt_kind(_kind), do: gettext("Correction receipt")
-
-  defp receipt_status(:pending), do: gettext("Sending")
-  defp receipt_status(:wait), do: gettext("Processing")
-  defp receipt_status(:done), do: gettext("Issued")
-  defp receipt_status(:fail), do: gettext("Failed")
-
-  defp receipt_badge(:done), do: "staff-badge-success"
-  defp receipt_badge(:fail), do: "staff-badge-error"
-  defp receipt_badge(_status), do: "staff-badge-warning"
-
-  defp retried?(receipts, receipt),
-    do:
-      Enum.any?(
-        receipts,
-        &(&1.id != receipt.id and same_chain?(&1, receipt) and &1.stage == receipt.stage and
-            &1.status != :fail and DateTime.compare(&1.inserted_at, receipt.inserted_at) != :lt)
-      )
-
-  defp same_chain?(other, receipt),
-    do: other.kind == receipt.kind or (receipt.kind == :sell and other.kind == :sell_correction)
-
-  defp refunded?(receipts, receipt),
-    do: Enum.any?(receipts, &(&1.refund_of_id == receipt.id and &1.status != :fail))
 
   defp fulfillment_icon(:delivery), do: "hero-truck"
   defp fulfillment_icon(:pickup), do: "hero-shopping-bag"
@@ -1428,253 +1054,6 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
     """
   end
 
-  attr :order, :map, required: true
-  attr :delivery, :map, default: nil
-  attr :yandex_claim, :map, default: nil
-  attr :couriers, :list, default: []
-  attr :estimable, :boolean, default: false
-  attr :own_couriers_enabled, :boolean, default: false
-  attr :searchable, :boolean, default: false
-  attr :can_manage, :boolean, default: false
-
-  defp courier_panel(assigns) do
-    assigns =
-      assign(assigns,
-        assignable: assigns.can_manage and Couriers.assignable?(assigns.order),
-        courier_id: assigns.delivery && assigns.delivery.courier_id,
-        cancel_price: Couriers.cancel_pending(assigns.order)
-      )
-
-    ~H"""
-    <div
-      id={"order-delivery-panel-#{@order.id}"}
-      class="mx-3 sm:mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-box border border-base-200 bg-base-200/40 px-3 py-2 text-sm"
-    >
-      <.icon name="hero-truck" class="size-4 text-base-content/50" />
-      <span
-        :if={is_nil(@yandex_claim)}
-        id={"order-delivery-state-#{@order.id}"}
-        class={["staff-badge staff-badge-sm font-medium", delivery_badge(@delivery)]}
-      >
-        {delivery_label(@delivery)}
-      </span>
-      <span :if={@delivery && @delivery.courier} class="font-medium">
-        {@delivery.courier.name || @delivery.courier.login}
-      </span>
-      <.yandex_courier
-        :if={@yandex_claim}
-        delivery={@yandex_claim}
-        show_contact={@order.status not in [:completed, :cancelled]}
-      />
-      <span
-        :if={is_nil(@delivery) and provider_failed?(@order)}
-        id={"order-delivery-failed-#{@order.id}"}
-        class="text-xs text-error"
-      >
-        {gettext("Yandex Delivery did not take the last request")}
-      </span>
-      <div
-        :if={@cancel_price}
-        id={"order-paid-cancel-#{@order.id}"}
-        class="basis-full flex flex-wrap items-center gap-2 text-error"
-      >
-        <.icon name="hero-exclamation-triangle" class="size-4" />
-        {gettext("Cancelling the Yandex courier is paid: %{price}",
-          price: Delivest.Money.format(@cancel_price)
-        )}
-        <button
-          :if={@can_manage}
-          type="button"
-          id={"order-confirm-paid-cancel-#{@order.id}"}
-          class="staff-button staff-button-xs staff-button-danger"
-          phx-click="request_paid_cancel"
-          phx-value-order-id={@order.id}
-        >
-          {gettext("Confirm the paid cancel")}
-        </button>
-      </div>
-      <div
-        :if={
-          @assignable and
-            (@own_couriers_enabled or @estimable or
-               (@delivery && @delivery.status == :assigned))
-        }
-        class="ml-auto flex flex-wrap items-center gap-2"
-      >
-        <button
-          :if={is_nil(@delivery) and (@own_couriers_enabled or @estimable)}
-          type="button"
-          id={"order-find-courier-#{@order.id}"}
-          class="staff-button staff-button-xs staff-button-primary"
-          phx-click="find_courier"
-          phx-value-order-id={@order.id}
-        >
-          <.icon name="hero-magnifying-glass" class="size-3.5" /> {gettext("Find a courier")}
-        </button>
-        <button
-          :if={@estimable and is_nil(@delivery)}
-          type="button"
-          id={"order-estimate-delivery-#{@order.id}"}
-          class="staff-button staff-button-xs staff-button-ghost"
-          phx-click="estimate_delivery"
-          phx-value-order-id={@order.id}
-        >
-          <.icon name="hero-calculator" class="size-3.5" /> {gettext("Estimate delivery")}
-        </button>
-        <form
-          :if={
-            @own_couriers_enabled and @couriers != [] and
-              (is_nil(@delivery) or @delivery.status != :picked_up)
-          }
-          id={"order-assign-courier-#{@order.id}"}
-          class="staff-combobox-field min-w-0"
-          phx-change="assign_courier"
-          phx-value-order-id={@order.id}
-        >
-          <select
-            id={"order-courier-select-#{@order.id}"}
-            name="courier_id"
-            class="staff-select staff-select-xs"
-            aria-label={gettext("Assign a courier")}
-          >
-            <option value="" disabled selected={is_nil(@courier_id)}>
-              {gettext("Assign a courier")}
-            </option>
-            <option
-              :for={courier <- @couriers}
-              value={courier.id}
-              selected={courier.id == @courier_id}
-            >
-              {courier.name || courier.login}
-            </option>
-          </select>
-          <div
-            :if={@searchable}
-            id={"order-courier-combobox-#{@order.id}"}
-            phx-hook="StaffSelectCombobox"
-            phx-update="ignore"
-            data-module={~p"/assets/js/shadcn_combobox.js"}
-            data-select={"order-courier-select-#{@order.id}"}
-            data-label={gettext("Assign a courier")}
-            data-empty={gettext("Nothing found")}
-          />
-        </form>
-        <button
-          :if={@delivery && @delivery.status == :assigned}
-          type="button"
-          id={"order-unassign-courier-#{@order.id}"}
-          class="staff-button staff-button-xs staff-button-ghost text-error hover:bg-error/10"
-          phx-click="unassign_courier"
-          phx-value-order-id={@order.id}
-        >
-          {gettext("Remove the courier")}
-        </button>
-      </div>
-    </div>
-    """
-  end
-
-  attr :order, :map, required: true
-  attr :delivery, :map, required: true
-  attr :positions, :list, required: true
-  attr :pickup, :map, default: nil
-
-  defp courier_location(assigns) do
-    assigns =
-      assign(assigns,
-        position: Enum.find(assigns.positions, &(&1.id == assigns.delivery.courier_id))
-      )
-
-    ~H"""
-    <div id={"order-courier-location-#{@order.id}"} class="mx-3 sm:mx-4 mb-3 space-y-1">
-      <p :if={is_nil(@position)} class="text-xs text-base-content/60">
-        {gettext(
-          "The courier location is not known: the courier page is closed or the location is off"
-        )}
-      </p>
-      <LocationComponents.location_age :if={@position} at={@position.at} />
-      <LocationComponents.couriers_map
-        :if={@position}
-        id={"order-courier-map-#{@order.id}"}
-        from={@pickup}
-        to={located(@order.address)}
-        positions={[@position]}
-        courier_id={@delivery.courier_id}
-        class="h-56"
-      />
-    </div>
-    """
-  end
-
-  defp tracked?(%{provider: :staff, status: status}), do: status in [:assigned, :picked_up]
-  defp tracked?(_delivery), do: false
-
-  defp located(%{latitude: lat, longitude: lng} = address) when is_float(lat) and is_float(lng),
-    do: address
-
-  defp located(_address), do: nil
-
-  attr :delivery, :map, required: true
-  attr :show_contact, :boolean, required: true
-
-  defp yandex_courier(assigns) do
-    assigns =
-      assign(assigns,
-        details: assigns.delivery.details || %{},
-        returning: YandexDelivery.returning?(assigns.delivery)
-      )
-
-    ~H"""
-    <span
-      id={"order-yandex-claim-state-#{@delivery.order_id}"}
-      class="staff-badge staff-badge-sm staff-badge-ghost"
-    >
-      {gettext("Yandex claim: %{status}", status: yandex_claim_label(@details["status"]))}
-    </span>
-    <span
-      :if={@show_contact and @details["performer"]}
-      id={"order-yandex-courier-#{@delivery.order_id}"}
-    >
-      <span class="font-medium">{@details["performer"]["name"]}</span>
-      <span :if={@details["performer"]["car"]} class="text-base-content/60">
-        · {@details["performer"]["car"]}
-      </span>
-    </span>
-    <a
-      :if={@show_contact and @details["phone"]}
-      href={"tel:#{@details["phone"]}"}
-      class="staff-link staff-link-hover inline-flex items-center gap-1"
-    >
-      <.icon name="hero-phone" class="size-3.5" /> {courier_phone(@details["phone"])}
-    </a>
-    <span
-      :if={eta = @show_contact && point_eta(@details)}
-      id={"order-yandex-eta-#{@delivery.order_id}"}
-    >
-      {gettext("arrives by %{time}", time: OrderHelpers.local_time(eta))}
-    </span>
-    <span :if={@details["price"]} class="text-base-content/60">
-      {@details["price"]} ₽
-    </span>
-    <a
-      :if={@show_contact and @details["tracking_url"]}
-      href={@details["tracking_url"]}
-      target="_blank"
-      rel="noopener"
-      class="staff-link staff-link-primary"
-    >
-      {gettext("Tracking")}
-    </a>
-    <span
-      :if={@show_contact and @returning and @details["status"] != "returned_finish"}
-      id={"order-yandex-returning-#{@delivery.order_id}"}
-      class="staff-badge staff-badge-sm staff-badge-error"
-    >
-      {gettext("The courier is bringing the order back")}
-    </span>
-    """
-  end
-
   defp manual_delivery_label(:delivering), do: gettext("Confirm pickup manually")
   defp manual_delivery_label(:completed), do: gettext("Confirm delivery manually")
 
@@ -1689,46 +1068,6 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
   end
 
   defp yandex_claim(_order, _delivery), do: nil
-
-  defp yandex_claim_label(status) do
-    case YandexDelivery.state(status) do
-      :searching -> gettext("Looking for a courier")
-      :assigned -> gettext("Courier assigned")
-      :picked_up -> gettext("Courier is on the way")
-      :delivered -> gettext("Delivered")
-      :lost -> gettext("Courier not found")
-      :failed -> gettext("Delivery failed")
-      :cancelled -> gettext("Cancelled")
-      :returning -> gettext("Returning to the restaurant")
-      :returned_finished -> gettext("Returned to the restaurant")
-    end
-  end
-
-  defp courier_phone(phone) do
-    case String.split(phone, ",,", parts: 2) do
-      [number, ext] -> gettext("%{number} ext. %{ext}", number: number, ext: ext)
-      [number] -> number
-    end
-  end
-
-  defp provider_failed?(%{deliveries: deliveries}) when is_list(deliveries),
-    do: match?(%{provider: :yandex, close_reason: :provider_error}, List.last(deliveries))
-
-  defp provider_failed?(_order), do: false
-
-  defp delivery_label(nil), do: gettext("No courier yet")
-
-  defp delivery_label(%{status: :searching, provider: :yandex}),
-    do: gettext("Looking for a Yandex courier")
-
-  defp delivery_label(%{status: :searching}), do: gettext("Looking for a courier")
-  defp delivery_label(%{status: :assigned}), do: gettext("Courier assigned")
-  defp delivery_label(%{status: :picked_up}), do: gettext("Courier is on the way")
-
-  defp delivery_badge(nil), do: "staff-badge-ghost"
-  defp delivery_badge(%{status: :searching}), do: "staff-badge-warning"
-  defp delivery_badge(%{status: :assigned}), do: "staff-badge-info"
-  defp delivery_badge(%{status: :picked_up}), do: "staff-badge-success"
 
   attr :order, :map, required: true
 
@@ -1816,19 +1155,10 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
 
   defp courier_eta(_courier), do: nil
 
-  defp point_eta(%{"point_eta" => value}) when is_binary(value) do
-    case DateTime.from_iso8601(value) do
-      {:ok, datetime, _offset} -> datetime
-      _error -> nil
-    end
-  end
-
-  defp point_eta(_details), do: nil
-
   defp overdue?(datetime), do: DateTime.compare(datetime, DateTime.utc_now()) == :lt
 
   defp source_label(%{checkout_platform: :android}), do: "Android"
-  defp source_label(%{checkout_platform: :web}), do: "Веб"
+  defp source_label(%{checkout_platform: :web}), do: gettext("Web")
   defp source_label(%{source: "staff"}), do: gettext("Admin")
   defp source_label(%{source: "pos"}), do: gettext("POS")
   defp source_label(%{source: "app"}), do: nil

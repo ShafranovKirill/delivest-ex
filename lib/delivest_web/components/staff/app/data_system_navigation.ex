@@ -1,4 +1,4 @@
-defmodule DelivestWeb.Staff.LogLive.Components.TabsComponent do
+defmodule DelivestWeb.Staff.DataSystemNavigation do
   use DelivestWeb, :html
 
   attr :active, :atom, required: true
@@ -6,7 +6,7 @@ defmodule DelivestWeb.Staff.LogLive.Components.TabsComponent do
   attr :scope_branch, :any, default: nil
   attr :events_path, :string, default: nil
 
-  def render_tabs(assigns) do
+  def tabs(assigns) do
     transfer =
       assigns.staff
       |> DelivestWeb.StaffNav.settings_entries(assigns.scope_branch)

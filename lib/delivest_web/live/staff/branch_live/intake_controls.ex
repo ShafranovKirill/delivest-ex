@@ -1,4 +1,4 @@
-defmodule DelivestWeb.Staff.OrderLive.Components.IntakeControls do
+defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
   use DelivestWeb, :html
 
   alias Delivest.{Intake, LocalTime}

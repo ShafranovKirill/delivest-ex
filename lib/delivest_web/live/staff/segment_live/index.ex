@@ -1,6 +1,8 @@
 defmodule DelivestWeb.Staff.SegmentLive.Index do
   use DelivestWeb, :live_view
 
+  alias DelivestWeb.Staff.SegmentLive.{AudienceComponents, Draft}
+
   alias Delivest.{Features, Identity, Segments}
 
   @poll_duration 1_800_000
@@ -75,7 +77,16 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
     staff = socket.assigns.current_staff
 
     socket =
-      assign(socket, poll_token: make_ref(), poll_until: nil, poll_count: 0, calculation: nil)
+      socket
+      |> cancel_async(:audience_preview)
+      |> assign(
+        poll_token: make_ref(),
+        poll_until: nil,
+        poll_count: 0,
+        calculation: nil,
+        audience_preview: nil,
+        preview_query: nil
+      )
 
     case socket.assigns.live_action do
       :index ->
@@ -410,7 +421,10 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
       attrs = socket.assigns.draft |> Map.take(~w(name kind scope))
 
       attrs =
-        if attrs["kind"] == "dynamic", do: Map.put(attrs, "rules", rules(socket)), else: attrs
+        if attrs["kind"] == "dynamic",
+          do:
+            Map.put(attrs, "rules", Draft.rules(socket.assigns.draft, socket.assigns.conditions)),
+          else: attrs
 
       result =
         if socket.assigns.live_action == :edit do
@@ -551,13 +565,6 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
     end
   end
 
-  defp rules(socket),
-    do: %{
-      "version" => 1,
-      "match" => socket.assigns.draft["match"],
-      "conditions" => socket.assigns.conditions
-    }
-
   defp update_settings(socket, params) do
     values = Map.get(params, "segment", %{})
 
@@ -670,12 +677,18 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
   end
 
   defp append_condition(socket, params) do
-    with {:ok, condition} <- build_condition(socket, params) do
+    with {:ok, condition} <- Draft.condition(socket.assigns.conditions, params) do
       candidate = socket.assigns.conditions ++ [condition]
 
       if match?(
            {:ok, _},
-           Segments.Rules.validate(Map.put(rules(socket), "conditions", candidate))
+           Segments.Rules.validate(
+             Map.put(
+               Draft.rules(socket.assigns.draft, socket.assigns.conditions),
+               "conditions",
+               candidate
+             )
+           )
          ) do
         {:ok,
          assign(socket,
@@ -686,41 +699,6 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
       else
         {:error, "Выберите показатель и сравнение для условия."}
       end
-    end
-  end
-
-  defp build_condition(socket, params) do
-    value = String.trim(to_string(params["value"] || ""))
-    metric = params["metric"]
-    parsed = parse_value(metric, value)
-
-    message =
-      cond do
-        value == "" ->
-          "Укажите значение условия. Например, 1 заказ."
-
-        parsed < 0 ->
-          if metric in ["total_spent", "avg_check"],
-            do: "Введите неотрицательную сумму в рублях с точностью до копеек.",
-            else: "Введите целое неотрицательное число."
-
-        parsed >
-            if(metric in ["total_spent", "avg_check"], do: 1_000_000_000_000, else: 1_000_000) ->
-          if metric in ["total_spent", "avg_check"],
-            do: "Сумма слишком большая. Максимум — 10 000 000 000 ₽.",
-            else: "Значение слишком большое. Максимум — 1 000 000."
-
-        length(socket.assigns.conditions) >= 8 ->
-          "Можно добавить не больше 8 условий."
-
-        true ->
-          nil
-      end
-
-    if message do
-      {:error, message}
-    else
-      {:ok, %{"metric" => metric, "op" => params["op"], "value" => parsed}}
     end
   end
 
@@ -745,9 +723,12 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
         |> cancel_async(:audience_preview)
         |> assign(audience_preview: :loading, preview_query: query)
         |> start_async(:audience_preview, fn ->
-          staff
-          |> Identity.fresh_staff()
-          |> Segments.preview_dynamic(%{"scope" => scope}, branch_ids, rules)
+          result =
+            staff
+            |> Identity.fresh_staff()
+            |> Segments.preview_dynamic(%{"scope" => scope}, branch_ids, rules)
+
+          {query, result}
         end)
     end
   end
@@ -755,10 +736,10 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
   defp preview_query(%{assigns: %{live_action: action, draft: %{"kind" => "dynamic"}}} = socket)
        when action in [:new, :edit] do
     %{draft: draft, selected_branches: ids, condition_form: condition_form} = socket.assigns
-    rules = rules(socket)
+    rules = Draft.rules(socket.assigns.draft, socket.assigns.conditions)
 
     rules =
-      case build_condition(socket, condition_form.params) do
+      case Draft.condition(socket.assigns.conditions, condition_form.params) do
         {:ok, condition} -> Map.update!(rules, "conditions", &(&1 ++ [condition]))
         {:error, _} -> rules
       end
@@ -772,43 +753,34 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
   defp preview_query(_), do: nil
 
   @impl true
-  def handle_async(:audience_preview, {:ok, {:ok, preview}}, socket) do
-    {:noreply, assign(socket, audience_preview: preview)}
-  end
-
-  def handle_async(:audience_preview, _, %{assigns: %{preview_query: nil}} = socket),
-    do: {:noreply, socket}
-
-  def handle_async(:audience_preview, _, socket) do
-    {:noreply, assign(socket, audience_preview: :error)}
-  end
-
-  defp parse_value(metric, text) when metric in ["total_spent", "avg_check"] do
-    case Decimal.parse(text) do
-      {rubles, ""} ->
-        kopecks = Decimal.mult(rubles, 100)
-
-        if Decimal.equal?(kopecks, Decimal.round(kopecks, 0)),
-          do: Decimal.to_integer(kopecks),
-          else: -1
-
-      _ ->
-        -1
+  def handle_async(
+        :audience_preview,
+        {:ok, {query, {:ok, preview}}},
+        %{assigns: %{preview_query: query, current_staff: staff}} = socket
+      ) do
+    if Identity.can?(staff, "segments.manage") do
+      {:noreply, assign(socket, audience_preview: preview)}
+    else
+      {:noreply, assign(socket, audience_preview: nil, preview_query: nil)}
     end
   end
 
-  defp parse_value(_metric, text) do
-    case Integer.parse(text) do
-      {number, ""} -> number
-      _ -> -1
+  def handle_async(
+        :audience_preview,
+        {:ok, {query, {:error, _reason}}},
+        %{assigns: %{preview_query: query}} = socket
+      ),
+      do: {:noreply, assign(socket, audience_preview: :error)}
+
+  def handle_async(:audience_preview, {:exit, _reason}, socket) do
+    if socket.assigns.preview_query do
+      {:noreply, assign(socket, audience_preview: :error)}
+    else
+      {:noreply, socket}
     end
   end
 
-  defp metric_label("days_since_last_order"), do: "Полных суток без покупок"
-  defp metric_label("order_count"), do: "Количество заказов"
-  defp metric_label("total_spent"), do: "Сумма покупок"
-  defp metric_label("avg_check"), do: "Средний чек"
-  defp metric_label(_), do: "Показатель"
+  def handle_async(:audience_preview, _stale, socket), do: {:noreply, socket}
 
   defp branch_names(branches, selected_ids) do
     branches
@@ -822,89 +794,6 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
   defp segment_refresh_label(%{last_refreshed_at: at}) do
     Calendar.strftime(Delivest.LocalTime.local(at, nil), "%d.%m.%Y %H:%M") <>
       " (" <> Delivest.LocalTime.timezone(nil) <> ")"
-  end
-
-  defp operator_label(op), do: %{"eq" => "равно", "gte" => "не меньше", "lte" => "не больше"}[op]
-
-  defp condition_value(%{"metric" => metric, "value" => value})
-       when metric in ["total_spent", "avg_check"],
-       do: "#{Decimal.div(value, 100)} ₽"
-
-  defp condition_value(%{"value" => value}), do: value
-
-  attr :id, :string, required: true
-  attr :conditions, :list, required: true
-  attr :editable, :boolean, default: false
-
-  defp conditions_table(assigns) do
-    ~H"""
-    <.table
-      id={@id}
-      rows={Enum.with_index(@conditions)}
-      row_id={
-        fn {_condition, index} -> if @editable, do: "condition-#{index}", else: "#{@id}-#{index}" end
-      }
-      empty_title="Условия ещё не добавлены."
-    >
-      <:col :let={{condition, _index}} label="Показатель">
-        {metric_label(condition["metric"])}
-      </:col>
-      <:col :let={{condition, _index}} label="Сравнение">
-        {operator_label(condition["op"])}
-      </:col>
-      <:col :let={{condition, _index}} label="Значение">{condition_value(condition)}</:col>
-      <:action :let={{condition, index}} :if={@editable}>
-        <button
-          type="button"
-          phx-click="remove_condition"
-          phx-value-index={index}
-          class="staff-button staff-button-ghost staff-icon-button text-error"
-          aria-label={"Убрать условие: #{metric_label(condition["metric"])}"}
-          title="Убрать условие"
-        >
-          <.icon name="hero-trash" class="size-4" />
-        </button>
-      </:action>
-    </.table>
-    """
-  end
-
-  attr :preview, :any, required: true
-
-  defp audience_preview(assigns) do
-    ~H"""
-    <.card id="segment-audience-preview" class="space-y-3 p-4" aria-busy={@preview == :loading}>
-      <h3 class="font-semibold">Предпросмотр аудитории</h3>
-      <div role="status">
-        <%= case @preview do %>
-          <% %{count: count} -> %>
-            <p class="text-sm staff-muted">Подходит клиентов</p>
-            <p id="segment-audience-count" class="text-2xl font-semibold tabular-nums">{count}</p>
-          <% :loading -> %>
-            <span class="sr-only">Считаем аудиторию…</span>
-            <.skeleton class="h-4 w-32" />
-            <.skeleton class="mt-2 h-7 w-20" />
-          <% :error -> %>
-            <p class="text-sm text-error">
-              Предпросмотр недоступен. Измените условия, чтобы повторить расчёт.
-            </p>
-          <% _ -> %>
-            <p class="text-sm staff-muted">Укажите охват и заполните хотя бы одно условие.</p>
-        <% end %>
-      </div>
-      <.table
-        :if={is_map(@preview) && @preview.clients != []}
-        id="segment-audience-sample"
-        rows={@preview.clients}
-      >
-        <:col :let={client} label="Имя">{client.name || client.phone}</:col>
-        <:col :let={client} label="Телефон">{client.phone}</:col>
-      </.table>
-      <p :if={is_map(@preview) && @preview.clients != []} class="text-xs staff-muted">
-        Показано до пяти участников по текущим данным.
-      </p>
-    </.card>
-    """
   end
 
   def staff_page_header(assigns) do
@@ -1212,7 +1101,11 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
                 <p class="text-xs text-base-content/60">
                   Если строка заполнена, «Проверить» добавит её автоматически.
                 </p>
-                <.conditions_table id="segment-condition-rows" conditions={@conditions} editable />
+                <AudienceComponents.conditions_table
+                  id="segment-condition-rows"
+                  conditions={@conditions}
+                  editable
+                />
               </div>
               <button
                 id="segment-review"
@@ -1249,7 +1142,10 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
                   @conditions
                 )} услов.
               </p>
-              <.conditions_table id="segment-review-conditions" conditions={@conditions} />
+              <AudienceComponents.conditions_table
+                id="segment-review-conditions"
+                conditions={@conditions}
+              />
               <p class="mt-3 text-xs text-base-content/65">
                 Состав обновляется фоновым пересчётом, обычно раз в сутки.
               </p>
@@ -1287,7 +1183,10 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
               >{if @policy_impact, do: "Подтвердить и сохранить", else: "Сохранить"}</button>
             </div>
           </.card>
-          <.audience_preview :if={@draft["kind"] == "dynamic"} preview={@audience_preview} />
+          <AudienceComponents.audience_preview
+            :if={@draft["kind"] == "dynamic"}
+            preview={@audience_preview}
+          />
           <.card :if={@draft["kind"] == "manual" and !@reviewing} class="space-y-2 p-4">
             <h3 class="font-semibold">Аудитория</h3>
             <p class="text-sm staff-muted">
@@ -1365,7 +1264,10 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
                 do: "Нужно выполнить все условия",
                 else: "Достаточно любого условия"}. Учитываются выполненные заказы.
             </p>
-            <.conditions_table id="segment-saved-conditions" conditions={@group.rules["conditions"]} />
+            <AudienceComponents.conditions_table
+              id="segment-saved-conditions"
+              conditions={@group.rules["conditions"]}
+            />
             <p class="mt-2 text-xs text-base-content/65">
               Состав обновляется фоновым пересчётом, обычно раз в сутки.
             </p>

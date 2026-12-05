@@ -2,10 +2,10 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
   use DelivestWeb, :live_view
   import DelivestWeb.Staff.FoundationComponents, only: [form_section: 1]
 
-  alias Delivest.{Delivery, Identity, Money}
+  alias Delivest.{Delivery, Identity}
   alias Delivest.Delivery.Conditions
   alias Delivest.Oms.OrderTiming
-  alias DelivestWeb.Staff.DeliveryLive.ZonePanel
+  alias DelivestWeb.Staff.DeliveryLive.{ZoneFields, ZonePanel}
 
   on_mount {DelivestWeb.Hooks.Permission, "delivery.read"}
 
@@ -464,7 +464,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
                 "One price for any address. Leave the price empty for free delivery, set «free from» for free delivery from a sum."
               )}
             </p>
-            <.conditions form={@settings_form} disabled={not @can_edit} />
+            <ZoneFields.conditions form={@settings_form} disabled={not @can_edit} />
           </div>
 
           <div :if={@mode == :zones and not @manual_address} class="space-y-3">
@@ -489,7 +489,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
               <p class="text-sm text-base-content/60">
                 {gettext("Conditions for addresses outside every zone.")}
               </p>
-              <.conditions form={@settings_form} disabled={not @can_edit} />
+              <ZoneFields.conditions form={@settings_form} disabled={not @can_edit} />
             </div>
             <p :if={not @outside_zones} class="text-sm text-base-content/60 pl-7">
               {gettext(
@@ -554,41 +554,4 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
 
   defp mode_options,
     do: [{"flat", gettext("Without zones")}, {"zones", gettext("By zones on the map")}]
-
-  attr :form, Phoenix.HTML.Form, required: true
-  attr :disabled, :boolean, default: false
-  attr :stacked, :boolean, default: false
-
-  def conditions(assigns) do
-    ~H"""
-    <div class={["grid gap-3", not @stacked && "sm:grid-cols-3"]}>
-      <.input
-        field={@form[:min_order]}
-        type="text"
-        inputmode="decimal"
-        value={Money.input(@form[:min_order].value)}
-        label={gettext("Minimum order, ₽")}
-        placeholder="0"
-        disabled={@disabled}
-      />
-      <.input
-        field={@form[:price]}
-        type="text"
-        inputmode="decimal"
-        value={Money.input(@form[:price].value)}
-        label={gettext("Delivery price, ₽")}
-        placeholder="0"
-        disabled={@disabled}
-      />
-      <.input
-        field={@form[:free_from]}
-        type="text"
-        inputmode="decimal"
-        value={Money.input(@form[:free_from].value)}
-        label={gettext("Free from, ₽")}
-        disabled={@disabled}
-      />
-    </div>
-    """
-  end
 end

@@ -12,6 +12,9 @@
      "branch_live/branch_form_component.ex"},
   "branch_live/edit.ex" =>
     {"branch deletion confirmation parameter", "Settings / Branches", "branch_live/edit.ex"},
+  "branch_live/intake_controls.ex" =>
+    {"order intake pause/resume scope and duration", "Settings / Orders and payment",
+     "branch_live/intake_controls.ex"},
   "branch_live/location_fields.ex" =>
     {"lib/delivest_web/live/staff/branch_live/branch_form.ex",
      "Settings / Branch operations / Location", "branch_live/branch_form_component.ex"},
@@ -42,6 +45,8 @@
      "delivery_live/address.ex"},
   "delivery_live/couriers.ex" =>
     {"courier list search/source filters", "Delivery / Couriers", "delivery_live/couriers.ex"},
+  "delivery_live/zone_fields.ex" =>
+    {"Delivest.Delivery.Conditions", "Settings / Delivery / Zones", "delivery_live/zones.ex"},
   "delivery_live/zone_panel.ex" =>
     {"lib/delivest/delivery/zone.ex", "Settings / Delivery / Zones", "delivery_live/zones.ex"},
   "delivery_live/zones.ex" =>
@@ -73,6 +78,12 @@
     {"lib/delivest/fiscal/branch_settings.ex", "Settings / Integrations / Fiscal",
      "integration_live/fiscal.ex"},
   "integration_live/frontpad.ex" =>
+    {"lib/delivest/integrations/crm/branch_settings.ex", "Settings / Integrations / Frontpad",
+     "integration_live/frontpad.ex"},
+  "integration_live/frontpad/catalog_components.ex" =>
+    {"Delivest.Integrations.Crm.Catalog", "Settings / Integrations / Frontpad / Catalog",
+     "integration_live/frontpad.ex"},
+  "integration_live/frontpad/setup.ex" =>
     {"lib/delivest/integrations/crm/branch_settings.ex", "Settings / Integrations / Frontpad",
      "integration_live/frontpad.ex"},
   "integration_live/iiko.ex" =>
@@ -119,8 +130,12 @@
   "marketing_live/bonus_settings_component.ex" =>
     {"lib/delivest/franchise/settings.ex", "Settings / Loyalty / Network",
      "marketing_live/bonus_settings_component.ex"},
-  "marketing_live/index.ex" =>
-    {"lib/delivest/marketing/policy.ex", "Marketing / Policies", "marketing_live/index.ex"},
+  "marketing_live/policy_editor.ex" =>
+    {"lib/delivest/marketing/policy.ex", "Marketing / Policies",
+     "marketing_live/policy_editor.ex"},
+  "marketing_live/policy_report.ex" =>
+    {"Delivest.Marketing report filters", "Marketing / Policies / Report",
+     "marketing_live/policy_report.ex"},
   "menu_live/popular.ex" =>
     {"lib/delivest/popular/settings.ex", "Menu / Popular", "menu_live/popular.ex"},
   "order_live/components/client_panel.ex" =>
@@ -137,12 +152,12 @@
      "order_live/components/catalog_component.ex"},
   "order_live/components/details_component.ex" =>
     {"lib/delivest/oms/order.ex", "Orders / Order", "order_live/components/details_component.ex"},
-  "order_live/components/intake_controls.ex" =>
-    {"order intake pause/resume scope and duration", "Settings / Orders and payment",
-     "order_live/components/intake_controls.ex"},
   "order_live/components/order_card_component.ex" =>
     {"order card confirmation/payment operations", "Orders / Order",
      "order_live/components/order_card_component.ex"},
+  "order_live/components/order_delivery.ex" =>
+    {"Delivest.Couriers order assignment", "Orders / Order / Delivery",
+     "order_live/components/order_delivery.ex"},
   "order_live/components/orders_toolbar.ex" =>
     {"order queue search/date/status filters", "Orders / Queue",
      "order_live/components/orders_toolbar.ex"},

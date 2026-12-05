@@ -8,7 +8,7 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   alias Delivest.Identity.Branch
   alias Delivest.SiteSnapshot
   alias DelivestWeb.Staff.BranchLive.{BranchFormComponent, Sections, TimingComponent}
-  alias DelivestWeb.Staff.OrderLive.Components.IntakeControls
+  alias DelivestWeb.Staff.BranchLive.IntakeControls
 
   def mount(%{"slug" => slug, "section" => "analytics"}, _session, socket) do
     staff = socket.assigns.current_staff

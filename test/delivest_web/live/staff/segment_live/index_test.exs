@@ -244,6 +244,19 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     render_async(view)
     assert has_element?(view, "#segment-audience-count", "0")
     refute has_element?(view, "#segment-audience-sample")
+
+    view
+    |> form("#segment-settings-form", condition: %{metric: "order_count", op: "gte", value: "1"})
+    |> render_change()
+
+    view
+    |> form("#segment-settings-form", condition: %{metric: "order_count", op: "gte", value: ""})
+    |> render_change()
+
+    render_async(view)
+    refute has_element?(view, "#segment-audience-count")
+    refute has_element?(view, "#segment-audience-sample")
+
     refute Repo.exists?(from s in Segment, where: s.name == "Preview only")
   end
 

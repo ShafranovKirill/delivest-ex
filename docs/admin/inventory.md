@@ -13,7 +13,7 @@ The machine-readable [inventory](inventory.json) contains stable IDs, source anc
 
 The separate schema census has 911 declarations. It guards source drift; only staff controls receive editor assignments. The 21 service, authentication and internal routes are outside the four page types. The foundation gallery is an internal dev/test fixture and is excluded from controls and actions.
 
-332/332 literal event controls have a source handler candidate. The hook receiver for `acknowledge_cancel` and `crm_alert` is `DelivestWeb.Hooks.NewOrders`.
+327/332 literal event controls have a source handler candidate. The static scan could not resolve these controls: `lib/delivest_web/live/staff/integration_live/frontpad/catalog_components.ex:107` accept_price, `lib/delivest_web/live/staff/integration_live/frontpad/catalog_components.ex:135` search, `lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:15` save, `lib/delivest_web/live/staff/integration_live/frontpad/stop_refresh.ex:48` sync_stops, `lib/delivest_web/live/staff/order_live/components/order_card/queue.html.heex:147` delete_click. The hook receiver for `acknowledge_cancel` and `crm_alert` is `DelivestWeb.Hooks.NewOrders`.
 
 ## Evidence and limits
 

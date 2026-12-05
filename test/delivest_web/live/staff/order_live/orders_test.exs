@@ -624,13 +624,26 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
         |> Ecto.Changeset.change(checkout_platform: :web)
         |> Repo.update!()
 
-      {:ok, view, _} = live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders")
+      signed_in = login(conn, ["admin"], branch)
+
+      {:ok, view, _} =
+        live(put_session(signed_in, "locale", "ru"), ~p"/staff/b/#{branch}/orders")
+
       assert has_element?(view, "#order-source-#{order.id}", "Android")
       assert has_element?(view, "#order-source-#{web_order.id}", "Веб")
       refute has_element?(view, "#order-operation-#{order.id}")
 
       view |> element("#order-view-#{order.id}") |> render_click()
       assert has_element?(view, "#shown-order #order-operation-#{order.id}", key)
+
+      for {locale, label} <- [{"ru", "Веб"}, {"en", "Web"}] do
+        {:ok, localized, _} =
+          live(put_session(signed_in, "locale", locale), ~p"/staff/b/#{branch}/orders")
+
+        assert has_element?(localized, "#order-source-#{web_order.id}", label)
+        localized |> element("#order-view-#{web_order.id}") |> render_click()
+        assert has_element?(localized, "#shown-order #order-source-#{web_order.id}", label)
+      end
     end
 
     test "created queue cards expose status and actions in the footer", %{
