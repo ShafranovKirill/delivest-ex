@@ -7365,7 +7365,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:821",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:563",
       "target_section": "Menu"
     },
     {
@@ -7390,7 +7390,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:813",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:555",
       "target_section": "Menu"
     },
     {
@@ -7412,7 +7412,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:663",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:405",
       "target_section": "Menu"
     },
     {
@@ -7437,7 +7437,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:752",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:494",
       "target_section": "Menu"
     },
     {
@@ -7463,7 +7463,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:800",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:542",
       "target_section": "Menu"
     },
     {
@@ -7485,7 +7485,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:873",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:615",
       "target_section": "Menu"
     },
     {
@@ -7684,7 +7684,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:1048",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:1042",
       "target_section": "Menu"
     },
     {
@@ -7720,7 +7720,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:920",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:914",
       "target_section": "Menu"
     },
     {
@@ -7751,7 +7751,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:820",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:814",
       "target_section": "Menu"
     },
     {
@@ -7764,8 +7764,8 @@
       "event": "resume",
       "handler_clauses": [
         "event:lib/delivest_web/live/staff/product_live/modifiers.ex:resume:fee076914cba10de:1",
-        "event:lib/delivest_web/live/staff/product_live/products.ex:resume:10ddba97d4fe66e7:1",
-        "event:lib/delivest_web/live/staff/product_live/stop_list.ex:resume:209d103c020a09b9:1"
+        "event:lib/delivest_web/live/staff/product_live/products.ex:resume:33f96e3c1042d002:1",
+        "event:lib/delivest_web/live/staff/product_live/stop_list.ex:resume:18e111dc54022d02:1"
       ],
       "id": "control:lib/delivest_web/live/staff/product_live/stop_control.ex:resume:signature:cdf6d85bb917a40e:1",
       "label": "Lift",
@@ -7793,8 +7793,8 @@
       "event": "stop",
       "handler_clauses": [
         "event:lib/delivest_web/live/staff/product_live/modifiers.ex:stop:2d6763aab06a3c64:1",
-        "event:lib/delivest_web/live/staff/product_live/products.ex:stop:353092102b03e940:1",
-        "event:lib/delivest_web/live/staff/product_live/stop_list.ex:stop:65e6275480359aa9:1"
+        "event:lib/delivest_web/live/staff/product_live/products.ex:stop:cf762ea07ee7513d:1",
+        "event:lib/delivest_web/live/staff/product_live/stop_list.ex:stop:4ec5fb6cf380013c:1"
       ],
       "id": "control:lib/delivest_web/live/staff/product_live/stop_control.ex:stop:signature:795c8a0569c4ee23:1",
       "label": "Until end of day",
@@ -7823,8 +7823,8 @@
       "event": "stop",
       "handler_clauses": [
         "event:lib/delivest_web/live/staff/product_live/modifiers.ex:stop:2d6763aab06a3c64:1",
-        "event:lib/delivest_web/live/staff/product_live/products.ex:stop:353092102b03e940:1",
-        "event:lib/delivest_web/live/staff/product_live/stop_list.ex:stop:65e6275480359aa9:1"
+        "event:lib/delivest_web/live/staff/product_live/products.ex:stop:cf762ea07ee7513d:1",
+        "event:lib/delivest_web/live/staff/product_live/stop_list.ex:stop:4ec5fb6cf380013c:1"
       ],
       "id": "control:lib/delivest_web/live/staff/product_live/stop_control.ex:stop:signature:ff2f3ebd6f2667d7:1",
       "label": "Until lifted",
@@ -7848,22 +7848,16 @@
       "confirmation": "no inline confirmation marker",
       "disposition": "retain control in Menu",
       "error_state": [
-        "explicit :error branch/reference"
+        "no explicit :error in clause"
       ],
       "event": "remove",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/product_live/suggested.ex:remove:19806054ce47f4ad:1"
+        "event:lib/delivest_web/live/staff/product_live/suggested.ex:remove:5470920580fc00d1:1"
       ],
       "id": "control:lib/delivest_web/live/staff/product_live/suggested.ex:remove:signature:b6f5d1c3cb4f7456:1",
       "label": "Remove",
-      "operation": [
-        "Identity.fresh_staff",
-        "Net.get_branch_product",
-        "Net.update_product"
-      ],
-      "result": [
-        "put_flash"
-      ],
+      "operation": [],
+      "result": [],
       "rights": {
         "inline": [],
         "module_references": [
@@ -7871,7 +7865,7 @@
           "products.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:183",
+      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:163",
       "target_section": "Menu"
     },
     {
@@ -18826,7 +18820,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:162",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:134",
       "target_section": "Menu"
     },
     {
@@ -18846,7 +18840,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:185",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:157",
       "target_section": "Menu"
     },
     {
@@ -18863,7 +18857,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:243",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:215",
       "target_section": "Menu"
     },
     {
@@ -18880,7 +18874,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:238",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:210",
       "target_section": "Menu"
     },
     {
@@ -18899,7 +18893,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:225",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:197",
       "target_section": "Menu"
     },
     {
@@ -18916,7 +18910,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:247",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:219",
       "target_section": "Menu"
     },
     {
@@ -18936,7 +18930,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:171",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:143",
       "target_section": "Menu"
     },
     {
@@ -18957,7 +18951,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:207",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:179",
       "target_section": "Menu"
     },
     {
@@ -18974,7 +18968,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:253",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:225",
       "target_section": "Menu"
     },
     {
@@ -18991,28 +18985,27 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:158",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:130",
       "target_section": "Menu"
     },
     {
-      "availability": "conditional branch in handler clause",
+      "availability": "no inline conditional in handler clause",
       "confirmation": "no confirmation marker found in module",
       "disposition": "retain operation; move control with Menu",
       "error_state": "no explicit :error in clause",
       "event": "validate",
-      "id": "event:lib/delivest_web/live/staff/product_live/product_form_component.ex:validate:2b09f0766c6443af:1",
+      "id": "event:lib/delivest_web/live/staff/product_live/product_form_component.ex:validate:12575a9c50fdf8f9:1",
       "label": "event: validate",
       "operation": [
         "Enum.any?",
-        "Map.put",
-        "Product.changeset"
+        "ProductEditor.change"
       ],
       "result": [],
       "rights": {
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:131",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:113",
       "target_section": "Menu"
     },
     {
@@ -19188,7 +19181,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:289",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:285",
       "target_section": "Menu"
     },
     {
@@ -19211,7 +19204,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:298",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:294",
       "target_section": "Menu"
     },
     {
@@ -19234,7 +19227,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:285",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:281",
       "target_section": "Menu"
     },
     {
@@ -19257,7 +19250,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:346",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:342",
       "target_section": "Menu"
     },
     {
@@ -19303,7 +19296,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:341",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:337",
       "target_section": "Menu"
     },
     {
@@ -19326,7 +19319,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:302",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:298",
       "target_section": "Menu"
     },
     {
@@ -19357,7 +19350,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:306",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:302",
       "target_section": "Menu"
     },
     {
@@ -19380,7 +19373,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:265",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:261",
       "target_section": "Menu"
     },
     {
@@ -19403,7 +19396,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:261",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:257",
       "target_section": "Menu"
     },
     {
@@ -19432,7 +19425,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:268",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:264",
       "target_section": "Menu"
     },
     {
@@ -19463,7 +19456,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:247",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:243",
       "target_section": "Menu"
     },
     {
@@ -19497,10 +19490,9 @@
       "disposition": "retain operation; move control with Menu",
       "error_state": "no explicit :error in clause",
       "event": "resume",
-      "id": "event:lib/delivest_web/live/staff/product_live/products.ex:resume:10ddba97d4fe66e7:1",
+      "id": "event:lib/delivest_web/live/staff/product_live/products.ex:resume:33f96e3c1042d002:1",
       "label": "event: resume",
       "operation": [
-        "Identity.fresh_staff",
         "Stops.resume"
       ],
       "result": [],
@@ -19514,7 +19506,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:230",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:231",
       "target_section": "Menu"
     },
     {
@@ -19583,10 +19575,9 @@
       "disposition": "retain operation; move control with Menu",
       "error_state": "no explicit :error in clause",
       "event": "stop",
-      "id": "event:lib/delivest_web/live/staff/product_live/products.ex:stop:353092102b03e940:1",
+      "id": "event:lib/delivest_web/live/staff/product_live/products.ex:stop:cf762ea07ee7513d:1",
       "label": "event: stop",
       "operation": [
-        "Identity.fresh_staff",
         "Stops.stop",
         "String.to_existing_atom"
       ],
@@ -19626,7 +19617,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:240",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:236",
       "target_section": "Menu"
     },
     {
@@ -19657,10 +19648,11 @@
       "disposition": "retain operation; move control with Menu",
       "error_state": "no explicit :error in clause",
       "event": "open_picker",
-      "id": "event:lib/delivest_web/live/staff/product_live/stop_list.ex:open_picker:0e69775e4456a964:1",
+      "id": "event:lib/delivest_web/live/staff/product_live/stop_list.ex:open_picker:0bbbd353ed1c5ed6:1",
       "label": "event: open_picker",
       "operation": [
-        "BranchProducts.load"
+        "BranchProducts.load",
+        "Stops.selection"
       ],
       "result": [],
       "rights": {
@@ -19679,10 +19671,9 @@
       "disposition": "retain operation; move control with Menu",
       "error_state": "no explicit :error in clause",
       "event": "resume",
-      "id": "event:lib/delivest_web/live/staff/product_live/stop_list.ex:resume:209d103c020a09b9:1",
+      "id": "event:lib/delivest_web/live/staff/product_live/stop_list.ex:resume:18e111dc54022d02:1",
       "label": "event: resume",
       "operation": [
-        "Identity.fresh_staff",
         "Stops.resume"
       ],
       "result": [],
@@ -19693,7 +19684,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:88",
+      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:90",
       "target_section": "Menu"
     },
     {
@@ -19702,10 +19693,9 @@
       "disposition": "retain operation; move control with Menu",
       "error_state": "no explicit :error in clause",
       "event": "stop",
-      "id": "event:lib/delivest_web/live/staff/product_live/stop_list.ex:stop:65e6275480359aa9:1",
+      "id": "event:lib/delivest_web/live/staff/product_live/stop_list.ex:stop:4ec5fb6cf380013c:1",
       "label": "event: stop",
       "operation": [
-        "Identity.fresh_staff",
         "Stops.stop",
         "String.to_existing_atom"
       ],
@@ -19717,7 +19707,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:76",
+      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:77",
       "target_section": "Menu"
     },
     {
@@ -19737,7 +19727,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:74",
+      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:75",
       "target_section": "Menu"
     },
     {
@@ -19759,7 +19749,7 @@
           "stops.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:66",
+      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:67",
       "target_section": "Menu"
     },
     {
@@ -19781,7 +19771,7 @@
           "products.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:37",
+      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:38",
       "target_section": "Menu"
     },
     {
@@ -19790,11 +19780,12 @@
       "disposition": "retain operation; move control with Menu",
       "error_state": "no explicit :error in clause",
       "event": "open_picker",
-      "id": "event:lib/delivest_web/live/staff/product_live/suggested.ex:open_picker:9932c2cc59d838ed:1",
+      "id": "event:lib/delivest_web/live/staff/product_live/suggested.ex:open_picker:144ebaa7690e21d4:1",
       "label": "event: open_picker",
       "operation": [
         "Identity.authorize",
-        "Identity.fresh_staff"
+        "Identity.fresh_staff",
+        "Suggestions.selected_ids"
       ],
       "result": [],
       "rights": {
@@ -19806,25 +19797,19 @@
           "products.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:50",
+      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:51",
       "target_section": "Menu"
     },
     {
-      "availability": "conditional branch in handler clause",
+      "availability": "no inline conditional in handler clause",
       "confirmation": "no confirmation marker found in module",
       "disposition": "retain operation; move control with Menu",
-      "error_state": "explicit :error branch/reference",
+      "error_state": "no explicit :error in clause",
       "event": "remove",
-      "id": "event:lib/delivest_web/live/staff/product_live/suggested.ex:remove:19806054ce47f4ad:1",
+      "id": "event:lib/delivest_web/live/staff/product_live/suggested.ex:remove:5470920580fc00d1:1",
       "label": "{gettext(\"Remove\")}",
-      "operation": [
-        "Identity.fresh_staff",
-        "Net.get_branch_product",
-        "Net.update_product"
-      ],
-      "result": [
-        "put_flash"
-      ],
+      "operation": [],
+      "result": [],
       "rights": {
         "clause": [],
         "module_references": [
@@ -19832,25 +19817,19 @@
           "products.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:74",
+      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:68",
       "target_section": "Menu"
     },
     {
-      "availability": "conditional branch in handler clause",
+      "availability": "no inline conditional in handler clause",
       "confirmation": "no confirmation marker found in module",
       "disposition": "retain operation; move control with Menu",
-      "error_state": "explicit :error branch/reference",
+      "error_state": "no explicit :error in clause",
       "event": "toggle",
-      "id": "event:lib/delivest_web/live/staff/product_live/suggested.ex:toggle:612661602b16e5a3:1",
+      "id": "event:lib/delivest_web/live/staff/product_live/suggested.ex:toggle:c26574694a7bd602:1",
       "label": "event: toggle",
-      "operation": [
-        "Identity.fresh_staff",
-        "Net.get_branch_product",
-        "Net.update_product"
-      ],
-      "result": [
-        "put_flash"
-      ],
+      "operation": [],
+      "result": [],
       "rights": {
         "clause": [],
         "module_references": [
@@ -19858,7 +19837,7 @@
           "products.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:61",
+      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:67",
       "target_section": "Menu"
     },
     {
@@ -22931,7 +22910,7 @@
       "in_flight_obligation": "Claim may already exist externally; lookup must attach external_id or record give-up before new delivery attempt",
       "on_disable": "No disable callback; retries until lookup window then Couriers.give_up",
       "producer_scheduler": [
-        "lib/delivest/integrations/yandex_delivery.ex:121"
+        "lib/delivest/integrations/yandex_delivery.ex:142"
       ],
       "source": "lib/delivest/integrations/yandex_delivery/claim_lookup_worker.ex",
       "worker_process": "Delivest.Integrations.YandexDelivery.ClaimLookupWorker"
@@ -31399,7 +31378,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "calories",
       "schema_field": "schema:lib/delivest/net/product.ex:calories",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:904",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:646",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31420,7 +31399,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "carbohydrates",
       "schema_field": "schema:lib/delivest/net/product.ex:carbohydrates",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:917",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:659",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31441,7 +31420,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "category_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:701",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:443",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31462,7 +31441,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "crm_ids",
       "schema_field": "schema:lib/delivest/net/product.ex:crm_ids",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:998",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:740",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31483,7 +31462,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "description",
       "schema_field": "schema:lib/delivest/net/product.ex:description",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:830",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:572",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31504,7 +31483,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "excise",
       "schema_field": "schema:lib/delivest/net/product.ex:excise",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:926",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:668",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31525,7 +31504,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "fats",
       "schema_field": "schema:lib/delivest/net/product.ex:fats",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:915",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:657",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31546,7 +31525,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "is_active",
       "schema_field": "schema:lib/delivest/net/product.ex:is_active",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:836",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:578",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31567,7 +31546,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "is_combo",
       "schema_field": "schema:lib/delivest/net/product.ex:is_combo",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:709",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:451",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31588,7 +31567,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "measure_unit",
       "schema_field": "schema:lib/delivest/net/product.ex:measure_unit",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:892",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:634",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31609,7 +31588,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "media_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:861",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:603",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31630,7 +31609,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "name",
       "schema_field": "schema:lib/delivest/net/product.ex:name",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:693",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:435",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": [
@@ -31653,7 +31632,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "price",
       "schema_field": "schema:lib/delivest/net/product.ex:price",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:845",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:587",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": [
@@ -31677,7 +31656,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "proteins",
       "schema_field": "schema:lib/delivest/net/product.ex:proteins",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:910",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:652",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31698,7 +31677,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "quantity",
       "schema_field": "schema:lib/delivest/net/product.ex:quantity",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:882",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:624",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31719,7 +31698,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "slug",
       "schema_field": "schema:lib/delivest/net/product.ex:slug",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:1019",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:761",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": [
@@ -31743,7 +31722,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "stars_price",
       "schema_field": "schema:lib/delivest/net/product.ex:stars_price",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:976",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:718",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": [
@@ -31766,7 +31745,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "stars_reward",
       "schema_field": "schema:lib/delivest/net/product.ex:stars_reward",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:982",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:724",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": [
@@ -31789,7 +31768,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "suggested",
       "schema_field": "schema:lib/delivest/net/product.ex:suggested",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:967",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:709",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31810,7 +31789,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "tags",
       "schema_field": "schema:lib/delivest/net/product.ex:tags",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:941",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:683",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31831,7 +31810,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "weight",
       "schema_field": "schema:lib/delivest/net/product.ex:weight",
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:886",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:628",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": []
@@ -31852,7 +31831,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"combo[groups][#{group_index}][name]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:730",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:472",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31873,7 +31852,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"combo[groups][#{group_index}][options][#{option_index}][component_product_id]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:775",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:517",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31894,7 +31873,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"combo[groups][#{group_index}][options][#{option_index}][price]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:791",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:533",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31915,7 +31894,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"combo[groups][#{group_index}][required]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:737",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:479",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31936,7 +31915,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"product[crm_ids][#{provider}]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:994",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:736",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31957,7 +31936,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "media_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:861",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:603",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -31978,7 +31957,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "modifier_group_ids[]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:948",
+      "source": "lib/delivest_web/live/staff/product_live/product_form_component.ex:690",
       "target_section": "Menu / Product",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32083,7 +32062,7 @@
       "required": "not applicable: transient search/query input",
       "resolved_field": "search",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:678",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:672",
       "target_section": "Menu / Products",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32104,7 +32083,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "category_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:697",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:691",
       "target_section": "Menu / Products",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32125,7 +32104,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "ids[]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:870",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:864",
       "target_section": "Menu / Products",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32146,7 +32125,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "is_active",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/products.ex:712",
+      "source": "lib/delivest_web/live/staff/product_live/products.ex:706",
       "target_section": "Menu / Products",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32167,7 +32146,7 @@
       "required": "not applicable: transient search/query input",
       "resolved_field": "search",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:239",
+      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:210",
       "target_section": "Menu / Stock stops",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32188,7 +32167,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "category_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:252",
+      "source": "lib/delivest_web/live/staff/product_live/stop_list.ex:223",
       "target_section": "Menu / Stock stops",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32209,7 +32188,7 @@
       "required": "not applicable: transient search/query input",
       "resolved_field": "search",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:144",
+      "source": "lib/delivest_web/live/staff/product_live/suggested.ex:124",
       "target_section": "Menu / Collections / Recommended",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -40645,6 +40624,70 @@
       "owner": "lib/delivest/oms/order_transition.ex",
       "source": "lib/delivest/oms/order_transition.ex:18",
       "type": "Ecto.Enum"
+    },
+    {
+      "default": "not declared",
+      "field": "amount",
+      "id": "schema:lib/delivest/payments/capture_attempt.ex:amount",
+      "owner": "lib/delivest/payments/capture_attempt.ex",
+      "source": "lib/delivest/payments/capture_attempt.ex:23",
+      "type": ":integer"
+    },
+    {
+      "default": "not declared",
+      "field": "claim_token",
+      "id": "schema:lib/delivest/payments/capture_attempt.ex:claim_token",
+      "owner": "lib/delivest/payments/capture_attempt.ex",
+      "source": "lib/delivest/payments/capture_attempt.ex:26",
+      "type": "Ecto.UUID"
+    },
+    {
+      "default": "not declared",
+      "field": "event_id",
+      "id": "schema:lib/delivest/payments/capture_attempt.ex:event_id",
+      "owner": "lib/delivest/payments/capture_attempt.ex",
+      "source": "lib/delivest/payments/capture_attempt.ex:21",
+      "type": "Ecto.UUID"
+    },
+    {
+      "default": "not declared",
+      "field": "external_id",
+      "id": "schema:lib/delivest/payments/capture_attempt.ex:external_id",
+      "owner": "lib/delivest/payments/capture_attempt.ex",
+      "source": "lib/delivest/payments/capture_attempt.ex:22",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "finished_at",
+      "id": "schema:lib/delivest/payments/capture_attempt.ex:finished_at",
+      "owner": "lib/delivest/payments/capture_attempt.ex",
+      "source": "lib/delivest/payments/capture_attempt.ex:28",
+      "type": ":utc_datetime_usec"
+    },
+    {
+      "default": "not declared",
+      "field": "idempotency_key",
+      "id": "schema:lib/delivest/payments/capture_attempt.ex:idempotency_key",
+      "owner": "lib/delivest/payments/capture_attempt.ex",
+      "source": "lib/delivest/payments/capture_attempt.ex:25",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "lease_until",
+      "id": "schema:lib/delivest/payments/capture_attempt.ex:lease_until",
+      "owner": "lib/delivest/payments/capture_attempt.ex",
+      "source": "lib/delivest/payments/capture_attempt.ex:27",
+      "type": ":utc_datetime_usec"
+    },
+    {
+      "default": "not declared",
+      "field": "shop_id",
+      "id": "schema:lib/delivest/payments/capture_attempt.ex:shop_id",
+      "owner": "lib/delivest/payments/capture_attempt.ex",
+      "source": "lib/delivest/payments/capture_attempt.ex:24",
+      "type": ":string"
     },
     {
       "default": "not declared",
