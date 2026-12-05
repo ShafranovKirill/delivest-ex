@@ -361,30 +361,37 @@ defmodule Delivest.Payments.Online do
 
   def capture(%Order{} = order, %Payment{status: :authorized, external_id: id} = payment)
       when is_binary(id) do
-    settings = Yookassa.get_settings()
-
-    case Api.capture(settings, key(payment, "capture"), id, payment.amount) do
-      {:ok, remote} ->
-        finish_capture(order, id, remote)
-
-      {:error, reason} ->
-        case Api.get_payment(settings, id) do
-          {:ok, %{"status" => "succeeded"} = remote} -> finish_capture(order, id, remote)
-          _ -> {:error, reason}
-        end
+    with {:ok, remote} <-
+           request_capture(Yookassa.get_settings(), capture_key(payment), id, payment.amount) do
+      confirm_capture(order, id, remote)
     end
   end
 
   def capture(_order, _payment), do: :ok
 
-  defp finish_capture(order, id, %{"id" => id, "status" => "succeeded"} = remote) do
+  def capture_key(payment), do: key(payment, "capture")
+
+  def request_capture(settings, key, id, amount) do
+    case Api.capture(settings, key, id, amount) do
+      {:ok, _remote} = result ->
+        result
+
+      {:error, reason} ->
+        case Api.get_payment(settings, id) do
+          {:ok, %{"status" => "succeeded"}} = result -> result
+          _ -> {:error, reason}
+        end
+    end
+  end
+
+  def confirm_capture(order, id, %{"id" => id, "status" => "succeeded"} = remote) do
     with {:ok, _changed} <- apply_remote(remote) do
       Logger.info("yookassa payment #{id} of order #{order.number} was captured")
       :ok
     end
   end
 
-  defp finish_capture(_order, _id, _remote), do: {:error, :capture_not_confirmed}
+  def confirm_capture(_order, _id, _remote), do: {:error, :capture_not_confirmed}
 
   def release(%Payment{external_id: id, details: details} = payment) when is_binary(id) do
     if details["released"] do

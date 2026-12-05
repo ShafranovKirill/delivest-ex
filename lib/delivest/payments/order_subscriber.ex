@@ -5,10 +5,8 @@ defmodule Delivest.Payments.OrderSubscriber do
 
   alias Delivest.Oms.Order
   alias Delivest.Payments
-  alias Delivest.Payments.{Online, Payment}
+  alias Delivest.Payments.{CaptureAttempt, Online, Payment}
   alias Delivest.Repo
-
-  @taken [:accepted, :preparing, :ready, :delivering, :completed]
 
   @impl true
   def key, do: :payments
@@ -26,10 +24,37 @@ defmodule Delivest.Payments.OrderSubscriber do
     end
   end
 
+  def prepare_delivery(event) do
+    case CaptureAttempt.pending(event) do
+      %CaptureAttempt{} = attempt -> CaptureAttempt.claim(event, attempt)
+      nil -> prepare_current(event)
+    end
+  end
+
+  defp prepare_current(%{payload: %{"to" => "completed", "settle_on_completion" => false}}),
+    do: :ok
+
+  defp prepare_current(event) do
+    case Repo.get(Order, event.aggregate_id) do
+      %Order{deleted_at: nil, status: :cancelled} = order ->
+        order |> payments() |> run(order)
+
+      %Order{deleted_at: nil} = order ->
+        case Enum.find(payments(order), &CaptureAttempt.eligible?(order, &1)) do
+          nil -> :ok
+          payment -> CaptureAttempt.claim(event, payment)
+        end
+
+      _order ->
+        :ok
+    end
+  end
+
   defp payments(order) do
     Repo.all(
       from(p in Payment,
-        where: p.order_id == ^order.id and p.provider == "yookassa" and not is_nil(p.external_id)
+        where: p.order_id == ^order.id and p.provider == "yookassa" and not is_nil(p.external_id),
+        order_by: [asc: p.inserted_at, asc: p.id]
       )
     )
   end
@@ -44,10 +69,6 @@ defmodule Delivest.Payments.OrderSubscriber do
     end)
   end
 
-  defp step(%Order{status: status} = order, %Payment{status: :authorized} = payment)
-       when status in @taken,
-       do: Online.capture(order, payment)
-
   defp step(%Order{status: :cancelled}, %Payment{status: :cancelled} = payment),
     do: Online.release(payment)
 
@@ -58,5 +79,7 @@ defmodule Delivest.Payments.OrderSubscriber do
     end
   end
 
-  defp step(_order, _payment), do: :ok
+  defp step(order, payment) do
+    if CaptureAttempt.eligible?(order, payment), do: Online.capture(order, payment), else: :ok
+  end
 end

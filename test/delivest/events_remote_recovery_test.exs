@@ -6,7 +6,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
   import Delivest.OrderFixtures
 
   alias Delivest.Couriers.Delivery, as: CourierDelivery
-  alias Delivest.Events.{DeliverWorker, Event}
+  alias Delivest.Events.{DeliverWorker, Delivery, Event}
   alias Delivest.Fiscal.{BranchSettings, Receipt, RegisterWorker}
   alias Delivest.Franchise.SettingsStore
   alias Delivest.Identity.Branch.BranchInfo
@@ -15,7 +15,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
   alias Delivest.Integrations.YandexDelivery.Settings
   alias Delivest.Oms.Order
   alias Delivest.Payments
-  alias Delivest.Payments.Payment
+  alias Delivest.Payments.{CaptureAttempt, Online, Payment}
 
   test "Yandex courier remote success survives a worker kill before delivery commit" do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn -> courier_recovery_case() end)
@@ -441,7 +441,230 @@ defmodule Delivest.EventsRemoteRecoveryTest do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn -> payment_recovery_case() end)
   end
 
-  defp payment_recovery_case do
+  test "YooKassa capture resumes a committed claim after the worker stops before HTTP" do
+    with_capture_fixture(fn %{event: event, job: job, payment: payment} ->
+      parent = self()
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        send(
+          parent,
+          {:capture_http, conn.method, Plug.Conn.get_req_header(conn, "idempotence-key")}
+        )
+
+        Req.Test.json(conn, capture_response(payment, "succeeded"))
+      end)
+
+      {pid, monitor} = spawn_capture_worker(job)
+      handler = "capture-before-http-#{payment.id}"
+
+      :ok =
+        :telemetry.attach(
+          handler,
+          [:delivest, :repo, :query],
+          fn _, _, metadata, _ ->
+            if Process.get(:capture_test_worker) and metadata.query == "commit" do
+              send(parent, {:capture_claim_committed, self()})
+              receive do: (:release -> :ok)
+            end
+          end,
+          nil
+        )
+
+      try do
+        send(pid, :go)
+        assert_receive {:capture_claim_committed, ^pid}, 5_000
+        Process.exit(pid, :kill)
+        assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, 5_000
+        refute_received {:capture_http, _, _}
+        assert %Delivery{status: "pending"} = payment_delivery(event)
+
+        assert %CaptureAttempt{event_id: event_id, claim_token: token} =
+                 Repo.get!(CaptureAttempt, payment.id)
+
+        assert event_id == event.id and is_binary(token)
+        expire_capture_claim(payment)
+        assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+        assert_received {:capture_http, "POST", [key]}
+        assert key == "#{payment.id}:capture"
+        assert %Payment{status: :paid} = Repo.reload!(payment)
+      after
+        Process.exit(pid, :kill)
+        :telemetry.detach(handler)
+      end
+    end)
+  end
+
+  test "YooKassa capture verifies a successful payment after the provider response is lost" do
+    with_capture_fixture(fn %{event: event, job: job, next_job: next_job, payment: payment} ->
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.checked_out?()
+
+        send(
+          self(),
+          {:capture_http, conn.method, Plug.Conn.get_req_header(conn, "idempotence-key")}
+        )
+
+        case conn.method do
+          "POST" -> Req.Test.transport_error(conn, :timeout)
+          "GET" -> Req.Test.json(conn, capture_response(payment, "succeeded"))
+        end
+      end)
+
+      assert :ok = DeliverWorker.perform(job)
+      assert_received {:capture_http, "POST", [key]}
+      assert key == "#{payment.id}:capture"
+      assert_received {:capture_http, "GET", []}
+      assert %Payment{status: :paid} = Repo.reload!(payment)
+      assert %Delivery{status: "delivered"} = payment_delivery(event)
+      assert :ok = DeliverWorker.perform(next_job)
+      refute_received {:capture_http, _, _}
+    end)
+  end
+
+  test "a replaced capture claim cannot apply the old worker's response" do
+    with_capture_fixture(fn %{event: event, job: job, payment: payment} ->
+      parent = self()
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        send(parent, {:capture_http, self(), Plug.Conn.get_req_header(conn, "idempotence-key")})
+
+        receive do: (:provider_success ->
+                       Req.Test.json(conn, capture_response(payment, "succeeded")))
+      end)
+
+      {first_pid, first_monitor} = spawn_capture_worker(job)
+      {next_pid, next_monitor} = spawn_capture_worker(%{job | attempt: 2})
+
+      try do
+        send(first_pid, :go)
+        assert_receive {:capture_http, ^first_pid, [key]}, 5_000
+        first_claim = Repo.get!(CaptureAttempt, payment.id)
+        expire_capture_claim(payment)
+
+        send(next_pid, :go)
+        assert_receive {:capture_http, ^next_pid, [^key]}, 5_000
+        next_claim = Repo.get!(CaptureAttempt, payment.id)
+        assert first_claim.claim_token != next_claim.claim_token
+
+        send(first_pid, :provider_success)
+        assert_receive {:capture_worker_result, ^first_pid, {:snooze, 5}}, 5_000
+        assert_receive {:DOWN, ^first_monitor, :process, ^first_pid, :normal}, 5_000
+        assert %Payment{status: :authorized} = Repo.reload!(payment)
+        assert %Delivery{status: "pending"} = payment_delivery(event)
+        assert Repo.reload!(next_claim).claim_token == next_claim.claim_token
+
+        send(next_pid, :provider_success)
+        assert_receive {:capture_worker_result, ^next_pid, :ok}, 5_000
+        assert_receive {:DOWN, ^next_monitor, :process, ^next_pid, :normal}, 5_000
+        assert %Payment{status: :paid} = Repo.reload!(payment)
+        assert %Delivery{status: "delivered"} = payment_delivery(event)
+      after
+        Process.exit(first_pid, :kill)
+        Process.exit(next_pid, :kill)
+      end
+    end)
+  end
+
+  test "YooKassa capture rejects a changed amount under an existing idempotency key" do
+    with_capture_fixture(fn %{event: event, job: job, next_job: next_job, payment: payment} ->
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        send(self(), {:capture_http, conn.method})
+
+        case conn.method do
+          "POST" -> Req.Test.transport_error(conn, :timeout)
+          "GET" -> Req.Test.json(conn, capture_response(payment, "waiting_for_capture"))
+        end
+      end)
+
+      assert {:error, {:connection_error, _, _}} = DeliverWorker.perform(job)
+      assert_received {:capture_http, "POST"}
+      assert_received {:capture_http, "GET"}
+
+      Repo.update!(Payment.resize_changeset(payment, payment.amount + 100))
+
+      assert {:error, :capture_request_conflict} = DeliverWorker.perform(%{job | attempt: 2})
+      assert_received {:capture_http, "GET"}
+      refute_received {:capture_http, "POST"}
+
+      assert %CaptureAttempt{amount: original, finished_at: nil} =
+               Repo.get!(CaptureAttempt, payment.id)
+
+      assert original == payment.amount
+      assert %Payment{status: :authorized} = Repo.reload!(payment)
+      assert %Delivery{status: "pending"} = payment_delivery(event)
+      assert {:snooze, 5} = DeliverWorker.perform(next_job)
+    end)
+  end
+
+  test "a late YooKassa webhook refunds a cancelled order once while its capture is in flight" do
+    with_capture_fixture(fn %{job: job, next_job: next_job, order: order, payment: payment} ->
+      parent = self()
+      remote = capture_response(payment, "succeeded")
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        send(parent, {:capture_http, self(), conn.method})
+        receive do: (:provider_success -> Req.Test.json(conn, remote))
+      end)
+
+      {pid, monitor} = spawn_capture_worker(job)
+
+      try do
+        send(pid, :go)
+        assert_receive {:capture_http, ^pid, "POST"}, 5_000
+
+        assert {:ok, %Order{status: :cancelled}} =
+                 Delivest.Oms.Orders.cancel_order(order, :system, %{"cancel_reason" => "other"})
+
+        assert {:ok, :refunded_paid} = Online.apply_remote(remote)
+        assert {:snooze, 5} = DeliverWorker.perform(next_job)
+        send(pid, :provider_success)
+        assert_receive {:capture_worker_result, ^pid, :ok}, 5_000
+        assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 5_000
+        assert :ok = DeliverWorker.perform(next_job)
+        assert %Order{status: :cancelled} = Repo.reload!(order)
+
+        assert [%Payment{status: :paid, refunds: [%{amount: refund_amount}]}] =
+                 Payments.list(order.id)
+
+        assert refund_amount == payment.amount
+        refute_received {:capture_http, _, _}
+      after
+        Process.exit(pid, :kill)
+      end
+    end)
+  end
+
+  defp with_capture_fixture(fun) do
+    Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+      fixture = capture_fixture()
+
+      try do
+        fun.(fixture)
+      after
+        cleanup_capture_fixture(fixture)
+      end
+    end)
+  end
+
+  defp spawn_capture_worker(job) do
+    parent = self()
+
+    {pid, monitor} =
+      spawn_monitor(fn ->
+        Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+          Process.put(:capture_test_worker, true)
+
+          receive do
+            :go -> send(parent, {:capture_worker_result, self(), DeliverWorker.perform(job)})
+          end
+        end)
+      end)
+
+    :ok = Req.Test.allow(Delivest.HTTP.Client, self(), pid)
+    {pid, monitor}
+  end
+
+  defp capture_fixture do
     suffix = System.unique_integer([:positive])
 
     branch =
@@ -481,28 +704,55 @@ defmodule Delivest.EventsRemoteRecoveryTest do
 
     clear_prior_events(order.id)
 
+    event = capture_event(order, "accepted")
+    next_event = capture_event(order, "preparing")
+
+    %{
+      branch: branch,
+      order: order,
+      product_id: product_id,
+      payment: payment,
+      settings: settings,
+      job: capture_job(event),
+      event: event,
+      next_job: capture_job(next_event),
+      next_event: next_event
+    }
+  end
+
+  defp capture_event(order, status) do
     event =
       Repo.insert!(%Event{
         type: "order.status_changed",
         aggregate_type: "order",
         aggregate_id: order.id,
         sequence: next_sequence(order),
-        branch_id: branch.id,
-        payload: %{"to" => "accepted"}
+        branch_id: order.branch_id,
+        payload: %{"to" => status}
       })
 
+    Repo.insert!(%Delivery{event_id: event.id, subscriber: "payments"})
+    event
+  end
+
+  defp capture_job(event) do
     {:ok, job} = Oban.insert(DeliverWorker.new(%{event_id: event.id, subscriber: "payments"}))
-    job = Repo.reload!(job)
-    calls = start_supervised!({Agent, fn -> [] end})
+    Repo.reload!(job)
+  end
+
+  defp payment_recovery_case do
+    %{job: job, payment: payment, next_job: next_job} = fixture = capture_fixture()
+    gateway = start_supervised!({Agent, fn -> %{keys: [], captured: MapSet.new()} end})
     capture_delay = if System.get_env("DELIVEST_STAGE_ONE_MEASURE") == "1", do: 250, else: 0
     parent = self()
 
     Req.Test.stub(Delivest.HTTP.Client, fn conn ->
-      key =
-        conn.req_headers
-        |> Enum.find_value(fn {name, value} -> if name == "idempotence-key", do: value end)
+      assert [key] = Plug.Conn.get_req_header(conn, "idempotence-key")
 
-      Agent.update(calls, &[key | &1])
+      if self() != parent do
+        send(parent, {:capture_started, self(), Repo.checked_out?()})
+        receive do: (:provider_success -> :ok)
+      end
 
       if self() == parent and capture_delay > 0 do
         {delay_us, checked_out?} =
@@ -518,11 +768,11 @@ defmodule Delivest.EventsRemoteRecoveryTest do
         send(parent, {:capture_provider_delay, delay_us, checked_out?})
       end
 
-      Req.Test.json(conn, %{
-        "id" => payment.external_id,
-        "status" => "succeeded",
-        "amount" => Yookassa.Api.amount(payment.amount)
-      })
+      Agent.update(gateway, fn state ->
+        %{keys: [key | state.keys], captured: MapSet.put(state.captured, key)}
+      end)
+
+      Req.Test.json(conn, capture_response(payment, "succeeded"))
     end)
 
     {pid, monitor} =
@@ -536,7 +786,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
         end)
       end)
 
-    handler = "s3-payment-kill-#{suffix}"
+    handler = "s3-payment-kill-#{payment.id}"
 
     :ok =
       :telemetry.attach(
@@ -558,47 +808,85 @@ defmodule Delivest.EventsRemoteRecoveryTest do
     try do
       :ok = Req.Test.allow(Delivest.HTTP.Client, self(), pid)
       send(pid, :go)
+      assert_receive {:capture_started, ^pid, false}, 5_000
+      assert {:snooze, 5} = DeliverWorker.perform(job)
+      assert {:snooze, 5} = DeliverWorker.perform(next_job)
+      assert %Delivery{status: "pending"} = payment_delivery(fixture.event)
+      assert %Delivery{status: "pending"} = payment_delivery(fixture.next_event)
+      assert %{keys: []} = Agent.get(gateway, & &1)
+      send(pid, :provider_success)
       assert_receive {:payment_before_commit, ^pid}, 5_000
       Process.exit(pid, :kill)
       assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, 5_000
       :telemetry.detach(handler)
       assert %Payment{status: :authorized} = Repo.reload!(payment)
       await_delivery_lock(job)
+      assert {:snooze, 5} = DeliverWorker.perform(%{job | attempt: 2})
+      expire_capture_claim(payment)
       {attempt_us, :ok} = :timer.tc(fn -> DeliverWorker.perform(%{job | attempt: 2}) end)
 
       if capture_delay > 0 do
-        assert_received {:capture_provider_delay, delay_us, checked_out?}
+        assert_received {:capture_provider_delay, delay_us, false}
 
         metrics = %{
           attempt_us: attempt_us,
           provider_delay_us: delay_us,
-          connection_held_during_delay?: checked_out?
+          connection_held_during_delay?: false
         }
 
-        IO.puts("stage one capture: #{Jason.encode!(metrics)}")
+        IO.puts("stage two capture: #{Jason.encode!(metrics)}")
       end
 
       assert %Payment{status: :paid} = Repo.reload!(payment)
 
-      assert Agent.get(calls, &Enum.reverse/1) == [
-               "#{payment.id}:capture",
-               "#{payment.id}:capture"
-             ]
-
       assert :ok = DeliverWorker.perform(%{job | attempt: 3})
-      assert Agent.get(calls, &length/1) == 2
+      assert :ok = DeliverWorker.perform(next_job)
+      assert %Delivery{status: "delivered"} = delivery = payment_delivery(fixture.event)
+      assert %Delivery{status: "delivered"} = next_delivery = payment_delivery(fixture.next_event)
+      assert DateTime.before?(delivery.delivered_at, next_delivery.delivered_at)
+      key = "#{payment.id}:capture"
+      assert %{keys: [^key, ^key], captured: captured} = Agent.get(gateway, & &1)
+      assert captured == MapSet.new([key])
     after
       Process.exit(pid, :kill)
       :telemetry.detach(handler)
-      Repo.delete!(settings)
-
-      Repo.query!(
-        "DELETE FROM integration_requests WHERE provider = 'yookassa' AND url LIKE $1",
-        ["%/payments/#{payment.external_id}/capture"]
-      )
-
-      cleanup_fiscal_fixture(order, product_id, branch)
+      cleanup_capture_fixture(fixture)
     end
+  end
+
+  defp payment_delivery(event),
+    do: Repo.get_by!(Delivery, event_id: event.id, subscriber: "payments")
+
+  defp expire_capture_claim(payment) do
+    Repo.get!(CaptureAttempt, payment.id)
+    |> Ecto.Changeset.change(lease_until: DateTime.add(DateTime.utc_now(), -1))
+    |> Repo.update!()
+  end
+
+  defp capture_response(payment, status) do
+    %{value: value, currency: currency} = Yookassa.Api.amount(payment.amount)
+
+    %{
+      "id" => payment.external_id,
+      "status" => status,
+      "amount" => %{"value" => value, "currency" => currency}
+    }
+  end
+
+  defp cleanup_capture_fixture(fixture) do
+    Repo.delete!(fixture.settings)
+
+    Repo.query!(
+      "DELETE FROM integration_requests WHERE provider = 'yookassa' AND url LIKE $1",
+      ["%/payments/#{fixture.payment.external_id}%"]
+    )
+
+    Repo.query!(
+      "DELETE FROM oban_jobs WHERE args->>'refund_id' IN (SELECT id::text FROM order_refunds WHERE payment_id::text = $1)",
+      [fixture.payment.id]
+    )
+
+    cleanup_fiscal_fixture(fixture.order, fixture.product_id, fixture.branch)
   end
 
   defp next_sequence(order) do
