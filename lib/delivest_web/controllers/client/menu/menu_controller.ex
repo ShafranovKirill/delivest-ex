@@ -3,13 +3,11 @@ defmodule DelivestWeb.Client.Menu.MenuController do
   use OpenApiSpex.ControllerSpecs
 
   alias Delivest.Net.PublicOffers
+  alias Delivest.Storefront.MenuProjection
   alias DelivestWeb.Helpers.ApiError
   alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
   alias DelivestWeb.Schemas.MenuSchemas.MenuResponse
   alias OpenApiSpex.Schema
-
-  @popular_category_id "00000000-0000-4000-8000-000000000001"
-  @popular_label gettext_noop("Popular")
 
   operation(:index,
     summary: "Получить меню филиала",
@@ -34,43 +32,28 @@ defmodule DelivestWeb.Client.Menu.MenuController do
   def index(conn, %{"branch_id" => branch_id}) do
     case PublicOffers.menu(branch_id) do
       {:ok, menu} ->
-        render(conn, :index, menu: localize_popular_category(menu, conn), prepared: true)
+        render(conn, :index,
+          menu: MenuProjection.localize(menu, requested_locale(conn)),
+          prepared: true
+        )
 
       {:error, _reason} ->
         ApiError.send_error(conn, :bad_request, :bad_request, "Failed to fetch menu")
     end
   end
 
-  defp localize_popular_category(menu, conn) do
-    Enum.map(menu, fn
-      %{id: @popular_category_id} = category -> %{category | name: popular_name(conn)}
-      category -> category
-    end)
-  end
-
-  defp popular_name(conn) do
-    locale =
-      conn
-      |> get_req_header("accept-language")
-      |> List.first()
-      |> case do
-        nil ->
-          DelivestWeb.Plugs.Locale.default_locale()
-
-        header ->
-          case header
-               |> String.split(",", parts: 2)
-               |> hd()
-               |> String.trim()
-               |> String.downcase() do
-            "ru" <> _ -> "ru"
-            "en" <> _ -> "en"
-            _ -> DelivestWeb.Plugs.Locale.default_locale()
-          end
-      end
-
-    Gettext.with_locale(DelivestWeb.Gettext, locale, fn ->
-      Gettext.gettext(DelivestWeb.Gettext, @popular_label)
-    end)
+  defp requested_locale(conn) do
+    conn
+    |> get_req_header("accept-language")
+    |> List.first("")
+    |> String.split(",", parts: 2)
+    |> hd()
+    |> String.trim()
+    |> String.downcase()
+    |> case do
+      "ru" <> _ -> "ru"
+      "en" <> _ -> "en"
+      _ -> MenuProjection.normalize_locale(nil)
+    end
   end
 end

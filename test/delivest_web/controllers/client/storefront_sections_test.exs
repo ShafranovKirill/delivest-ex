@@ -92,6 +92,82 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
     end
   end
 
+  test "legacy REST, section and bootstrap share the same public projections", %{conn: conn} do
+    branch = insert(:branch, is_active: true)
+    category = insert(:category)
+    product = insert_branch_product(branch.id, category: category, price: 12_345)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+
+    Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+
+    media =
+      Repo.insert!(%Delivest.Media.File{
+        bucket: "delivest",
+        key: "stock/projection-#{branch.id}.png",
+        original_name: "projection.png",
+        mime_type: "image/png",
+        size: 100,
+        context: :stock,
+        owner_id: staff.id,
+        is_private: false
+      })
+
+    assert {:ok, _story} =
+             Delivest.Net.Stocks.create_stock(staff, branch.id, %{
+               "text" => "Visible story",
+               "media_id" => media.id,
+               "is_active" => true,
+               "product_id" => product.id
+             })
+
+    refresh_worker()
+
+    bootstrap =
+      conn
+      |> get("/client/storefront/v1/bootstrap?slug=#{branch.slug}&locale=ru")
+      |> json_response(200)
+
+    routes = [
+      {"branches", "/client/branches"},
+      {"franchise", "/client/franchise"},
+      {"menu", "/client/branches/#{branch.id}/menu"},
+      {"stories", "/client/#{branch.id}/stocks"},
+      {"advertising", "/client/branches/#{branch.id}/advertising/config"}
+    ]
+
+    for {section, route} <- routes do
+      path = "/client/storefront/v1/sections/#{section}?branch_id=#{branch.id}&locale=ru"
+      response = conn |> recycle() |> get(path)
+      data = json_response(response, 200)["data"]
+
+      legacy =
+        conn
+        |> recycle()
+        |> put_req_header("accept-language", "ru")
+        |> get(route)
+        |> json_response(200)
+
+      assert legacy["data"] == data
+
+      if section == "branches" do
+        assert Enum.find(data, &(&1["id"] == branch.id)) == bootstrap["selected_branch"]
+      else
+        assert bootstrap[section] == data
+      end
+
+      assert [etag] = get_resp_header(response, "etag")
+
+      assert conn
+             |> recycle()
+             |> put_req_header("if-none-match", etag)
+             |> get(path)
+             |> Map.fetch!(:status) == 304
+    end
+
+    assert [%{"text" => "Visible story", "product_slug" => slug}] = bootstrap["stories"]
+    assert slug == product.slug
+  end
+
   test "CRM route changes menu revision, section ETag and manifest", %{conn: conn} do
     branch = insert(:branch, is_active: true)
     category = insert(:category)
@@ -345,6 +421,68 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
            |> recycle()
            |> get("/client/storefront/v1/sections/unknown")
            |> json_response(404)
+  end
+
+  test "a branch disabled during a section request cannot return its cached representation", %{
+    conn: conn
+  } do
+    branch = insert(:branch, is_active: true)
+    other = insert(:branch, is_active: true)
+    refresh_worker()
+
+    path = "/client/storefront/v1/sections/stories?branch_id=#{branch.id}"
+    assert [tag] = conn |> get(path) |> get_resp_header("etag")
+    Cachex.clear(:storefront_cache)
+
+    handler = {__MODULE__, self(), :branch_read}
+    read_once = :atomics.new(1, [])
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        &__MODULE__.pause_branch_read/4,
+        {self(), read_once}
+      )
+
+    task =
+      Task.async(fn ->
+        conn |> recycle() |> put_req_header("if-none-match", tag) |> get(path)
+      end)
+
+    assert_receive {:branch_read, read_process}, 2_000
+
+    try do
+      branch |> Ecto.Changeset.change(is_active: false) |> Repo.update!()
+      refresh_worker()
+    after
+      send(read_process, :resume_branch_read)
+    end
+
+    response = Task.await(task)
+    assert json_response(response, 404)["error"] == "branch_not_found"
+    assert get_resp_header(response, "cache-control") == ["no-store"]
+
+    assert conn
+           |> recycle()
+           |> get(String.replace(path, branch.id, other.id))
+           |> json_response(200)
+  end
+
+  @doc false
+  def pause_branch_read(_event, _measurements, %{query: query}, {owner, read_once}) do
+    if (owner == self() or owner in Process.get(:"$callers", [])) and
+         String.contains?(query, ~s(FROM "branches" AS)) and
+         :atomics.compare_exchange(read_once, 1, 0, 1) == :ok do
+      send(owner, {:branch_read, self()})
+
+      receive do
+        :resume_branch_read -> :ok
+      after
+        5_000 -> :ok
+      end
+    end
   end
 
   test "global sections retain complete branch fields and support 304", %{conn: conn} do
