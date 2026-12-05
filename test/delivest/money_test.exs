@@ -56,9 +56,18 @@ defmodule Delivest.MoneyTest do
   end
 
   test "percent rounds to a kopeck" do
+    assert Money.percent(49, 1) == 0
+    assert Money.percent(50, 1) == 1
+    assert Money.percent(59_990, 100) == 59_990
     assert Money.percent(105, 10) == 11
     assert Money.percent(104, 10) == 10
     assert Money.percent(59_990, 15) == 8999
+  end
+
+  test "percent requires an integer from 1 to 100" do
+    for invalid <- [0, 101, 12.5] do
+      assert_raise FunctionClauseError, fn -> Money.percent(1000, invalid) end
+    end
   end
 
   test "rounds up to a step" do
