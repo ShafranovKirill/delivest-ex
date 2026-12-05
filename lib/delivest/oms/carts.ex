@@ -5,11 +5,24 @@ defmodule Delivest.Oms.Carts do
   alias Delivest.Identity.Branch
   alias Delivest.Net.Modifiers
   alias Delivest.Net.ComboAvailability
-  alias Delivest.Oms.{Cart, CartItem, CartPricing, CartRevision, CartView}
+
+  alias Delivest.Oms.{
+    Cart,
+    CartItem,
+    CartLines,
+    CartOwnership,
+    CartPricing,
+    CartRevision,
+    CartView,
+    OrderRepeat
+  }
 
   @cache_store :cart_cache
   @cache_ttl :timer.hours(2)
-  @star_key "star:"
+
+  defdelegate star_key(), to: CartLines
+  defdelegate item_key(product_id, modifier_key), to: CartLines
+  defdelegate parse_item_key(key), to: CartLines
 
   def get_or_create_cart(opts) when is_list(opts) do
     case get_cart(opts) do
@@ -22,7 +35,7 @@ defmodule Delivest.Oms.Carts do
   end
 
   def get_cart(opts) when is_list(opts) do
-    case fetch_raw_cart(opts) do
+    case CartOwnership.lookup(opts) do
       {%Cart{} = cart, version, epoch} ->
         fetch_cached_or_recalculate(
           cart.id,
@@ -49,7 +62,7 @@ defmodule Delivest.Oms.Carts do
         fetch_cached_or_recalculate(
           uuid,
           Keyword.get(opts, :force, false),
-          cart_and_catalog_version(uuid, session_id)
+          CartOwnership.by_scope(uuid, {:session, session_id})
         )
 
       :error ->
@@ -77,54 +90,26 @@ defmodule Delivest.Oms.Carts do
     clear_cart_owned(cart_id, :any)
   end
 
-  def clear_cart_for_session(cart_id, session_id), do: clear_cart_owned(cart_id, session_id)
+  def clear_cart_for_session(cart_id, session_id),
+    do: clear_cart_owned(cart_id, {:session, session_id})
 
-  defp clear_cart_owned(_cart_id, nil), do: {:error, :cart_not_found}
-
-  defp clear_cart_owned(cart_id, session_id) do
-    case Ecto.UUID.cast(cart_id) do
-      {:ok, uuid} ->
-        with {:ok, snapshot} <-
-               Repo.transaction(fn ->
-                 query = from c in Cart, where: c.id == ^uuid, lock: "FOR UPDATE"
-
-                 query =
-                   if session_id == :any,
-                     do: query,
-                     else: where(query, [c], c.session_id == ^session_id)
-
-                 cart = Repo.one(query)
-                 if is_nil(cart), do: Repo.rollback(:cart_not_found)
-
-                 Repo.delete_all(from ci in CartItem, where: ci.cart_id == ^uuid)
-                 Repo.update_all(from(c in Cart, where: c.id == ^uuid), set: [promo_gifts: %{}])
-                 unpriced_snapshot(%{cart | promo_gifts: %{}})
-               end) do
-          cache_put(snapshot.id, snapshot)
-          {:ok, CartPricing.apply(snapshot)}
-        end
-
-      :error ->
-        {:error, :cart_not_found}
+  defp clear_cart_owned(cart_id, scope) do
+    with {:ok, snapshot} <-
+           CartOwnership.mutate(cart_id, scope, fn cart ->
+             CartLines.clear(cart.id)
+             {:ok, unpriced_snapshot(%{cart | promo_gifts: %{}})}
+           end) do
+      cache_put(snapshot.id, snapshot)
+      {:ok, CartPricing.apply(snapshot)}
     end
   end
 
-  def owned_by_session?(_cart_id, nil), do: false
-
-  def owned_by_session?(cart_id, session_id) do
-    case Ecto.UUID.cast(cart_id) do
-      {:ok, uuid} ->
-        Repo.exists?(from(c in Cart, where: c.id == ^uuid and c.session_id == ^session_id))
-
-      :error ->
-        false
-    end
-  end
+  defdelegate owned_by_session?(cart_id, session_id), to: CartOwnership
 
   def add_item(cart_id, product_id, quantity \\ 1, modifiers \\ nil)
       when is_integer(quantity) and quantity > 0 do
     with %Cart{} = cart <- Repo.get(Cart, cart_id) || {:error, :cart_not_found},
-         {:ok, item} <- insert_item(cart, product_id, quantity, modifiers) do
+         {:ok, item} <- CartLines.insert_item(cart, product_id, quantity, modifiers) do
       {:ok, item, recalculate_and_cache(cart)}
     end
   end
@@ -132,8 +117,8 @@ defmodule Delivest.Oms.Carts do
   def add_item_for_session(cart_id, product_id, quantity, modifiers, session_id)
       when is_integer(quantity) and quantity > 0 do
     with {:ok, {item, snapshot}} <-
-           mutate_owned(cart_id, session_id, fn cart ->
-             with {:ok, item} <- insert_item(cart, product_id, quantity, modifiers),
+           CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
+             with {:ok, item} <- CartLines.insert_item(cart, product_id, quantity, modifiers),
                   do: {:ok, {item, unpriced_snapshot(cart)}}
            end) do
       cache_put(snapshot.id, snapshot)
@@ -141,17 +126,10 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  defp insert_item(cart, product_id, quantity, modifiers) do
-    with {:ok, product_uuid} <- available_product(product_id, cart.branch_id),
-         {:ok, choices} <- choose(product_uuid, cart.branch_id, modifiers) do
-      upsert_item(cart.id, product_uuid, quantity, choices)
-    end
-  end
-
   def add_star_item(cart_id, product_id, quantity \\ 1)
       when is_integer(quantity) and quantity > 0 do
     with %Cart{} = cart <- Repo.get(Cart, cart_id) || {:error, :cart_not_found},
-         {:ok, item} <- insert_star_item(cart, product_id, quantity) do
+         {:ok, item} <- CartLines.insert_star_item(cart, product_id, quantity) do
       {:ok, item, recalculate_and_cache(cart)}
     end
   end
@@ -159,8 +137,8 @@ defmodule Delivest.Oms.Carts do
   def add_star_item_for_session(cart_id, product_id, quantity, session_id)
       when is_integer(quantity) and quantity > 0 do
     with {:ok, {item, snapshot}} <-
-           mutate_owned(cart_id, session_id, fn cart ->
-             with {:ok, item} <- insert_star_item(cart, product_id, quantity),
+           CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
+             with {:ok, item} <- CartLines.insert_star_item(cart, product_id, quantity),
                   do: {:ok, {item, unpriced_snapshot(cart)}}
            end) do
       cache_put(snapshot.id, snapshot)
@@ -168,36 +146,17 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  defp insert_star_item(cart, product_id, quantity) do
-    with {:ok, product_uuid} <- available_product(product_id, cart.branch_id),
-         :ok <- star_product(product_uuid, cart.branch_id) do
-      upsert_item(cart.id, product_uuid, quantity, [], @star_key)
-    end
-  end
-
-  def star_key, do: @star_key
-
-  defp star_product(product_id, branch_id) do
-    with true <- Delivest.Loyalty.shop_enabled?(branch_id),
-         %{stars_price: price} when is_integer(price) and price > 0 <-
-           Repo.get(Delivest.Net.Product, product_id) do
-      :ok
-    else
-      _ -> {:error, :stars_unavailable}
-    end
-  end
-
   def replace_item(cart_id, key, modifiers) do
     with %Cart{} = cart <- Repo.get(Cart, cart_id) || {:error, :cart_not_found},
-         {:ok, _item} <- swap_item(cart, key, modifiers) do
+         {:ok, _item} <- CartLines.swap_item(cart, key, modifiers) do
       {:ok, recalculate_and_cache(cart)}
     end
   end
 
   def replace_item_for_session(cart_id, key, modifiers, session_id) do
     with {:ok, snapshot} <-
-           mutate_owned(cart_id, session_id, fn cart ->
-             with {:ok, _item} <- swap_item(cart, key, modifiers),
+           CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
+             with {:ok, _item} <- CartLines.swap_item(cart, key, modifiers),
                   do: {:ok, unpriced_snapshot(cart)}
            end) do
       cache_put(snapshot.id, snapshot)
@@ -205,118 +164,25 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  defp swap_item(cart, key, modifiers) do
-    {product_part, modifier_key} = parse_item_key(key)
-
-    with {:ok, product_uuid} <- available_product(product_part, cart.branch_id),
-         {:ok, choices} <- choose(product_uuid, cart.branch_id, modifiers),
-         %CartItem{} = old <-
-           Repo.get_by(CartItem,
-             cart_id: cart.id,
-             product_id: product_uuid,
-             modifier_key: modifier_key
-           ) || {:error, :item_not_found} do
-      swap_choices(old, choices)
-    end
-  end
-
-  defp mutate_owned(_cart_id, nil, _fun), do: {:error, :cart_not_found}
-
-  defp mutate_owned(cart_id, session_id, fun) do
-    case Ecto.UUID.cast(cart_id) do
-      {:ok, uuid} ->
-        Repo.transaction(fn ->
-          cart =
-            Repo.one(
-              from c in Cart,
-                where: c.id == ^uuid and c.session_id == ^session_id,
-                lock: "FOR UPDATE"
-            )
-
-          if is_nil(cart), do: Repo.rollback(:cart_not_found)
-
-          case fun.(cart) do
-            {:ok, value} -> value
-            {:error, reason} -> Repo.rollback(reason)
-          end
-        end)
-
-      :error ->
-        {:error, :cart_not_found}
-    end
-  end
-
-  defp swap_choices(%CartItem{} = old, choices) do
-    new_key = Modifiers.key(choices)
-
-    cond do
-      new_key == old.modifier_key ->
-        {:ok, old}
-
-      old.quantity > 1 ->
-        in_transaction(fn ->
-          old |> Ecto.Changeset.change(quantity: old.quantity - 1) |> Repo.update!()
-          upsert_item!(old.cart_id, old.product_id, 1, choices)
-        end)
-
-      existing_item?(old, new_key) ->
-        in_transaction(fn ->
-          Repo.delete!(old)
-          upsert_item!(old.cart_id, old.product_id, old.quantity, choices)
-        end)
-
-      true ->
-        old
-        |> Ecto.Changeset.change(
-          modifiers: Enum.map(choices, &%{"id" => &1.id, "quantity" => &1.quantity}),
-          modifier_key: new_key
-        )
-        |> Repo.update()
-    end
-  end
-
-  defp existing_item?(old, modifier_key) do
-    Repo.exists?(
-      from(ci in CartItem,
-        where:
-          ci.cart_id == ^old.cart_id and ci.product_id == ^old.product_id and
-            ci.modifier_key == ^modifier_key
-      )
-    )
-  end
-
-  defp upsert_item!(cart_id, product_id, quantity, choices) do
-    case upsert_item(cart_id, product_id, quantity, choices) do
-      {:ok, item} -> item
-      {:error, reason} -> Repo.rollback(reason)
-    end
-  end
-
-  defp in_transaction(fun) do
-    case Repo.transaction(fun) do
-      {:ok, item} -> {:ok, item}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
   def add_items(cart_id, lines) do
     with %Cart{} = cart <- Repo.get(Cart, cart_id) || {:error, :cart_not_found} do
-      append_lines(cart, lines)
+      CartLines.append_lines(cart, lines)
 
       {:ok, recalculate_and_cache(cart)}
     end
   end
 
-  def repeat_order_for_session(cart_id, session_id, client_id, order_id) do
-    with {:ok, snapshot} <-
-           mutate_owned(cart_id, session_id, fn cart ->
-             case Delivest.Oms.Orders.get_client_order(client_id, order_id) do
-               %Delivest.Oms.Order{} = order ->
-                 append_lines(cart, Delivest.Oms.OrderRepeat.lines(order))
-                 {:ok, unpriced_snapshot(cart)}
+  defdelegate repeat_order_for_session(cart_id, session_id, client_id, order_id),
+    to: OrderRepeat,
+    as: :run_for_session
 
-               nil ->
-                 {:error, :order_not_found}
+  @doc false
+  def add_items_for_session(cart_id, session_id, load_lines) do
+    with {:ok, snapshot} <-
+           CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
+             with {:ok, lines} <- load_lines.() do
+               CartLines.append_lines(cart, lines)
+               {:ok, unpriced_snapshot(cart)}
              end
            end) do
       cache_put(snapshot.id, snapshot)
@@ -324,157 +190,8 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  defp append_lines(cart, lines) do
-    Enum.each(lines, fn line ->
-      {product_id, quantity, modifiers} = line_parts(line)
-
-      with {:ok, uuid} <- available_product(product_id, cart.branch_id),
-           {:ok, choices} <- choose(uuid, cart.branch_id, modifiers),
-           do: upsert_item(cart.id, uuid, quantity, choices)
-    end)
-  end
-
-  defp line_parts({product_id, quantity}), do: {product_id, quantity, nil}
-  defp line_parts({product_id, quantity, modifiers}), do: {product_id, quantity, modifiers}
-
-  defp choose(_product_id, _branch_id, :as_sold), do: {:ok, []}
-
-  defp choose(product_id, branch_id, modifiers) do
-    groups = Map.get(Modifiers.for_products([product_id]), product_id, [])
-    stopped = if branch_id, do: Modifiers.stopped_ids(branch_id), else: MapSet.new()
-    product = Repo.get(Net.Product, product_id)
-
-    unavailable =
-      if product && product.is_combo && branch_id,
-        do: ComboAvailability.unavailable_component_ids(branch_id, %{product_id => groups}),
-        else: MapSet.new()
-
-    cond do
-      product && product.is_combo && not ComboAvailability.valid_groups?(groups) ->
-        {:error, :product_unavailable}
-
-      true ->
-        stopped =
-          if product && product.is_combo do
-            Enum.reduce(groups, stopped, fn group, acc ->
-              Enum.reduce(group.modifiers, acc, fn modifier, inner ->
-                if MapSet.member?(unavailable, modifier.component_product_id),
-                  do: MapSet.put(inner, modifier.id),
-                  else: inner
-              end)
-            end)
-          else
-            stopped
-          end
-
-        case {groups, modifiers} do
-          {[], selection} when selection in [nil, []] ->
-            {:ok, []}
-
-          {[], _selection} ->
-            {:error, :modifier_unavailable}
-
-          _ ->
-            case Modifiers.resolve(groups, modifiers, stopped) do
-              {:ok, choices} = result ->
-                if product && product.is_combo &&
-                     (not ComboAvailability.explicitly_selected?(modifiers, choices) or
-                        not ComboAvailability.selected_available?(groups, choices, unavailable)),
-                   do: {:error, :modifiers_required},
-                   else: result
-
-              error ->
-                error
-            end
-        end
-    end
-  end
-
-  def item_key(product_id, ""), do: product_id
-  def item_key(product_id, modifier_key), do: product_id <> "~" <> modifier_key
-
-  def parse_item_key(key) when is_binary(key) do
-    case String.split(key, "~", parts: 2) do
-      [product_id, modifier_key] -> {product_id, modifier_key}
-      [product_id] -> {product_id, ""}
-    end
-  end
-
-  defp stopped?(nil, _product_id), do: false
-  defp stopped?(branch_id, product_id), do: Net.Stops.stopped?(branch_id, product_id)
-
-  defp available_product(product_id, branch_id) do
-    with {:ok, uuid} <- Ecto.UUID.cast(product_id),
-         true <- Net.product_available_in_branch?(uuid, branch_id),
-         false <- stopped?(branch_id, uuid) do
-      {:ok, uuid}
-    else
-      _ -> {:error, :product_unavailable}
-    end
-  end
-
-  defp upsert_item(cart_id, product_id, quantity, choices, key \\ nil) do
-    now = DateTime.utc_now(:second)
-
-    increment =
-      from(ci in CartItem,
-        where: ci.quantity + ^quantity <= ^CartItem.max_quantity(),
-        update: [inc: [quantity: ^quantity], set: [updated_at: ^now]]
-      )
-
-    %CartItem{}
-    |> CartItem.changeset(%{
-      cart_id: cart_id,
-      product_id: product_id,
-      quantity: quantity,
-      modifiers: Enum.map(choices, &%{"id" => &1.id, "quantity" => &1.quantity}),
-      modifier_key: key || Modifiers.key(choices)
-    })
-    |> Repo.insert(
-      on_conflict: increment,
-      conflict_target: [:cart_id, :product_id, :modifier_key],
-      stale_error_field: :quantity
-    )
-    |> case do
-      {:error, %Ecto.Changeset{errors: [quantity: _error]}} ->
-        {:error, :quantity_limit_exceeded}
-
-      result ->
-        result
-    end
-  end
-
   def remove_item(cart_id, key, opts \\ []) do
-    delete_all? = Keyword.get(opts, :all, false)
-    {product_id, modifier_key} = parse_item_key(key)
-
-    base_query =
-      from(ci in CartItem,
-        where:
-          ci.cart_id == ^cart_id and ci.product_id == ^product_id and
-            ci.modifier_key == ^modifier_key
-      )
-
-    status =
-      if delete_all? do
-        case Repo.delete_all(base_query) do
-          {0, _} -> {:error, :not_found}
-          {_, _} -> {:ok, :deleted}
-        end
-      else
-        query_decrement = from(ci in base_query, where: ci.quantity > 1)
-
-        case Repo.update_all(query_decrement, inc: [quantity: -1]) do
-          {1, _} ->
-            {:ok, :updated}
-
-          {0, _} ->
-            case Repo.delete_all(base_query) do
-              {0, _} -> {:error, :not_found}
-              {_, _} -> {:ok, :deleted}
-            end
-        end
-      end
+    status = CartLines.remove(cart_id, key, !!Keyword.get(opts, :all, false))
 
     case status do
       {:ok, result} ->
@@ -488,40 +205,14 @@ defmodule Delivest.Oms.Carts do
 
   def remove_item_for_session(cart_id, key, opts, session_id) do
     with {:ok, {status, snapshot}} <-
-           mutate_owned(cart_id, session_id, fn cart ->
-             {product_id, modifier_key} = parse_item_key(key)
-
-             with {:ok, uuid} <- Ecto.UUID.cast(product_id) do
-               query =
-                 from ci in CartItem,
-                   where:
-                     ci.cart_id == ^cart.id and ci.product_id == ^uuid and
-                       ci.modifier_key == ^modifier_key
-
-               case remove_item_rows(query, Keyword.get(opts, :all, false)) do
-                 {:ok, status} -> {:ok, {status, unpriced_snapshot(cart)}}
-                 error -> error
-               end
-             else
-               :error -> {:error, :not_found}
+           CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
+             with {:ok, status} <-
+                    CartLines.remove_for_session(cart, key, Keyword.get(opts, :all, false)) do
+               {:ok, {status, unpriced_snapshot(cart)}}
              end
            end) do
       cache_put(snapshot.id, snapshot)
       {:ok, status, CartPricing.apply(snapshot)}
-    end
-  end
-
-  defp remove_item_rows(query, true) do
-    case Repo.delete_all(query) do
-      {0, _} -> {:error, :not_found}
-      {_, _} -> {:ok, :deleted}
-    end
-  end
-
-  defp remove_item_rows(query, false) do
-    case Repo.update_all(from(ci in query, where: ci.quantity > 1), inc: [quantity: -1]) do
-      {1, _} -> {:ok, :updated}
-      {0, _} -> remove_item_rows(query, true)
     end
   end
 
@@ -588,11 +279,11 @@ defmodule Delivest.Oms.Carts do
             product_groups = Map.get(groups, item.product_id, [])
             choices = current_choices(item, product_groups)
 
-            if item.modifier_key == @star_key do
+            if item.modifier_key == CartLines.star_key() do
               if product.is_active && is_nil(product.deleted_at) &&
                    is_integer(product.stars_price) do
                 view_item = %{
-                  key: item_key(item.product_id, item.modifier_key),
+                  key: CartLines.item_key(item.product_id, item.modifier_key),
                   product_id: item.product_id,
                   category_id: product.category_id,
                   name: product.name,
@@ -628,7 +319,7 @@ defmodule Delivest.Oms.Carts do
                 item_total = price * item.quantity
 
                 view_item = %{
-                  key: item_key(item.product_id, item.modifier_key),
+                  key: CartLines.item_key(item.product_id, item.modifier_key),
                   product_id: item.product_id,
                   category_id: product.category_id,
                   name: product.name,
@@ -668,7 +359,7 @@ defmodule Delivest.Oms.Carts do
 
   defp unavailable_item(item, product, reason) do
     %{
-      key: item_key(item.product_id, item.modifier_key),
+      key: CartLines.item_key(item.product_id, item.modifier_key),
       product_id: item.product_id,
       category_id: if(product, do: product.category_id, else: nil),
       name: if(product, do: product.name, else: "Unavailable product"),
@@ -710,7 +401,7 @@ defmodule Delivest.Oms.Carts do
 
   def update_context_for_session(cart_id, attrs, session_id) do
     with {:ok, snapshot} <-
-           mutate_owned(cart_id, session_id, fn cart ->
+           CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
              case cart |> Cart.context_changeset(attrs) |> Repo.update() do
                {:ok, updated} -> {:ok, unpriced_snapshot(updated)}
                error -> error
@@ -764,7 +455,7 @@ defmodule Delivest.Oms.Carts do
   end
 
   defp fetch_cached_or_recalculate(cart_id, force?, loaded \\ :fetch) do
-    loaded = if loaded == :fetch, do: cart_and_catalog_version(cart_id), else: loaded
+    loaded = if loaded == :fetch, do: CartOwnership.by_scope(cart_id), else: loaded
 
     case loaded do
       nil ->
@@ -806,23 +497,10 @@ defmodule Delivest.Oms.Carts do
   end
 
   defp fetch_and_recalculate(cart_id) do
-    case cart_and_catalog_version(cart_id) do
+    case CartOwnership.by_scope(cart_id) do
       {cart, version, epoch} -> recalculate_and_cache(cart, version, epoch)
       nil -> nil
     end
-  end
-
-  defp cart_and_catalog_version(cart_id, session_id \\ :any) do
-    query =
-      from(c in Cart,
-        left_join: b in Branch,
-        on: b.id == c.branch_id,
-        where: c.id == ^cart_id,
-        select: {c, b.catalog_version, fragment("(SELECT epoch FROM storefront_epoch)")}
-      )
-
-    query = if session_id == :any, do: query, else: where(query, [c], c.session_id == ^session_id)
-    Repo.one(query)
   end
 
   defp refresh_and_cache(cart_id) do
@@ -882,43 +560,5 @@ defmodule Delivest.Oms.Carts do
       else: Cachex.put(@cache_store, key, view, expire: @cache_ttl)
   catch
     :exit, _ -> :ok
-  end
-
-  defp fetch_raw_cart(opts) do
-    session_id = Keyword.get(opts, :session_id)
-    staff_id = Keyword.get(opts, :staff_id)
-    branch_id = Keyword.get(opts, :branch_id)
-
-    cond do
-      not is_nil(session_id) ->
-        query =
-          from c in Cart,
-            left_join: b in Branch,
-            on: b.id == c.branch_id,
-            where: c.session_id == ^session_id,
-            order_by: [desc: c.updated_at, desc: c.inserted_at],
-            limit: 1,
-            select: {c, b.catalog_version, fragment("(SELECT epoch FROM storefront_epoch)")}
-
-        query = if branch_id, do: from(c in query, where: c.branch_id == ^branch_id), else: query
-        Repo.one(query)
-
-      not is_nil(staff_id) ->
-        query =
-          from c in Cart,
-            left_join: b in Branch,
-            on: b.id == c.branch_id,
-            where: c.staff_id == ^staff_id,
-            order_by: [desc: c.inserted_at],
-            limit: 1,
-            select: {c, b.catalog_version, fragment("(SELECT epoch FROM storefront_epoch)")}
-
-        query = if branch_id, do: from(c in query, where: c.branch_id == ^branch_id), else: query
-
-        Repo.one(query)
-
-      true ->
-        nil
-    end
   end
 end

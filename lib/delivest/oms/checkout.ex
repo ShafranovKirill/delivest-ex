@@ -29,18 +29,18 @@ defmodule Delivest.Oms.Checkout do
       |> put_client(client)
 
     with {:ok, payment_context} <- payment_context(request_attrs, client, key),
-         {:ok, order, replay?} <-
-           create_order(
-             attrs,
-             request_attrs,
-             client,
-             session_id,
-             key,
-             analytics_guest_id,
-             mobile_session,
-             payment_context
-           ),
-         {:ok, confirmation_url} <- begin_payment(order, not is_nil(key), payment_context) do
+         input = %{
+           attrs: attrs,
+           request_attrs: request_attrs,
+           client: client,
+           session_id: session_id,
+           idempotency_key: key,
+           analytics_guest_id: analytics_guest_id,
+           mobile_session: mobile_session,
+           payment_context: payment_context
+         },
+         {:ok, order, replay?} <- create_order(input),
+         {:ok, confirmation_url} <- begin_payment(order, input) do
       unless replay?, do: remember_address(client, order)
       {:ok, order, confirmation_url}
     end
@@ -66,16 +66,16 @@ defmodule Delivest.Oms.Checkout do
     end
   end
 
-  defp create_order(
-         attrs,
-         request_attrs,
-         client,
-         session_id,
-         key,
-         analytics_guest_id,
-         mobile_session,
-         payment_context
-       ) do
+  defp create_order(%{
+         attrs: attrs,
+         request_attrs: request_attrs,
+         client: client,
+         session_id: session_id,
+         idempotency_key: key,
+         analytics_guest_id: analytics_guest_id,
+         mobile_session: mobile_session,
+         payment_context: payment_context
+       }) do
     opts = [
       update_client: false,
       guest_session_access: is_nil(client),
@@ -303,7 +303,7 @@ defmodule Delivest.Oms.Checkout do
     end
   end
 
-  defp begin_payment(%Order{awaiting_payment: true} = order, keyed?, context) do
+  defp begin_payment(%Order{awaiting_payment: true} = order, input) do
     case Delivest.Payments.Online.start(order) do
       {:ok, url} ->
         {:ok, url}
@@ -313,12 +313,14 @@ defmodule Delivest.Oms.Checkout do
           "online payment of order #{order.number} was not started: #{inspect(reason)}"
         )
 
-        unless keyed? or not is_nil(context), do: Delivest.Payments.Online.abandon(order)
+        if is_nil(input.idempotency_key) and is_nil(input.payment_context),
+          do: Delivest.Payments.Online.abandon(order)
+
         {:error, :payment_unavailable}
     end
   end
 
-  defp begin_payment(_order, _keyed?, _context), do: {:ok, nil}
+  defp begin_payment(_order, _input), do: {:ok, nil}
 
   defp ensure_client_auth(client) do
     if Delivest.Franchise.get_settings().client_auth_required == true and is_nil(client),
