@@ -454,43 +454,62 @@ defmodule Delivest.EventsRemoteRecoveryTest do
         Req.Test.json(conn, capture_response(payment, "succeeded"))
       end)
 
-      {pid, monitor} = spawn_capture_worker(job)
-      handler = "capture-before-http-#{payment.id}"
+      stop_capture_before_http(job)
+      refute_received {:capture_http, _, _}
+      assert %Delivery{status: "pending"} = payment_delivery(event)
 
-      :ok =
-        :telemetry.attach(
-          handler,
-          [:delivest, :repo, :query],
-          fn _, _, metadata, _ ->
-            if Process.get(:capture_test_worker) and metadata.query == "commit" do
-              send(parent, {:capture_claim_committed, self()})
-              receive do: (:release -> :ok)
-            end
-          end,
-          nil
+      assert %CaptureAttempt{event_id: event_id, claim_token: token} =
+               Repo.get!(CaptureAttempt, payment.id)
+
+      assert event_id == event.id and is_binary(token)
+      expire_capture_claim(payment)
+      assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+      assert_received {:capture_http, "POST", [key]}
+      assert key == "#{payment.id}:capture"
+      assert %Payment{status: :paid} = Repo.reload!(payment)
+    end)
+  end
+
+  test "a recovered capture preserves an authorized hold when the order awaits re-acceptance" do
+    with_capture_fixture(fn fixture ->
+      %{event: event, job: job, next_job: next_job, order: order, payment: payment} = fixture
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        send(
+          self(),
+          {:capture_http, conn.method, Plug.Conn.get_req_header(conn, "idempotence-key")}
         )
 
-      try do
-        send(pid, :go)
-        assert_receive {:capture_claim_committed, ^pid}, 5_000
-        Process.exit(pid, :kill)
-        assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, 5_000
-        refute_received {:capture_http, _, _}
-        assert %Delivery{status: "pending"} = payment_delivery(event)
+        status = if conn.method == "GET", do: "waiting_for_capture", else: "succeeded"
+        Req.Test.json(conn, capture_response(payment, status))
+      end)
 
-        assert %CaptureAttempt{event_id: event_id, claim_token: token} =
-                 Repo.get!(CaptureAttempt, payment.id)
+      stop_capture_before_http(job)
+      refute_received {:capture_http, _, _}
+      created = order |> Ecto.Changeset.change(status: :created) |> Repo.update!()
+      original = Repo.get!(CaptureAttempt, payment.id)
+      expire_capture_claim(payment)
 
-        assert event_id == event.id and is_binary(token)
-        expire_capture_claim(payment)
-        assert :ok = DeliverWorker.perform(%{job | attempt: 2})
-        assert_received {:capture_http, "POST", [key]}
-        assert key == "#{payment.id}:capture"
-        assert %Payment{status: :paid} = Repo.reload!(payment)
-      after
-        Process.exit(pid, :kill)
-        :telemetry.detach(handler)
-      end
+      assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+      assert_received {:capture_http, "GET", []}
+      refute_received {:capture_http, "POST", _}
+      assert %Delivery{status: "delivered"} = payment_delivery(event)
+      assert %Payment{status: :authorized} = Repo.reload!(payment)
+
+      assert %CaptureAttempt{event_id: nil, claim_token: nil, lease_until: nil, finished_at: nil} =
+               deferred = Repo.reload!(original)
+
+      assert deferred.idempotency_key == original.idempotency_key
+      assert deferred.amount == original.amount
+      assert :ok = DeliverWorker.perform(next_job)
+
+      accepted = created |> Ecto.Changeset.change(status: :accepted) |> Repo.update!()
+      reaccept_event = capture_event(accepted, "accepted")
+      assert :ok = reaccept_event |> capture_job() |> DeliverWorker.perform()
+      assert_received {:capture_http, "POST", [key]}
+      assert key == original.idempotency_key
+      assert %Payment{status: :paid} = Repo.reload!(payment)
+      assert %Delivery{status: "delivered"} = payment_delivery(reaccept_event)
     end)
   end
 
@@ -662,6 +681,35 @@ defmodule Delivest.EventsRemoteRecoveryTest do
 
     :ok = Req.Test.allow(Delivest.HTTP.Client, self(), pid)
     {pid, monitor}
+  end
+
+  defp stop_capture_before_http(job) do
+    parent = self()
+    {pid, monitor} = spawn_capture_worker(job)
+    handler = "capture-before-http-#{job.id}"
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        fn _, _, metadata, _ ->
+          if Process.get(:capture_test_worker) and metadata.query == "commit" do
+            send(parent, {:capture_claim_committed, self()})
+            receive do: (:release -> :ok)
+          end
+        end,
+        nil
+      )
+
+    try do
+      send(pid, :go)
+      assert_receive {:capture_claim_committed, ^pid}, 5_000
+      Process.exit(pid, :kill)
+      assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, 5_000
+    after
+      Process.exit(pid, :kill)
+      :telemetry.detach(handler)
+    end
   end
 
   defp capture_fixture do

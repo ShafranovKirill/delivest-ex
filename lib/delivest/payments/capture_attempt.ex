@@ -112,9 +112,12 @@ defmodule Delivest.Payments.CaptureAttempt do
       {:ok, %{"status" => "succeeded"}} = result ->
         result
 
-      {:ok, %{"id" => id, "status" => status}}
-      when mode == :verify and id == attempt.external_id and
-             status in ["waiting_for_capture", "canceled"] ->
+      {:ok, %{"id" => id, "status" => "waiting_for_capture"}}
+      when mode == :verify and id == attempt.external_id ->
+        :waiting_for_capture
+
+      {:ok, %{"id" => id, "status" => "canceled"}}
+      when mode == :verify and id == attempt.external_id ->
         :skip
 
       _ when mode == :verify_changed ->
@@ -148,7 +151,7 @@ defmodule Delivest.Payments.CaptureAttempt do
       with :ok <- confirm(order, attempt, result) do
         Repo.update_all(
           from(a in __MODULE__, where: a.payment_id == ^attempt.payment_id),
-          set: [finished_at: DateTime.utc_now()]
+          set: finish_updates(order, payment, result)
         )
 
         :continue
@@ -160,7 +163,18 @@ defmodule Delivest.Payments.CaptureAttempt do
     end
   end
 
-  defp confirm(_order, _attempt, :skip), do: :ok
+  # A still-authorized payment may be captured after the order is re-accepted.
+  defp finish_updates(
+         %Order{status: status, deleted_at: nil},
+         %Payment{status: :authorized},
+         :waiting_for_capture
+       )
+       when status == :created or status in @taken,
+       do: [event_id: nil]
+
+  defp finish_updates(_order, _payment, _result), do: [finished_at: DateTime.utc_now()]
+
+  defp confirm(_order, _attempt, status) when status in [:skip, :waiting_for_capture], do: :ok
 
   defp confirm(order, attempt, {:ok, remote}),
     do: Online.confirm_capture(order, attempt.external_id, remote)
