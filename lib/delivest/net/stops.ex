@@ -84,6 +84,7 @@ defmodule Delivest.Net.Stops do
            {:ok, result} <- change.(staff, product) do
         {staff, product, result}
       else
+        {:error, :not_found} -> Repo.rollback(:forbidden)
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
