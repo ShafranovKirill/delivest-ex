@@ -952,7 +952,8 @@
       ],
       "event": "dashboard_action",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_action:b9984d8ee400843b:1"
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_action:b9984d8ee400843b:1",
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_action:2ad3255a2145bf9f:1"
       ],
       "id": "control:lib/delivest_web/live/staff/dashboard_live/editor.ex:dashboard_action:signature:3f660e5c98db6fb4:1",
       "label": "{Gettext.gettext(DelivestWeb.Gettext, elem(Map.fetch!(@action_titles, id), 0))}",
@@ -977,7 +978,8 @@
       ],
       "event": "dashboard_move",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_move:29493891cabdc7dd:1"
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_move:29493891cabdc7dd:1",
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_move:2ad3255a2145bf9f:1"
       ],
       "id": "control:lib/delivest_web/live/staff/dashboard_live/editor.ex:dashboard_move:signature:c2e597c695213a1b:1",
       "label": "unlabelled/icon control at source anchor",
@@ -1004,7 +1006,8 @@
       ],
       "event": "dashboard_move",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_move:29493891cabdc7dd:1"
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_move:29493891cabdc7dd:1",
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_move:2ad3255a2145bf9f:1"
       ],
       "id": "control:lib/delivest_web/live/staff/dashboard_live/editor.ex:dashboard_move:signature:e4e40050e5a37e18:1",
       "label": "unlabelled/icon control at source anchor",
@@ -1031,7 +1034,8 @@
       ],
       "event": "dashboard_remove",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_remove:69ed2d7d38ebdc5a:1"
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_remove:69ed2d7d38ebdc5a:1",
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_remove:2ad3255a2145bf9f:1"
       ],
       "id": "control:lib/delivest_web/live/staff/dashboard_live/editor.ex:dashboard_remove:signature:5b4a0be1bf36b6ac:1",
       "label": "unlabelled/icon control at source anchor",
@@ -1055,7 +1059,8 @@
       ],
       "event": "dashboard_cancel",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_cancel:56ce3bfe7a79325d:1"
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_cancel:56ce3bfe7a79325d:1",
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_cancel:2ad3255a2145bf9f:1"
       ],
       "id": "control:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_cancel:dom:dashboard-cancel:1",
       "label": "Cancel",
@@ -1119,7 +1124,8 @@
       ],
       "event": "dashboard_reset",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_reset:fa0fa3577b517614:1"
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_reset:fa0fa3577b517614:1",
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_reset:2ad3255a2145bf9f:1"
       ],
       "id": "control:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_reset:dom:dashboard-reset:1",
       "label": "Reset to default",
@@ -1149,11 +1155,13 @@
       "confirmation": "no inline confirmation marker",
       "disposition": "retain control in Overview",
       "error_state": [
-        "explicit :error branch/reference"
+        "explicit :error branch/reference",
+        "no explicit :error in clause"
       ],
       "event": "dashboard_save",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_save:a86cc2c6b74b72fb:1"
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_save:a86cc2c6b74b72fb:1",
+        "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_save:2ad3255a2145bf9f:1"
       ],
       "id": "control:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_save:dom:dashboard-save:1",
       "label": "Save layout",
@@ -5170,13 +5178,22 @@
     {
       "availability": "no inline :if",
       "confirmation": "no inline confirmation marker",
-      "disposition": "delete during migration; receiver absent in lib/delivest_web and assets/js",
-      "error_state": [],
+      "disposition": "retain control in Orders",
+      "error_state": [
+        "no explicit :error in clause",
+        "explicit :error branch/reference"
+      ],
       "event": "intake_load",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/branch_live/edit.ex:intake_load:ef4921558339d17e:1",
+        "event:lib/delivest_web/live/staff/branch_live/edit.ex:intake_load:5d61846de7207470:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/order_live/components/intake_controls.ex:intake_load:dom:intake-load-form:1",
       "label": "Increase the time",
-      "operation": [],
+      "operation": [
+        "Identity.fresh_staff",
+        "Intake.start_load_many"
+      ],
       "result": [],
       "rights": {
         "inline": [],
@@ -5188,13 +5205,22 @@
     {
       "availability": "no inline :if",
       "confirmation": "no inline confirmation marker",
-      "disposition": "delete during migration; receiver absent in lib/delivest_web and assets/js",
-      "error_state": [],
+      "disposition": "retain control in Orders",
+      "error_state": [
+        "no explicit :error in clause",
+        "explicit :error branch/reference"
+      ],
       "event": "intake_pause",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/branch_live/edit.ex:intake_pause:fca555c637b053d7:1",
+        "event:lib/delivest_web/live/staff/branch_live/edit.ex:intake_pause:5d61846de7207470:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/order_live/components/intake_controls.ex:intake_pause:dom:intake-pause-form:1",
       "label": "Stop taking orders",
-      "operation": [],
+      "operation": [
+        "Identity.fresh_staff",
+        "Intake.pause_many"
+      ],
       "result": [],
       "rights": {
         "inline": [],
@@ -5206,13 +5232,22 @@
     {
       "availability": "no inline :if",
       "confirmation": "no inline confirmation marker",
-      "disposition": "delete during migration; receiver absent in lib/delivest_web and assets/js",
-      "error_state": [],
+      "disposition": "retain control in Orders",
+      "error_state": [
+        "no explicit :error in clause",
+        "explicit :error branch/reference"
+      ],
       "event": "intake_resume",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/branch_live/edit.ex:intake_resume:2204e4ae14ab3942:1",
+        "event:lib/delivest_web/live/staff/branch_live/edit.ex:intake_resume:5d61846de7207470:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/order_live/components/intake_controls.ex:intake_resume:dom:intake-resume:1",
       "label": "Back to normal",
-      "operation": [],
+      "operation": [
+        "Identity.fresh_staff",
+        "Intake.resume"
+      ],
       "result": [],
       "rights": {
         "inline": [],
@@ -5384,10 +5419,14 @@
     {
       "availability": "conditional :if in source",
       "confirmation": "no inline confirmation marker",
-      "disposition": "delete during migration; receiver absent in lib/delivest_web and assets/js",
-      "error_state": [],
+      "disposition": "retain control in Orders",
+      "error_state": [
+        "no explicit :error in clause"
+      ],
       "event": "correct_receipt",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/order_live/orders.ex:correct_receipt:dae35988b25f2bbf:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/order_live/components/order_card_component.ex:correct_receipt:signature:02c79a726f2e4fc8:1",
       "label": "Correction",
       "operation": [],
@@ -5711,10 +5750,14 @@
     {
       "availability": "conditional :if in source",
       "confirmation": "no inline confirmation marker",
-      "disposition": "delete during migration; receiver absent in lib/delivest_web and assets/js",
-      "error_state": [],
+      "disposition": "retain control in Orders",
+      "error_state": [
+        "no explicit :error in clause"
+      ],
       "event": "refund_receipt",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/order_live/orders.ex:refund_receipt:dae35988b25f2bbf:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/order_live/components/order_card_component.ex:refund_receipt:signature:503085be564a5209:1",
       "label": "Issue a refund",
       "operation": [],
@@ -9974,6 +10017,32 @@
       "target_section": "Settings / Branches"
     },
     {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "confirmation marker in module; inspect event flow",
+      "disposition": "retain operation; move control with Settings / Branches",
+      "error_state": "explicit :error branch/reference",
+      "event": "intake_load",
+      "id": "event:lib/delivest_web/live/staff/branch_live/edit.ex:intake_load:5d61846de7207470:1",
+      "label": "event: intake_load",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "branches.create",
+          "branches.delete",
+          "branches.read",
+          "branches.update",
+          "delivery.read",
+          "finance.read",
+          "integrations.read",
+          "orders.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:205",
+      "target_section": "Settings / Branches"
+    },
+    {
       "availability": "conditional branch in handler clause",
       "confirmation": "confirmation marker in module; inspect event flow",
       "disposition": "retain operation; move control with Settings / Branches",
@@ -10000,6 +10069,32 @@
         ]
       },
       "source": "lib/delivest_web/live/staff/branch_live/edit.ex:182",
+      "target_section": "Settings / Branches"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "confirmation marker in module; inspect event flow",
+      "disposition": "retain operation; move control with Settings / Branches",
+      "error_state": "explicit :error branch/reference",
+      "event": "intake_pause",
+      "id": "event:lib/delivest_web/live/staff/branch_live/edit.ex:intake_pause:5d61846de7207470:1",
+      "label": "event: intake_pause",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "branches.create",
+          "branches.delete",
+          "branches.read",
+          "branches.update",
+          "delivery.read",
+          "finance.read",
+          "integrations.read",
+          "orders.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:205",
       "target_section": "Settings / Branches"
     },
     {
@@ -10058,6 +10153,32 @@
         ]
       },
       "source": "lib/delivest_web/live/staff/branch_live/edit.ex:199",
+      "target_section": "Settings / Branches"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "confirmation marker in module; inspect event flow",
+      "disposition": "retain operation; move control with Settings / Branches",
+      "error_state": "explicit :error branch/reference",
+      "event": "intake_resume",
+      "id": "event:lib/delivest_web/live/staff/branch_live/edit.ex:intake_resume:5d61846de7207470:1",
+      "label": "event: intake_resume",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "branches.create",
+          "branches.delete",
+          "branches.read",
+          "branches.update",
+          "delivery.read",
+          "finance.read",
+          "integrations.read",
+          "orders.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:205",
       "target_section": "Settings / Branches"
     },
     {
@@ -11283,6 +11404,33 @@
       "target_section": "Delivery"
     },
     {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Overview",
+      "error_state": "no explicit :error in clause",
+      "event": "dashboard_action",
+      "id": "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_action:2ad3255a2145bf9f:1",
+      "label": "event: dashboard_action",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "admin",
+          "clients.read",
+          "orders.cook",
+          "orders.create",
+          "orders.deliver",
+          "orders.read",
+          "products.read",
+          "statistics.network",
+          "statistics.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "target_section": "Overview"
+    },
+    {
       "availability": "conditional branch in handler clause",
       "confirmation": "no confirmation marker found in module",
       "disposition": "retain operation; move control with Overview",
@@ -11310,6 +11458,33 @@
         ]
       },
       "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:450",
+      "target_section": "Overview"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Overview",
+      "error_state": "no explicit :error in clause",
+      "event": "dashboard_add",
+      "id": "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_add:2ad3255a2145bf9f:1",
+      "label": "event: dashboard_add",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "admin",
+          "clients.read",
+          "orders.cook",
+          "orders.create",
+          "orders.deliver",
+          "orders.read",
+          "products.read",
+          "statistics.network",
+          "statistics.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
       "target_section": "Overview"
     },
     {
@@ -11342,6 +11517,33 @@
         ]
       },
       "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:409",
+      "target_section": "Overview"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Overview",
+      "error_state": "no explicit :error in clause",
+      "event": "dashboard_cancel",
+      "id": "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_cancel:2ad3255a2145bf9f:1",
+      "label": "{gettext(\"Cancel\")}",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "admin",
+          "clients.read",
+          "orders.cook",
+          "orders.create",
+          "orders.deliver",
+          "orders.read",
+          "products.read",
+          "statistics.network",
+          "statistics.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
       "target_section": "Overview"
     },
     {
@@ -11455,6 +11657,33 @@
       "target_section": "Overview"
     },
     {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Overview",
+      "error_state": "no explicit :error in clause",
+      "event": "dashboard_layout_change",
+      "id": "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_layout_change:2ad3255a2145bf9f:1",
+      "label": "event: dashboard_layout_change",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "admin",
+          "clients.read",
+          "orders.cook",
+          "orders.create",
+          "orders.deliver",
+          "orders.read",
+          "products.read",
+          "statistics.network",
+          "statistics.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "target_section": "Overview"
+    },
+    {
       "availability": "conditional branch in handler clause",
       "confirmation": "no confirmation marker found in module",
       "disposition": "retain operation; move control with Overview",
@@ -11524,6 +11753,60 @@
       "target_section": "Overview"
     },
     {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Overview",
+      "error_state": "no explicit :error in clause",
+      "event": "dashboard_move",
+      "id": "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_move:2ad3255a2145bf9f:1",
+      "label": "event: dashboard_move",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "admin",
+          "clients.read",
+          "orders.cook",
+          "orders.create",
+          "orders.deliver",
+          "orders.read",
+          "products.read",
+          "statistics.network",
+          "statistics.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "target_section": "Overview"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Overview",
+      "error_state": "no explicit :error in clause",
+      "event": "dashboard_remove",
+      "id": "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_remove:2ad3255a2145bf9f:1",
+      "label": "event: dashboard_remove",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "admin",
+          "clients.read",
+          "orders.cook",
+          "orders.create",
+          "orders.deliver",
+          "orders.read",
+          "products.read",
+          "statistics.network",
+          "statistics.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "target_section": "Overview"
+    },
+    {
       "availability": "conditional branch in handler clause",
       "confirmation": "no confirmation marker found in module",
       "disposition": "retain operation; move control with Overview",
@@ -11558,6 +11841,33 @@
       "disposition": "retain operation; move control with Overview",
       "error_state": "no explicit :error in clause",
       "event": "dashboard_reset",
+      "id": "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_reset:2ad3255a2145bf9f:1",
+      "label": "{gettext(\"Reset to default\")}",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "admin",
+          "clients.read",
+          "orders.cook",
+          "orders.create",
+          "orders.deliver",
+          "orders.read",
+          "products.read",
+          "statistics.network",
+          "statistics.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "target_section": "Overview"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Overview",
+      "error_state": "no explicit :error in clause",
+      "event": "dashboard_reset",
       "id": "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_reset:fa0fa3577b517614:1",
       "label": "{gettext(\"Reset to default\")}",
       "operation": [
@@ -11579,6 +11889,33 @@
         ]
       },
       "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:518",
+      "target_section": "Overview"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Overview",
+      "error_state": "no explicit :error in clause",
+      "event": "dashboard_save",
+      "id": "event:lib/delivest_web/live/staff/dashboard_live/index.ex:dashboard_save:2ad3255a2145bf9f:1",
+      "label": "{gettext(\"Save layout\")}",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "admin",
+          "clients.read",
+          "orders.cook",
+          "orders.create",
+          "orders.deliver",
+          "orders.read",
+          "products.read",
+          "statistics.network",
+          "statistics.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
       "target_section": "Overview"
     },
     {
@@ -16696,6 +17033,26 @@
       "target_section": "Orders"
     },
     {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "confirmation marker in module; inspect event flow",
+      "disposition": "retain operation; move control with Orders",
+      "error_state": "no explicit :error in clause",
+      "event": "confirm_paid_cancel",
+      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:confirm_paid_cancel:9a08996c4bceb29d:1",
+      "label": "event: confirm_paid_cancel",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.create",
+          "orders.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:330",
+      "target_section": "Orders"
+    },
+    {
       "availability": "conditional branch in handler clause",
       "confirmation": "confirmation marker in module; inspect event flow",
       "disposition": "retain operation; move control with Orders",
@@ -16718,6 +17075,26 @@
         ]
       },
       "source": "lib/delivest_web/live/staff/order_live/orders.ex:307",
+      "target_section": "Orders"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "confirmation marker in module; inspect event flow",
+      "disposition": "retain operation; move control with Orders",
+      "error_state": "no explicit :error in clause",
+      "event": "confirm_receipt",
+      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:confirm_receipt:0689c30507617986:1",
+      "label": "event: confirm_receipt",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.create",
+          "orders.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:460",
       "target_section": "Orders"
     },
     {
@@ -16790,6 +17167,26 @@
       "availability": "conditional branch in handler clause",
       "confirmation": "confirmation marker in module; inspect event flow",
       "disposition": "retain operation; move control with Orders",
+      "error_state": "no explicit :error in clause",
+      "event": "correct_receipt",
+      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:correct_receipt:dae35988b25f2bbf:1",
+      "label": "event: correct_receipt",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.create",
+          "orders.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:425",
+      "target_section": "Orders"
+    },
+    {
+      "availability": "conditional branch in handler clause",
+      "confirmation": "confirmation marker in module; inspect event flow",
+      "disposition": "retain operation; move control with Orders",
       "error_state": "explicit :error branch/reference",
       "event": "courier_code",
       "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:courier_code:e3a0f0b12f9799ad:1",
@@ -16851,6 +17248,46 @@
         ]
       },
       "source": "lib/delivest_web/live/staff/order_live/orders.ex:372",
+      "target_section": "Orders"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "confirmation marker in module; inspect event flow",
+      "disposition": "retain operation; move control with Orders",
+      "error_state": "no explicit :error in clause",
+      "event": "dismiss_paid_cancel",
+      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:dismiss_paid_cancel:9a08996c4bceb29d:1",
+      "label": "event: dismiss_paid_cancel",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.create",
+          "orders.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:330",
+      "target_section": "Orders"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "confirmation marker in module; inspect event flow",
+      "disposition": "retain operation; move control with Orders",
+      "error_state": "no explicit :error in clause",
+      "event": "dismiss_receipt",
+      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:dismiss_receipt:0689c30507617986:1",
+      "label": "event: dismiss_receipt",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.create",
+          "orders.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:460",
       "target_section": "Orders"
     },
     {
@@ -16963,6 +17400,26 @@
         ]
       },
       "source": "lib/delivest_web/live/staff/order_live/orders.ex:215",
+      "target_section": "Orders"
+    },
+    {
+      "availability": "conditional branch in handler clause",
+      "confirmation": "confirmation marker in module; inspect event flow",
+      "disposition": "retain operation; move control with Orders",
+      "error_state": "no explicit :error in clause",
+      "event": "refund_receipt",
+      "id": "event:lib/delivest_web/live/staff/order_live/orders.ex:refund_receipt:dae35988b25f2bbf:1",
+      "label": "event: refund_receipt",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.create",
+          "orders.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:425",
       "target_section": "Orders"
     },
     {
@@ -22642,7 +23099,7 @@
       "in_flight_obligation": "In-flight send reserves intent; external success must be recorded without claiming canceled delivery",
       "on_disable": "Disabled/source-inactive intent marked canceled; no external send after gate loss",
       "producer_scheduler": [
-        "lib/delivest/notifications/dispatch.ex:348"
+        "lib/delivest/notifications/dispatch.ex:352"
       ],
       "source": "lib/delivest/notifications/deliver_worker.ex",
       "worker_process": "Delivest.Notifications.DeliverWorker"
@@ -22656,7 +23113,7 @@
       "in_flight_obligation": "Provider acceptance and unknown are separate outcomes, and opening is recorded on an authenticated route",
       "on_disable": "Dispatch cancels queued deliveries on feature disable",
       "producer_scheduler": [
-        "lib/delivest/notifications/dispatch.ex:435"
+        "lib/delivest/notifications/dispatch.ex:439"
       ],
       "source": "lib/delivest/notifications/native_delivery_worker.ex",
       "worker_process": "Delivest.Notifications.NativeDeliveryWorker"
@@ -22670,7 +23127,7 @@
       "in_flight_obligation": "Unknown push outcome retained in delivery row; limiter/reservation must settle",
       "on_disable": "Disabled/source-inactive delivery canceled; Dispatch.on_disable cancels queued state",
       "producer_scheduler": [
-        "lib/delivest/notifications/dispatch.ex:391"
+        "lib/delivest/notifications/dispatch.ex:395"
       ],
       "source": "lib/delivest/notifications/push_delivery_worker.ex",
       "worker_process": "Delivest.Notifications.PushDeliveryWorker"

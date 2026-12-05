@@ -5,6 +5,9 @@ defmodule Mix.Tasks.Admin.Inventory do
   @snapshot "docs/admin/inventory.json"
   @summary "docs/admin/inventory.md"
   @staff "lib/delivest_web/live/staff"
+  @control_receivers %{
+    (@staff <> "/order_live/components/intake_controls.ex") => @staff <> "/branch_live/edit.ex"
+  }
   @poller_keys %{
     "yandex_delivery" => "Delivest.Integrations.YandexDelivery.Poller",
     "crm_stops" => "Delivest.Integrations.Crm.StopPoller",
@@ -1004,15 +1007,11 @@ defmodule Mix.Tasks.Admin.Inventory do
                   when kind in [:def, :defp] and is_binary(event) ->
                     {node, [{event, meta[:line], body, node} | acc]}
 
-                  {kind, meta, [{:when, _, [{:handle_event, _, [_variable | _]}, guard]} | body]} =
+                  {kind, meta, [{:when, _, [{:handle_event, _, [event | _]}, guard]} | body]} =
                       node,
                   acc
                   when kind in [:def, :defp] ->
-                    names =
-                      case Regex.run(~r/~w\(([^)]+)\)/, Macro.to_string(guard)) do
-                        [_, words] -> String.split(words, ~r/\s+/, trim: true)
-                        _ -> []
-                      end
+                    names = guarded_events(event, guard)
 
                     {node, Enum.map(names, &{&1, meta[:line], body, node}) ++ acc}
 
@@ -1081,10 +1080,12 @@ defmodule Mix.Tasks.Admin.Inventory do
         path = control["source"] |> String.split(":") |> hd()
         event = control["event"]
 
+        receiver = Map.get(@control_receivers, path, path)
+
         exact =
           Enum.filter(
             events,
-            &(&1["event"] == event and String.starts_with?(&1["source"], path <> ":"))
+            &(&1["event"] == event and String.starts_with?(&1["source"], receiver <> ":"))
           )
 
         family =
@@ -1119,7 +1120,7 @@ defmodule Mix.Tasks.Admin.Inventory do
         |> Map.put(
           "disposition",
           if(candidates == [],
-            do: "delete during migration; receiver absent in lib/delivest_web and assets/js",
+            do: "unresolved by static inventory; verify receiver on the owning page",
             else: control["disposition"]
           )
         )
@@ -1127,6 +1128,24 @@ defmodule Mix.Tasks.Admin.Inventory do
 
     Enum.sort_by(events ++ controls, & &1["id"])
   end
+
+  defp guarded_events({name, _, context}, {:in, _, [{name, _, context}, names]})
+       when is_atom(name) and is_atom(context) and is_list(names) do
+    Enum.filter(names, &is_binary/1)
+  end
+
+  defp guarded_events({name, _, context}, {:in, _, [{name, _, context}, {:sigil_w, _, args}]})
+       when is_atom(name) and is_atom(context) do
+    case args do
+      [{:<<>>, _, [words]}, modifiers] when is_binary(words) and modifiers in [[], ~c"s"] ->
+        String.split(words)
+
+      _ ->
+        []
+    end
+  end
+
+  defp guarded_events(_event, _guard), do: []
 
   defp control_label(source, offset, size, opening) do
     tail = binary_part(source, offset + size, byte_size(source) - offset - size)
@@ -1664,7 +1683,7 @@ defmodule Mix.Tasks.Admin.Inventory do
           ""
 
         missing ->
-          " #{Enum.map_join(missing, "; ", &"`#{&1["source"]}` #{&1["event"]}")} has no receiver in `lib/delivest_web` or `assets/js` according to repository search."
+          " The static scan could not resolve these controls: #{Enum.map_join(missing, ", ", &"`#{&1["source"]}` #{&1["event"]}")}."
       end
 
     """

@@ -7,6 +7,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
 
   alias Delivest.Features.Settings
   alias Delivest.Couriers.Delivery
+  alias Delivest.Fiscal.Receipt
   alias Delivest.Identity.Branch.{BranchInfo, CourierSettings}
   alias Delivest.Integrations.Crm.BranchSettings
   alias Delivest.Oms.Order
@@ -25,6 +26,50 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
         after
           25 -> eventually(fun, attempts - 1)
         end
+    end
+  end
+
+  test "receipt commands open confirmation only for the required staff permission", %{conn: conn} do
+    branch = insert(:branch)
+    order = order_fixture(branch.id)
+
+    for {status, event, permission} <- [
+          {:fail, "correct_receipt", "admin"},
+          {:done, "refund_receipt", "finance.receipts_refund"}
+        ] do
+      receipt =
+        Repo.insert!(%Receipt{
+          order_id: order.id,
+          branch_id: branch.id,
+          kind: :sell,
+          provider: "atol",
+          amount: 15_000,
+          status: status
+        })
+
+      for {permissions, permitted?} <- [
+            {["orders.read"], false},
+            {["orders.read", permission], true}
+          ] do
+        staff = insert(:staff, role: insert(:role, permissions: permissions))
+        insert(:staff_branch, staff: staff, branch: branch)
+        session = init_test_session(recycle(conn), %{"staff_id" => staff.id})
+
+        {:ok, view, _html} = live(session, ~p"/staff/b/#{branch}/orders/#{order.id}")
+        control = ~s([phx-click="#{event}"][phx-value-id="#{receipt.id}"])
+
+        if permitted? do
+          view |> element(control) |> render_click()
+          assert has_element?(view, "#order-receipt-confirmation")
+          render_click(view, "dismiss_receipt")
+        else
+          refute has_element?(view, control)
+          render_click(view, event, %{"id" => receipt.id})
+        end
+
+        refute has_element?(view, "#order-receipt-confirmation")
+        assert Repo.reload!(receipt).status == status
+      end
     end
   end
 

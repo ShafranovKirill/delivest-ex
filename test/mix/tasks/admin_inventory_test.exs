@@ -126,6 +126,27 @@ defmodule Mix.Tasks.Admin.InventoryTest do
            end)
   end
 
+  test "intake and receipt controls resolve to their owning LiveView clauses", %{
+    inventory: inventory
+  } do
+    for {event, owner, count} <- [
+          {"intake_pause", "branch_live/edit.ex", 2},
+          {"intake_load", "branch_live/edit.ex", 2},
+          {"intake_resume", "branch_live/edit.ex", 2},
+          {"correct_receipt", "order_live/orders.ex", 1},
+          {"refund_receipt", "order_live/orders.ex", 1}
+        ] do
+      assert [control] =
+               Enum.filter(inventory["actions"], fn action ->
+                 String.starts_with?(action["id"], "control:") and action["event"] == event
+               end)
+
+      clauses = control["handler_clauses"]
+      assert length(clauses) == count
+      assert Enum.all?(clauses, &String.contains?(&1, "/#{owner}:#{event}:"))
+    end
+  end
+
   test "shared filter bars retain their source-backed search controls", %{inventory: inventory} do
     for source <-
           ~w(client_live/clients.ex staff_live/staffs.ex product_live/products.ex product_live/stop_list.ex receipt_live/index.ex finance_live/transactions.ex) do
