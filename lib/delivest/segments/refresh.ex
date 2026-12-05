@@ -1,5 +1,7 @@
 defmodule Delivest.Segments.Refresh do
   @moduledoc "One shared daily refresh. Order history is read once per changed client and branch."
+  @behaviour Delivest.Background.Handler
+
   import Ecto.Query
   require Logger
 
@@ -11,6 +13,7 @@ defmodule Delivest.Segments.Refresh do
   @batch 250
   @zero "00000000-0000-0000-0000-000000000000"
 
+  @impl Delivest.Background.Handler
   def perform(:franchise, context) do
     with :ok <- Background.checkpoint(context) do
       refresh(context)

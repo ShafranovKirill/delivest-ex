@@ -81,11 +81,9 @@ defmodule Delivest.Background.Runner do
         {:cancel, :disabled}
 
       {:error, _reason} ->
-        Background.record_error(kind, key, job_id)
         raise "background calculation failed"
 
       _other ->
-        Background.record_error(kind, key, job_id)
         raise "unexpected background result"
     end
   rescue

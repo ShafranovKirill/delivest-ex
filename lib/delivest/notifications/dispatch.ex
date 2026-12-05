@@ -1,5 +1,7 @@
 defmodule Delivest.Notifications.Dispatch do
   @moduledoc "Bounded planner for durable customer notification delivery."
+  @behaviour Delivest.Background.Handler
+
   import Ecto.Query
   alias Delivest.{Background, Features, Notifications, Repo}
 
@@ -18,6 +20,7 @@ defmodule Delivest.Notifications.Dispatch do
   @batch 50
   @unknown_after_seconds 300
 
+  @impl Delivest.Background.Handler
   def perform(:franchise, context) do
     with :ok <- Background.checkpoint(context),
          {:ok, _} <- Background.publish(context, fn -> recover_abandoned() end) do
@@ -44,6 +47,7 @@ defmodule Delivest.Notifications.Dispatch do
 
   def perform(_, _), do: {:error, :invalid_scope}
 
+  @impl Delivest.Background.Handler
   def on_disable(:franchise) do
     cancel_intents(from i in Intent, where: i.status in ["pending", "queued"])
     cancel_jobs(nil)

@@ -1,5 +1,7 @@
 defmodule Delivest.Analytics.Reports.Refresh do
   @moduledoc "Refresh one dirty branch/day bucket through the shared background runner."
+  @behaviour Delivest.Background.Handler
+
   alias Delivest.{Background, Features, LocalTime, Repo}
   alias Delivest.Analytics.Reports.Calculator
 
@@ -8,6 +10,7 @@ defmodule Delivest.Analytics.Reports.Refresh do
   @days_per_run 2
   @zero "00000000-0000-0000-0000-000000000000"
 
+  @impl Delivest.Background.Handler
   def perform({:branch, branch_id}, %{feature: feature} = context)
       when feature in ["analytics_funnel", "analytics_links", "analytics_extended"] do
     with_lock(feature, branch_id, fn ->
