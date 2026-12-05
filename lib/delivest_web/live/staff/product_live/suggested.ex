@@ -4,6 +4,7 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
   alias Phoenix.LiveView.JS
 
   alias Delivest.{Identity, Net}
+  alias Delivest.Net.Suggestions
   alias DelivestWeb.Staff.ProductLive.BranchProducts
 
   import DelivestWeb.Staff.FoundationComponents, only: [filter_bar: 1]
@@ -55,74 +56,53 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
         socket.assigns.branch_id
       ) == :ok
 
-    {:noreply, assign(socket, picker_open: allowed, can_edit: allowed)}
+    {:noreply,
+     assign(socket,
+       picker_open: allowed,
+       can_edit: allowed,
+       picker_selection: Suggestions.selected_ids(socket.assigns.products)
+     )}
   end
 
-  def handle_event("toggle", %{"id" => id}, socket) do
-    with {:ok, product} <- Net.get_branch_product(socket.assigns.branch_id, id),
-         {:ok, _product} <-
-           Net.update_product(Identity.fresh_staff(socket.assigns.current_staff), product, %{
-             "suggested" => not product.suggested
-           }) do
-      {:noreply, load(socket)}
-    else
-      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-      _error -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
-    end
-  end
-
-  def handle_event("remove", %{"id" => id}, socket) do
-    with {:ok, product} <- Net.get_branch_product(socket.assigns.branch_id, id),
-         {:ok, _} <-
-           Net.update_product(Identity.fresh_staff(socket.assigns.current_staff), product, %{
-             "suggested" => false
-           }) do
-      {:noreply, load(socket)}
-    else
-      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
-    end
-  end
+  def handle_event("toggle", %{"id" => id}, socket), do: change(socket, id, :toggle)
+  def handle_event("remove", %{"id" => id}, socket), do: change(socket, id, :remove)
 
   @impl true
   def handle_info({:product_picker_cancelled, "suggested-picker"}, socket),
     do: {:noreply, assign(socket, picker_open: false)}
 
   def handle_info({:product_picker_confirmed, "suggested-picker", ids}, socket) do
-    branch_id = socket.assigns.branch_id
-    staff = Identity.fresh_staff(socket.assigns.current_staff)
-    products = BranchProducts.load(branch_id)
-    valid = MapSet.new(Enum.map(products, & &1.id))
+    %{current_staff: staff, branch_id: branch_id, picker_selection: original_ids} = socket.assigns
 
-    result =
-      with :ok <- Identity.authorize(staff, "products.update", branch_id),
-           true <- MapSet.subset?(MapSet.new(ids), valid) do
-        Delivest.Repo.transaction(fn ->
-          Enum.each(products, fn product ->
-            desired = product.id in ids
-
-            if product.suggested != desired do
-              case Net.update_product(staff, product, %{"suggested" => desired}) do
-                {:ok, _} -> :ok
-                error -> Delivest.Repo.rollback(error)
-              end
-            end
-          end)
-        end)
-      else
-        false -> {:error, :invalid_products}
-        error -> error
-      end
-
-    case result do
+    case Suggestions.replace(staff, branch_id, original_ids, ids) do
       {:ok, _} -> {:noreply, socket |> assign(picker_open: false) |> load()}
-      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
+      error -> {:noreply, put_save_error(socket, error)}
     end
   end
 
   def handle_info({event, _product}, socket) when is_atom(event), do: {:noreply, load(socket)}
   def handle_info(:catalog_changed, socket), do: {:noreply, load(socket)}
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp change(socket, id, action) do
+    case Suggestions.change(socket.assigns.current_staff, socket.assigns.branch_id, id, action) do
+      {:ok, _} -> {:noreply, load(socket)}
+      error -> {:noreply, put_save_error(socket, error)}
+    end
+  end
+
+  defp put_save_error(socket, {:error, :forbidden}),
+    do: put_flash(socket, :error, gettext("Permission denied"))
+
+  defp put_save_error(socket, {:error, :conflict}),
+    do:
+      put_flash(
+        socket,
+        :error,
+        gettext("The product selection changed. Close and reopen the picker.")
+      )
+
+  defp put_save_error(socket, _error), do: put_flash(socket, :error, gettext("Failed to save"))
 
   defp load(socket),
     do: socket |> assign(products: BranchProducts.load(socket.assigns.branch_id)) |> filter()
@@ -194,7 +174,7 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
         module={DelivestWeb.Staff.ProductLive.ProductPicker}
         id="suggested-picker"
         products={@products}
-        selected_ids={for p <- @products, p.suggested, do: p.id}
+        selected_ids={@picker_selection}
         title={gettext("Add products")}
         on_save={fn ids -> send(self(), {:product_picker_confirmed, "suggested-picker", ids}) end}
         on_cancel={fn -> send(self(), {:product_picker_cancelled, "suggested-picker"}) end}

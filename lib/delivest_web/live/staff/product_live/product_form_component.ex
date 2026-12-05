@@ -1,24 +1,19 @@
 defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
   use DelivestWeb, :live_component
 
-  alias Delivest.{Gateway, Identity, Media, Money, Net, Repo}
-  alias Delivest.Identity.Branch
-  alias Delivest.Identity.Staff
+  alias Delivest.{Media, Money, Net}
   alias Delivest.Integrations.Crm
-  alias Delivest.Net.{Combos, Product, ProductCrmIds}
-  alias Delivest.Net.SharedOwnership
+  alias Delivest.Net.{Combos, Modifiers, ProductEditor}
 
-  import Ecto.Changeset
-  import Ecto.Query
+  import Ecto.Changeset, only: [add_error: 3]
 
   import DelivestWeb.Staff.FoundationComponents,
     only: [form_section: 1, error_summary: 1, changeset_errors: 1]
 
   import DelivestWeb.Staff.ProductLive.ProductTags, only: [tag_checkboxes: 1]
 
-  alias DelivestWeb.Staff.ProductLive.{ProductPicker, ProductTags}
+  alias DelivestWeb.Staff.ProductLive.ProductPicker
 
-  @editable_fields ~w(name old_price price description quantity weight measure_unit calories proteins fats carbohydrates excise is_active is_combo category_id media_id slug tags stars_price stars_reward suggested)a
   @advanced_fields ~w(quantity weight measure_unit calories proteins fats carbohydrates excise tags suggested stars_price stars_reward crm_ids slug)a
 
   @impl true
@@ -56,8 +51,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
         current_staff = assigns.current_staff
         branch_id = assigns.branch_id
 
-        form_data = if product && product.id, do: product, else: %Product{is_active: false}
-        changeset = Product.changeset(form_data, %{})
+        snapshot = if product && product.id, do: ProductEditor.snapshot(product, branch_id)
+        changeset = ProductEditor.change(snapshot, %{})
 
         category_options =
           case Net.Categories.list_staff_categories_for_branch(current_staff, branch_id) do
@@ -84,18 +79,12 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
         socket =
           socket
           |> assign(:form, to_form(changeset))
+          |> assign(:snapshot, snapshot)
           |> assign(:combo_picker, nil)
           |> assign(:category_options, category_options)
           |> assign(:crm_owner, Crm.menu_owner(branch_id, product && product.id))
           |> assign(:product_tags, Net.list_product_tags())
-          |> assign(
-            :combo_groups,
-            if(product && product.is_combo, do: Combos.load(product.id), else: [])
-          )
-          |> assign(
-            :original_combo_groups,
-            if(product && product.is_combo, do: Combos.load(product.id), else: [])
-          )
+          |> assign(:combo_groups, if(snapshot, do: snapshot.combo_groups, else: []))
           |> assign(
             :combo_options,
             if(product && product.is_combo,
@@ -103,15 +92,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
               else: []
             )
           )
-          |> assign(:modifier_groups, Delivest.Net.Modifiers.list_groups())
-          |> assign(
-            :modifier_group_ids,
-            if(product && product.id, do: Delivest.Net.Modifiers.group_ids(product.id), else: [])
-          )
-          |> assign(
-            :original_modifier_group_ids,
-            if(product && product.id, do: Delivest.Net.Modifiers.group_ids(product.id), else: [])
-          )
+          |> assign(:modifier_groups, Modifiers.list_groups())
+          |> assign(:modifier_group_ids, if(snapshot, do: snapshot.modifier_group_ids, else: []))
           |> assign(:active_crm_providers, active_providers)
           |> assign(:unused_crm_providers, unused_providers)
           |> assign(:current_media, current_media)
@@ -132,17 +114,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
     socket = assign(socket, :combo_groups, combo_params(event, socket))
     socket = maybe_load_combo_options(socket, params)
 
-    base_form =
-      if socket.assigns.product.id,
-        do: socket.assigns.product,
-        else: %Product{is_active: false}
-
-    normalized_params = normalize_params(params)
-
-    changeset =
-      base_form
-      |> Product.changeset(normalized_params)
-      |> Map.put(:action, :validate)
+    changeset = %{ProductEditor.change(socket.assigns.snapshot, params) | action: :validate}
 
     advanced_errors? = Enum.any?(changeset.errors, fn {field, _} -> field in @advanced_fields end)
 
@@ -269,11 +241,24 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
         socket
       end
 
-    params =
-      params
-      |> normalize_params()
+    %{current_staff: staff, branch_id: branch_id, snapshot: snapshot} = socket.assigns
 
-    save_product_with_params(socket, socket.assigns.action, params)
+    case ProductEditor.save(staff, branch_id, snapshot, %{
+           attrs: params,
+           modifier_group_ids: socket.assigns.modifier_group_ids,
+           combo_groups: socket.assigns.combo_groups
+         }) do
+      {:ok, product} ->
+        notify_parent({:saved, product})
+        {:noreply, push_event(socket, "staff:form-saved", %{id: "product-form"})}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:noreply, assign_error_form(socket, changeset)}
+
+      {:error, reason} ->
+        changeset = ProductEditor.change(snapshot, params)
+        {:noreply, assign_save_error(socket, changeset, reason)}
+    end
   end
 
   defp combo_params(%{"combo" => %{"groups" => groups}}, _socket) do
@@ -363,140 +348,6 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
   defp put_options(group, options),
     do: Map.put(group, if(Map.has_key?(group, "options"), do: "options", else: :options), options)
 
-  defp normalize_params(params) do
-    params = ProductTags.without_blank(params)
-
-    case params["category_id"] do
-      "" -> Map.put(params, "category_id", nil)
-      _ -> params
-    end
-  end
-
-  defp save_product_with_params(socket, :edit, normalized_params) do
-    socket.assigns.product
-    |> Product.changeset(normalized_params)
-    |> Map.put(:action, :update)
-    |> do_save_product(socket, :edit)
-  end
-
-  defp save_product_with_params(socket, :new, normalized_params) do
-    %Product{is_active: false}
-    |> Product.changeset(normalized_params)
-    |> Map.put(:action, :insert)
-    |> do_save_product(socket, :new)
-  end
-
-  defp do_save_product(%Ecto.Changeset{valid?: true} = changeset, socket, :edit) do
-    params = changeset |> changed_params() |> Map.put("branch_id", socket.assigns.branch_id)
-    result = update_current_product(socket, params)
-
-    case result do
-      {:ok, product} ->
-        notify_parent({:saved, product})
-        {:noreply, push_event(socket, "staff:form-saved", %{id: "product-form"})}
-
-      {:error, %Ecto.Changeset{} = error_changeset} ->
-        {:noreply, assign_error_form(socket, error_changeset)}
-
-      {:error, :forbidden} ->
-        message = gettext("You don't have permission to perform this action.")
-        form = changeset |> add_error(:name, message) |> to_form()
-        {:noreply, socket |> assign(form: form, save_error: message)}
-
-      {:error, :conflict} ->
-        {:noreply,
-         assign(socket,
-           form: to_form(changeset),
-           conflict?: true,
-           save_error:
-             gettext(
-               "This product changed after you opened it. Review the latest version before saving again."
-             )
-         )}
-
-      {:error, :crm_owned} ->
-        {:noreply,
-         assign(socket,
-           form: to_form(changeset),
-           save_error: gettext("Name, price and weight are managed by the connected CRM.")
-         )}
-
-      {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to save product"))}
-    end
-  end
-
-  defp do_save_product(%Ecto.Changeset{valid?: true} = changeset, socket, :new) do
-    params = to_params(changeset)
-    branch_id = socket.assigns.branch_id
-
-    result =
-      Repo.transaction(fn ->
-        actor = Identity.fresh_staff(socket.assigns.current_staff)
-
-        branch =
-          case Repo.get(Branch, branch_id) do
-            nil -> nil
-            found -> Repo.preload(found, :info)
-          end
-
-        with %Staff{} <- actor,
-             %Branch{} <- branch,
-             false <- Gateway.crm?(branch, :menu),
-             {:ok, product} <- Net.create_product(actor, branch_id, params),
-             {:ok, _} <-
-               maybe_attach_groups(
-                 actor,
-                 product.id,
-                 socket.assigns.modifier_group_ids,
-                 []
-               ),
-             {:ok, _} <- maybe_save_combo(actor, product, branch_id, socket.assigns.combo_groups) do
-          product
-        else
-          true -> Repo.rollback(:forbidden)
-          nil -> Repo.rollback(:forbidden)
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
-
-    case result do
-      {:ok, product} ->
-        notify_parent({:saved, product})
-        {:noreply, push_event(socket, "staff:form-saved", %{id: "product-form"})}
-
-      {:error, changeset_or_reason} ->
-        {changeset, error_message} =
-          case changeset_or_reason do
-            %Ecto.Changeset{} = cs ->
-              {cs, gettext("Please check the fields below.")}
-
-            :forbidden ->
-              cs =
-                Product.changeset(socket.assigns.product || %Product{is_active: false}, params)
-                |> Map.put(:action, :insert)
-
-              {cs, gettext("You don't have permission to perform this action.")}
-
-            _other_error ->
-              cs =
-                Product.changeset(socket.assigns.product || %Product{is_active: false}, params)
-                |> Map.put(:action, :insert)
-
-              {cs, gettext("Failed to save product")}
-          end
-
-        {:noreply,
-         socket
-         |> put_flash(:error, error_message)
-         |> assign_error_form(changeset)}
-    end
-  end
-
-  defp do_save_product(%Ecto.Changeset{valid?: false} = changeset, socket, _action) do
-    {:noreply, assign_error_form(socket, changeset)}
-  end
-
   defp assign_error_form(socket, changeset) do
     advanced_errors? = Enum.any?(changeset.errors, fn {field, _} -> field in @advanced_fields end)
 
@@ -506,145 +357,36 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
     )
   end
 
-  defp update_current_product(socket, params) do
-    baseline = socket.assigns.product
-    branch_id = socket.assigns.branch_id
-    changing_type? = Map.has_key?(params, "is_combo") and params["is_combo"] != baseline.is_combo
+  defp assign_save_error(socket, changeset, :forbidden) do
+    message = gettext("You don't have permission to perform this action.")
 
-    selected_groups =
-      if changing_type?, do: [], else: socket.assigns.modifier_group_ids
-
-    original_groups = socket.assigns.original_modifier_group_ids
-
-    Repo.transaction(fn ->
-      staff = Identity.fresh_staff(socket.assigns.current_staff)
-
-      current =
-        Product
-        |> where([p], p.id == ^baseline.id and is_nil(p.deleted_at))
-        |> lock("FOR UPDATE")
-        |> preload(:external_ids)
-        |> Repo.one()
-
-      current_groups = if current, do: Delivest.Net.Modifiers.group_ids(current.id), else: []
-
-      with %Staff{} <- staff,
-           %Product{} <- current,
-           {:ok, _} <- Net.get_branch_product(branch_id, current.id),
-           true <- same_baseline?(baseline, current, branch_id),
-           true <- MapSet.new(current_groups) == MapSet.new(original_groups),
-           true <-
-             not current.is_combo or
-               Combos.load(current.id) == socket.assigns.original_combo_groups,
-           :ok <- crm_edit_permission(current, branch_id, params),
-           :ok <- group_permission(staff, current.id, selected_groups, current_groups),
-           {:ok, _} <- maybe_clear_combo(staff, current, branch_id, changing_type?),
-           {:ok, saved} <- Net.update_product(staff, current, params),
-           {:ok, _} <- maybe_attach_groups(staff, saved.id, selected_groups, current_groups),
-           {:ok, _} <- maybe_save_combo(staff, saved, branch_id, socket.assigns.combo_groups) do
-        saved
-      else
-        false -> Repo.rollback(:conflict)
-        nil -> Repo.rollback(:conflict)
-        {:error, :not_found} -> Repo.rollback(:conflict)
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
-  end
-
-  defp same_baseline?(baseline, current, branch_id) do
-    Map.take(baseline, @editable_fields) == Map.take(current, @editable_fields) and
-      baseline.crm_ids == ProductCrmIds.load(current, branch_id).crm_ids
-  end
-
-  defp crm_edit_permission(current, branch_id, params) do
-    if Crm.menu_owner(branch_id, current.id) &&
-         Enum.any?(~w(name price weight), fn field ->
-           Map.has_key?(params, field) &&
-             Map.get(params, field) != Map.get(current, String.to_existing_atom(field))
-         end) do
-      {:error, :crm_owned}
+    if socket.assigns.action == :new do
+      socket |> put_flash(:error, message) |> assign_error_form(changeset)
     else
-      :ok
+      assign(socket, form: to_form(add_error(changeset, :name, message)), save_error: message)
     end
   end
 
-  defp group_permission(_staff, _id, selected, current) when selected == current, do: :ok
-
-  defp group_permission(staff, id, _selected, _current),
-    do: SharedOwnership.authorize(staff, "products.update", "Product", id)
-
-  defp maybe_attach_groups(_staff, _id, selected, current) when selected == current,
-    do: {:ok, :unchanged}
-
-  defp maybe_attach_groups(staff, id, selected, _current),
-    do: Delivest.Net.Modifiers.attach(staff, id, selected)
-
-  defp maybe_clear_combo(staff, %Product{is_combo: true} = product, branch_id, true),
-    do: Combos.clear(staff, product, branch_id)
-
-  defp maybe_clear_combo(_staff, _product, _branch_id, _changing_type?),
-    do: {:ok, :unchanged}
-
-  defp maybe_save_combo(_staff, %Product{is_combo: false}, _branch_id, _groups),
-    do: {:ok, :unchanged}
-
-  defp maybe_save_combo(staff, %Product{} = product, branch_id, groups),
-    do: Combos.replace(staff, product, branch_id, combo_group_strings(groups))
-
-  defp combo_group_strings(groups) do
-    Enum.map(groups, fn group ->
-      %{
-        "name" => Map.get(group, "name", Map.get(group, :name, "")),
-        "required" => Map.get(group, "required", Map.get(group, :required, false)),
-        "options" =>
-          Enum.map(Map.get(group, "options", Map.get(group, :options, [])), fn option ->
-            %{
-              "component_product_id" =>
-                Map.get(option, "component_product_id", Map.get(option, :component_product_id)),
-              "price" => Map.get(option, "price", Map.get(option, :price, "0"))
-            }
-          end)
-      }
-    end)
+  defp assign_save_error(socket, changeset, :conflict) do
+    assign(socket,
+      form: to_form(changeset),
+      conflict?: true,
+      save_error:
+        gettext(
+          "This product changed after you opened it. Review the latest version before saving again."
+        )
+    )
   end
 
-  defp to_params(changeset) do
-    data = apply_changes(changeset)
-
-    data
-    |> Map.take([
-      :name,
-      :old_price,
-      :price,
-      :description,
-      :quantity,
-      :weight,
-      :measure_unit,
-      :calories,
-      :proteins,
-      :fats,
-      :carbohydrates,
-      :excise,
-      :is_active,
-      :is_combo,
-      :crm_ids,
-      :category_id,
-      :media_id,
-      :slug,
-      :tags,
-      :stars_price,
-      :stars_reward,
-      :suggested
-    ])
-    |> Map.new(fn {k, v} -> {Atom.to_string(k), v} end)
+  defp assign_save_error(socket, changeset, :crm_owned) do
+    assign(socket,
+      form: to_form(changeset),
+      save_error: gettext("Name, price and weight are managed by the connected CRM.")
+    )
   end
 
-  defp changed_params(changeset) do
-    changeset.changes
-    |> Map.take(@editable_fields ++ [:crm_ids])
-    |> Map.new(fn {key, value} -> {Atom.to_string(key), value} end)
-  end
+  defp assign_save_error(socket, _changeset, _reason),
+    do: put_flash(socket, :error, gettext("Failed to save product"))
 
   defp notify_parent(msg), do: send(self(), {__MODULE__, msg})
 

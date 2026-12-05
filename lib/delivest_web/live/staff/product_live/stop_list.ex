@@ -56,6 +56,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
       {:noreply,
        assign(socket,
          picker_open: true,
+         picker_selection: Stops.selection(socket.assigns.stops),
          picker_products: BranchProducts.load(socket.assigns.branch_id)
        )}
     else
@@ -75,24 +76,20 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
 
   def handle_event("stop", %{"id" => id, "period" => period}, socket)
       when period in ~w(today until_resumed) do
-    with_product(socket, id, fn product ->
+    result =
       Stops.stop(
-        Identity.fresh_staff(socket.assigns.current_staff),
+        socket.assigns.current_staff,
         socket.assigns.branch_id,
-        product,
+        id,
         String.to_existing_atom(period)
       )
-    end)
+
+    handle_result(socket, result)
   end
 
   def handle_event("resume", %{"id" => id}, socket) do
-    with_product(socket, id, fn product ->
-      Stops.resume(
-        Identity.fresh_staff(socket.assigns.current_staff),
-        socket.assigns.branch_id,
-        product
-      )
-    end)
+    result = Stops.resume(socket.assigns.current_staff, socket.assigns.branch_id, id)
+    handle_result(socket, result)
   end
 
   @impl true
@@ -100,40 +97,11 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
     do: {:noreply, assign(socket, picker_open: false, picker_products: [])}
 
   def handle_info({:product_picker_confirmed, "stop-picker", ids}, socket) do
-    branch_id = socket.assigns.branch_id
-    staff = Identity.fresh_staff(socket.assigns.current_staff)
-    products = BranchProducts.load(branch_id)
-    by_id = Map.new(products, &{&1.id, &1})
-    current = MapSet.new(Map.keys(Stops.by_product(branch_id)))
-    added = Enum.reject(ids, &MapSet.member?(current, &1))
-    removed = Enum.reject(MapSet.to_list(current), &(&1 in ids))
+    %{current_staff: staff, branch_id: branch_id, picker_selection: original} = socket.assigns
 
-    result =
-      with :ok <- Identity.authorize(staff, "stops.update", branch_id),
-           true <- Enum.all?(ids, &Map.has_key?(by_id, &1)) do
-        Delivest.Repo.transaction(fn ->
-          Enum.each(added, fn id ->
-            case Stops.stop(staff, branch_id, Map.fetch!(by_id, id), :until_resumed) do
-              {:ok, _} -> :ok
-              error -> Delivest.Repo.rollback(error)
-            end
-          end)
-
-          Enum.each(removed, fn id ->
-            case Stops.resume(staff, branch_id, Map.fetch!(by_id, id)) do
-              {:ok, _} -> :ok
-              error -> Delivest.Repo.rollback(error)
-            end
-          end)
-        end)
-      else
-        false -> {:error, :invalid_products}
-        error -> error
-      end
-
-    case result do
+    case Stops.replace_manual(staff, branch_id, original, ids) do
       {:ok, _} -> {:noreply, socket |> assign(picker_open: false, picker_products: []) |> load()}
-      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to update the stop list"))}
+      error -> handle_result(socket, error)
     end
   end
 
@@ -142,15 +110,18 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
   def handle_info({event, _product}, socket) when is_atom(event), do: {:noreply, load(socket)}
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  defp with_product(socket, id, action) do
-    with {:ok, product} <- Net.get_branch_product(socket.assigns.branch_id, id),
-         {:ok, _result} <- action.(product) do
-      {:noreply, load(socket)}
-    else
-      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-      _error -> {:noreply, put_flash(socket, :error, gettext("Failed to update the stop list"))}
-    end
-  end
+  defp handle_result(socket, {:ok, _}), do: {:noreply, load(socket)}
+
+  defp handle_result(socket, {:error, :forbidden}),
+    do: {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
+
+  defp handle_result(socket, {:error, :conflict}),
+    do:
+      {:noreply,
+       put_flash(socket, :error, gettext("The stop list changed. Close and reopen the picker."))}
+
+  defp handle_result(socket, _error),
+    do: {:noreply, put_flash(socket, :error, gettext("Failed to update the stop list"))}
 
   defp load(socket) do
     load_page(socket, socket.assigns.params)
@@ -315,7 +286,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
         module={DelivestWeb.Staff.ProductLive.ProductPicker}
         id="stop-picker"
         products={@picker_products}
-        selected_ids={Map.keys(@stops)}
+        selected_ids={Stops.selected_ids(@picker_selection)}
         title={gettext("Add products")}
         on_save={fn ids -> send(self(), {:product_picker_confirmed, "stop-picker", ids}) end}
         on_cancel={fn -> send(self(), {:product_picker_cancelled, "stop-picker"}) end}

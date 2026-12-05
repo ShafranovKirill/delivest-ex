@@ -164,7 +164,6 @@ defmodule Delivest.Net.ProductOperations do
   defp notify_after_commit(event, branch_id) do
     safe_notify(fn -> Audit.publish(event) end)
     safe_notify(fn -> Catalogs.invalidate_menu_cache(branch_id) end)
-    safe_notify(fn -> Cachex.clear(:cart_cache) end)
   end
 
   defp safe_notify(fun) do

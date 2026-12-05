@@ -2,8 +2,7 @@ defmodule Delivest.Net.MenuImport do
   import Ecto.Query
 
   alias Delivest.{Audit, Identity, Repo}
-  alias Delivest.Identity.Branch
-  alias Delivest.Net.{Category, Modifier, ModifierGroup, Product, ProductExternalId}
+  alias Delivest.Net.{Catalogs, Category, Modifier, ModifierGroup, Product, ProductExternalId}
   alias Delivest.Net.ProductModifierGroup
   alias Delivest.Net.SharedOwnership
   alias Delivest.Relations.EntityRelations
@@ -45,9 +44,10 @@ defmodule Delivest.Net.MenuImport do
     with :ok <- authorize_import(staff, branch_id, provider, menu) do
       provider = to_string(provider)
       plan = diff(branch_id, provider, menu)
-      affected_branches = affected_branches(branch_id, provider, categories, products, plan)
 
       Repo.transaction(fn ->
+        affected_branches = affected_branches(branch_id, provider, categories, products, plan)
+
         category_ids =
           categories
           |> Enum.with_index()
@@ -65,27 +65,55 @@ defmodule Delivest.Net.MenuImport do
         hidden_ids = Enum.map(plan.hidden, & &1.id)
         Repo.update_all(from(p in Product, where: p.id in ^hidden_ids), set: [is_active: false])
 
-        Delivest.Net.Catalogs.bump_versions(affected_branches)
+        Catalogs.bump_versions(affected_branches)
 
-        %{added: length(plan.added), changed: length(plan.changed), hidden: length(hidden_ids)}
+        summary = %{
+          added: length(plan.added),
+          changed: length(plan.changed),
+          hidden: length(hidden_ids)
+        }
+
+        {summary, affected_branches}
       end)
-      |> tap(fn
-        {:ok, summary} ->
-          Enum.each(affected_branches, &invalidate/1)
+      |> case do
+        {:ok, {summary, affected_branches}} ->
+          Catalogs.invalidate_menu_caches(affected_branches)
+          Enum.each(affected_branches, &invalidate_offers/1)
           branch = Repo.get(Delivest.Identity.Branch, branch_id)
           Audit.record(staff, "menu.imported", branch, metadata: summary)
+          {:ok, summary}
 
-        _error ->
-          :ok
-      end)
+        error ->
+          error
+      end
     end
   end
 
   defp affected_branches(branch_id, provider, categories, products, plan) do
-    if Enum.any?(products, &(&1.groups != [])) do
-      Repo.all(from b in Branch, select: b.id)
+    local = affected_local_branches(branch_id, provider, categories, products, plan)
+
+    groups = Enum.flat_map(products, & &1.groups)
+
+    if groups == [] do
+      local
     else
-      affected_local_branches(branch_id, provider, categories, products, plan)
+      group_links = linked(branch_id, provider, "modifier_group")
+      modifier_links = linked(branch_id, provider, "modifier")
+
+      group_ids =
+        groups |> Enum.map(&Map.get(group_links, &1.external_id)) |> Enum.reject(&is_nil/1)
+
+      modifier_ids =
+        for group <- groups,
+            modifier <- group.modifiers,
+            id = Map.get(modifier_links, modifier.external_id),
+            not is_nil(id),
+            do: id
+
+      modifier_group_ids =
+        Repo.all(from m in Modifier, where: m.id in ^modifier_ids, select: m.group_id)
+
+      Enum.uniq(local ++ Catalogs.branches_using_modifier_groups(group_ids ++ modifier_group_ids))
     end
   end
 
@@ -308,9 +336,7 @@ defmodule Delivest.Net.MenuImport do
   defp slug(product),
     do: "#{product.name}-#{product.external_id |> to_string() |> String.slice(0, 8)}"
 
-  defp invalidate(branch_id) do
-    Delivest.Net.Catalogs.invalidate_menu_cache(branch_id)
-    Cachex.clear(:cart_cache)
+  defp invalidate_offers(branch_id) do
     Cachex.del(:promo_cache, branch_id)
     Cachex.del(:stock_cache, branch_id)
   end

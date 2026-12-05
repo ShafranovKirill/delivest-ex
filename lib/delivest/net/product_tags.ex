@@ -2,7 +2,7 @@ defmodule Delivest.Net.ProductTags do
   import Ecto.Query
 
   alias Delivest.{Audit, Identity, Media, Repo}
-  alias Delivest.Net.{Product, ProductTag, TagIcons}
+  alias Delivest.Net.{Catalogs, Product, ProductTag, TagIcons}
   alias Ecto.Changeset
   alias Vix.Vips.{Image, Operation}
 
@@ -59,7 +59,7 @@ defmodule Delivest.Net.ProductTags do
 
   def delete_tag(staff, %ProductTag{} = tag) do
     authorized(staff, fn ->
-      Repo.transaction(fn ->
+      write_tag(tag.id, fn ->
         Repo.update_all(
           from(p in Product,
             where: ^tag.id in p.tags,
@@ -68,13 +68,11 @@ defmodule Delivest.Net.ProductTags do
           []
         )
 
-        deleted = Repo.delete!(tag)
-        Delivest.Net.Catalogs.bump_all_versions()
-        deleted
+        Repo.delete(tag)
       end)
-      |> tap(fn _result ->
-        delete_icon(tag.icon_key)
-        clear_caches()
+      |> tap(fn
+        {:ok, _deleted} -> delete_icon(tag.icon_key)
+        _error -> :ok
       end)
       |> Audit.track(staff, "product_tag.deleted")
     end)
@@ -87,9 +85,8 @@ defmodule Delivest.Net.ProductTags do
          {:ok, tag} <-
            changeset
            |> ProductTag.require_icon()
-           |> then(&Delivest.Net.SharedOwnership.write(:all, fn -> Repo.insert_or_update(&1) end)) do
+           |> then(&write_tag(changeset.data.id, fn -> Repo.insert_or_update(&1) end)) do
       if previous_key != tag.icon_key, do: delete_icon(previous_key)
-      clear_caches()
       {:ok, tag}
     else
       {:error, %Changeset{} = changeset} ->
@@ -157,9 +154,8 @@ defmodule Delivest.Net.ProductTags do
     (Repo.one(from t in ProductTag, select: max(t.order)) || 0.0) + 1.0
   end
 
-  defp clear_caches do
-    Delivest.Net.Catalogs.invalidate_all_menu_cache()
-    Cachex.clear(:cart_cache)
+  defp write_tag(tag_id, write) do
+    Catalogs.write_scoped(fn -> Catalogs.branches_using_tag(tag_id) end, write)
   end
 
   defp authorized(staff, fun) do

@@ -66,6 +66,28 @@ defmodule DelivestWeb.Staff.ProductLive.StopListTest do
     refute Stops.stopped?(ctx.branch.id, ctx.soup.id)
   end
 
+  test "a stop selection opened before another edit preserves the newer changes", ctx do
+    other = insert_branch_product(ctx.branch.id, name: "Пельмени")
+    conn = sign_in(ctx.conn, ctx.branch, ["products.read", "stops.update"])
+    path = ~p"/staff/b/#{ctx.branch}/products/stops"
+    {:ok, first, _} = live(conn, path)
+    {:ok, second, _} = live(conn, path)
+
+    for {view, product} <- [{first, ctx.soup}, {second, other}] do
+      view |> element("#stop-add-products") |> render_click()
+      view |> element("#stop-picker button[phx-click=collapse]") |> render_click()
+      view |> element("#stop-picker-product-#{product.id} input") |> render_click()
+    end
+
+    first |> element("#stop-picker button[phx-click=save]") |> render_click()
+    assert has_element?(first, "#stop-list-#{ctx.soup.id}")
+    second |> element("#stop-picker button[phx-click=save]") |> render_click()
+
+    assert has_element?(second, "#stop-picker")
+    assert Stops.stopped?(ctx.branch.id, ctx.soup.id)
+    refute Stops.stopped?(ctx.branch.id, other.id)
+  end
+
   test "without stops.update the list is read only", ctx do
     {:ok, lv, _html} =
       live(
@@ -115,6 +137,32 @@ defmodule DelivestWeb.Staff.ProductLive.StopListTest do
     assert {:ok, %{suggested: true}} = Net.get_branch_product(ctx.branch.id, ctx.soup.id)
     assert has_element?(lv, "#suggested-list-#{ctx.soup.id}")
     refute has_element?(lv, "#suggested-list-#{ctx.soup.id} input")
+
+    lv |> element("#suggested-list-#{ctx.soup.id} button[phx-click=remove]") |> render_click()
+    assert {:ok, %{suggested: false}} = Net.get_branch_product(ctx.branch.id, ctx.soup.id)
+    refute has_element?(lv, "#suggested-list-#{ctx.soup.id}")
+  end
+
+  test "a recommendation selection opened before another edit preserves the newer changes", ctx do
+    other = insert_branch_product(ctx.branch.id, name: "Пельмени")
+    conn = sign_in(ctx.conn, ctx.branch, ["products.read", "products.update"])
+    path = ~p"/staff/b/#{ctx.branch}/products/suggested"
+    {:ok, first, _} = live(conn, path)
+    {:ok, second, _} = live(conn, path)
+
+    for {view, product} <- [{first, ctx.soup}, {second, other}] do
+      view |> element("#suggested-add-products") |> render_click()
+      view |> element("#suggested-picker button[phx-click=collapse]") |> render_click()
+      view |> element("#suggested-picker-product-#{product.id} input") |> render_click()
+    end
+
+    first |> element("#suggested-picker button[phx-click=save]") |> render_click()
+    assert has_element?(first, "#suggested-list-#{ctx.soup.id}")
+    second |> element("#suggested-picker button[phx-click=save]") |> render_click()
+
+    assert has_element?(second, "#suggested-picker")
+    assert {:ok, %{suggested: true}} = Net.get_branch_product(ctx.branch.id, ctx.soup.id)
+    assert {:ok, %{suggested: false}} = Net.get_branch_product(ctx.branch.id, other.id)
   end
 
   test "the sidebar exposes menu and local navigation exposes product pages", ctx do
