@@ -1,5 +1,6 @@
 defmodule Delivest.Integrations.Iiko do
   @behaviour Delivest.Integrations.Crm.Provider
+  @behaviour Delivest.Integrations.Crm.Catalog.Provider
 
   import Ecto.Query
 
@@ -133,18 +134,20 @@ defmodule Delivest.Integrations.Iiko do
          do: register_webhooks(Crm.get_branch_settings(branch_id).iiko)
   end
 
-  @impl true
   def catalog_source(%{api_key: key, organization_id: org}), do: {:iiko, key, org}
 
-  @impl true
+  @impl Delivest.Integrations.Crm.Catalog.Provider
   def fetch_catalog(settings) do
-    with {:ok, %{"products" => products}} <- Api.nomenclature(settings) do
+    with {:ok, %{"products" => products}} when is_list(products) <- Api.nomenclature(settings) do
       {:ok,
        products
        |> Enum.reject(&(Map.get(&1, "isDeleted", false) or &1["type"] == "Modifier"))
        |> Enum.map(fn product ->
          %{external_id: product["id"], name: product["name"], price: price(product)}
        end)}
+    else
+      {:ok, response} -> {:error, {:unexpected_response, response}}
+      error -> error
     end
   end
 

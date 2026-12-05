@@ -142,12 +142,13 @@ defmodule Delivest.Integrations.Frontpad.Api do
 
   defp stops(response), do: result(response)
 
-  defp products({:ok, %{"result" => "success"} = body}) do
+  defp products({:ok, %{"result" => "success", "product_id" => ids} = body})
+       when is_list(ids) or is_map(ids) do
     names = Map.new(indexed(body["name"]))
     prices = Map.new(indexed(body["price"]))
 
     {:ok,
-     body["product_id"]
+     ids
      |> indexed()
      |> Enum.map(fn {index, external_id} ->
        %{
@@ -159,6 +160,10 @@ defmodule Delivest.Integrations.Frontpad.Api do
   end
 
   defp products({:ok, %{"result" => "error", "error" => "invalid_products"}}), do: {:ok, []}
+
+  defp products({:ok, %{"result" => "success"} = body}),
+    do: {:error, {:unexpected_response, body}}
+
   defp products(response), do: result(response)
 
   defp indexed(values) when is_list(values),

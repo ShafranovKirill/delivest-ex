@@ -673,6 +673,18 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
                Repo.reload!(ctx.delivery)
     end
 
+    test "stored claims without a revision still reject regressive reports", ctx do
+      set_status(ctx.yandex, ctx.delivery.external_id, "performer_found")
+      poll(ctx.branch)
+      assert %Delivery{status: :assigned, details: known} = Repo.reload!(ctx.delivery)
+      refute Map.has_key?(known, "provider_revision")
+
+      set_status(ctx.yandex, ctx.delivery.external_id, "accepted")
+      poll(ctx.branch)
+
+      assert %Delivery{status: :assigned, details: ^known} = Repo.reload!(ctx.delivery)
+    end
+
     test "returned claim closes without changing the completed manual order", ctx do
       {:ok, ready} = Orders.advance_order(ctx.order, :ready, {:staff, ctx.operator})
 

@@ -1,5 +1,6 @@
 defmodule Delivest.Integrations.Frontpad do
   @behaviour Delivest.Integrations.Crm.Provider
+  @behaviour Delivest.Integrations.Crm.Catalog.Provider
 
   alias Delivest.Integrations.Crm
   alias Delivest.Integrations.Frontpad.{Api, CertificateExport, OrderPayload, Warnings, Webhook}
@@ -96,10 +97,9 @@ defmodule Delivest.Integrations.Frontpad do
       else: request.()
   end
 
-  @impl true
   def catalog_source(%{api_key: api_key}), do: {:frontpad, api_key}
 
-  @impl true
+  @impl Delivest.Integrations.Crm.Catalog.Provider
   def fetch_catalog(%{api_key: api_key} = settings) when is_binary(api_key) and api_key != "" do
     Crm.Throttle.run(rate_limit(settings), fn ->
       Api.get_products(api_key)
