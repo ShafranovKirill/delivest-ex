@@ -95,7 +95,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaAccess do
       <.form
         for={@form}
         id="yandex-eda-shared"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save_shared"
         class="space-y-4"
       >

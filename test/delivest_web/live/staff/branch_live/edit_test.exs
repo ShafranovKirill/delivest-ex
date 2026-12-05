@@ -19,7 +19,8 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     refute html =~ "branch-form"
     assert has_element?(lv, "#branch-delivery-card[href='/staff/b/split/delivery']")
 
-    for section <- ~w(general fulfillment location hours kitchen board links) do
+    for section <-
+          ~w(general status rating cancellation fulfillment location hours kitchen board links) do
       assert has_element?(
                lv,
                ~s(#branch-section-#{section}[href="/staff/branches/split/edit/#{section}"])
@@ -217,10 +218,31 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     assert is_nil(Repo.reload!(branch).deleted_at)
   end
 
+  test "a forged cancellation field on the fulfillment form cannot change cancellation policy", %{
+    conn: conn
+  } do
+    branch = insert(:branch)
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/fulfillment")
+    refute has_element?(view, "[name='branch_form[fulfillment][client_cancellation]']")
+
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> element("#branch-form")
+             |> render_submit(%{
+               "branch_form" => %{
+                 "fulfillment" => %{"delivery" => "false", "client_cancellation" => "false"}
+               }
+             })
+
+    settings = Repo.preload(branch, :info, force: true).info.fulfillment
+    refute settings.delivery
+    assert settings.client_cancellation
+  end
+
   test "manual rating can be saved and cleared", %{conn: conn} do
     branch = insert(:branch, slug: "rated")
 
-    {:ok, lv, _html} = live(conn, ~p"/staff/branches/rated/edit/general")
+    {:ok, lv, _html} = live(conn, ~p"/staff/branches/rated/edit/rating")
 
     assert {:error, {:live_redirect, _}} =
              lv
@@ -229,7 +251,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
 
     assert %{manual_rating: 4.5} = Repo.preload(branch, :info, force: true).info
 
-    {:ok, lv, _html} = live(conn, ~p"/staff/branches/rated/edit/general")
+    {:ok, lv, _html} = live(conn, ~p"/staff/branches/rated/edit/rating")
     lv |> element("button[phx-click='clear_rating']") |> render_click()
 
     assert {:error, {:live_redirect, _}} = lv |> form("#branch-form") |> render_submit()
@@ -459,7 +481,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     Repo.insert!(%Delivest.Identity.Branch.BranchInfo{branch_id: other.id})
 
     for {value, expected} <- [{"false", false}, {"true", true}] do
-      {:ok, lv, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/fulfillment")
+      {:ok, lv, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/cancellation")
       assert has_element?(lv, "input[name='branch_form[fulfillment][client_cancellation]']")
 
       assert {:error, {:live_redirect, _}} =
@@ -467,7 +489,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
                |> form("#branch-form", branch_form: %{fulfillment: %{client_cancellation: value}})
                |> render_submit()
 
-      {:ok, reloaded, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/fulfillment")
+      {:ok, reloaded, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/cancellation")
 
       assert has_element?(
                reloaded,

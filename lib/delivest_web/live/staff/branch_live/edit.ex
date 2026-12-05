@@ -15,7 +15,10 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
 
     if Delivest.Features.Settings.authorized?(staff) and
          Enum.any?(Identity.list_branch_for_staff(staff), &(&1.slug == slug)) do
-      {:ok, push_navigate(socket, to: ~p"/staff/settings?#{%{branch: slug}}")}
+      {:ok,
+       push_navigate(socket,
+         to: ~p"/staff/settings/features?#{%{branch: slug}}" <> "#settings-group-analytics"
+       )}
     else
       {:ok,
        socket
@@ -51,7 +54,12 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           section: section,
           page_title: title(branch, section),
           settings_branches: Identity.list_branch_for_staff(socket.assigns.current_staff),
-          can_edit_identity: can_edit_identity?(socket.assigns.current_staff),
+          can_edit_identity: Sections.profile_access?(socket.assigns.current_staff),
+          topics:
+            if(is_nil(section),
+              do: Sections.topics(socket.assigns.current_staff, branch),
+              else: []
+            ),
           can_manage_intake:
             is_nil(section) and can_manage_intake?(socket.assigns.current_staff, branch.id),
           board_reset_open: false,
@@ -63,7 +71,12 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
       socket =
         if socket.assigns.can_manage_intake do
           if connected?(socket), do: Intake.subscribe(branch.id)
-          assign(socket, :intake, Intake.status(branch.id))
+
+          assign(socket,
+            intake: Intake.status(branch.id),
+            yandex_channel_path:
+              IntakeControls.yandex_channel_path(socket.assigns.current_staff, branch)
+          )
         else
           socket
         end
@@ -100,14 +113,10 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
       else: {:error, gettext("You don't have permission to create branch."), ~p"/staff/branches"}
   end
 
-  defp load(action, %{"slug" => slug}, staff) do
-    with true <- action == :edit or can_edit_identity?(staff),
-         %Branch{} = branch <-
+  defp load(action, %{"slug" => slug} = params, staff) do
+    with %Branch{} = branch <-
            Enum.find(Identity.list_branch_for_staff(staff), &(&1.slug == slug)),
-         true <-
-           can_edit_identity?(staff) or
-             Identity.authorize(staff, "delivery.read", branch.id) == :ok or
-             (action == :edit and can_manage_intake?(staff, branch.id)),
+         true <- allowed_section?(action, params["section"], staff),
          {:ok, branch} <- Identity.get_branch(branch.id, preload: [:info]) do
       {:ok, branch}
     else
@@ -118,6 +127,13 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
         {:error, gettext("Branch not found."), ~p"/staff/branches"}
     end
   end
+
+  defp allowed_section?(:edit, _, staff), do: Sections.overview_access?(staff)
+
+  defp allowed_section?(:section, "timing", staff),
+    do: Sections.profile_access?(staff) or Identity.can?(staff, "delivery.read")
+
+  defp allowed_section?(:section, _, staff), do: Sections.profile_access?(staff)
 
   defp section(:new, _params), do: {:ok, Sections.describe(:general)}
   defp section(:edit, _params), do: {:ok, nil}
@@ -140,15 +156,14 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   defp subtitle(%Branch{id: nil}), do: gettext("Branches")
   defp subtitle(branch), do: branch.name
 
-  defp can_edit_identity?(staff),
-    do: Identity.can?(staff, "branches.read") and Identity.can?(staff, "branches.update")
-
   defp can_manage_intake?(staff, branch_id),
     do: Identity.authorize(staff, "orders.update", branch_id) == :ok
 
   defp can_delete?(%{branch: %Branch{id: id}, current_staff: staff, section: %{id: :general}})
        when not is_nil(id),
-       do: can_edit_identity?(staff) and Identity.authorize(staff, "branches.delete", id) == :ok
+       do:
+         Sections.profile_access?(staff) and
+           Identity.authorize(staff, "branches.delete", id) == :ok
 
   defp can_delete?(_assigns), do: false
 
@@ -161,50 +176,12 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   end
 
   @impl true
-  def handle_event(
-        "intake_pause",
-        %{"duration" => duration} = params,
-        %{assigns: %{can_manage_intake: true}} = socket
-      ) do
-    %{current_staff: staff, branch: branch} = socket.assigns
-    staff = Identity.fresh_staff(staff)
-
-    result =
-      with {:ok, duration} <- intake_duration(duration),
-           reason = params["reason"],
-           true <- is_nil(reason) or is_binary(reason) do
-        Intake.pause_many(staff, branch, params["branches"] || [], duration, reason)
-      end
-
-    intake_result(socket, result)
+  def handle_event(event, params, socket)
+      when event in ["intake_pause", "intake_load", "intake_resume"] do
+    if socket.assigns.can_manage_intake,
+      do: IntakeControls.change_intake(socket, event, params, socket.assigns.branch),
+      else: {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
   end
-
-  def handle_event(
-        "intake_load",
-        %{"minutes" => minutes, "duration" => duration} = params,
-        %{assigns: %{can_manage_intake: true}} = socket
-      ) do
-    %{current_staff: staff, branch: branch} = socket.assigns
-    staff = Identity.fresh_staff(staff)
-
-    result =
-      with {:ok, minutes} <- intake_minutes(minutes),
-           {:ok, duration} <- intake_duration(duration) do
-        Intake.start_load_many(staff, branch, params["branches"] || [], minutes, duration)
-      end
-
-    intake_result(socket, result)
-  end
-
-  def handle_event("intake_resume", _params, %{assigns: %{can_manage_intake: true}} = socket) do
-    %{current_staff: staff, branch: branch} = socket.assigns
-    staff = Identity.fresh_staff(staff)
-    intake_result(socket, Intake.resume(staff, branch))
-  end
-
-  def handle_event(event, _params, socket)
-      when event in ["intake_pause", "intake_load", "intake_resume"],
-      do: intake_result(socket, {:error, :forbidden})
 
   def handle_event(
         "request_board_reset",
@@ -424,27 +401,6 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
 
   defp snapshot_error(_), do: gettext("Import failed. Check the archive and try again.")
 
-  defp intake_duration("end_of_day"), do: {:ok, :end_of_day}
-  defp intake_duration(minutes), do: intake_minutes(minutes)
-
-  defp intake_minutes(value) when is_binary(value) do
-    case Integer.parse(value) do
-      {minutes, ""} -> {:ok, minutes}
-      _ -> :error
-    end
-  end
-
-  defp intake_minutes(_value), do: :error
-
-  defp intake_result(socket, {:ok, _status}),
-    do: {:noreply, assign(socket, :intake, Intake.status(socket.assigns.branch.id))}
-
-  defp intake_result(socket, {:error, :forbidden}),
-    do: {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-
-  defp intake_result(socket, _error),
-    do: {:noreply, put_flash(socket, :error, gettext("Failed to update the order"))}
-
   defp board_url(%Branch{info: %{board_token: token}}) when is_binary(token),
     do: url(~p"/board/#{token}")
 
@@ -518,49 +474,40 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   def render(%{section: nil} = assigns) do
     ~H"""
     <div class="space-y-6">
-      <.settings_cards>
-        <.settings_card
-          :if={@can_manage_intake}
-          id="intake-menu"
-          on_click={JS.dispatch("delivest:show-intake", to: "#intake-dialog")}
-          dialog_id="intake-dialog"
-          icon="hero-adjustments-horizontal"
-          title={gettext("Order intake")}
-          description={gettext("Pause new orders or add preparation time when the branch is busy.")}
-        />
-        <.settings_card
-          :for={
-            section <-
-              if(@can_edit_identity,
-                do: Enum.reject(Sections.all(), &(&1.id == :analytics)),
-                else: []
-              )
-          }
-          id={"branch-section-#{section.id}"}
-          navigate={~p"/staff/branches/#{@branch.slug}/edit/#{section.id}"}
-          icon={section.icon}
-          title={section.title}
-          description={section.description}
-        />
-        <.settings_card
-          :if={Identity.authorize(@current_staff, "delivery.read", @branch.id) == :ok}
-          id="branch-delivery-card"
-          navigate={~p"/staff/b/#{@branch}/delivery"}
-          icon="hero-truck"
-          title={gettext("Delivery")}
-          description={gettext("Delivery zones and couriers for this branch.")}
-        />
-        <.settings_card
-          :if={Identity.authorize(@current_staff, "finance.read", @branch.id) == :ok}
-          id="branch-payment-card"
-          navigate={~p"/staff/b/#{@branch}/finance/payments"}
-          icon="hero-credit-card"
-          title={gettext("Payment methods")}
-          description={gettext("Configure available payment methods for this branch.")}
-        />
-      </.settings_cards>
+      <section :for={{title, entries} <- @topics}>
+        <h2 class="mb-3 text-lg font-semibold">{title}</h2>
+        <.settings_cards>
+          <.settings_card
+            :for={entry <- entries}
+            id={entry.id}
+            navigate={entry.path}
+            icon={entry.icon}
+            title={entry.title}
+            description={entry.description}
+          />
+        </.settings_cards>
+      </section>
+      <.empty_state
+        :if={@topics == [] and not @can_manage_intake}
+        title={gettext("No branch settings available")}
+      />
+      <section :if={@can_manage_intake} aria-labelledby="branch-shift-title">
+        <h2 id="branch-shift-title" class="mb-3 text-lg font-semibold">{gettext("Current shift")}</h2>
+        <.settings_cards>
+          <.settings_card
+            id="intake-menu"
+            on_click={JS.dispatch("delivest:show-intake", to: "#intake-dialog")}
+            dialog_id="intake-dialog"
+            icon="hero-adjustments-horizontal"
+            title={gettext("Order intake")}
+            description={gettext("Pause new orders or add preparation time when the branch is busy.")}
+          />
+        </.settings_cards>
+      </section>
       <IntakeControls.dialog
         :if={@can_manage_intake}
+        branch={@branch}
+        yandex_channel_path={@yandex_channel_path}
         intake={@intake}
         branch_id={@branch.id}
         branches={Enum.reject(@settings_branches, &(&1.id == @branch.id))}

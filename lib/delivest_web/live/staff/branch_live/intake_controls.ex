@@ -1,7 +1,15 @@
 defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
   use DelivestWeb, :html
 
-  alias Delivest.{Intake, LocalTime}
+  alias Delivest.{Identity, Intake, LocalTime}
+  alias Delivest.Integrations.YandexEda
+
+  def yandex_channel_path(staff, branch) do
+    if Identity.can?(staff, "integrations.read") and Identity.can?(staff, "stops.update") and
+         YandexEda.get_branch_settings(branch.id).enabled and YandexEda.push_available?() do
+      ~p"/staff/b/#{branch.slug}/integrations/yandex-eda" <> "#yandex-eda-pause"
+    end
+  end
 
   attr :intake, :map, required: true
   attr :branch_id, :string, required: true
@@ -47,7 +55,8 @@ defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
   attr :intake, :map, required: true
   attr :branch_id, :string, required: true
   attr :branches, :list, default: []
-  attr :branch_name, :string, default: nil
+  attr :branch, :map, required: true
+  attr :yandex_channel_path, :string, default: nil
   attr :error, :string, default: nil
 
   def dialog(assigns) do
@@ -79,9 +88,15 @@ defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
             <.icon name="hero-x-mark" class="size-5" />
           </button>
         </header>
-        <p :if={@branch_name} class="mb-2 text-sm text-base-content/75">
-          {gettext("Branch")} · <strong>{@branch_name}</strong>
+        <p class="mb-2 text-sm text-base-content/75">
+          {gettext("Branch")} · <strong>{@branch.name}</strong>
         </p>
+        <.link
+          :if={@yandex_channel_path}
+          id="intake-yandex-eda-pause"
+          navigate={@yandex_channel_path}
+          class="staff-link staff-link-primary mb-3 inline-block"
+        >{gettext("Pause in Yandex Eda")}</.link>
         <p :if={@error} role="alert" class="staff-alert staff-alert-error mb-3">{@error}</p>
 
         <div
@@ -215,17 +230,66 @@ defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
     """
   end
 
-  defp mode_label(%{mode: :paused, until: until}, branch_id),
+  def change_intake(socket, event, params, branch) do
+    staff = Identity.fresh_staff(socket.assigns.current_staff)
+
+    case change(staff, branch, event, params) do
+      {:ok, _} ->
+        {:noreply, Phoenix.Component.assign(socket, :intake, Intake.status(branch.id))}
+
+      {:error, :forbidden} ->
+        {:noreply, Phoenix.LiveView.put_flash(socket, :error, gettext("Permission denied"))}
+
+      _ ->
+        {:noreply,
+         Phoenix.LiveView.put_flash(socket, :error, gettext("Failed to update the order"))}
+    end
+  end
+
+  defp change(staff, branch, "intake_pause", %{"duration" => duration} = params) do
+    with {:ok, duration} <- duration(duration),
+         reason = params["reason"],
+         true <- is_nil(reason) or is_binary(reason) do
+      Intake.pause_many(staff, branch, params["branches"] || [], duration, reason)
+    end
+  end
+
+  defp change(
+         staff,
+         branch,
+         "intake_load",
+         %{"minutes" => minutes, "duration" => duration} = params
+       ) do
+    with {:ok, minutes} <- minutes(minutes), {:ok, duration} <- duration(duration) do
+      Intake.start_load_many(staff, branch, params["branches"] || [], minutes, duration)
+    end
+  end
+
+  defp change(staff, branch, "intake_resume", _), do: Intake.resume(staff, branch)
+  defp change(_, _, _, _), do: {:error, :invalid}
+  defp duration("end_of_day"), do: {:ok, :end_of_day}
+  defp duration(value), do: minutes(value)
+
+  defp minutes(value) when is_binary(value) do
+    case Integer.parse(value) do
+      {minutes, ""} -> {:ok, minutes}
+      _ -> :error
+    end
+  end
+
+  defp minutes(_), do: :error
+
+  def mode_label(%{mode: :paused, until: until}, branch_id),
     do: gettext("Orders are paused until %{time}", time: time(until, branch_id))
 
-  defp mode_label(%{mode: :load, extra_minutes: extra_minutes, until: until}, branch_id),
+  def mode_label(%{mode: :load, extra_minutes: extra_minutes, until: until}, branch_id),
     do:
       gettext("High load: +%{minutes} min until %{time}",
         minutes: extra_minutes,
         time: time(until, branch_id)
       )
 
-  defp mode_label(_intake, _branch_id), do: "Приём заказов открыт"
+  def mode_label(_intake, _branch_id), do: gettext("Open for orders")
 
   defp close_intake do
     JS.dispatch("delivest:close-intake", to: "#intake-dialog")

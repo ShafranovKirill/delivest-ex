@@ -419,9 +419,12 @@ defmodule DelivestWeb.Router do
         {DelivestWeb.Hooks.FeatureAccess, :default},
         {DelivestWeb.Hooks.StaffPath, :default}
       ] do
-      live "/settings", SettingsLive.Index, :index
+      live "/settings", SettingsLive.Home, :index
+      live "/settings/system", SettingsLive.Home, :system
+      live "/settings/features", SettingsLive.Index, :index
       live "/settings/data-transfer", SettingsLive.DataTransfer, :index
       live "/settings/data-system", LogLive.Index, :data_system
+      live "/franchise/fiscal", ReceiptLive.FiscalSettings, :index
       live "/franchise/printing", ReceiptLive.Printing, :index
       live "/franchise/printing/:type", ReceiptLive.Printing, :editor
 

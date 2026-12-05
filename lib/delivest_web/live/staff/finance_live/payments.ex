@@ -7,6 +7,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
   alias Delivest.{Identity, Payments}
   alias Delivest.Identity.Branch.PaymentSettings
   alias Delivest.Integrations.Yookassa
+  alias Delivest.Integrations.StaffAccess
 
   on_mount {DelivestWeb.Hooks.Permission, "finance.read"}
 
@@ -17,7 +18,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
     {:ok,
      socket
      |> assign(
-       page_title: gettext("Payment"),
+       page_title: gettext("Payment methods"),
        can_edit:
          Identity.can?(Identity.fresh_staff(socket.assigns.current_staff), "finance.update"),
        online_ready: Yookassa.ready?()
@@ -75,9 +76,19 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
   defp assign_form(socket, changeset),
     do: assign(socket, form: to_form(changeset, as: "payments"))
 
+  defp integration_path(branch) do
+    if StaffAccess.allowed?(:yookassa),
+      do: ~p"/staff/integrations/yookassa?#{%{return_branch: branch.slug}}",
+      else: ~p"/staff/settings/features?#{%{feature: "integration_yookassa"}}"
+  end
+
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="payment-methods-toolbar" title={gettext("Payment")}>
+    <.page_toolbar
+      id="payment-methods-toolbar"
+      title={gettext("Payment methods")}
+      back={~p"/staff/branches/#{@current_branch.slug}/edit"}
+    >
       <:primary_action :if={@can_edit}>
         <button
           type="submit"
@@ -99,7 +110,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
         for={@form}
         id="payments-form"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
@@ -141,7 +152,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
               </p>
               <.link
                 :if={Identity.can?(@current_staff, "admin")}
-                navigate={~p"/staff/b/#{@current_branch}/integrations/yookassa"}
+                navigate={integration_path(@current_branch)}
                 class="staff-link inline-block"
               >
                 {gettext("Open YooKassa settings")}

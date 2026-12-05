@@ -132,12 +132,12 @@ defmodule Mix.Tasks.Admin.InventoryTest do
   test "intake and receipt controls resolve to their owning LiveView clauses", %{
     inventory: inventory
   } do
-    for {event, owner, count} <- [
-          {"intake_pause", "branch_live/edit.ex", 2},
-          {"intake_load", "branch_live/edit.ex", 2},
-          {"intake_resume", "branch_live/edit.ex", 2},
-          {"correct_receipt", "order_live/orders.ex", 1},
-          {"refund_receipt", "order_live/orders.ex", 1}
+    for {event, owners} <- [
+          {"intake_pause", ["branch_live/edit.ex", "order_live/orders.ex"]},
+          {"intake_load", ["branch_live/edit.ex", "order_live/orders.ex"]},
+          {"intake_resume", ["branch_live/edit.ex", "order_live/orders.ex"]},
+          {"correct_receipt", ["order_live/orders.ex"]},
+          {"refund_receipt", ["order_live/orders.ex"]}
         ] do
       assert [control] =
                Enum.filter(inventory["actions"], fn action ->
@@ -145,8 +145,10 @@ defmodule Mix.Tasks.Admin.InventoryTest do
                end)
 
       clauses = control["handler_clauses"]
-      assert length(clauses) == count
-      assert Enum.all?(clauses, &String.contains?(&1, "/#{owner}:#{event}:"))
+      assert length(clauses) == length(owners)
+
+      for owner <- owners,
+          do: assert(Enum.any?(clauses, &String.contains?(&1, "/#{owner}:#{event}:")))
     end
   end
 

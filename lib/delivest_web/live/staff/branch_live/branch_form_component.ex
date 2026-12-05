@@ -53,7 +53,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
     changeset =
       socket.assigns.branch
       |> BranchForm.for_branch()
-      |> BranchForm.changeset(with_working_hours(params, socket))
+      |> BranchForm.changeset(section_params(params, socket))
       |> Map.put(:action, :validate)
 
     {:noreply, assign(socket, form: to_form(changeset))}
@@ -87,7 +87,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   def handle_event("save", %{"branch_form" => params}, socket) do
     socket.assigns.branch
     |> BranchForm.for_branch()
-    |> BranchForm.changeset(with_working_hours(params, socket))
+    |> BranchForm.changeset(section_params(params, socket))
     |> save(socket)
   end
 
@@ -126,9 +126,40 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
 
   defp center_map(socket, _changes), do: socket
 
-  defp with_working_hours(params, socket) do
+  defp section_params(params, %{assigns: %{action: :new}}),
+    do:
+      Map.take(
+        params,
+        ~w(name slug code phone_number timezone address city latitude longitude is_active maintenance_enabled)
+      )
+
+  defp section_params(params, %{assigns: %{section: %{id: key}}})
+       when key in [:fulfillment, :cancellation] do
+    fields =
+      if key == :cancellation, do: ~w(client_cancellation), else: ~w(delivery pickup dine_in)
+
+    case params["fulfillment"] do
+      values when is_map(values) -> %{"fulfillment" => Map.take(values, fields)}
+      _ -> %{}
+    end
+  end
+
+  defp section_params(params, %{assigns: %{section: %{id: :hours}}} = socket) do
     current = Ecto.Changeset.get_field(socket.assigns.form.source, :working_hours) || %{}
-    Map.put(params, "working_hours", Map.merge(current, params["working_hours"] || %{}))
+    %{"working_hours" => Map.merge(current, params["working_hours"] || %{})}
+  end
+
+  defp section_params(params, %{assigns: %{section: %{id: key}}}) do
+    fields = %{
+      general: ~w(name slug code phone_number timezone),
+      status: ~w(is_active maintenance_enabled),
+      rating: ~w(manual_rating),
+      location: ~w(address city latitude longitude),
+      kitchen: ~w(kitchen),
+      links: ~w(vk_url whatsapp_url instagram_url)
+    }
+
+    Map.take(params, Map.fetch!(fields, key))
   end
 
   defp save(%Ecto.Changeset{valid?: false} = changeset, socket),
@@ -261,24 +292,6 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
                 class="staff-input w-full uppercase"
               />
               <.input field={@form[:phone_number]} type="tel" label={gettext("Phone Number")} />
-              <div class="flex items-end gap-2">
-                <.input
-                  field={@form[:manual_rating]}
-                  type="number"
-                  min="1"
-                  max="5"
-                  step="0.1"
-                  label={gettext("Manual rating")}
-                />
-                <button
-                  type="button"
-                  class="staff-button staff-button-ghost"
-                  phx-click="clear_rating"
-                  phx-target={@myself}
-                >
-                  {gettext("Clear")}
-                </button>
-              </div>
               <.input
                 field={@form[:timezone]}
                 type="select"
@@ -286,6 +299,26 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
                 options={DelivestWeb.Staff.TimezoneOptions.branch_options()}
               />
             </div>
+          </div>
+          <div :if={@section.id == :rating} class="flex items-end gap-2">
+            <.input
+              field={@form[:manual_rating]}
+              type="number"
+              min="1"
+              max="5"
+              step="0.1"
+              label={gettext("Manual rating")}
+            />
+            <button
+              type="button"
+              class="staff-button staff-button-ghost"
+              phx-click="clear_rating"
+              phx-target={@myself}
+            >
+              {gettext("Clear")}
+            </button>
+          </div>
+          <div :if={@section.id == :status or @action == :new} class="space-y-4">
             <.input
               field={@form[:is_active]}
               type="checkbox"
@@ -338,21 +371,24 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
                   />
                 </:col>
               </.table>
-              <div class="border-t border-base-300 pt-4">
-                <.input
-                  field={method[:client_cancellation]}
-                  type="checkbox"
-                  label={gettext("Allow customers to cancel orders")}
-                />
-                <p class="mt-1 text-sm text-base-content/60">
-                  {gettext(
-                    "Customers can cancel only new orders that staff have not accepted yet. Other order restrictions still apply."
-                  )}
-                </p>
-              </div>
               <p class="text-sm text-base-content/60">
                 {gettext(
                   "When all methods are off, customers cannot place orders. Existing orders are kept."
+                )}
+              </p>
+            </div>
+          </.inputs_for>
+
+          <.inputs_for :let={method} :if={@section.id == :cancellation} field={@form[:fulfillment]}>
+            <div class="space-y-2">
+              <.input
+                field={method[:client_cancellation]}
+                type="checkbox"
+                label={gettext("Allow customers to cancel orders")}
+              />
+              <p class="mt-1 text-sm text-base-content/60">
+                {gettext(
+                  "Customers can cancel only new orders that staff have not accepted yet. Other order restrictions still apply."
                 )}
               </p>
             </div>
@@ -381,6 +417,12 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
           </p>
 
           <.inputs_for :let={kitchen} :if={@section.id == :kitchen} field={@form[:kitchen]}>
+            <.link
+              :if={Identity.can?(@current_staff, "admin")}
+              id="branch-kitchen-availability"
+              navigate={~p"/staff/settings/features?#{%{branch: @branch.slug, feature: "kitchen"}}"}
+              class="staff-link"
+            >{gettext("Kitchen screen availability")}</.link>
             <.input
               field={kitchen[:enabled]}
               type="checkbox"

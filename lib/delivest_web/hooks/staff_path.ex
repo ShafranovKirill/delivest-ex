@@ -64,7 +64,7 @@ defmodule DelivestWeb.Hooks.StaffPath do
     {"/staff/kitchen", :kitchen},
     {"/staff/deliveries", :deliveries},
     {"/staff/couriers", :couriers},
-    {"/staff/finance/payments", :payments},
+    {"/staff/finance/payments", :settings},
     {"/staff/finance/transactions", :payments},
     {"/staff/finance/receipts", :receipts},
     {"/staff/categories", :categories},

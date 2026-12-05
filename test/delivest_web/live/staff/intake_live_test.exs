@@ -21,10 +21,10 @@ defmodule DelivestWeb.Staff.IntakeLiveTest do
 
     {:ok, lv, _html} = live(conn, ~p"/staff/branches/#{branch.slug}/edit")
     {:ok, second_settings, _html} = live(conn, ~p"/staff/branches/#{branch.slug}/edit")
-    refute has_element?(orders, "#intake-menu")
+    assert has_element?(orders, "#intake-menu")
     assert has_element?(lv, "#intake-menu[aria-controls='intake-dialog']")
 
-    lv
+    orders
     |> form("#intake-load-form", %{"minutes" => "20", "duration" => "30"})
     |> render_submit()
 
@@ -43,7 +43,7 @@ defmodule DelivestWeb.Staff.IntakeLiveTest do
     refute has_element?(orders, "#intake-plate")
     assert has_element?(lv, "#intake-dialog #intake-status", "поломка")
     assert has_element?(second_settings, "#intake-dialog #intake-resume")
-    refute has_element?(orders, "#intake-resume")
+    assert has_element?(orders, "#intake-resume")
 
     lv |> element("#intake-resume") |> render_click()
     refute has_element?(lv, "#intake-status")

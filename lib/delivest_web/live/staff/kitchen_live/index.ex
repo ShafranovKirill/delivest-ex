@@ -188,6 +188,16 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
           <.icon name="hero-arrows-pointing-out" class="size-4" /> {gettext("Full screen")}
         </button>
         <.link
+          :if={
+            Identity.can?(@current_staff, "delivery.read") or
+              (Identity.can?(@current_staff, "branches.read") and
+                 Identity.can?(@current_staff, "branches.update"))
+          }
+          id="kitchen-order-timing"
+          navigate={~p"/staff/branches/#{@current_branch.slug}/edit/timing"}
+          class="staff-button staff-button-outline staff-button-sm"
+        >{gettext("Order timing")}</.link>
+        <.link
           id="kitchen-exit"
           navigate={DelivestWeb.KitchenAccess.fallback_path(@current_staff, @current_branch)}
           class="staff-button staff-button-ghost staff-button-sm"

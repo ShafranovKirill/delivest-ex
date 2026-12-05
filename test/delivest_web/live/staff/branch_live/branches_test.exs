@@ -64,6 +64,56 @@ defmodule DelivestWeb.Staff.BranchLive.BranchesTest do
     assert Repo.reload!(own).deleted_at == nil
   end
 
+  test "finance-only and integration-only staff can follow their settings from the branch list",
+       %{conn: conn} do
+    for {permission, card, suffix} <- [
+          {"finance.read", "#branch-payment-card", "finance/payments"},
+          {"integrations.read", "#branch-integrations-card", "integrations"}
+        ] do
+      branch = insert(:branch)
+      staff = insert(:staff, role: insert(:role, permissions: [permission]))
+      insert(:staff_branch, staff: staff, branch: branch)
+      session = init_test_session(conn, %{"staff_id" => staff.id})
+      {:ok, list, _} = live(session, ~p"/staff/branches")
+      assert has_element?(list, "#branch-edit-#{branch.id}")
+      {:ok, overview, _} = live(session, ~p"/staff/branches/#{branch.slug}/edit")
+      assert has_element?(overview, "#{card}[href='/staff/b/#{branch.slug}/#{suffix}']")
+      refute has_element?(overview, "#branch-section-status")
+
+      assert {:error, {:live_redirect, _}} =
+               live(session, ~p"/staff/branches/#{branch.slug}/edit/status")
+    end
+  end
+
+  test "promotions-only staff can reach promotions when branch loyalty is unavailable", %{
+    conn: conn
+  } do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["promotions.read"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+    scope = {:branch, branch.id}
+    {:ok, _} = Delivest.Features.configure("promotions", :franchise, true, actor: "test")
+    {:ok, _} = Delivest.Features.configure("promotions", scope, true, actor: "test")
+    {:ok, _} = Delivest.Features.configure("loyalty", scope, false, actor: "test")
+    session = init_test_session(conn, %{"staff_id" => staff.id})
+
+    {:ok, overview, _} = live(session, ~p"/staff/branches/#{branch.slug}/edit")
+
+    assert has_element?(
+             overview,
+             "#branch-promotions-card[href='/staff/b/#{branch.slug}/promotions']"
+           )
+
+    refute has_element?(overview, "#branch-bonuses-card")
+    refute has_element?(overview, "#branch-loyalty-access")
+    {:ok, _, _} = live(session, ~p"/staff/b/#{branch.slug}/promotions")
+
+    {:ok, _} = Delivest.Features.configure("promotions", scope, false, actor: "test")
+    {:ok, overview, _} = live(session, ~p"/staff/branches/#{branch.slug}/edit")
+    refute has_element?(overview, "#branch-promotions-card")
+    assert has_element?(overview, "main", "No branch settings available")
+  end
+
   test "branch list has no delete action even for branch deletion staff", %{conn: conn} do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["branches.read", "branches.delete"]))

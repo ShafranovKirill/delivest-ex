@@ -614,11 +614,11 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     {:ok, settings, _} = live(conn, ~p"/staff/settings")
 
     assert has_element?(settings, "#sidebar-group-settings[open]")
-    assert has_element?(settings, "#sidebar-settings-nav-features[aria-current='page']")
+    assert has_element?(settings, "#settings-home-branches")
 
     assert has_element?(
              settings,
-             "#sidebar-settings-nav-data_system"
+             "#sidebar-settings-nav-system"
            )
 
     refute has_element?(settings, "#sidebar-group-data-system")
@@ -658,7 +658,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              integrations,
-             "#sidebar-group-settings[open] #sidebar-settings-nav-integrations[aria-current='page']"
+             "#sidebar-group-settings[open] #sidebar-settings-nav-branches"
            )
   end
 
@@ -697,15 +697,15 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              scoped_settings,
-             "#settings-nav-data_system[href='/staff/settings/data-system?branch=#{branch.slug}']"
+             "#settings-nav-system[href='/staff/settings/system?branch=#{branch.slug}']"
            )
 
     refute has_element?(scoped_settings, "#group-data-system")
     refute has_element?(scoped_settings, "#sidebar-group-data-system")
 
     {:ok, admin, _} = live(admin_conn, "/staff/settings/data-system?branch=#{branch.slug}")
-    assert has_element?(admin, "#sidebar-settings-nav-data_system[aria-current='page']")
-    assert has_element?(admin, "#settings-nav-data_system[aria-current='page']")
+    assert has_element?(admin, "#sidebar-settings-nav-system[aria-current='page']")
+    assert has_element?(admin, "#settings-nav-system[aria-current='page']")
 
     assert has_element?(
              admin,
@@ -752,14 +752,14 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              branch_snapshot,
-             "#settings-nav-data_system[href='/staff/settings/data-system?branch=#{branch.slug}'][aria-current='page']"
+             "#settings-nav-branches[href='/staff/branches'][aria-current='page']"
            )
 
     {:ok, franchise_snapshot, _} = live(admin_conn, "/staff/franchise/snapshot")
 
     assert has_element?(
              franchise_snapshot,
-             "#settings-nav-data_system[href='/staff/settings/data-system'][aria-current='page']"
+             "#settings-nav-system[href='/staff/settings/system'][aria-current='page']"
            )
 
     {:ok, network_transfer, _} = live(admin_conn, "/staff/settings/data-transfer")
@@ -869,10 +869,10 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              logs,
-             "#settings-nav-data_system[href='/staff/settings/data-system'][aria-current='page']"
+             "#settings-nav-system[href='/staff/settings/system'][aria-current='page']"
            )
 
-    assert has_element?(logs, "#sidebar-settings-nav-data_system[aria-current='page']")
+    assert has_element?(logs, "#sidebar-settings-nav-system[aria-current='page']")
     assert has_element?(logs, "main #data-system-action-events[aria-current='page']")
     refute has_element?(logs, "#data-system-action-data_transfer")
     refute has_element?(logs, "#sidebar-group-data-system")

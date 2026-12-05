@@ -18,7 +18,9 @@ defmodule DelivestWeb.Staff.ReceiptLive.PrintingTest do
   test "overview has separate cards, toggles and configure links", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/staff/franchise/printing")
 
-    for type <- ~w(fiscal kitchen customer) do
+    refute has_element?(view, "#fiscal-toggle")
+
+    for type <- ~w(kitchen customer) do
       assert has_element?(view, "#preset-#{type}")
       assert has_element?(view, "#preset-#{type} a[href='/staff/franchise/printing/#{type}']")
     end
@@ -98,9 +100,18 @@ defmodule DelivestWeb.Staff.ReceiptLive.PrintingTest do
     assert has_element?(view, "#print-layout [data-id=number]")
   end
 
-  test "fiscal chooser links to each branch", %{conn: conn} do
-    {:ok, view, _} = live(conn, ~p"/staff/franchise/printing/fiscal")
-    assert has_element?(view, "a[href*='/integrations/fiscal']")
+  test "the old fiscal address redirects to separate network settings", %{conn: conn} do
+    assert {:error, {:live_redirect, %{to: "/staff/franchise/fiscal"}}} =
+             live(conn, ~p"/staff/franchise/printing/fiscal")
+
+    {:ok, view, _} = live(conn, ~p"/staff/franchise/fiscal")
+    refute has_element?(view, "a[href*='/integrations/fiscal']")
+    before = Delivest.Fiscal.globally_enabled?()
+    render_click(view, "request_toggle")
+    assert has_element?(view, "#fiscal-confirm")
+    assert Delivest.Fiscal.globally_enabled?() == before
+    render_click(view, "confirm_toggle")
+    assert Delivest.Fiscal.globally_enabled?() == !before
   end
 
   test "branch integration access does not grant franchise printing", %{conn: conn} do

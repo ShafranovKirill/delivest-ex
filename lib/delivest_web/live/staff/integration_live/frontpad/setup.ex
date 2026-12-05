@@ -16,7 +16,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.Setup do
       for={@form}
       id="frontpad-settings"
       phx-change="validate"
-      data-staff-dirty
+      data-staff-dirty="save"
       phx-submit="save"
       class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
     >

@@ -24,20 +24,31 @@ defmodule DelivestWeb.Staff.SettingsComponents do
 
     entries = DelivestWeb.StaffNav.settings_entries(assigns.staff, branch)
 
-    active_id = DelivestWeb.StaffNav.active_setting(path)
+    active_id =
+      case DelivestWeb.StaffNav.active_setting(path) do
+        :data_system ->
+          :system
+
+        :integrations ->
+          cond do
+            String.starts_with?(path, "/staff/b/") and
+                not DelivestWeb.StaffHeader.shared_integration?(path) ->
+              :branches
+
+            Enum.any?(entries, &(&1.id == :franchise)) ->
+              :franchise
+
+            true ->
+              :settings
+          end
+
+        id ->
+          id
+      end
 
     entries =
       entries
-      |> Enum.reject(
-        &(&1.id in [
-            :settings,
-            :branch_settings,
-            :data_transfer,
-            :delivery_settings,
-            :site_snapshot,
-            :instance_backup
-          ])
-      )
+      |> Enum.filter(&(&1.id in [:settings, :branches, :franchise, :system]))
       |> Enum.map(fn entry ->
         %{
           id: "#{assigns.id_prefix}settings-nav-#{entry.id}",
@@ -47,7 +58,7 @@ defmodule DelivestWeb.Staff.SettingsComponents do
               assigns.scope_branch,
               assigns.return_source
             ),
-          label: entry.label,
+          label: if(entry.id == :settings, do: gettext("All settings"), else: entry.label),
           active: entry.id == active_id
         }
       end)

@@ -100,6 +100,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Routes do
         :if={@state}
         id="routes-state"
         state={@state}
+        can_recover={Identity.can?(@current_staff, "orders.update")}
         branch={@current_branch}
       />
 

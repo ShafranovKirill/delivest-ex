@@ -15,6 +15,8 @@ defmodule Delivest.Franchise.SettingsStore do
 
   def get_uncached, do: load()
 
+  def invalidate_cache, do: Cachex.del(@cache, @key)
+
   def change(%Settings{} = settings, attrs \\ %{}), do: Settings.changeset(settings, attrs)
 
   def save(attrs) do
@@ -31,6 +33,11 @@ defmodule Delivest.Franchise.SettingsStore do
           Delivest.Storefront.Maintenance.lock_franchise(Repo)
         end
 
+        if Map.has_key?(attrs, :client_auth_required) or
+             Map.has_key?(attrs, "client_auth_required") do
+          Delivest.Franchise.CheckoutSignIn.lock!()
+        end
+
         previous = load()
 
         case previous |> Settings.changeset(attrs) |> Repo.insert_or_update() do
@@ -39,7 +46,7 @@ defmodule Delivest.Franchise.SettingsStore do
         end
       end)
 
-    Cachex.del(@cache, @key)
+    invalidate_cache()
     result
   end
 

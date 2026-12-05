@@ -18,9 +18,10 @@ function setup() {
   const dialog = {open: false, showModal() {this.open = true;}, close() {this.open = false;}};
   const stay = {addEventListener: add('stay'), removeEventListener: remove('stay')};
   const leave = {addEventListener: add('leave'), removeEventListener: remove('leave')};
-  const hook = {el: {querySelector: (selector) => ({'#staff-unsaved-dialog': dialog, '#staff-unsaved-stay': stay, '#staff-unsaved-leave': leave})[selector]}, ...StaffDirtyGuard};
+  const saveLeave = {hidden: true, addEventListener: add('saveLeave'), removeEventListener: remove('saveLeave')};
+  const hook = {el: {querySelector: (selector) => ({'#staff-unsaved-dialog': dialog, '#staff-unsaved-save': saveLeave, '#staff-unsaved-stay': stay, '#staff-unsaved-leave': leave})[selector]}, ...StaffDirtyGuard};
   hook.mounted();
-  return {hook, handlers, form, button, dialog, location};
+  return {hook, handlers, form, button, dialog, location, saveLeave};
 }
 
 function linkEvent() {
@@ -241,5 +242,86 @@ test('overlapping saves acknowledge only the corresponding form and preserve uns
   assert.equal(commonSave.disabled, false);
   assert.equal(hook.dirty({contains: candidate => candidate === common}), true);
   assert.equal(hook.dirty({contains: candidate => candidate === branch}), false);
+  hook.destroyed();
+});
+
+function editableForm() {
+  const state = setup();
+  const {form, button, handlers} = state;
+  form.dataset = {staffDirty: 'save'};
+  Object.assign(button, {type: 'submit', getClientRects: () => [{}]});
+  Object.assign(form, {elements: [button], reportValidity: () => true,
+    requestSubmit(submitter) {
+      assert.equal(submitter, button);
+      handlers.get('document:submit')({target: form});
+    }
+  });
+  form.fields = [['name', 'Changed']];
+  handlers.get('document:input')({target: {closest: () => form}});
+  return state;
+}
+
+test('save and leave follows the original destination only after the form confirms success', () => {
+  const {hook, handlers, form, dialog, location, saveLeave} = editableForm();
+  handlers.get('document:click')(linkEvent());
+  assert.equal(saveLeave.hidden, false);
+  handlers.get('saveLeave:click')();
+  assert.equal(dialog.open, false);
+  assert.equal(location.assigned, undefined);
+  handlers.get('window:phx:staff:form-saved')({detail: {id: 'other-form'}});
+  assert.equal(location.assigned, undefined);
+  handlers.get('window:phx:staff:form-saved')({detail: {id: form.id}});
+  assert.equal(location.assigned, '/staff/settings');
+  hook.destroyed();
+});
+
+test('failed or invalid save keeps the draft and cancels queued navigation', () => {
+  const {hook, handlers, form, location} = editableForm();
+  handlers.get('document:click')(linkEvent());
+  handlers.get('saveLeave:click')();
+  handlers.get('window:phx:staff:form-failed')({detail: {id: form.id}});
+  assert.equal(location.assigned, undefined);
+  assert.equal(hook.dirty(), true);
+  form.reportValidity = () => false;
+  handlers.get('document:click')(linkEvent());
+  handlers.get('saveLeave:click')();
+  assert.equal(hook.dirty(), true);
+  handlers.get('window:phx:staff:form-saved')({detail: {id: form.id}});
+  assert.equal(location.assigned, undefined);
+  hook.destroyed();
+});
+
+test('save and leave is absent for ambiguous drafts and unavailable actions', () => {
+  const {hook, handlers, form, button, saveLeave} = editableForm();
+  const assertHidden = () => {
+    handlers.get('document:click')(linkEvent());
+    assert.equal(saveLeave.hidden, true);
+    handlers.get('stay:click')();
+  };
+  form.dataset.staffDirty = '';
+  assertHidden();
+  form.dataset.staffDirty = 'save';
+  button.disabled = true;
+  assertHidden();
+  button.disabled = false;
+  const query = document.querySelectorAll;
+  const second = {fields: [], dataset: {}};
+  document.querySelectorAll = selector => selector === 'form[data-staff-dirty]' ? [form, second] : query(selector);
+  hook.capture();
+  second.fields = [['another', 'new']];
+  assertHidden();
+  hook.destroyed();
+});
+
+test('a completed LiveView validation reply without a success event keeps the draft', async () => {
+  const {hook, handlers, form, button, location} = editableForm();
+  handlers.get('document:click')(linkEvent());
+  handlers.get('saveLeave:click')();
+  handlers.get('document:phx:push')({target: form, detail: {eventType: 'submit', loadingComplete: Promise.resolve()}});
+  await Promise.resolve();
+  assert.equal(button.disabled, false);
+  assert.equal(hook.dirty(), true);
+  handlers.get('window:phx:staff:form-saved')({detail: {id: form.id}});
+  assert.equal(location.assigned, undefined);
   hook.destroyed();
 });

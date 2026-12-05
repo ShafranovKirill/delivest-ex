@@ -7,24 +7,40 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
 
   @impl true
   def update(assigns, socket) do
+    access = OrderTiming.editor_access(assigns.current_staff)
+    assigns = Map.put(assigns, :access, access)
+
     if socket.assigns[:branch] && socket.assigns.branch.id == assigns.branch.id do
       {:ok, assign(socket, assigns)}
     else
       settings = OrderTiming.get(assigns.branch.id)
-      params = params(settings, assigns.branch.info && assigns.branch.info.delivery_time)
 
-      products = Products.list_product_options_for_branch(assigns.branch.id)
+      params =
+        OrderTiming.editor_values(
+          settings,
+          assigns.branch.info && assigns.branch.info.delivery_time
+        )
+
+      {categories, products} =
+        if access.kitchen do
+          {Categories.list_branch_categories(assigns.branch.id),
+           Products.list_product_options_for_branch(assigns.branch.id)}
+        else
+          {[], []}
+        end
 
       {:ok,
        socket
        |> assign(assigns)
        |> assign(
-         categories: Categories.list_branch_categories(assigns.branch.id),
+         categories: categories,
          products: products,
          product_names: Map.new(products, fn {name, id} -> {id, name} end),
          params: params,
+         saved: params,
          product_ids:
            for({_name, id} <- products, Map.has_key?(params["product_minutes"], id), do: id),
+         stale: false,
          advanced_open: false,
          form: to_form(params, as: "timing")
        )}
@@ -72,24 +88,39 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
           "product_minutes",
           only_present(params["product_minutes"], socket.assigns.product_ids)
         )
-        |> Map.drop(["new_product_id", "travel_minutes"])
+        |> Map.delete("new_product_id")
       else
         Map.take(params, ["mode", "fixed_delivery_minutes"])
       end
 
-    case OrderTiming.update(
+    changes = Map.reject(attrs, fn {key, value} -> value == socket.assigns.saved[key] end)
+
+    case OrderTiming.update_from_editor(
            Identity.fresh_staff(socket.assigns.current_staff),
            socket.assigns.branch.id,
-           attrs
+           changes,
+           socket.assigns.saved
          ) do
       {:ok, settings} ->
-        saved = params(settings, params["fixed_delivery_minutes"])
+        saved =
+          OrderTiming.editor_values(settings, OrderTiming.fixed_minutes(socket.assigns.branch.id))
 
         {:noreply,
          socket
-         |> put_params(saved)
+         |> reset_saved(saved)
          |> put_flash(:info, gettext("Order timing saved"))
          |> push_event("staff:form-saved", %{id: "branch-timing-form"})}
+
+      {:error, :stale} ->
+        {:noreply,
+         socket
+         |> assign(stale: true)
+         |> put_params(params)
+         |> put_flash(
+           :error,
+           gettext("Settings changed elsewhere. Review the latest data before retrying.")
+         )
+         |> push_event("staff:form-failed", %{id: "branch-timing-form"})}
 
       {:error, _reason} ->
         {:noreply,
@@ -98,6 +129,17 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
          |> put_flash(:error, gettext("Check the time settings"))
          |> push_event("staff:form-failed", %{id: "branch-timing-form"})}
     end
+  end
+
+  defp reset_saved(socket, saved) do
+    ids =
+      for {_name, id} <- socket.assigns.products,
+          Map.has_key?(saved["product_minutes"], id),
+          do: id
+
+    socket
+    |> assign(stale: false, saved: saved, product_ids: ids)
+    |> put_params(Map.put(saved, "new_product_id", ""))
   end
 
   defp only_present(values, ids) when is_map(values),
@@ -110,29 +152,23 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
     assign(socket, params: merged, form: to_form(merged, as: "timing"))
   end
 
-  defp params(settings, fixed) do
-    %{
-      "mode" => to_string(settings.mode),
-      "fixed_delivery_minutes" => fixed || 60,
-      "kitchen_minutes" => settings.kitchen_minutes,
-      "packing_minutes" => settings.packing_minutes,
-      "category_minutes" => settings.category_minutes || %{},
-      "product_minutes" => settings.product_minutes || %{},
-      "new_product_id" => ""
-    }
-  end
-
   @impl true
   def render(assigns) do
     ~H"""
     <div>
+      <.link
+        :if={@stale}
+        id="timing-reload"
+        href={~p"/staff/branches/#{@branch.slug}/edit/timing"}
+        class="staff-button staff-button-outline"
+      >{gettext("Reload settings")}</.link>
       <.form
         for={@form}
         id="branch-timing-form"
         phx-target={@myself}
         phx-change="change"
         phx-submit="save"
-        data-staff-dirty
+        data-staff-dirty="save"
         class="space-y-5"
       >
         <section class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6">
@@ -147,6 +183,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
             ]}>
               <input
                 id="timing-mode-fixed"
+                disabled={not (@access.kitchen or @access.travel)}
                 type="radio"
                 name="timing[mode]"
                 value="fixed"
@@ -164,6 +201,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
             ]}>
               <input
                 id="timing-mode-calculated"
+                disabled={not (@access.kitchen or @access.travel)}
                 type="radio"
                 name="timing[mode]"
                 value="calculated"
@@ -177,21 +215,34 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
             </label>
           </div>
           <.input
+            disabled={not (@access.kitchen or @access.travel)}
             field={@form[:fixed_delivery_minutes]}
             type="number"
             min="1"
             max="600"
             label={gettext("Full delivery time, minutes")}
           />
-          <p class="text-sm text-base-content/60">
+          <.input
+            :if={@params["mode"] == "calculated" and Identity.can?(@current_staff, "delivery.read")}
+            disabled={not @access.travel}
+            field={@form[:travel_minutes]}
+            type="number"
+            min="1"
+            max="600"
+            label={gettext("Courier travel time, minutes")}
+          />
+          <p
+            :if={@params["mode"] == "calculated" and Identity.can?(@current_staff, "delivery.read")}
+            class="text-sm text-base-content/60"
+          >
             {gettext(
-              "Used in one-time mode. Includes cooking and delivery. This value is also editable in Delivery settings."
+              "In calculated mode, courier time runs from the order being ready to handover. A zone may have its own courier time."
             )}
           </p>
         </section>
 
         <section
-          :if={@params["mode"] == "calculated"}
+          :if={@params["mode"] == "calculated" and @access.kitchen}
           class="space-y-5 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
         >
           <div>
@@ -359,17 +410,8 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
               </p>
             </div>
           </details>
-          <p class="text-sm text-base-content/70">
-            {gettext("Courier travel time is configured in Delivery settings.")}
-            <.link
-              navigate={~p"/staff/b/#{@branch}/delivery/zones"}
-              class="staff-link staff-link-primary"
-            >
-              {gettext("Open delivery settings")}
-            </.link>
-          </p>
         </section>
-        <div class="flex justify-end">
+        <div :if={@access.kitchen or @access.travel} class="flex justify-end">
           <button
             id="timing-save"
             type="submit"

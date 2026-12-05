@@ -46,13 +46,21 @@
           {gettext("Unsaved changes")}
         </h2>
         <p class="mt-2 text-sm text-base-content/70">
-          {gettext("Leave this page and discard your changes?")}
+          {gettext("There are unsaved changes on this page.")}
         </p>
         <div class="mt-5 flex flex-wrap justify-end gap-2">
           <button id="staff-unsaved-stay" type="button" class="staff-button">{gettext("Stay")}</button>
           <button id="staff-unsaved-leave" type="button" class="staff-button staff-button-danger">{gettext(
-            "Leave"
+            "Leave without saving"
           )}</button>
+          <button
+            id="staff-unsaved-save"
+            type="button"
+            hidden
+            class="staff-button staff-button-primary"
+          >
+            {gettext("Save and leave")}
+          </button>
         </div>
       </div>
     </dialog>

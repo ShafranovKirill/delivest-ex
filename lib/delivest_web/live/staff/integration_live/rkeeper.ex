@@ -47,7 +47,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
          |> assign_settings(crm)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "rkeeper-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(Map.put(changeset, :action, :update), as: "crm"))}
@@ -164,7 +164,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
         for={@form}
         id="rkeeper-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >

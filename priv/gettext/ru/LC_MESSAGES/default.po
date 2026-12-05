@@ -14645,3 +14645,249 @@ msgstr "Заказ %{subject} проверен во Frontpad: %{changes}"
 
 msgid "Web"
 msgstr "Веб"
+
+msgid "Configure %{branch}"
+msgstr "Настроить филиал «%{branch}»"
+
+msgid "Order intake, delivery and payment at this location."
+msgstr "Приём заказов, доставка и оплата в этой точке."
+
+msgid "Choose a location to configure."
+msgstr "Выберите точку, которую хотите настроить."
+
+msgid "Storefront, customer sign-in and rules for all branches."
+msgstr "Витрина, вход покупателей и общие правила для всех филиалов."
+
+msgid "Capabilities, diagnostics and backups according to your access."
+msgstr "Доступность функций, диагностика и резервные копии."
+
+msgid "Controls access to this integration across all branches."
+msgstr "Управляет доступом к подключению во всех филиалах."
+
+msgid "Branch preferences apply to this location. Provider permissions apply to all branches."
+msgstr "Правила точки действуют в выбранном филиале. Допуск провайдера действует во всей сети."
+
+msgid "Allow guest checkout before disabling phone sign-in."
+msgstr "Чтобы выключить вход по телефону, сначала разрешите гостевые заказы."
+
+msgid "Android application"
+msgstr "Android-приложение"
+
+msgid "Application profiles, domains and RuStore publishing."
+msgstr "Профили приложения, домены и публикация в RuStore."
+
+msgid "Back up or restore the entire instance"
+msgstr "Резервное копирование и восстановление всего экземпляра"
+
+msgid "Checkout"
+msgstr "Оформление заказа"
+
+msgid "Checkout sign-in across all branches"
+msgstr "Вход покупателя при оформлении заказа во всех филиалах"
+
+msgid "Configure Zvonok"
+msgstr "Настроить Zvonok"
+
+msgid "Configure phone sign-in in Zvonok first."
+msgstr "Сначала настройте телефонный вход через Zvonok."
+
+msgid "Could not save the sign-in policy."
+msgstr "Не удалось сохранить правила входа."
+
+msgid "Customer checkout sign-in policy"
+msgstr "Правила входа при оформлении заказа"
+
+msgid "Default time zone for the network."
+msgstr "Часовой пояс сети по умолчанию."
+
+msgid "Guest checkout only"
+msgstr "Только гостевые заказы"
+
+msgid "Guest-only checkout signs out existing customers."
+msgstr "При переходе на гостевые заказы покупатели выйдут из своих аккаунтов."
+
+msgid "Marketing and analytics"
+msgstr "Маркетинг и аналитика"
+
+msgid "Network operation"
+msgstr "Работа сети"
+
+msgid "Network rating and review count."
+msgstr "Рейтинг сети и количество отзывов."
+
+msgid "Open branch snapshot"
+msgstr "Перенос данных филиала"
+
+msgid "Phone sign-in provider is configured."
+msgstr "Сервис телефонного входа настроен."
+
+msgid "Print templates"
+msgstr "Шаблоны печати"
+
+msgid "Printing"
+msgstr "Печать"
+
+msgid "Providers configured across all branches."
+msgstr "Подключения, общие для всех филиалов."
+
+msgid "Push limits require marketing policies and customer notifications."
+msgstr "Для лимитов push нужны маркетинговые политики и уведомления покупателей."
+
+msgid "Receipt, kitchen and order layouts across all branches."
+msgstr "Макеты чеков, кухонных талонов и листов заказа для всех филиалов."
+
+msgid "Seller and legal documents"
+msgstr "Продавец и документы"
+
+msgid "Settings that apply across all branches."
+msgstr "Общие настройки для всех филиалов."
+
+msgid "Shared connections"
+msgstr "Общие подключения"
+
+msgid "Sign-in is optional"
+msgstr "Вход по желанию"
+
+msgid "Sign-in is required"
+msgstr "Вход обязателен"
+
+msgid "All settings"
+msgstr "Все настройки"
+
+msgid "Configure for all branches"
+msgstr "Настроить для всей сети"
+
+msgid "Disabled across the network"
+msgstr "Выключено для всей сети"
+
+msgid "This capability is unavailable."
+msgstr "Эта функция недоступна."
+
+msgid "Availability and dependencies"
+msgstr "Доступность и зависимости"
+
+msgid "There are unsaved changes on this page."
+msgstr "На этой странице есть несохранённые изменения."
+
+msgid "Leave without saving"
+msgstr "Выйти без сохранения"
+
+msgid "Save and leave"
+msgstr "Сохранить и выйти"
+
+msgid "Ask a network administrator to connect address suggestions."
+msgstr "Обратитесь к администратору сети для подключения адресных подсказок."
+
+msgid "Available reports"
+msgstr "Доступные отчёты"
+
+msgid "Bonus program availability"
+msgstr "Доступность бонусной программы"
+
+msgid "Branch address and map pin"
+msgstr "Адрес филиала и точка на карте"
+
+msgid "Branch bonus program"
+msgstr "Бонусная программа филиала"
+
+msgid "Branch connections"
+msgstr "Подключения филиала"
+
+msgid "Branch data"
+msgstr "Данные филиала"
+
+msgid "Branch details"
+msgstr "Данные филиала"
+
+msgid "Branch profile"
+msgstr "Профиль филиала"
+
+msgid "Channels and integrations"
+msgstr "Каналы и интеграции"
+
+msgid "Current shift"
+msgstr "Текущая смена"
+
+msgid "Customer cancellation"
+msgstr "Отмена заказа клиентом"
+
+msgid "Customers enter their address manually"
+msgstr "Покупатели вводят адрес вручную"
+
+msgid "Customers select their address on the map"
+msgstr "Покупатели выбирают адрес на карте"
+
+msgid "Delivery zones, addresses and couriers"
+msgstr "Зоны, адреса и курьеры"
+
+msgid "Kitchen and pickup"
+msgstr "Кухня и выдача"
+
+msgid "Kitchen screen availability"
+msgstr "Доступность экрана кухни"
+
+msgid "No branch settings available"
+msgstr "Нет доступных настроек филиала"
+
+msgid "Open for orders"
+msgstr "Приём открыт"
+
+msgid "Order rules"
+msgstr "Правила приёма заказов"
+
+msgid "Own courier availability"
+msgstr "Доступность собственных курьеров"
+
+msgid "Publication and maintenance"
+msgstr "Публикация и техобслуживание"
+
+msgid "Network push frequency (opens in a new tab)"
+msgstr "Частота push-уведомлений сети (откроется в новой вкладке)"
+
+msgid "Network print templates"
+msgstr "Шаблоны печати сети"
+
+msgid "Branch fiscal settings"
+msgstr "Фискализация филиала"
+
+msgid "This capability is disabled"
+msgstr "Эта возможность отключена"
+
+msgid "ATOL disabled"
+msgstr "АТОЛ выключен"
+
+msgid "ATOL enabled"
+msgstr "АТОЛ включён"
+
+msgid "Disable fiscal receipts for all branches?"
+msgstr "Отключить выпуск фискальных чеков во всех филиалах?"
+
+msgid "Enable fiscal receipts for all configured branches?"
+msgstr "Разрешить выпуск фискальных чеков во всех настроенных филиалах?"
+
+msgid "External system"
+msgstr "Внешняя система"
+
+msgid "Fiscal receipts and branch providers."
+msgstr "Выпуск фискальных чеков и подключения филиалов."
+
+msgid "Network fiscal settings"
+msgstr "Фискализация сети"
+
+msgid "Not configured"
+msgstr "Не настроено"
+
+msgid "The following capabilities will be enabled for the network: %{features}."
+msgstr "Для всей сети будут включены возможности: %{features}."
+
+msgid "Previously enabled branches will resume using these capabilities: %{branches}."
+msgstr "Эти возможности снова заработают в филиалах: %{branches}."
+
+msgid "Choose capabilities for this branch. If activation also changes network settings, you will see the affected capabilities before confirming."
+msgstr "Выберите возможности для филиала. Если при включении изменятся настройки всей сети, вы увидите список изменений и сможете их подтвердить."
+
+#: lib/delivest_web/live/staff/integration_live/state_components.ex:60
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:158
+#, elixir-autogen, elixir-format
+msgid "CRM orders needing review"
+msgstr "Заказы CRM, требующие проверки"

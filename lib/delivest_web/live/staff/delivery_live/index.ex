@@ -26,6 +26,9 @@ defmodule DelivestWeb.Staff.DeliveryLive.Index do
       {"delivery-zones-card", gettext("Delivery zones"),
        gettext("Delivery price, minimum order and zones on the map."),
        ~p"/staff/b/#{branch}/delivery/zones"},
+      {"delivery-timing-card", gettext("Order timing"),
+       gettext("Choose the customer delivery time and optional kitchen estimates."),
+       ~p"/staff/branches/#{branch.slug}/edit/timing"},
       {"delivery-couriers-card", gettext("Branch couriers"),
        gettext("Who delivers the orders and when the courier search starts."),
        ~p"/staff/b/#{branch}/delivery/couriers"}

@@ -19,21 +19,21 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
   def handle_event("validate", %{"zvonok" => params}, socket) do
     changeset =
       socket.assigns.settings
-      |> Zvonok.change_settings(omit_blank_key(params))
+      |> Zvonok.change_settings(provider_params(params))
       |> Map.put(:action, :validate)
 
     {:noreply, assign(socket, form: to_form(changeset, as: "zvonok"))}
   end
 
   def handle_event("save", %{"zvonok" => params}, socket) do
-    case Zvonok.update_settings(socket.assigns.current_staff, omit_blank_key(params)) do
+    case Zvonok.update_settings(socket.assigns.current_staff, provider_params(params)) do
       {:ok, settings} ->
         {:noreply,
          socket
          |> assign_settings(settings)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "zvonok-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(changeset, as: "zvonok"))}
@@ -45,6 +45,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
 
   defp omit_blank_key(%{"public_key" => ""} = params), do: Map.delete(params, "public_key")
   defp omit_blank_key(params), do: params
+
+  defp provider_params(params) do
+    fields = ~w(login_call_mode public_key campaign_id webhook_token)
+    fields = if Zvonok.dev_tools?(), do: ["dev_skip_calls" | fields], else: fields
+    params |> Map.take(fields) |> omit_blank_key()
+  end
 
   defp assign_settings(socket, settings) do
     assign(socket,
@@ -102,24 +108,13 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
         for={@form}
         id="zvonok-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
-        <div class="space-y-1">
-          <.input
-            field={@form[:enabled]}
-            type="checkbox"
-            role="switch"
-            class="staff-switch"
-            label={gettext("Customer sign-in")}
-          />
-          <p class="text-xs text-base-content/60">
-            {gettext(
-              "When off, the site has no sign-in at all: everyone orders as a guest, signed in customers are signed out."
-            )}
-          </p>
-        </div>
+        <.link id="zvonok-checkout-policy" navigate={~p"/staff/franchise/auth"} class="link">
+          {gettext("Customer checkout sign-in policy")}
+        </.link>
 
         <div :if={Zvonok.dev_tools?()} class="space-y-1">
           <.input

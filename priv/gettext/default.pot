@@ -15370,3 +15370,419 @@ msgstr ""
 msgctxt "sales statistics"
 msgid "Summary"
 msgstr ""
+
+msgid "The following capabilities will be enabled for the network: %{features}."
+msgstr ""
+
+msgid "Previously enabled branches will resume using these capabilities: %{branches}."
+msgstr ""
+
+msgid "Choose capabilities for this branch. If activation also changes network settings, you will see the affected capabilities before confirming."
+msgstr ""
+
+#: lib/delivest_web/live/staff/receipt_live/fiscal_settings.ex:110
+#, elixir-autogen, elixir-format
+msgid "ATOL disabled"
+msgstr ""
+
+#: lib/delivest_web/live/staff/receipt_live/fiscal_settings.ex:109
+#, elixir-autogen, elixir-format
+msgid "ATOL enabled"
+msgstr ""
+
+#: lib/delivest_web/components/staff/settings_components.ex:61
+#, elixir-autogen, elixir-format
+msgid "All settings"
+msgstr ""
+
+#: lib/delivest/integrations/zvonok.ex:69
+#, elixir-autogen, elixir-format
+msgid "Allow guest checkout before disabling phone sign-in."
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:24
+#, elixir-autogen, elixir-format
+msgid "Android application"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:25
+#, elixir-autogen, elixir-format
+msgid "Application profiles, domains and RuStore publishing."
+msgstr ""
+
+#: lib/delivest_web/live/staff/delivery_live/address.ex:163
+#, elixir-autogen, elixir-format
+msgid "Ask a network administrator to connect address suggestions."
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:527
+#, elixir-autogen, elixir-format
+msgid "Availability and dependencies"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:117
+#, elixir-autogen, elixir-format
+msgid "Available reports"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/data_transfer.ex:108
+#, elixir-autogen, elixir-format
+msgid "Back up or restore the entire instance"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:108
+#, elixir-autogen, elixir-format
+msgid "Bonus program availability"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:214
+#, elixir-autogen, elixir-format
+msgid "Branch address and map pin"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:99
+#, elixir-autogen, elixir-format
+msgid "Branch bonus program"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:81
+#, elixir-autogen, elixir-format
+msgid "Branch connections"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:48
+#, elixir-autogen, elixir-format
+msgid "Branch data"
+msgstr ""
+
+#: lib/delivest_web/live/staff/foundation_gallery_live.ex:763
+#: lib/delivest_web/live/staff/branch_live/sections.ex:187
+#, elixir-autogen, elixir-format
+msgid "Branch details"
+msgstr ""
+
+#: lib/delivest_web/live/staff/receipt_live/index.ex:134
+#, elixir-autogen, elixir-format
+msgid "Branch fiscal settings"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:33
+#, elixir-autogen, elixir-format
+msgid "Branch profile"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/home.ex:88
+#, elixir-autogen, elixir-format
+msgid "Capabilities, diagnostics and backups according to your access."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:39
+#, elixir-autogen, elixir-format
+msgid "Channels and integrations"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:66
+#, elixir-autogen, elixir-format
+msgid "Checkout sign-in across all branches"
+msgstr ""
+
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:808
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:56
+#: lib/delivest_web/live/staff/franchise_live/index.ex:10
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:1
+#: lib/delivest_web/live/staff/order_live/components/catalog_component.ex:194
+#: lib/delivest_web/controllers/client/order/order_controller.ex:9
+#: lib/delivest/integrations/zvonok.ex:5
+#: lib/delivest/oms/carts.ex:440
+#: lib/delivest/oms/checkout.ex:1
+#: lib/delivest/franchise/settings_store.ex:38
+#: lib/delivest/franchise/checkout_sign_in.ex:1
+#, elixir-autogen, elixir-format
+msgid "Checkout"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/home.ex:82
+#, elixir-autogen, elixir-format
+msgid "Choose a location to configure."
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/home.ex:74
+#, elixir-autogen, elixir-format
+msgid "Configure %{branch}"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:99
+#, elixir-autogen, elixir-format
+msgid "Configure Zvonok"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:481
+#, elixir-autogen, elixir-format
+msgid "Configure for all branches"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:28
+#, elixir-autogen, elixir-format
+msgid "Configure phone sign-in in Zvonok first."
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:126
+#, elixir-autogen, elixir-format
+msgid "Controls access to this integration across all branches."
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:30
+#, elixir-autogen, elixir-format
+msgid "Could not save the sign-in policy."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:495
+#, elixir-autogen, elixir-format
+msgid "Current shift"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:196
+#, elixir-autogen, elixir-format
+msgid "Customer cancellation"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/zvonok.ex:116
+#, elixir-autogen, elixir-format
+msgid "Customer checkout sign-in policy"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:62
+#, elixir-autogen, elixir-format
+msgid "Customers enter their address manually"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:63
+#, elixir-autogen, elixir-format
+msgid "Customers select their address on the map"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:165
+#, elixir-autogen, elixir-format
+msgid "Default time zone for the network."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:59
+#, elixir-autogen, elixir-format
+msgid "Delivery zones, addresses and couriers"
+msgstr ""
+
+#: lib/delivest_web/live/staff/receipt_live/fiscal_settings.ex:96
+#, elixir-autogen, elixir-format
+msgid "Disable fiscal receipts for all branches?"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:136
+#, elixir-autogen, elixir-format
+msgid "Disabled across the network"
+msgstr ""
+
+#: lib/delivest_web/live/staff/receipt_live/fiscal_settings.ex:95
+#, elixir-autogen, elixir-format
+msgid "Enable fiscal receipts for all configured branches?"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/product_form_component.ex:735
+#: lib/delivest_web/live/staff/product_live/products.ex:614
+#: lib/delivest_web/live/staff/receipt_live/fiscal_settings.ex:111
+#, elixir-autogen, elixir-format
+msgid "External system"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:230
+#, elixir-autogen, elixir-format
+msgid "Fiscal receipts and branch providers."
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:71
+#, elixir-autogen, elixir-format
+msgid "Guest checkout only"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:96
+#, elixir-autogen, elixir-format
+msgid "Guest-only checkout signs out existing customers."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:38
+#, elixir-autogen, elixir-format
+msgid "Kitchen and pickup"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/branch_form_component.ex:425
+#, elixir-autogen, elixir-format
+msgid "Kitchen screen availability"
+msgstr ""
+
+#: lib/delivest_web/live/staff/foundation_gallery_live.ex:932
+#: lib/delivest_web/components/layouts/staff_app.html.heex:54
+#, elixir-autogen, elixir-format
+msgid "Leave without saving"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:41
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:63
+#, elixir-autogen, elixir-format
+msgid "Marketing and analytics"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:229
+#: lib/delivest_web/live/staff/integration_live/fiscal.ex:158
+#: lib/delivest_web/live/staff/receipt_live/fiscal_settings.ex:21
+#, elixir-autogen, elixir-format
+msgid "Network fiscal settings"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:61
+#, elixir-autogen, elixir-format
+msgid "Network operation"
+msgstr ""
+
+#: lib/delivest_web/live/staff/receipt_live/index.ex:140
+#, elixir-autogen, elixir-format
+msgid "Network print templates"
+msgstr ""
+
+#: lib/delivest_web/live/staff/marketing_live/policy_editor.ex:228
+#, elixir-autogen, elixir-format
+msgid "Network push frequency (opens in a new tab)"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:174
+#, elixir-autogen, elixir-format
+msgid "Network rating and review count."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:492
+#, elixir-autogen, elixir-format
+msgid "No branch settings available"
+msgstr ""
+
+#: lib/delivest_web/live/staff/receipt_live/fiscal_settings.ex:112
+#, elixir-autogen, elixir-format
+msgid "Not configured"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/data_transfer.ex:107
+#, elixir-autogen, elixir-format
+msgid "Open branch snapshot"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/intake_controls.ex:292
+#, elixir-autogen, elixir-format
+msgid "Open for orders"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/home.ex:80
+#, elixir-autogen, elixir-format
+msgid "Order intake, delivery and payment at this location."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:35
+#, elixir-autogen, elixir-format
+msgid "Order rules"
+msgstr ""
+
+#: lib/delivest_web/live/staff/delivery_live/couriers.ex:120
+#, elixir-autogen, elixir-format
+msgid "Own courier availability"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:92
+#, elixir-autogen, elixir-format
+msgid "Phone sign-in provider is configured."
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:32
+#: lib/delivest_web/live/staff/receipt_live/printing.ex:17
+#, elixir-autogen, elixir-format
+msgid "Print templates"
+msgstr ""
+
+#: lib/delivest/printing.ex:1
+#: lib/delivest_web/router.ex:370
+#: lib/delivest_web/live/staff/order_live/orders.ex:84
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:59
+#: lib/delivest_web/live/staff/receipt_live/printing.ex:1
+#: lib/delivest_web/live/staff/receipt_live/printing_layout.ex:1
+#: lib/delivest_web/live/staff/receipt_live/printing_preview.ex:1
+#: lib/delivest_web/live/staff/order_live/components/order_card_component.ex:102
+#: lib/delivest_web/controllers/staff/printing_controller.ex:1
+#: lib/delivest_web/components/layouts/staff_app.html.heex:155
+#: lib/delivest/franchise/settings.ex:43
+#: lib/delivest/printing/settings.ex:1
+#: lib/delivest/printing/preset.ex:1
+#: lib/delivest/identity/branch/branch_info.ex:46
+#, elixir-autogen, elixir-format
+msgid "Printing"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:51
+#, elixir-autogen, elixir-format
+msgid "Providers configured across all branches."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/sections.ex:190
+#, elixir-autogen, elixir-format
+msgid "Publication and maintenance"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/settings_form_component.ex:323
+#, elixir-autogen, elixir-format
+msgid "Push limits require marketing policies and customer notifications."
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:33
+#, elixir-autogen, elixir-format
+msgid "Receipt, kitchen and order layouts across all branches."
+msgstr ""
+
+#: lib/delivest_web/components/layouts/staff_app.html.heex:62
+#, elixir-autogen, elixir-format
+msgid "Save and leave"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:57
+#, elixir-autogen, elixir-format
+msgid "Seller and legal documents"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:362
+#, elixir-autogen, elixir-format
+msgid "Settings that apply across all branches."
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:50
+#: lib/delivest_web/live/staff/settings_live/home.ex:69
+#, elixir-autogen, elixir-format
+msgid "Shared connections"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:72
+#, elixir-autogen, elixir-format
+msgid "Sign-in is optional"
+msgstr ""
+
+#: lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex:73
+#, elixir-autogen, elixir-format
+msgid "Sign-in is required"
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/home.ex:85
+#, elixir-autogen, elixir-format
+msgid "Storefront, customer sign-in and rules for all branches."
+msgstr ""
+
+#: lib/delivest_web/components/layouts/staff_app.html.heex:49
+#, elixir-autogen, elixir-format
+msgid "There are unsaved changes on this page."
+msgstr ""
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:434
+#, elixir-autogen, elixir-format
+msgid "This capability is unavailable."
+msgstr ""

@@ -30,7 +30,7 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
     assert {:error, {:redirect, %{to: "/staff/dashboard"}}} =
              live(conn, ~p"/staff/b/#{branch}/kitchen")
 
-    {:ok, settings, _} = live(conn, ~p"/staff/settings")
+    {:ok, settings, _} = live(conn, ~p"/staff/settings/features")
     assert has_element?(settings, "#feature-toggle-kitchen")
   end
 
@@ -63,81 +63,47 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
     init_test_session(conn, %{"staff_id" => staff.id})
   end
 
-  test "admin settings uses persistent canonical navigation without duplicate scope or filters",
-       %{conn: conn} do
-    insert(:branch)
-    {:ok, lv, _} = live(login(conn, ["admin"]), ~p"/staff/settings")
+  test "settings begins with scope and links to the existing editors", %{conn: conn} do
+    branch = insert(:branch)
+    conn = login(conn, ["admin"])
+    {:ok, home, _} = live(conn, ~p"/staff/settings")
+    assert has_element?(home, "#settings-home-branches[href='/staff/branches']")
+    assert has_element?(home, "#settings-home-franchise[href='/staff/franchise']")
+    assert has_element?(home, "#settings-home-system[href='/staff/settings/system']")
+    refute has_element?(home, "#settings-features")
+
+    {:ok, scoped, _} = live(conn, ~p"/staff/settings?#{%{branch: branch.slug}}")
 
     assert has_element?(
-             lv,
-             "#settings-navigation #settings-nav-franchise[href='/staff/franchise']"
+             scoped,
+             "#settings-home-branch_settings[href='/staff/branches/#{branch.slug}/edit']",
+             branch.name
            )
 
-    assert has_element?(lv, "#settings-navigation #settings-nav-branches[href='/staff/branches']")
+    {:ok, system, _} = live(conn, ~p"/staff/settings/system?#{%{branch: branch.slug}}")
 
     assert has_element?(
-             lv,
-             "#settings-navigation #settings-nav-integrations[href^='/staff/branches/select?']"
-           )
-
-    assert has_element?(lv, "#settings-nav-features[aria-current='page']", "Capabilities")
-    assert has_element?(lv, "#sidebar-settings-nav-features[aria-current='page']")
-
-    assert has_element?(
-             lv,
-             "#settings-navigation #settings-nav-data_system[href='/staff/settings/data-system']"
-           )
-
-    refute has_element?(lv, "#settings-navigation > #settings-nav-data_transfer")
-    refute has_element?(lv, "#settings-nav-delivery_settings")
-
-    refute has_element?(lv, "#settings-navigation #settings-nav-instance_backup")
-    refute has_element?(lv, "#settings-navigation #settings-nav-site_snapshot")
-
-    refute has_element?(lv, "#settings-navigation #settings-nav-hours")
-    refute has_element?(lv, "#settings-navigation #settings-nav-delivery_zones")
-    refute has_element?(lv, "#settings-navigation #settings-nav-order_settings")
-    refute has_element?(lv, "#settings-navigation #settings-nav-loyalty_settings")
-    refute has_element?(lv, "#settings-navigation #settings-nav-team")
-    refute has_element?(lv, "#settings-navigation #settings-nav-roles_settings")
-    refute has_element?(lv, "#settings-feature-filter")
-    refute has_element?(lv, "#settings-scope")
-    assert has_element?(lv, "#settings-group-marketing")
-    assert has_element?(lv, "#settings-group-analytics")
-    assert has_element?(lv, "#settings-group-integrations")
-    assert has_element?(lv, "#feature-integration_yandex_ads")
-    assert has_element?(lv, "#feature-integration_ycart")
-    assert has_element?(lv, "#feature-toggle-integration_yandex_ads[aria-checked=true]")
-    assert has_element?(lv, "#feature-yandex_ads")
-    assert has_element?(lv, "#feature-yandex_browser")
-    assert has_element?(lv, "#feature-toggle-segments[aria-checked=false]")
-    assert has_element?(lv, "#feature-segments")
-    refute has_element?(lv, "#settings-connections")
-
-    assert has_element?(
-             lv,
-             "#nav-section-main a[href^='/staff/branches/select?'][href*='%2Forders']"
+             system,
+             "#settings-home-features[href='/staff/settings/features?branch=#{branch.slug}']"
            )
 
     assert has_element?(
-             lv,
-             "#nav-section-main a[href^='/staff/branches/select?'][href*='%2Fproducts']"
+             system,
+             "#settings-home-instance_backup[href='/staff/franchise/snapshot']"
            )
-
-    refute has_element?(lv, "[id^='settings-branch-card-']")
-
-    html = render(lv)
-    {integrations_position, _} = :binary.match(html, "id=\"settings-nav-integrations\"")
-    {capabilities_position, _} = :binary.match(html, "id=\"settings-nav-features\"")
-    {data_position, _} = :binary.match(html, "id=\"settings-nav-data_system\"")
-    assert integrations_position < capabilities_position and capabilities_position < data_position
   end
 
   test "integration permission changes are network-wide even on a branch page", %{conn: conn} do
     branch = insert(:branch)
-    {:ok, lv, _} = live(login(conn, ["admin"]), "/staff/settings?branch=#{branch.slug}")
+    {:ok, lv, _} = live(login(conn, ["admin"]), "/staff/settings/features?branch=#{branch.slug}")
 
-    assert has_element?(lv, "#feature-toggle-integration_yandex_ads[aria-checked=true]")
+    network_path = "/staff/settings/features?feature=integration_yandex_ads"
+    assert has_element?(lv, "#feature-network-integration_yandex_ads[href='#{network_path}']")
+    refute has_element?(lv, "#feature-toggle-integration_yandex_ads")
+    render_click(lv, "toggle", %{"feature" => "integration_yandex_ads"})
+    assert Delivest.Integrations.StaffAccess.allowed?(:yandex_ads)
+    {:ok, lv, _} = live(login(conn, ["admin"]), network_path)
+    refute has_element?(lv, "#feature-segments")
     render_click(element(lv, "#feature-toggle-integration_yandex_ads"))
     assert has_element?(lv, "#feature-confirmation", "Scope: network")
 
@@ -151,10 +117,9 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
 
     assert has_element?(lv, "#feature-toggle-integration_yandex_ads[aria-checked=false]")
 
-    assert has_element?(
+    refute has_element?(
              lv,
-             "#feature-integration_yandex_ads button[disabled]",
-             "Enable to open settings"
+             "#feature-integration_yandex_ads a[href='/staff/integrations/yandex-ads']"
            )
 
     refute Delivest.Integrations.StaffAccess.allowed?(:yandex_ads)
@@ -177,15 +142,16 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
 
   test "integrations.read alone exposes the integrations navigation", %{conn: conn} do
     {:ok, lv, _} = live(login(conn, ["integrations.read"]), ~p"/staff/settings")
-    assert has_element?(lv, "#settings-nav-integrations")
+    assert has_element?(lv, "#settings-home-branches")
+    assert has_element?(lv, "#settings-home-integrations[href='/staff/integrations']")
     refute has_element?(lv, "#settings-connections")
     refute has_element?(lv, "#feature-integration_yandex_ads")
     refute has_element?(lv, "#settings-nav-franchise")
-    refute has_element?(lv, "#settings-nav-branches")
+    assert has_element?(lv, "#settings-nav-branches")
   end
 
   test "obsolete status filter does not hide features", %{conn: conn} do
-    {:ok, lv, _} = live(login(conn, ["admin"]), "/staff/settings?filter=disabled")
+    {:ok, lv, _} = live(login(conn, ["admin"]), "/staff/settings/features?filter=disabled")
 
     assert has_element?(lv, "#feature-couriers")
     assert has_element?(lv, "#feature-analytics_funnel")
@@ -200,17 +166,17 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
     conn =
       init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => saved.id})
 
-    {:ok, scoped, _} = live(conn, "/staff/settings?branch=#{selected.slug}")
+    {:ok, scoped, _} = live(conn, "/staff/settings/features?branch=#{selected.slug}")
     refute has_element?(scoped, "#settings-scope")
 
     assert has_element?(
              scoped,
-             "#settings-nav-features[href='/staff/settings?branch=#{selected.slug}']"
+             "#settings-nav-system[href='/staff/settings/system?branch=#{selected.slug}']"
            )
 
     assert has_element?(
              scoped,
-             "#sidebar-settings-nav-features[href='/staff/settings?branch=#{selected.slug}']"
+             "#sidebar-settings-nav-system[href='/staff/settings/system?branch=#{selected.slug}']"
            )
 
     assert has_element?(
@@ -225,8 +191,8 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
 
     assert has_element?(
              scoped,
-             "#feature-analytics_links button[disabled]",
-             "Enable to open settings"
+             "#feature-analytics_links a[href*='feature=analytics_links']",
+             "Availability and dependencies"
            )
 
     assert has_element?(scoped, "#header-branch summary[aria-label='#{selected.name}']")
@@ -234,11 +200,11 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
     assert has_element?(scoped, "#nav-section-main a[href='/staff/b/#{selected.slug}/orders']")
 
     {:ok, network_settings, _} = live(conn, ~p"/staff/settings")
-    assert has_element?(network_settings, "#settings-nav-features[href='/staff/settings']")
+    assert has_element?(network_settings, "#settings-nav-system[href='/staff/settings/system']")
 
     assert has_element?(
              network_settings,
-             "#sidebar-settings-nav-features[href='/staff/settings']"
+             "#sidebar-settings-nav-system[href='/staff/settings/system']"
            )
 
     assert has_element?(
@@ -246,14 +212,17 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
              "#header-branch-#{selected.id}[href^='/staff/branches/select/#{selected.id}?'][href*='from=%2Fstaff%2Fsettings']"
            )
 
-    expected_branch_path = "/staff/settings?branch=#{selected.slug}"
+    expected_branch_path = "/staff/settings/features?branch=#{selected.slug}"
 
     assert {:ok, %{path: ^expected_branch_path}} =
-             DelivestWeb.StaffBranchPath.transition("/staff/settings", {:branch, selected.slug})
-
-    assert {:ok, %{path: "/staff/settings"}} =
              DelivestWeb.StaffBranchPath.transition(
-               "/staff/settings?branch=#{selected.slug}",
+               "/staff/settings/features",
+               {:branch, selected.slug}
+             )
+
+    assert {:ok, %{path: "/staff/settings/features"}} =
+             DelivestWeb.StaffBranchPath.transition(
+               "/staff/settings/features?branch=#{selected.slug}",
                :network
              )
 

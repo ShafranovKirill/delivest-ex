@@ -2,6 +2,7 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
   use DelivestWeb, :live_view
 
   alias Delivest.Identity
+  alias DelivestWeb.Staff.BranchLive.Sections
 
   import DelivestWeb.Staff.FoundationComponents, only: [status_badge: 1]
 
@@ -9,7 +10,7 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
   def mount(_params, _session, socket) do
     staff = socket.assigns.current_staff
 
-    if Enum.any?(["branches.read", "delivery.read", "orders.update"], &Identity.can?(staff, &1)) do
+    if Sections.list_access?(staff) do
       branches = Identity.list_branch_for_staff(staff, preload: [:info])
 
       {:ok,
@@ -78,12 +79,7 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
         </:col>
         <:action :let={branch}>
           <.link
-            :if={
-              (Identity.can?(@current_staff, "branches.read") and
-                 Identity.can?(@current_staff, "branches.update")) or
-                Identity.authorize(@current_staff, "delivery.read", branch.id) == :ok or
-                Identity.authorize(@current_staff, "orders.update", branch.id) == :ok
-            }
+            :if={Sections.overview_access?(@current_staff)}
             id={"branch-edit-#{branch.id}"}
             navigate={~p"/staff/branches/#{branch.slug}/edit"}
             class="staff-button staff-button-sm staff-button-outline"

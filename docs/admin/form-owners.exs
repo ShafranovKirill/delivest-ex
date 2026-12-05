@@ -13,7 +13,7 @@
   "branch_live/edit.ex" =>
     {"branch deletion confirmation parameter", "Settings / Branches", "branch_live/edit.ex"},
   "branch_live/intake_controls.ex" =>
-    {"order intake pause/resume scope and duration", "Settings / Orders and payment",
+    {"order intake pause/resume scope and duration", "Orders / Current shift",
      "branch_live/intake_controls.ex"},
   "branch_live/location_fields.ex" =>
     {"lib/delivest_web/live/staff/branch_live/branch_form.ex",
@@ -23,7 +23,7 @@
      "branch_live/special_hours_component.ex"},
   "branch_live/timing_component.ex" =>
     {"Delivest.Oms.OrderTiming settings and branch delivery-time operation",
-     "Settings / Branch operations / Order timing", "branch_live/timing_component.ex"},
+     "Settings / Branch / Order timing", "branch_live/timing_component.ex"},
   "branch_live/working_hours_component.ex" =>
     {"lib/delivest_web/live/staff/branch_live/branch_form.ex",
      "Settings / Branch operations / Schedule", "branch_live/branch_form_component.ex"},
@@ -52,10 +52,13 @@
   "delivery_live/zones.ex" =>
     {"lib/delivest/delivery/settings.ex", "Settings / Delivery / Zones", "delivery_live/zones.ex"},
   "finance_live/payments.ex" =>
-    {"lib/delivest/identity/branch/payment_settings.ex", "Settings / Orders and payment",
+    {"lib/delivest/identity/branch/payment_settings.ex", "Settings / Branch / Payment methods",
      "finance_live/payments.ex"},
   "finance_live/transactions.ex" =>
     {"payment register filters", "Finance / Transactions", "finance_live/transactions.ex"},
+  "franchise_live/checkout_sign_in_component.ex" =>
+    {"lib/delivest/franchise/checkout_sign_in.ex", "Settings / Network / Checkout / Customer sign-in",
+     "franchise_live/checkout_sign_in_component.ex"},
   "franchise_live/settings_form_component.ex" =>
     {"lib/delivest/franchise/settings.ex", "Settings / Network and brand",
      "franchise_live/settings_form_component.ex"},

@@ -23,7 +23,7 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
   def mount(_params, _session, socket) do
     staff = socket.assigns.current_staff
 
-    if StaffNav.settings_entries(staff, nil) != [] do
+    if Enum.any?(StaffNav.settings_entries(staff, nil), &(&1.id == :features)) do
       {:ok,
        assign(socket,
          page_title: gettext("Capabilities"),
@@ -47,13 +47,18 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
        |> put_flash(:error, gettext("Permission denied"))
        |> push_navigate(to: ~p"/staff/settings")}
     else
-      {:noreply, socket |> assign(pending: nil) |> assign_rows(staff, branch)}
+      {:noreply,
+       socket
+       |> assign(pending: nil, selected_feature: params["feature"])
+       |> assign_rows(staff, branch)}
     end
   end
 
   defp assign_rows(socket, staff, branch) do
     scope = if branch, do: {:branch, branch.id}, else: :franchise
     admin? = Settings.authorized?(staff)
+
+    pages = StaffNav.catalog(staff, branch)
 
     feature_keys =
       @groups
@@ -62,7 +67,10 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
 
     feature_rows =
       feature_keys
-      |> Enum.map(&feature_row(&1, staff, scope, branch, admin?))
+      |> Enum.filter(
+        &(is_nil(socket.assigns.selected_feature) or &1 == socket.assigns.selected_feature)
+      )
+      |> Enum.map(&feature_row(&1, staff, scope, branch, pages))
       |> Enum.filter(fn row ->
         if integration_permission?(row.key),
           do: admin?,
@@ -71,12 +79,17 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
 
     assign(socket,
       feature_rows: feature_rows,
+      page_title:
+        if(socket.assigns.selected_feature && feature_rows != [],
+          do: hd(feature_rows).label,
+          else: gettext("Capabilities")
+        ),
       settings_scope_branch: branch,
       feature_admin?: admin?
     )
   end
 
-  defp feature_row(key, staff, scope, branch, admin?) do
+  defp feature_row(key, staff, scope, branch, pages) do
     integration =
       Enum.find(StaffAccess.providers(), fn {_provider, feature} -> feature == key end)
 
@@ -102,7 +115,7 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
     entry =
       case integration do
         {provider, _feature} -> StaffNav.integration_entry(provider, staff, branch)
-        nil -> StaffNav.feature_entry(key, staff)
+        nil -> StaffNav.feature_entry(key, staff, pages)
       end
 
     %{
@@ -110,15 +123,16 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
       label: entry.label,
       description:
         if(integration,
-          do: gettext("Stops new integration work and hides its controls across the network."),
+          do: gettext("Controls access to this integration across all branches."),
           else: description(key)
         ),
       group: group(key),
       state: state,
+      network?: feature_scope == :franchise,
       desired?: desired?,
-      blocked_by: Enum.map(blocked_by, &StaffNav.feature_entry(&1, staff).label),
+      blocked_by: Enum.map(blocked_by, &StaffNav.feature_name/1),
       path:
-        if(admin?,
+        if(Delivest.Identity.can?(staff, "admin"),
           do: feature_path(key, branch, entry.path || integration_overview_path(branch)),
           else: entry.path
         )
@@ -139,6 +153,9 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
 
   defp integration_overview_path(nil), do: ~p"/staff/integrations"
   defp integration_overview_path(branch), do: ~p"/staff/b/#{branch.slug}/integrations"
+
+  defp feature_path("kitchen", branch, _) when not is_nil(branch),
+    do: ~p"/staff/branches/#{branch.slug}/edit/kitchen"
 
   defp feature_path("couriers", nil, _), do: nil
   defp feature_path("couriers", branch, _), do: ~p"/staff/b/#{branch.slug}/delivery/couriers"
@@ -165,7 +182,7 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
   defp feature_path(_, _, path), do: path
 
   defp settings_available?(row),
-    do: row.state == :enabled or row.key == "couriers"
+    do: row.state == :enabled or (row.key in ["couriers", "kitchen"] and not row.network?)
 
   defp integration_permission?(key),
     do: Enum.any?(StaffAccess.providers(), fn {_provider, feature} -> feature == key end)
@@ -173,7 +190,7 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
   defp feature_label(key, staff) do
     case Enum.find(StaffAccess.providers(), fn {_provider, feature} -> feature == key end) do
       {provider, _feature} -> StaffNav.integration_entry(provider, staff, nil).label
-      nil -> StaffNav.feature_entry(key, staff).label
+      nil -> StaffNav.feature_name(key)
     end
   end
 
@@ -211,7 +228,8 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
     scope = if integration_permission?(key), do: :franchise, else: scope(socket)
     row = Enum.find(socket.assigns.feature_rows, &(&1.key == key))
 
-    if row && Settings.authorized?(socket.assigns.current_staff) do
+    if row && !(row.network? && socket.assigns.settings_scope_branch) &&
+         Settings.authorized?(socket.assigns.current_staff) do
       if row.desired? do
         case Settings.preview(socket.assigns.current_staff, key, scope) do
           {:ok, preview} ->
@@ -297,11 +315,19 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
-      title={gettext("Capabilities")}
-      subtitle={gettext("Choose the functions your service uses")}
+      title={@page_title}
+      back={if @selected_feature, do: capabilities_path(@settings_scope_branch)}
     />
     """
   end
+
+  defp capabilities_path(nil), do: ~p"/staff/settings/features"
+  defp capabilities_path(branch), do: ~p"/staff/settings/features?#{%{branch: branch.slug}}"
+
+  defp feature_details_path(nil, key), do: ~p"/staff/settings/features?#{%{feature: key}}"
+
+  defp feature_details_path(branch, key),
+    do: ~p"/staff/settings/features?#{%{branch: branch.slug, feature: key}}"
 
   defp feature_confirmation(%{pending: {key, scope, action, impact}} = assigns) do
     feature = feature_label(key, assigns.staff)
@@ -314,9 +340,8 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
           gettext("The integration will appear in the admin interface across the network.")
 
         {:enable, false} ->
-          gettext(
-            "Enabling this network function will also resume it for previously enabled branches: %{branches}.",
-            branches: Enum.map_join(impact.branches, ", ", & &1.name)
+          gettext("The following capabilities will be enabled for the network: %{features}.",
+            features: Enum.map_join(impact.features, ", ", &feature_label(&1, assigns.staff))
           )
 
         {:disable, true} ->
@@ -337,6 +362,13 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
           else: gettext("Scope: %{branch}", branch: assigns.branch.name)
         ),
         explanation,
+        if(enable? && impact.branches != [],
+          do:
+            gettext(
+              "Previously enabled branches will resume using these capabilities: %{branches}.",
+              branches: Enum.map_join(impact.branches, ", ", & &1.name)
+            )
+        ),
         if(!enable? && scope == :franchise,
           do: gettext("This change affects all branches in the network.")
         ),
@@ -381,7 +413,7 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
     ~H"""
     <div id="settings-content" class="space-y-5">
       <section id="settings-features" class="space-y-4">
-        <div>
+        <div :if={!@selected_feature}>
           <p class="text-sm text-base-content/70">
             {gettext(
               "Enable the functions your service needs, then open each section to configure it."
@@ -392,12 +424,15 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
           {if @settings_scope_branch,
             do:
               gettext(
-                "Changes apply to this branch. Required network functions are enabled together."
+                "Choose capabilities for this branch. If activation also changes network settings, you will see the affected capabilities before confirming."
               ),
             else:
               gettext("Changes apply across the network. Enabled branches may resume optional work.")}
         </p>
         <p :if={@message} role="status" class="staff-alert staff-alert-info text-sm">{@message}</p>
+        <p :if={@selected_feature && @feature_rows == []}>
+          {gettext("This capability is unavailable.")}
+        </p>
         <.feature_confirmation
           :if={@pending && @feature_admin?}
           pending={@pending}
@@ -418,12 +453,15 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
             <:col :let={row} label={gettext("Feature")}>
               <div class="min-w-0 max-w-md whitespace-normal text-left">
                 <p class="font-medium">{row.label}</p>
+                <p class="text-xs font-medium">
+                  {if row.network?, do: gettext("Scope: network"), else: @settings_scope_branch.name}
+                </p>
                 <p class="text-xs text-base-content/70">{row.description}</p>
               </div>
             </:col>
             <:col :let={row} label={gettext("Desired state")}>
               <button
-                :if={@feature_admin?}
+                :if={@feature_admin? && !(row.network? && @settings_scope_branch)}
                 id={"feature-toggle-#{row.key}"}
                 type="button"
                 role="switch"
@@ -435,7 +473,13 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
               >
                 <span data-slot="switch-thumb" />
               </button>
-              <span :if={!@feature_admin?}>{if row.desired?,
+              <.link
+                :if={@feature_admin? && row.network? && @settings_scope_branch}
+                id={"feature-network-#{row.key}"}
+                navigate={~p"/staff/settings/features?#{%{feature: row.key}}"}
+                class="link"
+              >{gettext("Configure for all branches")}</.link>
+              <span :if={!@feature_admin? || (row.network? && @settings_scope_branch)}>{if row.desired?,
                 do: gettext("Enabled"),
                 else: gettext("Disabled")}</span>
             </:col>
@@ -470,14 +514,18 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
               >
                 {gettext("Open settings")}
               </.link>
-              <button
-                :if={row.path && !settings_available?(row)}
-                type="button"
-                disabled
-                class="staff-button staff-button-ghost staff-button-sm"
+              <.link
+                :if={!@selected_feature && !settings_available?(row)}
+                navigate={
+                  feature_details_path(
+                    if(row.network?, do: nil, else: @settings_scope_branch),
+                    row.key
+                  )
+                }
+                class="staff-button staff-button-outline staff-button-sm"
               >
-                {gettext("Enable to open settings")}
-              </button>
+                {gettext("Availability and dependencies")}
+              </.link>
               <span
                 :if={row.key == "couriers" && is_nil(row.path)}
                 class="text-xs text-base-content/70"

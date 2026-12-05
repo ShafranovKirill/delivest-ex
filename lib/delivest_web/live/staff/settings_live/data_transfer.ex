@@ -36,6 +36,9 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
 
       branch_target =
         case Enum.find(editable, &(&1.id == (selected && selected.id))) do
+          nil when not is_nil(selected) ->
+            nil
+
           nil ->
             case List.first(editable) do
               nil ->
@@ -82,7 +85,7 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
         {"data-transfer-branch", gettext("Branch snapshot"),
          (assigns.settings_scope_branch && assigns.settings_scope_branch.name) ||
            gettext("Branch settings"), assigns.branch_target},
-        {"data-transfer-franchise", gettext("Franchise snapshot"), gettext("All branches"),
+        {"data-transfer-franchise", gettext("Full instance backup"), gettext("All branches"),
          assigns.franchise_snapshot? && ~p"/staff/franchise/snapshot"}
       ]
       |> Enum.filter(fn {_, _, _, path} -> path end)
@@ -100,7 +103,9 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
         <:col :let={{_, title, _, _}} label={gettext("Snapshot")}>{title}</:col>
         <:col :let={{_, _, scope, _}} label={gettext("Scope")}>{scope}</:col>
         <:action :let={{id, _, _, path}}>
-          <.button id={id} navigate={path}>{gettext("Export or import")}</.button>
+          <.button id={id} navigate={path}>{if id == "data-transfer-branch",
+            do: gettext("Open branch snapshot"),
+            else: gettext("Back up or restore the entire instance")}</.button>
         </:action>
       </.table>
     </div>
