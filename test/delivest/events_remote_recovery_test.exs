@@ -494,6 +494,8 @@ defmodule Delivest.EventsRemoteRecoveryTest do
     {:ok, job} = Oban.insert(DeliverWorker.new(%{event_id: event.id, subscriber: "payments"}))
     job = Repo.reload!(job)
     calls = start_supervised!({Agent, fn -> [] end})
+    capture_delay = if System.get_env("DELIVEST_STAGE_ONE_MEASURE") == "1", do: 250, else: 0
+    parent = self()
 
     Req.Test.stub(Delivest.HTTP.Client, fn conn ->
       key =
@@ -502,14 +504,26 @@ defmodule Delivest.EventsRemoteRecoveryTest do
 
       Agent.update(calls, &[key | &1])
 
+      if self() == parent and capture_delay > 0 do
+        {delay_us, checked_out?} =
+          :timer.tc(fn ->
+            checked_out? = Repo.checked_out?()
+
+            receive do
+            after
+              capture_delay -> checked_out?
+            end
+          end)
+
+        send(parent, {:capture_provider_delay, delay_us, checked_out?})
+      end
+
       Req.Test.json(conn, %{
         "id" => payment.external_id,
         "status" => "succeeded",
         "amount" => Yookassa.Api.amount(payment.amount)
       })
     end)
-
-    parent = self()
 
     {pid, monitor} =
       spawn_monitor(fn ->
@@ -550,7 +564,20 @@ defmodule Delivest.EventsRemoteRecoveryTest do
       :telemetry.detach(handler)
       assert %Payment{status: :authorized} = Repo.reload!(payment)
       await_delivery_lock(job)
-      assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+      {attempt_us, :ok} = :timer.tc(fn -> DeliverWorker.perform(%{job | attempt: 2}) end)
+
+      if capture_delay > 0 do
+        assert_received {:capture_provider_delay, delay_us, checked_out?}
+
+        metrics = %{
+          attempt_us: attempt_us,
+          provider_delay_us: delay_us,
+          connection_held_during_delay?: checked_out?
+        }
+
+        IO.puts("stage one capture: #{Jason.encode!(metrics)}")
+      end
+
       assert %Payment{status: :paid} = Repo.reload!(payment)
 
       assert Agent.get(calls, &Enum.reverse/1) == [

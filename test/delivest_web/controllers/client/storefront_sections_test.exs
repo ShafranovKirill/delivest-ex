@@ -13,6 +13,85 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
     :ok
   end
 
+  test "menu fixture preserves its public projection and validators across cache hits", %{
+    conn: conn
+  } do
+    branch = insert(:branch, is_active: true)
+    category = insert(:category, name: "Stage one menu")
+    product = insert_branch_product(branch.id, category: category, price: 12_345)
+    Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+    refresh_worker()
+
+    path = "/client/storefront/v1/sections/menu?branch_id=#{branch.id}&locale=ru"
+    {cold, cold_metrics} = measure_request(fn -> get(conn, path) end)
+    {warm, warm_metrics} = measure_request(fn -> conn |> recycle() |> get(path) end)
+    assert warm_metrics.sql <= cold_metrics.sql
+    body = json_response(cold, 200)
+    category_id = category.id
+    product_id = product.id
+
+    assert %{
+             "data" => [
+               %{
+                 "id" => ^category_id,
+                 "name" => "Stage one menu",
+                 "products" => [%{"id" => ^product_id, "price" => 12_345, "stopped" => false}]
+               }
+             ]
+           } = body
+
+    assert_section_contract(body)
+    warm_body = json_response(warm, 200)
+    assert Map.delete(warm_body, "valid_until") == Map.delete(body, "valid_until")
+
+    for {response, payload} <- [{cold, body}, {warm, warm_body}] do
+      assert [valid_until] = get_resp_header(response, "x-storefront-valid-until")
+      assert {:ok, _, 0} = DateTime.from_iso8601(valid_until)
+      assert {:ok, _, 0} = DateTime.from_iso8601(payload["valid_until"])
+    end
+
+    assert [etag] = get_resp_header(cold, "etag")
+    assert get_resp_header(warm, "etag") == [etag]
+    assert get_resp_header(warm, "cache-control") == ["public, no-cache, must-revalidate"]
+
+    conditional = conn |> recycle() |> put_req_header("if-none-match", etag) |> get(path)
+    assert conditional.status == 304
+    assert conditional.resp_body == ""
+    assert get_resp_header(conditional, "etag") == [etag]
+
+    if System.get_env("DELIVEST_STAGE_ONE_MEASURE") == "1" do
+      IO.puts("stage one menu: #{Jason.encode!(%{cold: cold_metrics, warm: warm_metrics})}")
+    end
+  end
+
+  defp measure_request(request) do
+    counter = :atomics.new(1, [])
+    handler = {__MODULE__, self()}
+    config = {self(), counter}
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        &__MODULE__.count_request_sql/4,
+        config
+      )
+
+    try do
+      {microseconds, response} = :timer.tc(request)
+      {response, %{sql: :atomics.get(counter, 1), microseconds: microseconds}}
+    after
+      :telemetry.detach(handler)
+    end
+  end
+
+  @doc false
+  def count_request_sql(_event, _measurements, _metadata, {owner, counter}) do
+    if owner == self() or owner in Process.get(:"$callers", []) do
+      :atomics.add(counter, 1, 1)
+    end
+  end
+
   test "CRM route changes menu revision, section ETag and manifest", %{conn: conn} do
     branch = insert(:branch, is_active: true)
     category = insert(:category)
@@ -560,8 +639,7 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
   end
 
   defp refresh_worker do
-    send(Delivest.Storefront.Revisions, :refresh)
-    :sys.get_state(Delivest.Storefront.Revisions)
+    :ok = Delivest.Storefront.Revisions.sync()
   end
 
   defp assert_section_contract(body) do

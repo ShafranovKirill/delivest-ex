@@ -634,8 +634,7 @@ defmodule DelivestWeb.Client.StorefrontBootstrapTest do
   end
 
   defp refresh_worker do
-    send(Delivest.Storefront.Revisions, :refresh)
-    :sys.get_state(Delivest.Storefront.Revisions)
+    :ok = Delivest.Storefront.Revisions.sync()
   end
 
   defp revision(section, scope) do

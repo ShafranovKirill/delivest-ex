@@ -491,7 +491,27 @@ defmodule DelivestWeb.Client.MobileContractTest do
       conn = conn |> reuse(identity_conn) |> put_req_header("idempotency-key", key)
       first = conn |> post(~p"/client/orders", params) |> json_response(200)
       replay = conn |> post(~p"/client/orders", params) |> json_response(200)
-      assert replay["data"]["id"] == first["data"]["id"]
+      assert first["data"]["address"] == nil
+
+      assert %{"formatted" => nil, "latitude" => nil, "longitude" => nil} =
+               replay["data"]["address"]
+
+      assert Map.delete(replay["data"], "address") == Map.delete(first["data"], "address")
+
+      total = cart["total_amount"]
+      branch_id = branch.id
+
+      assert %{
+               "data" => %{
+                 "cart_id" => ^cart_id,
+                 "branch_id" => ^branch_id,
+                 "status" => "created",
+                 "fulfillment_type" => "pickup",
+                 "payment_method" => "cash",
+                 "awaiting_payment" => false,
+                 "total_amount" => ^total
+               }
+             } = first
 
       assert %Order{source: "app", checkout_platform: ^platform} =
                Repo.get!(Order, first["data"]["id"])
