@@ -11625,7 +11625,7 @@ msgstr ""
 #: lib/delivest_web/components/staff/foundation_components.ex:212
 #: lib/delivest_web/live/staff/advertising_live/index.ex:224
 #: lib/delivest_web/live/staff/order_live/orders.ex:838
-#: lib/delivest_web/live/staff/segment_live/index.ex:920
+#: lib/delivest_web/live/staff/segment_live/index.ex:941
 #, elixir-autogen, elixir-format
 msgid "Pagination"
 msgstr ""

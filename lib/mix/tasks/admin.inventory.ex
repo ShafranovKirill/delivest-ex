@@ -6,7 +6,15 @@ defmodule Mix.Tasks.Admin.Inventory do
   @summary "docs/admin/inventory.md"
   @staff "lib/delivest_web/live/staff"
   @control_receivers %{
-    (@staff <> "/order_live/components/intake_controls.ex") => @staff <> "/branch_live/edit.ex"
+    (@staff <> "/branch_live/intake_controls.ex") => @staff <> "/branch_live/edit.ex",
+    (@staff <> "/integration_live/frontpad/catalog_components.ex") =>
+      @staff <> "/integration_live/frontpad.ex",
+    (@staff <> "/integration_live/frontpad/setup.ex") =>
+      @staff <> "/integration_live/frontpad.ex",
+    (@staff <> "/integration_live/frontpad/stop_refresh.ex") =>
+      @staff <> "/integration_live/frontpad.ex",
+    (@staff <> "/order_live/components/order_card/queue.html.heex") =>
+      @staff <> "/order_live/orders.ex"
   }
   @poller_keys %{
     "yandex_delivery" => "Delivest.Integrations.YandexDelivery.Poller",
@@ -808,7 +816,7 @@ defmodule Mix.Tasks.Admin.Inventory do
           field in ~w(address city latitude longitude phone_number delivery_time manual_rating timezone working_hours vk_url whatsapp_url instagram_url) ->
         "lib/delivest/identity/branch/branch_info.ex"
 
-      key == "integration_live/frontpad.ex" and
+      key == "integration_live/frontpad/setup.ex" and
           (binding in ~w(frontpad codes) or
              String.starts_with?(control["field"], "field-expression:codes[")) ->
         "lib/delivest/integrations/frontpad/settings.ex"

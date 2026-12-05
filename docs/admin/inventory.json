@@ -2160,13 +2160,20 @@
     {
       "availability": "no inline :if",
       "confirmation": "no inline confirmation marker",
-      "disposition": "unresolved by static inventory; verify receiver on the owning page",
-      "error_state": [],
+      "disposition": "retain control in Settings / Integrations",
+      "error_state": [
+        "no explicit :error in clause"
+      ],
       "event": "accept_price",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/integration_live/frontpad.ex:accept_price:a10fa7aac9f632b7:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/integration_live/frontpad/catalog_components.ex:accept_price:signature:4528c972beebeddc:1",
       "label": "Loading...",
-      "operation": [],
+      "operation": [
+        "AcceptPrice.run",
+        "Enum.find"
+      ],
       "result": [],
       "rights": {
         "inline": [],
@@ -2178,10 +2185,14 @@
     {
       "availability": "no inline :if",
       "confirmation": "no inline confirmation marker",
-      "disposition": "unresolved by static inventory; verify receiver on the owning page",
-      "error_state": [],
+      "disposition": "retain control in Settings / Integrations",
+      "error_state": [
+        "no explicit :error in clause"
+      ],
       "event": "search",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/integration_live/frontpad.ex:search:201767c550281c9a:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/integration_live/frontpad/catalog_components.ex:search:dom:frontpad-search:1",
       "label": "unlabelled/icon control at source anchor",
       "operation": [],
@@ -2196,14 +2207,23 @@
     {
       "availability": "no inline :if",
       "confirmation": "no inline confirmation marker",
-      "disposition": "unresolved by static inventory; verify receiver on the owning page",
-      "error_state": [],
+      "disposition": "retain control in Settings / Integrations",
+      "error_state": [
+        "explicit :error branch/reference"
+      ],
       "event": "save",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/integration_live/frontpad.ex:save:ec7e84a219878078:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:save:dom:frontpad-settings:1",
       "label": "unlabelled/icon control at source anchor",
-      "operation": [],
-      "result": [],
+      "operation": [
+        "Crm.update_branch_settings",
+        "Map.put"
+      ],
+      "result": [
+        "put_flash"
+      ],
       "rights": {
         "inline": [],
         "module_references": []
@@ -2214,14 +2234,23 @@
     {
       "availability": "conditional :if in source",
       "confirmation": "no inline confirmation marker",
-      "disposition": "unresolved by static inventory; verify receiver on the owning page",
-      "error_state": [],
+      "disposition": "retain control in Settings / Integrations",
+      "error_state": [
+        "explicit :error branch/reference"
+      ],
       "event": "sync_stops",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/integration_live/frontpad.ex:sync_stops:273fbe2a29d3f015:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/integration_live/frontpad/stop_refresh.ex:sync_stops:dom:frontpad-sync-stops:1",
       "label": "Update now",
-      "operation": [],
-      "result": [],
+      "operation": [
+        "FrontpadStopRefresh.request",
+        "FrontpadStopRefresh.state"
+      ],
+      "result": [
+        "put_flash"
+      ],
       "rights": {
         "inline": [],
         "module_references": []
@@ -5090,14 +5119,20 @@
     {
       "availability": "conditional :if in source",
       "confirmation": "no inline confirmation marker",
-      "disposition": "unresolved by static inventory; verify receiver on the owning page",
-      "error_state": [],
+      "disposition": "retain control in Orders",
+      "error_state": [
+        "explicit :error branch/reference"
+      ],
       "event": "delete_click",
-      "handler_clauses": [],
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/order_live/orders.ex:delete_click:d8a701874f39d790:1"
+      ],
       "id": "control:lib/delivest_web/live/staff/order_live/components/order_card/queue.html.heex:delete_click:signature:484a70950ccd9c0c:1",
       "label": "unlabelled/icon control at source anchor",
       "operation": [],
-      "result": [],
+      "result": [
+        "put_flash"
+      ],
       "rights": {
         "inline": [
           "orders.delete"
@@ -26845,7 +26880,7 @@
       "field": "field-expression:codes[mark]",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:dynamic-field:field-expression:codes[mark]",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
       "required": "not declared in control/owner schema",
       "resolved_field": "field-expression:codes[mark]",
       "schema_field": null,
@@ -26866,7 +26901,7 @@
       "field": "field-expression:codes[method]",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:dynamic-field:field-expression:codes[method]",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
       "required": "not declared in control/owner schema",
       "resolved_field": "field-expression:codes[method]",
       "schema_field": null,
@@ -26887,7 +26922,7 @@
       "field": "field-expression:codes[status]",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:dynamic-field:field-expression:codes[status]",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
       "required": "not declared in control/owner schema",
       "resolved_field": "field-expression:codes[status]",
       "schema_field": null,
@@ -26902,20 +26937,20 @@
       "current_forms": [
         "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex"
       ],
-      "default": "not declared in control/owner schema",
+      "default": "not declared",
       "disposition": "merge into lib/delivest_web/live/staff/integration_live/frontpad.ex in Settings / Integrations / Frontpad",
       "expression": null,
       "field": "affiliate",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:affiliate",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
-      "required": "not declared in control/owner schema",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
+      "required": "no literal validate_required call for field",
       "resolved_field": "affiliate",
-      "schema_field": null,
+      "schema_field": "schema:lib/delivest/integrations/frontpad/settings.ex:affiliate",
       "source": "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:45",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
-      "validation": "form operation; no direct schema field"
+      "validation": []
     },
     {
       "binding": "frontpad",
@@ -26923,20 +26958,20 @@
       "current_forms": [
         "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex"
       ],
-      "default": "not declared in control/owner schema",
+      "default": "not declared",
       "disposition": "merge into lib/delivest_web/live/staff/integration_live/frontpad.ex in Settings / Integrations / Frontpad",
       "expression": null,
       "field": "api_key",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:api_key",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
-      "required": "not declared in control/owner schema",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
+      "required": "no literal validate_required call for field",
       "resolved_field": "api_key",
-      "schema_field": null,
+      "schema_field": "schema:lib/delivest/integrations/frontpad/settings.ex:api_key",
       "source": "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:38",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
-      "validation": "form operation; no direct schema field"
+      "validation": []
     },
     {
       "binding": "frontpad",
@@ -26944,20 +26979,22 @@
       "current_forms": [
         "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex"
       ],
-      "default": "not declared in control/owner schema",
+      "default": "not declared",
       "disposition": "merge into lib/delivest_web/live/staff/integration_live/frontpad.ex in Settings / Integrations / Frontpad",
       "expression": null,
       "field": "delivery_article",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:delivery_article",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
-      "required": "not declared in control/owner schema",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
+      "required": "no literal validate_required call for field",
       "resolved_field": "delivery_article",
-      "schema_field": null,
+      "schema_field": "schema:lib/delivest/integrations/frontpad/settings.ex:delivery_article",
       "source": "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:63",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
-      "validation": "form operation; no direct schema field"
+      "validation": [
+        "validate_format"
+      ]
     },
     {
       "binding": "frontpad",
@@ -26971,7 +27008,7 @@
       "field": "payments",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:payments",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
       "required": "not declared in control/owner schema",
       "resolved_field": "payments",
       "schema_field": null,
@@ -26986,20 +27023,20 @@
       "current_forms": [
         "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex"
       ],
-      "default": "not declared in control/owner schema",
+      "default": "false",
       "disposition": "merge into lib/delivest_web/live/staff/integration_live/frontpad.ex in Settings / Integrations / Frontpad",
       "expression": null,
       "field": "price_override",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:price_override",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
-      "required": "not declared in control/owner schema",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
+      "required": "no literal validate_required call for field",
       "resolved_field": "price_override",
-      "schema_field": null,
+      "schema_field": "schema:lib/delivest/integrations/frontpad/settings.ex:price_override",
       "source": "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:50",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
-      "validation": "form operation; no direct schema field"
+      "validation": []
     },
     {
       "binding": "frontpad",
@@ -27007,20 +27044,20 @@
       "current_forms": [
         "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex"
       ],
-      "default": "not declared in control/owner schema",
+      "default": "false",
       "disposition": "merge into lib/delivest_web/live/staff/integration_live/frontpad.ex in Settings / Integrations / Frontpad",
       "expression": null,
       "field": "status_reconciliation",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:status_reconciliation",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
-      "required": "not declared in control/owner schema",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
+      "required": "no literal validate_required call for field",
       "resolved_field": "status_reconciliation",
-      "schema_field": null,
+      "schema_field": "schema:lib/delivest/integrations/frontpad/settings.ex:status_reconciliation",
       "source": "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:90",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
-      "validation": "form operation; no direct schema field"
+      "validation": []
     },
     {
       "binding": "frontpad",
@@ -27034,7 +27071,7 @@
       "field": "statuses",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:statuses",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
       "required": "not declared in control/owner schema",
       "resolved_field": "statuses",
       "schema_field": null,
@@ -27049,20 +27086,20 @@
       "current_forms": [
         "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex"
       ],
-      "default": "not declared in control/owner schema",
+      "default": "false",
       "disposition": "merge into lib/delivest_web/live/staff/integration_live/frontpad.ex in Settings / Integrations / Frontpad",
       "expression": null,
       "field": "sync_stops",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:sync_stops",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
-      "required": "not declared in control/owner schema",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
+      "required": "no literal validate_required call for field",
       "resolved_field": "sync_stops",
-      "schema_field": null,
+      "schema_field": "schema:lib/delivest/integrations/frontpad/settings.ex:sync_stops",
       "source": "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:77",
       "target_section": "Settings / Integrations / Frontpad",
       "type": "literal staff form control",
-      "validation": "form operation; no direct schema field"
+      "validation": []
     },
     {
       "binding": "frontpad",
@@ -27076,7 +27113,7 @@
       "field": "tags",
       "id": "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:tags",
       "name_template": null,
-      "owner": "lib/delivest/integrations/crm/branch_settings.ex",
+      "owner": "lib/delivest/integrations/frontpad/settings.ex",
       "required": "not declared in control/owner schema",
       "resolved_field": "tags",
       "schema_field": null,
