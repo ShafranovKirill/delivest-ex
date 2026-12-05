@@ -1,5 +1,12 @@
 defmodule DelivestWeb.Staff.FoundationGalleryLive do
-  @moduledoc "Development and test only foundation gallery. Fixtures never touch production data."
+  @moduledoc """
+  Development and test only foundation gallery. Fixtures never touch production data.
+
+  Recommended entry points are FoundationComponents.data_table for lists,
+  FoundationComponents.form_section and form_actions for editors, FoundationComponents.confirm_dialog for
+  confirmations, and FoundationComponents.side_panel for contextual editing.
+  The gallery exercises these facades with native forms and LiveView events.
+  """
   use DelivestWeb, :live_view
   import DelivestWeb.Staff.FoundationComponents
   alias DelivestWeb.Staff.Foundation.{FormState, ListState}

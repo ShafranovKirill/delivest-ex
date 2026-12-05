@@ -5,6 +5,7 @@ import { LiveSocket } from "phoenix_live_view";
 import { hooks as colocatedHooks } from "phoenix-colocated/delivest";
 import topbar from "../vendor/topbar";
 import Sortable from "sortablejs";
+import { SortableCategories, SortableStocks, SortableProducts, SortableZones } from "./hooks/sortable";
 import { LocationMap } from "./hooks/location_map";
 import { ZoneMap } from "./hooks/zone_map";
 import { Alarm, ring } from "./hooks/alarm";
@@ -65,106 +66,6 @@ Uploaders.S3 = function (entries, onViewError) {
 
     xhr.send(entry.file);
   });
-};
-
-export const SortableCategories = {
-  mounted() {
-    let hook = this;
-    let listEl = this.el;
-
-    new Sortable(listEl, {
-      animation: 150,
-      handle: ".drag-handle",
-      ghostClass: "bg-base-200",
-      onEnd(evt) {
-        let draggedId = evt.item.dataset.id;
-
-        let prevNode = evt.item.previousElementSibling;
-        let nextNode = evt.item.nextElementSibling;
-
-        let aboveOrder = prevNode ? parseFloat(prevNode.dataset.order) : null;
-        let belowOrder = nextNode ? parseFloat(nextNode.dataset.order) : null;
-
-        hook.pushEvent("reorder_category", {
-          id: draggedId,
-          above_order: aboveOrder,
-          below_order: belowOrder,
-        });
-      },
-    });
-  },
-};
-
-export const SortableStocks = {
-  mounted() {
-    let hook = this;
-    let listEl = this.el;
-
-    new Sortable(listEl, {
-      animation: 150,
-      handle: ".drag-handle",
-      ghostClass: "bg-base-200",
-      onEnd(evt) {
-        let draggedId = evt.item.dataset.id;
-
-        let prevNode = evt.item.previousElementSibling;
-        let nextNode = evt.item.nextElementSibling;
-
-        let aboveOrder = prevNode ? parseFloat(prevNode.dataset.order) : null;
-        let belowOrder = nextNode ? parseFloat(nextNode.dataset.order) : null;
-
-        hook.pushEvent("reorder_stock", {
-          id: draggedId,
-          above_order: aboveOrder,
-          below_order: belowOrder,
-        });
-      },
-    });
-  },
-};
-
-export const SortableProducts = {
-  mounted() {
-    let hook = this;
-    let listEl = this.el;
-
-    new Sortable(listEl, {
-      animation: 150,
-      handle: ".drag-handle",
-      ghostClass: "bg-base-200",
-      onEnd(evt) {
-        let draggedId = evt.item.dataset.id;
-
-        let prevNode = evt.item.previousElementSibling;
-        let nextNode = evt.item.nextElementSibling;
-
-        let aboveOrder = prevNode ? parseFloat(prevNode.dataset.order) : null;
-        let belowOrder = nextNode ? parseFloat(nextNode.dataset.order) : null;
-
-        hook.pushEvent("reorder_product", {
-          id: draggedId,
-          above_order: aboveOrder,
-          below_order: belowOrder,
-        });
-      },
-    });
-  },
-};
-
-export const SortableZones = {
-  mounted() {
-    const hook = this;
-    new Sortable(this.el, {
-      animation: 150,
-      handle: ".drag-handle",
-      ghostClass: "bg-base-200",
-      onEnd() {
-        hook.pushEvent("reorder_zones", {
-          ids: [...hook.el.querySelectorAll("[data-id]")].map((item) => item.dataset.id),
-        });
-      },
-    });
-  },
 };
 
 const SortablePrintLayout = {
