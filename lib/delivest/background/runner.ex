@@ -1,7 +1,8 @@
 defmodule Delivest.Background.Runner do
   use Oban.Worker, queue: :background, max_attempts: 3
 
-  alias Delivest.{Background, Features}
+  alias Delivest.Background
+  alias Delivest.Features.Gates
   alias Delivest.Background.Registry
   alias Delivest.Repo
 
@@ -27,7 +28,7 @@ defmodule Delivest.Background.Runner do
       }) do
     with {:ok, task} <- Registry.fetch(kind) do
       token = %{franchise: raw["franchise"], branch: raw["branch"]}
-      scope = Features.parse_scope(key)
+      scope = Gates.parse_scope(key)
 
       context = %{
         feature: task.feature,

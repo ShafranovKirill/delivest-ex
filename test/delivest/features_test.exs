@@ -18,6 +18,23 @@ defmodule Delivest.FeaturesTest do
     assert Repo.aggregate(Schedule, :count) == 0
   end
 
+  test "rolling back a host change restores the gate generation and its schedule together" do
+    assert {:ok, _} = Features.configure("segments", :franchise, true, actor: "host")
+    assert {:ok, token} = Features.snapshot("segments", :franchise)
+    schedule = Repo.one!(Schedule)
+
+    assert {:error, :cancelled} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = Features.configure("segments", :franchise, false, actor: "host")
+               refute Features.enabled?("segments", :franchise)
+               refute Repo.get(Schedule, schedule.id)
+               Repo.rollback(:cancelled)
+             end)
+
+    assert {:ok, ^token} = Features.snapshot("segments", :franchise)
+    assert Repo.get(Schedule, schedule.id) == schedule
+  end
+
   test "batch gate snapshot preserves independent closures and unknown feature behavior" do
     branch = insert(:branch)
     other = insert(:branch)

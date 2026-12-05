@@ -104,4 +104,13 @@ defmodule Delivest.Marketing.Policy do
       _ -> add_error(changeset, :holdout_percent, "must be greater than zero")
     end
   end
+
+  def promotion_live?(%Delivest.Promo.Promotion{} = promotion, branch, now) do
+    promotion.kind == :personal_code and promotion.enabled and is_nil(promotion.deleted_at) and
+      promotion.branch_id == branch and
+      (is_nil(promotion.starts_at) or DateTime.compare(now, promotion.starts_at) != :lt) and
+      (is_nil(promotion.ends_at) or DateTime.compare(now, promotion.ends_at) == :lt)
+  end
+
+  def promotion_live?(_, _, _), do: false
 end

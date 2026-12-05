@@ -1,21 +1,21 @@
 defmodule Delivest.Availability do
   @moduledoc "Single read contract over existing feature gates and integration settings."
 
-  alias Delivest.{Features, Identity}
-  alias Delivest.Features.{Gate, Registry}
+  alias Delivest.Identity
+  alias Delivest.Features.{Gate, Gates, Registry}
   alias Delivest.Integrations.Availability, as: IntegrationAvailability
   alias Delivest.Integrations.{Crm, Health, Journal}
   alias Delivest.Repo
 
-  def feature_snapshot(feature, scope), do: Features.snapshot(feature, scope)
-  def feature_enabled?(feature, scope), do: Features.enabled?(feature, scope)
+  def feature_snapshot(feature, scope), do: Gates.snapshot(feature, scope)
+  def feature_enabled?(feature, scope), do: Gates.enabled?(feature, scope)
 
   def feature_still_enabled?(feature, scope, generation),
-    do: Features.still_enabled?(feature, scope, generation)
+    do: Gates.still_enabled?(feature, scope, generation)
 
   def feature(feature, scope) do
     with true <- Registry.known?(feature),
-         {:ok, key} <- Features.scope_key(scope) do
+         {:ok, key} <- Gates.scope_key(scope) do
       local = Repo.get_by(Gate, feature: feature, scope_key: key)
 
       parent =

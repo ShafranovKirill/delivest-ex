@@ -128,7 +128,14 @@ defmodule Delivest.MarketingLifecycleTest do
     assert {:ok, active} = Marketing.activate(ctx.staff, policy.id, policy.revision)
     assert {:ok, %Issue{} = issue} = Marketing.issue(active, ctx.client.id, issue_context())
     assert Marketing.notification_current?(issue.id, ctx.client.id, :show)
+    assert Marketing.notification_current?(issue.id, ctx.client.id, :send)
+    branch_id = ctx.branch.id
+
+    assert {:ok, {:branch, ^branch_id}, source} =
+             Marketing.notification_scope(issue.id, ctx.client.id)
+
     assert {:ok, paused} = Marketing.pause(ctx.staff, policy.id, active.revision)
+    refute Marketing.notification_current?(issue.id, ctx.client.id, :send)
 
     attrs =
       attrs(ctx, paused)
@@ -186,6 +193,12 @@ defmodule Delivest.MarketingLifecycleTest do
 
     assert {:ok, resumed} = Marketing.activate(ctx.staff, policy.id, edited.revision)
     assert Marketing.notification_current?(issue.id, ctx.client.id, :show)
+    assert Marketing.notification_current?(issue.id, ctx.client.id, :send)
+
+    assert {:ok, {:branch, ^branch_id}, ^source} =
+             Marketing.notification_scope(issue.id, ctx.client.id)
+
+    refute Marketing.notification_current?(issue.id, Ecto.UUID.generate(), :send)
 
     assert MapSet.member?(
              Marketing.notification_current_many?([issue.id], ctx.client.id, :show),
