@@ -79,6 +79,10 @@ defmodule DelivestWeb.Telemetry do
         description:
           "The time the connection spent waiting before being checked out for the query"
       ),
+      sum("delivest.logs.dropped.count",
+        tags: [:reason],
+        description: "Application log entries discarded by the database log buffer"
+      ),
 
       # VM Metrics
       summary("vm.memory.total", unit: {:byte, :kilobyte}),
