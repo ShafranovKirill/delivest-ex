@@ -2,413 +2,34 @@ defmodule Delivest.Marketing do
   @moduledoc "Persistent inactivity policies and their immutable reward issues."
   import Ecto.Query
 
-  alias Delivest.{Audit, Background, Features, Identity, Loyalty, Notifications, Repo, Segments}
+  alias Delivest.{Background, Features, Identity, Loyalty, Notifications, Repo, Segments}
   alias Delivest.Identity.{Branch, Client, Staff}
-  alias Delivest.Marketing.{Issue, Policy}
+  alias Delivest.Marketing.{Issue, Lifecycle, Policy, Queries, SegmentImpact}
   alias Delivest.Oms.{Order, OrderTransition}
   alias Delivest.Promo.{Issuing, PromoCode, Promotion}
   alias Delivest.Segments.Segment
 
-  def list(%Staff{} = staff, opts \\ []) do
-    if Identity.can?(staff, "marketing.read") and
-         Features.enabled?("marketing_policies", :franchise) do
-      with {:ok, cursor} <- list_cursor(Keyword.get(opts, :after)),
-           limit when is_integer(limit) and limit > 0 and limit <= 50 <-
-             Keyword.get(opts, :limit, 50),
-           deleted when deleted in [nil, :only] <- Keyword.get(opts, :deleted) do
-        allowed =
-          Repo.all(from b in Branch, where: is_nil(b.deleted_at), select: b.id)
-          |> Enum.filter(
-            &(Identity.authorize(staff, "marketing.read", &1) == :ok and
-                Features.enabled?("marketing_policies", {:branch, &1}))
-          )
+  defdelegate list(staff, opts \\ []), to: Queries
+  defdelegate get(staff, id), to: Queries
+  defdelegate exclusions(staff, id), to: Queries
+  defdelegate search_exclusion_segments(staff, audience_id, term), to: Queries
+  defdelegate segment_impact(segment_id), to: SegmentImpact, as: :for_segment
 
-        allowed_raw = Enum.map(allowed, &Ecto.UUID.dump!/1)
+  defdelegate create(
+                staff,
+                attrs,
+                branch_ids \\ [],
+                excluded_client_ids \\ [],
+                excluded_segment_ids \\ []
+              ),
+              to: Lifecycle
 
-        links =
-          from b in "marketing_policy_branches",
-            where: b.policy_id == parent_as(:policy).id,
-            select: 1
+  defdelegate update(staff, id, attrs, branch_ids, excluded_client_ids, excluded_segment_ids),
+    to: Lifecycle
 
-        hidden =
-          from b in "marketing_policy_branches",
-            where: b.policy_id == parent_as(:policy).id and b.branch_id not in ^allowed_raw,
-            select: 1
-
-        policies =
-          Policy
-          |> from(as: :policy)
-          |> where([p], p.id > ^cursor)
-          |> where([p], is_nil(p.deleted_at) == ^(deleted != :only))
-          |> where(
-            [p],
-            (p.scope == :franchise and ^Identity.can?(staff, "marketing.network")) or
-              (p.scope == :branches and exists(links) and not exists(hidden))
-          )
-          |> order_by([p], asc: p.id)
-          |> limit(^limit)
-          |> preload(:branches)
-          |> Repo.all()
-
-        {:ok, policies}
-      else
-        _ -> {:error, :invalid_cursor}
-      end
-    else
-      {:error, :forbidden}
-    end
-  end
-
-  defp list_cursor(nil), do: {:ok, "00000000-0000-0000-0000-000000000000"}
-  defp list_cursor(id), do: Ecto.UUID.cast(id)
-
-  def segment_impact(segment_id) do
-    policies =
-      Repo.all(
-        from p in Policy,
-          where:
-            is_nil(p.deleted_at) and p.status in [:active, :initializing, :paused] and
-              (p.segment_id == ^segment_id or
-                 p.id in subquery(
-                   from e in "marketing_policy_excluded_segments",
-                     where: e.segment_id == type(^segment_id, :binary_id),
-                     select: e.policy_id
-                 )),
-          order_by: [asc: p.id],
-          select: {p.id, p.name, p.revision, p.status}
-      )
-
-    fingerprint =
-      policies
-      |> :erlang.term_to_binary()
-      |> then(&:crypto.hash(:sha256, &1))
-      |> Base.encode16(case: :lower)
-
-    %{
-      policies: Enum.map(policies, fn {id, name, _, _} -> %{id: id, name: name} end),
-      fingerprint: fingerprint
-    }
-  end
-
-  def get(%Staff{} = staff, id) do
-    with true <-
-           Identity.can?(staff, "marketing.read") and
-             Features.enabled?("marketing_policies", :franchise),
-         {:ok, uuid} <- Ecto.UUID.cast(id),
-         %Policy{} = policy <-
-           Repo.get(Policy, uuid) |> Repo.preload([:branches, :segment, :promotion]),
-         true <- visible?(staff, policy) do
-      {:ok, policy}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  def exclusions(%Staff{} = staff, id) do
-    with {:ok, policy} <- get(staff, id),
-         {:ok, audience} <- Segments.get(staff, policy.segment_id) do
-      client_ids =
-        Repo.all(
-          from e in "marketing_policy_excluded_clients",
-            where: e.policy_id == type(^policy.id, :binary_id),
-            order_by: e.client_id,
-            select: type(e.client_id, :binary_id)
-        )
-
-      segment_ids =
-        Repo.all(
-          from e in "marketing_policy_excluded_segments",
-            where: e.policy_id == type(^policy.id, :binary_id),
-            order_by: e.segment_id,
-            select: type(e.segment_id, :binary_id)
-        )
-
-      clients =
-        client_exclusion_query(audience)
-        |> where([c], c.id in ^client_ids)
-        |> Repo.all()
-
-      segments =
-        segment_exclusion_query(staff, audience)
-        |> where([s], s.id in ^segment_ids)
-        |> Repo.all()
-
-      {:ok,
-       %{
-         client_ids: client_ids,
-         segment_ids: segment_ids,
-         clients: clients,
-         segments: segments
-       }}
-    end
-  end
-
-  def search_exclusion_segments(%Staff{} = staff, audience_id, term)
-      when is_binary(term) and byte_size(term) <= 100 do
-    with true <-
-           Identity.can?(staff, "marketing.manage") and
-             Features.enabled?("marketing_policies", :franchise) and
-             String.length(String.trim(term)) >= 2,
-         {:ok, audience} <- Segments.get(staff, audience_id) do
-      escaped =
-        term
-        |> String.replace("\\", "\\\\")
-        |> String.replace("%", "\\%")
-        |> String.replace("_", "\\_")
-
-      {:ok,
-       segment_exclusion_query(staff, audience)
-       |> where([s], ilike(s.name, ^"%#{escaped}%"))
-       |> order_by([s], asc: s.name, asc: s.id)
-       |> limit(20)
-       |> Repo.all()}
-    else
-      _ -> {:error, :invalid_search}
-    end
-  end
-
-  def search_exclusion_segments(_, _, _), do: {:error, :invalid_search}
-
-  defp client_exclusion_query(audience) do
-    query = from c in Client, as: :client, select: %{id: c.id, name: c.name, phone: c.phone}
-
-    if audience.scope == :branches do
-      ids = Enum.map(audience.branches, & &1.id)
-
-      where(
-        query,
-        [c],
-        exists(
-          from o in Order,
-            where:
-              o.client_id == parent_as(:client).id and o.branch_id in ^ids and
-                is_nil(o.deleted_at)
-        )
-      )
-    else
-      query
-    end
-  end
-
-  defp segment_exclusion_query(staff, audience) do
-    query =
-      from s in Segment,
-        as: :segment,
-        where: s.scope == ^audience.scope,
-        select: %{id: s.id, name: s.name}
-
-    if audience.scope == :branches do
-      allowed =
-        audience.branches
-        |> Enum.map(& &1.id)
-        |> Enum.filter(&Features.enabled?("segments", {:branch, &1}))
-        |> Enum.map(&Ecto.UUID.dump!/1)
-
-      links =
-        from b in "segment_branches",
-          where: b.segment_id == parent_as(:segment).id,
-          select: 1
-
-      hidden =
-        from b in "segment_branches",
-          where: b.segment_id == parent_as(:segment).id and b.branch_id not in ^allowed,
-          select: 1
-
-      where(query, [s], exists(links) and not exists(hidden))
-    else
-      if Identity.can?(staff, "segments.network"), do: query, else: where(query, [s], false)
-    end
-  end
-
-  def create(
-        %Staff{} = staff,
-        attrs,
-        branch_ids \\ [],
-        excluded_client_ids \\ [],
-        excluded_segment_ids \\ []
-      ) do
-    attrs = normalize_policy_attrs(attrs)
-
-    with {:ok, token} <- Features.snapshot("marketing_policies", :franchise),
-         {:ok, branches, segment} <- validate_policy(staff, attrs, branch_ids),
-         {:ok, excludes} <-
-           validate_exclusions(excluded_client_ids, excluded_segment_ids, segment) do
-      policy =
-        %Policy{} |> Policy.changeset(attrs) |> Ecto.Changeset.put_assoc(:branches, branches)
-
-      case Features.with_enabled("marketing_policies", :franchise, token, fn ->
-             case Repo.insert(policy) do
-               {:ok, saved} ->
-                 save_exclusions(saved.id, excludes)
-                 audit(saved, staff.id, "created", %{})
-                 saved
-
-               {:error, changeset} ->
-                 Repo.rollback(changeset)
-             end
-           end) do
-        {:ok, saved} -> {:ok, saved}
-        error -> error
-      end
-    end
-  end
-
-  def update(%Staff{} = staff, id, attrs, branch_ids, excluded_client_ids, excluded_segment_ids) do
-    attrs = normalize_policy_attrs(attrs)
-
-    with {:ok, current} <- get(staff, id),
-         true <- current.status in [:draft, :paused] and is_nil(current.deleted_at),
-         true <- expected_revision?(current, attrs),
-         {:ok, token} <- Features.snapshot("marketing_policies", :franchise),
-         {:ok, branches, segment} <- validate_policy(staff, attrs, branch_ids),
-         :ok <- immutable_policy_fields(current, attrs, branches),
-         {:ok, excludes} <-
-           validate_exclusions(excluded_client_ids, excluded_segment_ids, segment) do
-      case Features.with_enabled("marketing_policies", :franchise, token, fn ->
-             locked = Repo.one(from p in Policy, where: p.id == ^current.id, lock: "FOR UPDATE")
-
-             if locked == nil or locked.revision != current.revision or
-                  locked.status not in [:draft, :paused] or not is_nil(locked.deleted_at),
-                do: Repo.rollback(:stale)
-
-             if locked.activated_at &&
-                  (locked.scope != current.scope or locked.initial_mode != current.initial_mode or
-                     locked.experiment_mode !=
-                       Ecto.Changeset.get_field(Policy.changeset(locked, attrs), :experiment_mode) or
-                     locked.holdout_percent !=
-                       Ecto.Changeset.get_field(Policy.changeset(locked, attrs), :holdout_percent)),
-                do: Repo.rollback(:stale)
-
-             changeset =
-               locked
-               |> Repo.preload(:branches)
-               |> Policy.changeset(attrs)
-               |> Ecto.Changeset.put_assoc(:branches, branches)
-               |> Ecto.Changeset.put_change(:revision, locked.revision + 1)
-
-             changeset =
-               if locked.status == :paused and
-                    (locked.initial_mode != :future_only or locked.baseline_complete) do
-                 changeset
-                 |> Ecto.Changeset.put_change(:cursor_client_id, nil)
-                 |> Ecto.Changeset.put_change(:evaluated_run_id, nil)
-               else
-                 if locked.status == :paused,
-                   do: Ecto.Changeset.put_change(changeset, :evaluated_run_id, nil),
-                   else: changeset
-               end
-
-             case Repo.update(changeset) do
-               {:ok, saved} ->
-                 clear_exclusions(saved.id)
-                 save_exclusions(saved.id, excludes)
-                 audit(saved, staff.id, "updated", %{})
-                 saved
-
-               {:error, changeset} ->
-                 Repo.rollback(changeset)
-             end
-           end) do
-        {:ok, saved} -> {:ok, saved}
-        error -> error
-      end
-    else
-      false -> {:error, :stale}
-      error -> error
-    end
-  end
-
-  defp immutable_policy_fields(%Policy{activated_at: nil}, _attrs, _branches), do: :ok
-
-  defp immutable_policy_fields(policy, attrs, branches) do
-    scope = Map.get(attrs, "scope", policy.scope)
-    branch_ids = Enum.sort(Enum.map(branches, & &1.id))
-    current_ids = Enum.sort(Enum.map(policy.branches, & &1.id))
-    initial_mode = Map.get(attrs, "initial_mode", policy.initial_mode)
-
-    cond do
-      scope not in [policy.scope, Atom.to_string(policy.scope)] or branch_ids != current_ids ->
-        {:error, :immutable_policy_scope}
-
-      initial_mode not in [policy.initial_mode, Atom.to_string(policy.initial_mode)] ->
-        {:error, :immutable_initial_mode}
-
-      true ->
-        :ok
-    end
-  end
-
-  def delete(%Staff{} = staff, id, expected_revision) do
-    with {:ok, policy} <- get(staff, id),
-         true <- is_nil(policy.deleted_at),
-         :ok <- delete_authorized?(staff, policy),
-         true <- revision_matches?(policy, expected_revision),
-         {:ok, token} <- Features.snapshot("marketing_policies", :franchise) do
-      Features.with_enabled("marketing_policies", :franchise, token, fn ->
-        locked = Repo.one(from p in Policy, where: p.id == ^policy.id, lock: "FOR UPDATE")
-
-        if locked == nil or locked.revision != policy.revision or not is_nil(locked.deleted_at),
-          do: Repo.rollback(:stale)
-
-        unstarted? =
-          locked.status == :draft and is_nil(locked.activated_at) and locked.issued_count == 0 and
-            not Repo.exists?(from i in Issue, where: i.policy_id == ^locked.id)
-
-        if unstarted? do
-          clear_exclusions(locked.id)
-
-          for table <- [
-                "marketing_suppressions",
-                "marketing_exclusions",
-                "marketing_policy_audits"
-              ] do
-            Repo.delete_all(
-              from row in table, where: row.policy_id == type(^locked.id, :binary_id)
-            )
-          end
-
-          Segments.release_snapshot("marketing_preview", locked.id)
-
-          case Audit.record(staff, "marketing.policy_deleted", :franchise,
-                 metadata: %{policy_id: locked.id, name: locked.name, revision: locked.revision}
-               ) do
-            {:ok, _} -> :ok
-            {:error, _} -> Repo.rollback(:audit_failed)
-          end
-
-          Repo.delete!(locked)
-          :deleted
-        else
-          archived =
-            Repo.update!(
-              Ecto.Changeset.change(locked,
-                status: :paused,
-                deleted_at: DateTime.utc_now(:second),
-                revision: locked.revision + 1
-              )
-            )
-
-          audit(archived, staff.id, "deleted", %{})
-          :archived
-        end
-      end)
-    else
-      false -> {:error, :stale}
-      error -> error
-    end
-  end
-
-  defp delete_authorized?(staff, policy) do
-    branches = [policy.reward_branch_id | Enum.map(policy.branches, & &1.id)] |> Enum.uniq()
-
-    if Identity.can?(staff, "marketing.delete") and
-         Enum.all?(branches, &(Identity.authorize(staff, "marketing.delete", &1) == :ok)),
-       do: :ok,
-       else: {:error, :forbidden}
-  end
-
-  defp revision_matches?(policy, expected),
-    do: expected == policy.revision or expected == Integer.to_string(policy.revision)
+  defdelegate delete(staff, id, expected_revision), to: Lifecycle
+  defdelegate activate(staff, id, expected_revision), to: Lifecycle
+  defdelegate pause(staff, id, expected_revision), to: Lifecycle
 
   def preview(%Staff{} = staff, id), do: preview(staff, id, [])
 
@@ -575,101 +196,6 @@ defmodule Delivest.Marketing do
       false -> {:error, :forbidden}
       {:error, _} = error -> error
       _ -> {:error, :not_draft}
-    end
-  end
-
-  def activate(%Staff{} = staff, id, expected_revision) do
-    change_status(staff, id, :active, expected_revision)
-  end
-
-  def pause(%Staff{} = staff, id, expected_revision) do
-    change_status(staff, id, :paused, expected_revision)
-  end
-
-  defp change_status(staff, id, status, expected_revision) do
-    with {:ok, policy} <- get(staff, id),
-         true <- Identity.can?(staff, "marketing.manage"),
-         true <- is_nil(policy.deleted_at),
-         true <-
-           expected_revision == policy.revision or
-             expected_revision == Integer.to_string(policy.revision),
-         true <- status == :paused or policy.status in [:draft, :paused],
-         {:ok, token} <- Features.snapshot("marketing_policies", :franchise) do
-      case Features.with_enabled("marketing_policies", :franchise, token, fn ->
-             locked = Repo.one(from p in Policy, where: p.id == ^policy.id, lock: "FOR UPDATE")
-
-             if locked == nil or locked.revision != policy.revision or
-                  not is_nil(locked.deleted_at) or
-                  (status == :active and locked.status not in [:draft, :paused]),
-                do: Repo.rollback(:stale)
-
-             now = DateTime.utc_now(:second)
-
-             next_status =
-               if status == :active and locked.initial_mode == :future_only and
-                    not locked.baseline_complete,
-                  do: :initializing,
-                  else: status
-
-             segment =
-               Repo.one!(from s in Segment, where: s.id == ^locked.segment_id, lock: "FOR SHARE")
-
-             preview_request_id =
-               if status == :active and locked.status == :draft do
-                 preview =
-                   Repo.query!(
-                     """
-                     SELECT request_id FROM marketing_previews WHERE policy_id=$1 AND policy_revision=$2
-                       AND segment_revision=$3 AND feature_generation=$4
-                       AND segment_snapshot_id IS NOT DISTINCT FROM $5
-                       AND status='ready'
-                     """,
-                     [
-                       Ecto.UUID.dump!(locked.id),
-                       locked.revision,
-                       segment.revision,
-                       token.franchise,
-                       if(segment.published_snapshot_id,
-                         do: Ecto.UUID.dump!(segment.published_snapshot_id)
-                       )
-                     ]
-                   ).rows
-
-                 if preview == [], do: Repo.rollback(:preview_required)
-                 [[request_raw]] = preview
-                 Ecto.UUID.load!(request_raw)
-               else
-                 nil
-               end
-
-             baseline_snapshot_id =
-               if next_status == :initializing do
-                 preview_request_id || locked.baseline_snapshot_id
-               else
-                 locked.baseline_snapshot_id
-               end
-
-             updated =
-               Repo.update!(
-                 Ecto.Changeset.change(locked,
-                   status: next_status,
-                   revision: locked.revision + 1,
-                   activated_at: if(locked.activated_at, do: locked.activated_at, else: now),
-                   baseline_snapshot_id: baseline_snapshot_id,
-                   cursor_client_id:
-                     if(locked.status == :draft, do: nil, else: locked.cursor_client_id)
-                 )
-               )
-
-             audit(updated, staff.id, Atom.to_string(status), %{})
-             updated
-           end) do
-        {:ok, updated} -> {:ok, updated}
-        error -> error
-      end
-    else
-      false -> {:error, :stale}
-      error -> error
     end
   end
 
@@ -853,7 +379,7 @@ defmodule Delivest.Marketing do
 
           code && code.client_id == issue.client_id && code.expires_at &&
             DateTime.compare(code.expires_at, now) == :gt &&
-            promotion_live?(promotion, issue.branch_id, now) &&
+            Policy.promotion_live?(promotion, issue.branch_id, now) &&
             Map.get(redemptions, code.id, 0) < code.usage_limit
 
         _ ->
@@ -1168,7 +694,7 @@ defmodule Delivest.Marketing do
               lock: "FOR SHARE"
           )
 
-        if not promotion_live?(promotion, policy.reward_branch_id, now),
+        if not Policy.promotion_live?(promotion, policy.reward_branch_id, now),
           do: Repo.rollback(:promotion_unavailable)
 
         Issuing.issue_system(promotion, client, expires_at)
@@ -1312,91 +838,6 @@ defmodule Delivest.Marketing do
     end
   end
 
-  defp visible?(staff, policy) do
-    if policy.scope == :franchise do
-      Identity.can?(staff, "marketing.network")
-    else
-      policy.branches != [] and
-        Enum.all?(
-          policy.branches,
-          &(Identity.authorize(staff, "marketing.read", &1.id) == :ok and
-              Features.enabled?("marketing_policies", {:branch, &1.id}))
-        )
-    end
-  end
-
-  defp validate_policy(staff, attrs, branch_ids) do
-    scope = Map.get(attrs, "scope", Map.get(attrs, :scope))
-    segment_id = Map.get(attrs, "segment_id", Map.get(attrs, :segment_id))
-    reward_branch_id = Map.get(attrs, "reward_branch_id", Map.get(attrs, :reward_branch_id))
-    promotion_id = Map.get(attrs, "promotion_id", Map.get(attrs, :promotion_id))
-    bonus = Map.get(attrs, "bonus_amount", Map.get(attrs, :bonus_amount))
-
-    with true <- Identity.can?(staff, "marketing.manage"),
-         {:ok, segment_uuid} <- Ecto.UUID.cast(segment_id),
-         %Segment{} = segment <- Repo.get(Segment, segment_uuid) |> Repo.preload(:branches),
-         {:ok, reward_uuid} <- Ecto.UUID.cast(reward_branch_id),
-         %Branch{deleted_at: nil} <- Repo.get(Branch, reward_uuid),
-         :ok <- Identity.authorize(staff, "marketing.manage", reward_uuid),
-         true <- Features.enabled?("marketing_policies", {:branch, reward_uuid}),
-         {:ok, ids} <- canonical_ids(branch_ids),
-         true <- valid_scope?(staff, scope, ids, segment, reward_uuid),
-         :ok <- valid_reward(promotion_id, bonus, reward_uuid) do
-      branches = Repo.all(from b in Branch, where: b.id in ^ids and is_nil(b.deleted_at))
-      {:ok, branches, segment}
-    else
-      _ -> {:error, :invalid_policy_scope_or_reward}
-    end
-  end
-
-  defp valid_scope?(staff, scope, ids, segment, reward_branch) do
-    cond do
-      scope in [:franchise, "franchise"] ->
-        ids == [] and segment.scope == :franchise and
-          Identity.can?(staff, "marketing.network")
-
-      scope in [:branches, "branches"] ->
-        ids != [] and reward_branch in ids and
-          segment.scope == :branches and
-          Enum.sort(ids) == Enum.sort(Enum.map(segment.branches, & &1.id)) and
-          Enum.all?(
-            ids,
-            &(Features.enabled?("marketing_policies", {:branch, &1}) and
-                Identity.authorize(staff, "marketing.manage", &1) == :ok)
-          )
-
-      true ->
-        false
-    end
-  end
-
-  defp valid_reward(nil, bonus, branch) when is_integer(bonus) and bonus > 0 do
-    if Loyalty.enabled?(branch), do: :ok, else: {:error, :points_unavailable}
-  end
-
-  defp valid_reward(id, nil, branch) when is_binary(id) do
-    case Repo.get(Promotion, id) do
-      %Promotion{} = promotion ->
-        if promotion_live?(promotion, branch, DateTime.utc_now(:second)),
-          do: :ok,
-          else: {:error, :invalid_promotion}
-
-      _ ->
-        {:error, :invalid_promotion}
-    end
-  end
-
-  defp valid_reward(_, _, _), do: {:error, :invalid_reward}
-
-  defp promotion_live?(%Promotion{} = promotion, branch, now) do
-    promotion.kind == :personal_code and promotion.enabled and is_nil(promotion.deleted_at) and
-      promotion.branch_id == branch and
-      (is_nil(promotion.starts_at) or DateTime.compare(now, promotion.starts_at) != :lt) and
-      (is_nil(promotion.ends_at) or DateTime.compare(now, promotion.ends_at) == :lt)
-  end
-
-  defp promotion_live?(_, _, _), do: false
-
   defp reward_current?(%Issue{reward_type: "bonus"} = issue, _policy, now) do
     Repo.exists?(
       from e in Delivest.Loyalty.Entry,
@@ -1412,7 +853,7 @@ defmodule Delivest.Marketing do
 
     code && code.client_id == issue.client_id && code.expires_at &&
       DateTime.compare(code.expires_at, now) == :gt &&
-      promotion_live?(promotion, issue.branch_id, now) &&
+      Policy.promotion_live?(promotion, issue.branch_id, now) &&
       Repo.aggregate(
         from(r in "promo_redemptions",
           where: r.promo_code_id == type(^code.id, :binary_id)
@@ -1423,108 +864,6 @@ defmodule Delivest.Marketing do
   end
 
   defp reward_current?(_, _, _), do: false
-
-  defp validate_exclusions(client_ids, segment_ids, audience) do
-    with {:ok, clients} <- canonical_ids(client_ids),
-         {:ok, segments} <- canonical_ids(segment_ids),
-         true <- Enum.all?(clients, &Repo.exists?(from c in Client, where: c.id == ^&1)),
-         true <-
-           Enum.all?(segments, fn id ->
-             case Repo.get(Segment, id) do
-               %Segment{scope: scope} when scope == audience.scope -> true
-               _ -> false
-             end
-           end) do
-      {:ok, {clients, segments}}
-    else
-      _ -> {:error, :invalid_exclusions}
-    end
-  end
-
-  defp canonical_ids(ids) when is_list(ids) and length(ids) <= 1000 do
-    Enum.reduce_while(ids, {:ok, []}, fn id, {:ok, acc} ->
-      case Ecto.UUID.cast(id) do
-        {:ok, uuid} -> {:cont, {:ok, [uuid | acc]}}
-        _ -> {:halt, {:error, :invalid_id}}
-      end
-    end)
-    |> case do
-      {:ok, values} -> {:ok, Enum.uniq(values)}
-      error -> error
-    end
-  end
-
-  defp canonical_ids(_), do: {:error, :invalid_id}
-
-  defp save_exclusions(policy_id, {clients, segments}) do
-    for id <- clients,
-        do:
-          Repo.insert_all(
-            "marketing_policy_excluded_clients",
-            [%{policy_id: Ecto.UUID.dump!(policy_id), client_id: Ecto.UUID.dump!(id)}]
-          )
-
-    for id <- segments,
-        do:
-          Repo.insert_all(
-            "marketing_policy_excluded_segments",
-            [%{policy_id: Ecto.UUID.dump!(policy_id), segment_id: Ecto.UUID.dump!(id)}]
-          )
-  end
-
-  defp clear_exclusions(policy_id) do
-    Repo.delete_all(
-      from e in "marketing_policy_excluded_clients",
-        where: e.policy_id == type(^policy_id, :binary_id)
-    )
-
-    Repo.delete_all(
-      from e in "marketing_policy_excluded_segments",
-        where: e.policy_id == type(^policy_id, :binary_id)
-    )
-  end
-
-  defp audit(policy, actor_id, action, details) do
-    Repo.insert_all("marketing_policy_audits", [
-      %{
-        id: Ecto.UUID.dump!(Ecto.UUID.generate()),
-        policy_id: Ecto.UUID.dump!(policy.id),
-        actor_id: Ecto.UUID.dump!(actor_id),
-        action: action,
-        revision: policy.revision,
-        details: details,
-        inserted_at: DateTime.utc_now(:second)
-      }
-    ])
-  end
-
-  defp expected_revision?(policy, attrs) do
-    expected = Map.get(attrs, "expected_revision", Map.get(attrs, :expected_revision))
-    expected == policy.revision or expected == Integer.to_string(policy.revision)
-  end
-
-  defp normalize_policy_attrs(attrs) do
-    atom_keys =
-      for {key, value} <- attrs, is_atom(key), into: %{}, do: {Atom.to_string(key), value}
-
-    string_keys = for {key, value} <- attrs, is_binary(key), into: %{}, do: {key, value}
-    attrs = Map.merge(atom_keys, string_keys)
-    amount = Map.get(attrs, "bonus_amount")
-
-    amount =
-      if is_binary(amount) and amount != "" do
-        case Integer.parse(amount) do
-          {number, ""} -> number
-          _ -> amount
-        end
-      else
-        amount
-      end
-
-    attrs
-    |> Map.put("bonus_amount", if(amount == "", do: nil, else: amount))
-    |> Map.update("promotion_id", nil, &if(&1 == "", do: nil, else: &1))
-  end
 
   def preview_eligible?(%Policy{} = policy, client_id, now),
     do: eligible?(policy, client_id, now, true)

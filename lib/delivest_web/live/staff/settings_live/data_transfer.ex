@@ -3,7 +3,7 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
 
   alias Delivest.Identity
   alias DelivestWeb.StaffBranchPath
-  alias DelivestWeb.Staff.LogLive.Components.TabsComponent
+  alias DelivestWeb.Staff.DataSystemNavigation
 
   @impl true
   def mount(_params, _session, socket) do
@@ -91,7 +91,7 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
 
     ~H"""
     <div id="data-transfer-content" class="space-y-6">
-      <TabsComponent.render_tabs
+      <DataSystemNavigation.tabs
         active={:data_transfer}
         staff={@current_staff}
         scope_branch={@settings_scope_branch}

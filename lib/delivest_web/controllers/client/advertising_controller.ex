@@ -1,6 +1,7 @@
 defmodule DelivestWeb.Client.AdvertisingController do
   use DelivestWeb, :controller
   use OpenApiSpex.ControllerSpecs
+  alias Delivest.Storefront.AdvertisingProjection
   alias OpenApiSpex.Schema
   alias Delivest.Integrations.YandexAds
   alias DelivestWeb.AnalyticsIdentity
@@ -64,7 +65,7 @@ defmodule DelivestWeb.Client.AdvertisingController do
       {:ok, id} ->
         conn
         |> put_resp_header("cache-control", "no-store")
-        |> json(%{data: YandexAds.public_config(id)})
+        |> json(%{data: AdvertisingProjection.for_branch(id)})
 
       _ ->
         send_resp(conn, 404, "")

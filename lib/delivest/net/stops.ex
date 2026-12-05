@@ -2,8 +2,9 @@ defmodule Delivest.Net.Stops do
   import Ecto.Query
 
   alias Delivest.{Audit, Identity, Relations, Repo}
+  alias Delivest.Identity.Branch
   alias Delivest.Integrations.Channels
-  alias Delivest.Net.{Product, ProductStop, StopPeriod}
+  alias Delivest.Net.{BranchScope, Product, ProductStop, Products, StopPeriod}
 
   @cache :stop_cache
   @ttl :timer.seconds(60)
@@ -32,11 +33,17 @@ defmodule Delivest.Net.Stops do
     |> Enum.group_by(& &1.product_id)
   end
 
-  def stop(staff, branch_id, %Product{} = product, period)
-      when period in [:today, :until_resumed] do
-    if Identity.authorize(staff, "stops.update", branch_id) == :ok and
-         product.id in Relations.list_target_ids("Branch", branch_id, "Product") do
-      with {:ok, stop} <- insert_manual(staff, branch_id, product, period) do
+  def selection(stops_by_product) do
+    MapSet.new(List.flatten(Map.values(stops_by_product)), &stop_revision/1)
+  end
+
+  def selected_ids(selection), do: selection |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+
+  def stop(staff, branch_id, %Product{id: id}, period), do: stop(staff, branch_id, id, period)
+
+  def stop(staff, branch_id, product_id, period) when period in [:today, :until_resumed] do
+    case change_manual(staff, branch_id, product_id, &insert_manual(&1, branch_id, &2, period)) do
+      {:ok, {staff, product, stop}} ->
         changed(branch_id)
 
         Audit.record(staff, "product.stopped", product,
@@ -45,9 +52,135 @@ defmodule Delivest.Net.Stops do
         )
 
         {:ok, stop}
+
+      error ->
+        error
+    end
+  end
+
+  def resume(staff, branch_id, %Product{id: id}), do: resume(staff, branch_id, id)
+
+  def resume(staff, branch_id, product_id) do
+    case change_manual(staff, branch_id, product_id, fn _staff, product ->
+           delete_manual(branch_id, product.id)
+           {:ok, product}
+         end) do
+      {:ok, {staff, product, _}} ->
+        changed(branch_id)
+        Audit.record(staff, "product.resumed", product, branch_id: branch_id)
+        {:ok, product}
+
+      error ->
+        error
+    end
+  end
+
+  defp change_manual(staff, branch_id, product_id, change) do
+    Repo.transaction(fn ->
+      with :ok <- lock_branch(branch_id),
+           staff = Identity.fresh_staff(staff),
+           :ok <- Identity.authorize(staff, "stops.update", branch_id),
+           {:ok, product} <- BranchScope.fetch(Product, branch_id, product_id),
+           {:ok, result} <- change.(staff, product) do
+        {staff, product, result}
+      else
+        {:error, :not_found} -> Repo.rollback(:forbidden)
+        {:error, reason} -> Repo.rollback(reason)
       end
+    end)
+  end
+
+  @doc "Replaces the manual selection while leaving integrated stop records intact."
+  def replace_manual(staff, branch_id, %MapSet{} = original, desired_ids)
+      when is_list(desired_ids) do
+    Repo.transaction(fn ->
+      with :ok <- lock_branch(branch_id),
+           staff = Identity.fresh_staff(staff),
+           :ok <- Identity.authorize(staff, "stops.update", branch_id),
+           :ok <- check_selection(branch_id, original) do
+        {staff, replace_selection(staff, branch_id, original, MapSet.new(desired_ids))}
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+    |> case do
+      {:ok, {_staff, {[], []}}} ->
+        {:ok, :unchanged}
+
+      {:ok, {staff, {added, removed}}} ->
+        changed(branch_id)
+
+        Enum.each(
+          added,
+          &Audit.record(staff, "product.stopped", &1,
+            branch_id: branch_id,
+            metadata: %{until: nil}
+          )
+        )
+
+        Enum.each(removed, &Audit.record(staff, "product.resumed", &1, branch_id: branch_id))
+        {:ok, :updated}
+
+      error ->
+        error
+    end
+  end
+
+  defp check_selection(branch_id, original) do
+    current =
+      branch_id
+      |> active_query(DateTime.utc_now())
+      |> select([s], {s.product_id, s.source, s.until})
+      |> Repo.all()
+      |> MapSet.new()
+
+    if current == original, do: :ok, else: {:error, :conflict}
+  end
+
+  defp replace_selection(staff, branch_id, original, desired) do
+    active = Products.list_branch_products(branch_id) |> Map.new(&{&1.id, &1})
+    current = MapSet.new(selected_ids(original))
+
+    unless MapSet.subset?(desired, MapSet.union(current, MapSet.new(Map.keys(active)))) do
+      Repo.rollback(:invalid_products)
+    end
+
+    added =
+      for id <- MapSet.difference(desired, current) do
+        product = Map.fetch!(active, id)
+
+        case insert_manual(staff, branch_id, product, :until_resumed) do
+          {:ok, _} -> product
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end
+
+    manual_source = ProductStop.manual()
+
+    removed =
+      for {id, ^manual_source, _} <- original,
+          not MapSet.member?(desired, id),
+          Map.has_key?(active, id) do
+        delete_manual(branch_id, id)
+        Map.fetch!(active, id)
+      end
+
+    {added, removed}
+  end
+
+  defp stop_revision(stop), do: {stop.product_id, stop.source, stop.until}
+
+  defp lock_branch(branch_id) do
+    with {:ok, id} <- Ecto.UUID.cast(branch_id),
+         true <- Repo.exists?(from(b in Branch, where: b.id == ^id and is_nil(b.deleted_at))) do
+      # Serialize manual and integrated stop writers without taking the catalog's branch row lock.
+      Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+        "product-stops:" <> id
+      ])
+
+      :ok
     else
-      {:error, :forbidden}
+      _ -> {:error, :forbidden}
     end
   end
 
@@ -66,22 +199,13 @@ defmodule Delivest.Net.Stops do
     )
   end
 
-  def resume(staff, branch_id, %Product{} = product) do
-    if Identity.authorize(staff, "stops.update", branch_id) == :ok and
-         product.id in Relations.list_target_ids("Branch", branch_id, "Product") do
-      from(s in ProductStop,
-        where:
-          s.branch_id == ^branch_id and s.product_id == ^product.id and
-            s.source == ^ProductStop.manual()
-      )
-      |> Repo.delete_all()
-
-      changed(branch_id)
-      Audit.record(staff, "product.resumed", product, branch_id: branch_id)
-      {:ok, product}
-    else
-      {:error, :forbidden}
-    end
+  defp delete_manual(branch_id, product_id) do
+    from(s in ProductStop,
+      where:
+        s.branch_id == ^branch_id and s.product_id == ^product_id and
+          s.source == ^ProductStop.manual()
+    )
+    |> Repo.delete_all()
   end
 
   def replace_external(branch_id, source, product_ids) do
@@ -98,27 +222,37 @@ defmodule Delivest.Net.Stops do
   end
 
   defp do_replace_external(branch_id, source, product_ids) do
-    current =
-      branch_id |> source_query(source) |> select([s], s.product_id) |> Repo.all() |> MapSet.new()
-
-    added = MapSet.difference(product_ids, current)
-    removed = MapSet.difference(current, product_ids)
-
     Repo.transaction(fn ->
-      branch_id
-      |> source_query(source)
-      |> where([s], s.product_id in ^MapSet.to_list(removed))
-      |> Repo.delete_all()
+      with :ok <- lock_branch(branch_id) do
+        current =
+          branch_id
+          |> source_query(source)
+          |> select([s], s.product_id)
+          |> Repo.all()
+          |> MapSet.new()
 
-      Repo.insert_all(ProductStop, Enum.map(added, &external_row(branch_id, source, &1)),
-        on_conflict: :nothing,
-        conflict_target: [:branch_id, :product_id, :source]
-      )
+        added = MapSet.difference(product_ids, current)
+        removed = MapSet.difference(current, product_ids)
+
+        branch_id
+        |> source_query(source)
+        |> where([s], s.product_id in ^MapSet.to_list(removed))
+        |> Repo.delete_all()
+
+        Repo.insert_all(ProductStop, Enum.map(added, &external_row(branch_id, source, &1)),
+          on_conflict: :nothing,
+          conflict_target: [:branch_id, :product_id, :source]
+        )
+
+        MapSet.size(added) + MapSet.size(removed) > 0
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
     end)
-
-    changed? = MapSet.size(added) + MapSet.size(removed) > 0
-    if changed?, do: changed(branch_id)
-    {:ok, changed?}
+    |> tap(fn
+      {:ok, true} -> changed(branch_id)
+      _ -> :ok
+    end)
   end
 
   defp external_row(branch_id, source, product_id) do

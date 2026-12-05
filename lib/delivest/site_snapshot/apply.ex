@@ -16,6 +16,7 @@ defmodule Delivest.SiteSnapshot.Apply do
   alias Delivest.Media.File, as: MediaFile
 
   alias Delivest.Net.{
+    Catalogs,
     Category,
     Modifier,
     ModifierGroup,
@@ -28,6 +29,8 @@ defmodule Delivest.SiteSnapshot.Apply do
   alias Delivest.SiteSnapshot.{Branches, Fields, MediaTransfer}
 
   def apply(plan, uploaded) do
+    if :catalog in plan.sections, do: Catalogs.lock_tag_membership(:edit)
+
     apply_branches(plan)
     if :storefront in plan.sections, do: apply_storefront(plan)
     if :catalog in plan.sections, do: apply_catalog(plan, uploaded)

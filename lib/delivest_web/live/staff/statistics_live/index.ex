@@ -7,6 +7,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   alias DelivestWeb.Staff.OrderLive.{OrderHelpers, OrdersQuery}
 
   import DelivestWeb.Staff.StatsComponents
+  import DelivestWeb.Staff.StatisticsLive.FilterState
   import DelivestWeb.Staff.StatisticsLive.ReportComponents
   import DelivestWeb.Staff.StatisticsLive.SalesChart
 
@@ -445,9 +446,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     end
   end
 
-  defp statistics_scope(assigns),
-    do: if(assigns.current_branch, do: {:branch, assigns.current_branch.id}, else: :network)
-
   defp heatmap_order_links(assigns, rows, hour) do
     branch =
       if Identity.can?(assigns.current_staff, "orders.read") do
@@ -476,16 +474,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       })
 
     ~p"/staff/b/#{branch}/orders?#{query}"
-  end
-
-  defp heatmap_query_value(assigns, key) do
-    {from, to} = OrderHeatmap.default_period(statistics_scope(assigns))
-    defaults = %{heatmap_from: Date.to_iso8601(from), heatmap_to: Date.to_iso8601(to)}
-
-    if assigns.heatmap_from == defaults.heatmap_from and
-         assigns.heatmap_to == defaults.heatmap_to,
-       do: nil,
-       else: Map.fetch!(assigns, key)
   end
 
   defp resolve_heatmap_period(params, scope) do
@@ -639,50 +627,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     if socket.assigns[:refresh_timer], do: Process.cancel_timer(socket.assigns.refresh_timer)
     :ok
   end
-
-  defp comparison_mode(mode) when mode in ["true", "previous"], do: "previous"
-  defp comparison_mode(mode) when mode in ["year", "custom"], do: mode
-  defp comparison_mode(_), do: nil
-
-  defp resolve_comparison(nil, _, _), do: {nil, nil}
-
-  defp resolve_comparison(mode, {from, to} = period, params) do
-    dates =
-      case mode do
-        "previous" -> Analytics.previous_period(period)
-        "year" -> {Date.shift(from, year: -1), Date.shift(to, year: -1)}
-        "custom" -> {params["compare_from"], params["compare_to"]}
-      end
-
-    {from, to} = dates
-    from = if is_struct(from, Date), do: Date.to_iso8601(from), else: from
-    to = if is_struct(to, Date), do: Date.to_iso8601(to), else: to
-
-    case Analytics.validate_custom_period(from, to) do
-      {:ok, value} -> {value, nil}
-      _ -> {nil, gettext("Choose a valid comparison period of up to 366 days")}
-    end
-  end
-
-  defp maybe_put_custom(query, %{"period" => "custom"} = params, {from, to}) do
-    query
-    |> Map.put("from", params |> Map.get("from", Date.to_iso8601(from)) |> safe_date_param())
-    |> Map.put("to", params |> Map.get("to", Date.to_iso8601(to)) |> safe_date_param())
-  end
-
-  defp maybe_put_custom(query, _params, _period), do: query
-
-  defp compact_query(query),
-    do:
-      Map.reject(query, fn {key, value} ->
-        value in [nil, ""] or (key == "compare" and value == "false")
-      end)
-
-  defp safe_date_param(value) when is_binary(value) do
-    if Regex.match?(~r/^\d{4}-\d{2}-\d{2}$/, value), do: value, else: ""
-  end
-
-  defp safe_date_param(_value), do: ""
 
   defp load_tab(%{assigns: %{tab: "overview"}} = socket) do
     assigns = socket.assigns
@@ -928,17 +872,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     end
   end
 
-  defp sanitize_branch_filter(params) do
-    case Map.fetch(params, "branch_id") do
-      :error -> params
-      {:ok, value} when is_binary(value) -> params
-      _ -> Map.put(params, "branch_id", "invalid-branch")
-    end
-  end
-
-  defp report_filters(params),
-    do: Map.take(params, ["channel", "link_id", "link_search", "branch_ids", "branch_id", "page"])
-
   defp channel_options(assigns) do
     ids =
       if assigns.current_branch,
@@ -952,53 +885,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     |> Kernel.++(["other"])
     |> Enum.uniq()
     |> Enum.map(fn key -> {source_label(key), key} end)
-  end
-
-  defp tab_path(assigns, tab, overrides \\ %{}) do
-    {from, to} = assigns.period
-
-    query =
-      %{
-        "tab" => tab,
-        "period" => assigns.preset,
-        "sort" => to_string(assigns.sort),
-        "granularity" => assigns.granularity_override,
-        "compare" => assigns.comparison_mode,
-        "compare_from" => assigns.comparison_from,
-        "compare_to" => assigns.comparison_to,
-        "channel" => assigns.report_filters["channel"],
-        "branch_id" => assigns.report_filters["branch_id"],
-        "branch_ids" => assigns.report_filters["branch_ids"],
-        "link_id" => assigns.report_filters["link_id"],
-        "link_search" => assigns.report_filters["link_search"],
-        "heatmap_from" => heatmap_query_value(assigns, :heatmap_from),
-        "heatmap_to" => heatmap_query_value(assigns, :heatmap_to),
-        "fulfillment" =>
-          if(assigns[:heatmap_fulfillment] != "all", do: assigns[:heatmap_fulfillment]),
-        "heatmap_branch" => assigns[:heatmap_branch_id],
-        "metric" => if(assigns[:comparison_metric] != "revenue", do: assigns[:comparison_metric])
-      }
-      |> compact_query()
-      |> then(fn q ->
-        if assigns.preset == "custom",
-          do:
-            Map.merge(q, %{
-              "from" => assigns.custom_from || Date.to_iso8601(from),
-              "to" => assigns.custom_to || Date.to_iso8601(to)
-            }),
-          else: q
-      end)
-      |> Map.merge(overrides)
-
-    statistics_path(assigns, compact_query(query))
-  end
-
-  defp statistics_path(assigns, query) do
-    prefix =
-      if assigns.current_branch, do: "/staff/b/#{assigns.current_branch.slug}", else: "/staff"
-
-    route = if assigns.section, do: "/analytics/#{assigns.section}", else: "/statistics"
-    prefix <> route <> "?" <> Plug.Conn.Query.encode(query)
   end
 
   defp preset_label("today"), do: gettext("Today")
@@ -1028,9 +914,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   defp percent(nil), do: "—"
   defp percent(value), do: "#{value}%"
 
-  defp scalar_query(params),
-    do: params |> Enum.filter(fn {_key, value} -> is_binary(value) end) |> Map.new()
-
   defp display_count(nil), do: "—"
   defp display_count(value), do: value
 
@@ -1041,43 +924,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
        do: delta(Map.fetch!(current, key), Map.fetch!(previous, key))
 
   defp comparison_delta(_, _), do: nil
-
-  defp available_granularities({from, to}) do
-    case Date.diff(to, from) + 1 do
-      days when days <= 7 -> ~w(day)
-      days when days <= 31 -> ~w(day week)
-      _ -> ~w(day week month)
-    end
-  end
-
-  defp valid_granularity(value, period),
-    do: if(value in available_granularities(period), do: value, else: nil)
-
-  defp granularity(value, {from, to} = period) do
-    valid_granularity(value, period) ||
-      case Date.diff(to, from) + 1 do
-        days when days <= 31 -> "day"
-        days when days <= 90 -> "week"
-        _ -> "month"
-      end
-  end
-
-  defp period_query(assigns) do
-    {from, to} = assigns.period
-
-    %{
-      "period" => assigns.preset,
-      "compare" => assigns.comparison_mode,
-      "compare_from" => assigns.comparison_from,
-      "compare_to" => assigns.comparison_to
-    }
-    |> then(fn query ->
-      if assigns.preset == "custom",
-        do: Map.merge(query, %{"from" => Date.to_iso8601(from), "to" => Date.to_iso8601(to)}),
-        else: query
-    end)
-    |> compact_query()
-  end
 
   defp branch_overview_path(assigns, id) do
     branch = Enum.find(assigns.staff_branches, &(&1.id == id))

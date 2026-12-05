@@ -53,6 +53,18 @@ defmodule Delivest.Promo.DslTest do
     assert strategy.effects == [{:amount, 4999, :cart}, {:price, "a", 50}]
   end
 
+  test "percentages accept whole numbers from 1 to 100" do
+    assert {:ok, %Strategy{effects: [{:percent, 1, :cart, nil}]}} =
+             Dsl.parse("then discount 1%")
+
+    assert {:ok, %Strategy{effects: [{:percent, 100, {:products, ["pizza"]}, nil}]}} =
+             Dsl.parse(~s(then discount 100% on "pizza"))
+
+    for invalid <- ["0", "101", "12.5", "12.0"] do
+      assert {:error, [%Error{line: 1}]} = Dsl.parse("then discount #{invalid}%")
+    end
+  end
+
   test "parses time windows and weekdays" do
     assert {:ok, %Strategy{condition: condition}} =
              Dsl.parse("when time 22:00..02:00 and weekday in (sat, sun) then discount 5%")

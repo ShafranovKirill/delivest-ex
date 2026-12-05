@@ -10,13 +10,14 @@ defmodule Delivest.Events.DeliverWorker do
   alias Delivest.Events.{Delivery, Event, Registry}
   alias Delivest.Oms.Order
   alias Delivest.Oms.Orders.Notifier
+  alias Delivest.Payments.{CaptureAttempt, OrderSubscriber}
   alias Delivest.Repo
 
   @impl Oban.Worker
   def backoff(%Oban.Job{attempt: attempt}), do: min(trunc(:math.pow(2, attempt)) * 5, 1800)
 
   @impl Oban.Worker
-  def timeout(%Oban.Job{args: %{"subscriber" => "payments"}}), do: 180_000
+  def timeout(%Oban.Job{args: %{"subscriber" => "payments"}}), do: CaptureAttempt.worker_timeout()
   def timeout(_job), do: 15_000
 
   @impl Oban.Worker
@@ -28,21 +29,49 @@ defmodule Delivest.Events.DeliverWorker do
   end
 
   defp deliver(id, key, module) do
-    result =
-      Repo.transaction(
-        fn ->
-          # The HTTP subscriber has a 15 second receive timeout; several payments may be handled.
-          Repo.query!("SET LOCAL statement_timeout = '175s'")
-          Repo.query!("SET LOCAL idle_in_transaction_session_timeout = '175s'")
+    result = delivery_transaction(id, key, &prepare_delivery(module, &1))
 
-          case Repo.get(Event, id) do
-            nil -> Repo.rollback(:event_not_found)
-            event -> locked_delivery(event, key, module)
-          end
-        end,
-        timeout: if(key == "payments", do: 180_000, else: 15_000)
-      )
+    case result do
+      {:ok, {:capture, attempt, settings, mode}} ->
+        remote = CaptureAttempt.request(attempt, settings, mode)
 
+        case delivery_transaction(id, key, &CaptureAttempt.finish(&1, attempt, remote), 15_000) do
+          {:ok, :continue} ->
+            deliver(id, key, module)
+
+          other ->
+            CaptureAttempt.release_claim(attempt)
+            delivery_result(other, id, key, module)
+        end
+
+      {:ok, :continue} ->
+        deliver(id, key, module)
+
+      other ->
+        delivery_result(other, id, key, module)
+    end
+  end
+
+  defp delivery_transaction(id, key, handler, timeout \\ nil) do
+    Repo.transaction(
+      fn ->
+        # Payment release and refunds still use the existing delivery transaction.
+        Repo.query!("SET LOCAL statement_timeout = '175s'")
+        Repo.query!("SET LOCAL idle_in_transaction_session_timeout = '175s'")
+
+        case Repo.get(Event, id) do
+          nil -> Repo.rollback(:event_not_found)
+          event -> locked_delivery(event, key, handler)
+        end
+      end,
+      timeout: timeout || if(key == "payments", do: CaptureAttempt.worker_timeout(), else: 15_000)
+    )
+  end
+
+  defp prepare_delivery(OrderSubscriber, event), do: OrderSubscriber.prepare_delivery(event)
+  defp prepare_delivery(module, event), do: module.handle(event)
+
+  defp delivery_result(result, id, key, module) do
     case result do
       {:ok, {:delivered, event}} ->
         notify_after_commit(module, event, key)
@@ -58,6 +87,9 @@ defmodule Delivest.Events.DeliverWorker do
 
       {:error, {:cancel, reason}} ->
         {:cancel, reason}
+
+      {:ok, {:retry, reason}} ->
+        {:error, reason}
 
       {:error, reason} ->
         {:error, reason}
@@ -75,7 +107,7 @@ defmodule Delivest.Events.DeliverWorker do
     end
   end
 
-  defp locked_delivery(event, key, module) do
+  defp locked_delivery(event, key, handler) do
     lock_key = "#{event.aggregate_type}:#{event.aggregate_id}:#{key}"
 
     %{rows: [[locked?]]} =
@@ -97,8 +129,11 @@ defmodule Delivest.Events.DeliverWorker do
           if predecessor_pending?(event, key) do
             :busy
           else
-            case module.handle(event) do
+            case handler.(event) do
               :ok -> acknowledge(event, key)
+              {:capture, _, _, _} = capture -> capture
+              {:retry, _} = error -> error
+              result when result in [:busy, :continue] -> result
               {:ok, _} -> acknowledge(event, key)
               {:cancel, reason} -> Repo.rollback({:cancel, reason})
               {:error, reason} -> Repo.rollback(reason)

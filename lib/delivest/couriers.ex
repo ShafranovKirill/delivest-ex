@@ -400,27 +400,14 @@ defmodule Delivest.Couriers do
 
   defp reported_safely(delivery, state), do: reported(delivery, state)
 
-  defp stale_provider_state?(%Delivery{provider: :yandex, details: known}, state, incoming) do
-    case {known["provider_revision"], incoming["provider_revision"]} do
-      {old, new} when is_integer(old) and is_integer(new) and old != new ->
-        old > new
-
-      _ ->
-        known["status"]
-        |> Delivest.Integrations.YandexDelivery.state()
-        |> provider_stage()
-        |> Kernel.>(provider_stage(state))
+  defp stale_provider_state?(%Delivery{provider: key, details: known}, state, incoming) do
+    with {:ok, provider} <- Registry.fetch(key),
+         true <- function_exported?(provider, :stale_report?, 3) do
+      provider.stale_report?(known, state, incoming)
+    else
+      _ -> false
     end
   end
-
-  defp stale_provider_state?(_delivery, _state, _details), do: false
-
-  defp provider_stage(:searching), do: 0
-  defp provider_stage(:assigned), do: 1
-  defp provider_stage(:picked_up), do: 2
-  defp provider_stage(:returning), do: 4
-  defp provider_stage(:returned_finished), do: 5
-  defp provider_stage(_terminal), do: 3
 
   defp put_details(delivery, details) do
     merged = Map.merge(delivery.details, details)

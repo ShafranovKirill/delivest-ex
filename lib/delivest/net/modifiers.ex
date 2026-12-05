@@ -5,10 +5,12 @@ defmodule Delivest.Net.Modifiers do
   alias Vix.Vips.{Image, Operation}
 
   alias Delivest.Net.{
+    Catalogs,
     Modifier,
     ModifierGroup,
     ModifierStop,
     ProductExternalId,
+    Products,
     ProductModifierGroup
   }
 
@@ -49,18 +51,15 @@ defmodule Delivest.Net.Modifiers do
     with :ok <- authorize(staff) do
       group
       |> ModifierGroup.changeset(attrs)
-      |> then(&SharedOwnership.write(:all, fn -> Repo.insert_or_update(&1) end))
+      |> then(&write_groups([group.id], fn -> Repo.insert_or_update(&1) end))
       |> Audit.track(staff, "modifier_group.saved")
-      |> tap(&invalidate_on_success/1)
     end
   end
 
   def delete_group(staff, %ModifierGroup{} = group) do
     with :ok <- authorize(staff) do
-      group
-      |> then(&SharedOwnership.write(:all, fn -> Repo.delete(&1) end))
+      write_groups([group.id], fn -> Repo.delete(group) end)
       |> Audit.track(staff, "modifier_group.deleted")
-      |> tap(&invalidate_on_success/1)
     end
   end
 
@@ -69,20 +68,31 @@ defmodule Delivest.Net.Modifiers do
 
   def save_modifier(staff, %Modifier{} = modifier, attrs) do
     with :ok <- authorize(staff) do
-      modifier
-      |> Modifier.changeset(attrs)
-      |> then(&SharedOwnership.write(:all, fn -> Repo.insert_or_update(&1) end))
-      |> tap(&invalidate_on_success/1)
+      save_modifier_changes(Modifier.changeset(modifier, attrs))
     end
   end
 
-  def delete_modifier(staff, %Modifier{} = modifier) do
-    with :ok <- authorize(staff) do
-      with {:ok, deleted} <- SharedOwnership.write(:all, fn -> Repo.delete(modifier) end) do
-        delete_photo(modifier.photo_key)
-        clear_caches()
-        {:ok, deleted}
-      end
+  defp save_modifier_changes(
+         %Ecto.Changeset{data: %Modifier{__meta__: %{state: :built}}} = changeset
+       ) do
+    group_id = Ecto.Changeset.get_field(changeset, :group_id)
+    write_groups([group_id], fn -> Repo.insert_or_update(changeset) end)
+  end
+
+  defp save_modifier_changes(%Ecto.Changeset{valid?: false} = changeset),
+    do: Ecto.Changeset.apply_action(changeset, :update)
+
+  defp save_modifier_changes(%Ecto.Changeset{data: %Modifier{id: id}, changes: changes}) do
+    write_modifier(id, Map.get(changes, :group_id), fn current ->
+      current |> Modifier.changeset(changes) |> Repo.update()
+    end)
+  end
+
+  def delete_modifier(staff, %Modifier{id: id}) do
+    with :ok <- authorize(staff),
+         {:ok, deleted} <- write_modifier(id, nil, &Repo.delete/1) do
+      delete_photo(deleted.photo_key)
+      {:ok, deleted}
     end
   end
 
@@ -93,17 +103,13 @@ defmodule Delivest.Net.Modifiers do
 
   def photo_url(_modifier), do: nil
 
-  def put_photo(staff, %Modifier{} = modifier, binary) when is_binary(binary) do
+  def put_photo(staff, %Modifier{id: id}, binary) when is_binary(binary) do
     with :ok <- authorize(staff),
          {:ok, webp} <- shrink(binary),
          key = "modifiers/#{Ecto.UUID.generate()}.webp",
          :ok <- put(key, webp) do
-      case modifier
-           |> Ecto.Changeset.change(photo_key: key)
-           |> then(&SharedOwnership.write(:all, fn -> Repo.update(&1) end)) do
+      case change_photo(id, key) do
         {:ok, updated} ->
-          delete_photo(modifier.photo_key)
-          clear_caches()
           {:ok, updated}
 
         error ->
@@ -113,14 +119,19 @@ defmodule Delivest.Net.Modifiers do
     end
   end
 
-  def remove_photo(staff, %Modifier{} = modifier) do
-    with :ok <- authorize(staff),
-         {:ok, updated} <-
-           modifier
-           |> Ecto.Changeset.change(photo_key: nil)
-           |> then(&SharedOwnership.write(:all, fn -> Repo.update(&1) end)) do
-      delete_photo(modifier.photo_key)
-      clear_caches()
+  def remove_photo(staff, %Modifier{id: id}) do
+    with :ok <- authorize(staff), do: change_photo(id, nil)
+  end
+
+  defp change_photo(id, key) do
+    with {:ok, {updated, previous_key}} <-
+           write_modifier(id, nil, fn current ->
+             with {:ok, updated} <-
+                    current |> Ecto.Changeset.change(photo_key: key) |> Repo.update() do
+               {:ok, {updated, current.photo_key}}
+             end
+           end) do
+      delete_photo(previous_key)
       {:ok, updated}
     end
   end
@@ -152,9 +163,61 @@ defmodule Delivest.Net.Modifiers do
     :ok
   end
 
-  defp clear_caches do
-    Delivest.Net.Catalogs.invalidate_all_menu_cache()
-    Cachex.clear(:cart_cache)
+  defp write_groups(group_ids, write) do
+    Catalogs.write_scoped(fn -> lock_modifier_groups(group_ids) end, write)
+  end
+
+  defp write_modifier(id, target_group_id, write) do
+    result =
+      Repo.transaction(fn ->
+        case Repo.get(Modifier, id) do
+          nil -> Repo.rollback(:not_found)
+          modifier -> lock_and_write_modifier(modifier, target_group_id, write)
+        end
+      end)
+
+    case result do
+      {:ok, {value, branch_ids}} ->
+        Catalogs.invalidate_menu_caches(branch_ids)
+        {:ok, value}
+
+      {:error, :modifier_moved} ->
+        write_modifier(id, target_group_id, write)
+
+      error ->
+        error
+    end
+  end
+
+  defp lock_and_write_modifier(%Modifier{id: id, group_id: group_id}, target_group_id, write) do
+    # Group deletion also locks its modifiers. Lock the groups in ID order first.
+    branch_ids = lock_modifier_groups([group_id, target_group_id])
+
+    case Repo.one(from m in Modifier, where: m.id == ^id, lock: "FOR NO KEY UPDATE") do
+      %Modifier{group_id: ^group_id} = current ->
+        case write.(current) do
+          {:ok, value} ->
+            Catalogs.bump_versions(branch_ids)
+            {value, branch_ids}
+
+          {:error, reason} ->
+            Repo.rollback(reason)
+        end
+
+      %Modifier{} ->
+        Repo.rollback(:modifier_moved)
+
+      nil ->
+        Repo.rollback(:not_found)
+    end
+  end
+
+  defp lock_modifier_groups(group_ids) do
+    group_ids = group_ids |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+    Catalogs.lock_modifier_groups(group_ids)
+
+    Catalogs.branches_using_modifier_groups(group_ids)
   end
 
   def get_modifier(id), do: Repo.get(Modifier, id)
@@ -213,35 +276,64 @@ defmodule Delivest.Net.Modifiers do
     )
   end
 
-  def attach(staff, product_id, group_ids) do
-    with :ok <- SharedOwnership.authorize(staff, "products.update", "Product", product_id) do
-      rows =
-        group_ids
-        |> Enum.uniq()
-        |> Enum.with_index()
-        |> Enum.map(fn {group_id, index} ->
-          %{product_id: product_id, group_id: group_id, position: index}
-        end)
-
-      Repo.transaction(fn ->
-        Repo.delete_all(from(l in ProductModifierGroup, where: l.product_id == ^product_id))
-        Repo.insert_all(ProductModifierGroup, rows)
-        Delivest.Net.Catalogs.bump_versions(SharedOwnership.branches("Product", product_id))
-        rows
-      end)
-      |> tap(fn
-        {:ok, _} ->
-          Enum.each(SharedOwnership.branches("Product", product_id), fn branch_id ->
-            Delivest.Net.Catalogs.invalidate_menu_cache(branch_id)
+  def attach(staff, product_id, group_ids, opts \\ []) do
+    Repo.transaction(fn ->
+      with %{} <- Products.lock_product(product_id),
+           :ok <- SharedOwnership.authorize(staff, "products.update", "Product", product_id),
+           {:ok, group_ids} <- lock_groups(group_ids) do
+        rows =
+          group_ids
+          |> Enum.with_index()
+          |> Enum.map(fn {group_id, index} ->
+            %{product_id: product_id, group_id: group_id, position: index}
           end)
 
-          Cachex.clear(:cart_cache)
+        Repo.delete_all(from(l in ProductModifierGroup, where: l.product_id == ^product_id))
+        Repo.insert_all(ProductModifierGroup, rows)
+        branch_ids = SharedOwnership.branches("Product", product_id)
+        Catalogs.bump_versions(branch_ids)
+        {rows, branch_ids}
+      else
+        nil -> Repo.rollback(:not_found)
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+    |> case do
+      {:ok, {rows, branch_ids}} ->
+        if Keyword.get(opts, :notify, true), do: Catalogs.invalidate_menu_caches(branch_ids)
+        {:ok, rows}
 
-        _ ->
-          :ok
-      end)
+      error ->
+        error
     end
   end
+
+  @doc false
+  def lock_groups([]), do: {:ok, []}
+
+  def lock_groups(ids) when is_list(ids) do
+    ids = Enum.uniq(ids)
+
+    if Enum.all?(ids, &match?({:ok, _}, Ecto.UUID.cast(&1))) do
+      existing =
+        Repo.all(
+          from(g in ModifierGroup,
+            where: g.id in ^ids,
+            order_by: g.id,
+            select: g.id,
+            lock: "FOR KEY SHARE"
+          )
+        )
+
+      if MapSet.new(ids) == MapSet.new(existing),
+        do: {:ok, ids},
+        else: {:error, :invalid_modifier_groups}
+    else
+      {:error, :invalid_modifier_groups}
+    end
+  end
+
+  def lock_groups(_ids), do: {:error, :invalid_modifier_groups}
 
   def for_products(product_ids) do
     links =
@@ -398,7 +490,4 @@ defmodule Delivest.Net.Modifiers do
   defp authorize(staff) do
     if Identity.can?(staff, "catalog.global.manage"), do: :ok, else: {:error, :forbidden}
   end
-
-  defp invalidate_on_success({:ok, _}), do: clear_caches()
-  defp invalidate_on_success(_), do: :ok
 end

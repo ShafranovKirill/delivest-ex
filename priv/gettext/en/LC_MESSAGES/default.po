@@ -13263,3 +13263,6 @@ msgstr ""
 
 msgid "Closing time"
 msgstr ""
+
+msgid "Web"
+msgstr "Web"

@@ -146,6 +146,21 @@ defmodule Delivest.Promo.EngineTest do
              price(branch, [item(pizza, 2)])
   end
 
+  test "rounds product unit prices and the cart discount in kopecks", %{
+    branch: branch,
+    pizza: pizza,
+    cola: cola
+  } do
+    insert_promotion(branch.id, rules: ~s(then discount 1% on "pizza", discount 1%))
+
+    assert %{
+             subtotal: 152,
+             discount: 4,
+             total: 148,
+             lines: [%{quantity: 2, total: 97}, %{quantity: 1, total: 51}]
+           } = price(branch, [item(%{pizza | price: 50}, 2), item(%{cola | price: 52}, 1)])
+  end
+
   test "spreads a fixed discount across lines", %{branch: branch, pizza: pizza, cola: cola} do
     insert_promotion(branch.id, rules: "then discount 100 rub")
 

@@ -107,10 +107,11 @@ defmodule Delivest.Storefront.Revisions do
       phases: %{}
     }
 
-    state = connect_notifications(state)
+    automatic_refresh? = automatic_refresh?()
+    state = if automatic_refresh?, do: connect_notifications(state), else: state
     rotate_epoch()
     state = refresh(state)
-    Process.send_after(self(), :poll, @poll_ms)
+    if automatic_refresh?, do: Process.send_after(self(), :poll, @poll_ms)
     {:ok, state}
   end
 
@@ -160,9 +161,15 @@ defmodule Delivest.Storefront.Revisions do
   def handle_info(_other, state), do: {:noreply, state}
 
   @impl true
-  def handle_call(:sync, _from, state) do
-    state = refresh(state)
+  def handle_call(:sync, {caller, _tag}, state) do
+    # Explicit sync can read an uncommitted fixture through its SQL Sandbox owner.
+    opts = if automatic_refresh?(), do: [], else: [caller: caller]
+    state = refresh(state, opts)
     {:reply, :ok, state}
+  end
+
+  defp automatic_refresh? do
+    Application.get_env(:delivest, __MODULE__, []) |> Keyword.get(:automatic_refresh, true)
   end
 
   defp put_boundary(state, {section, scope} = key, time) do
@@ -223,7 +230,7 @@ defmodule Delivest.Storefront.Revisions do
     end)
   end
 
-  defp refresh(state) do
+  defp refresh(state, opts \\ []) do
     # One statement gives revisions, epoch and temporal data the same MVCC view.
     # Keep only the latest elapsed boundary per scope plus all future boundaries.
     sql = """
@@ -276,7 +283,7 @@ defmodule Delivest.Storefront.Revisions do
     SELECT e.epoch, 'epoch', NULL::text, NULL::text, NULL::bigint FROM storefront_epoch e
     """
 
-    case Repo.query(sql, [System.system_time(:millisecond)]) do
+    case Repo.query(sql, [System.system_time(:millisecond)], opts) do
       {:ok, %{rows: rows}} when rows != [] ->
         epoch = rows |> hd() |> hd()
 

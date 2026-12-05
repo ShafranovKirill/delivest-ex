@@ -143,7 +143,7 @@ defmodule DelivestWeb.StaffSidebar do
                   item={primary_item(entry)}
                   open={active}
                 >
-                  <DelivestWeb.StaffNav.local_navigation
+                  <DelivestWeb.Staff.LocalNavigation.local_navigation
                     id_prefix="sidebar-"
                     group_id={if active, do: nil, else: entry.id}
                     items_override={group_items(entry, @current_staff, @navigation_branch)}

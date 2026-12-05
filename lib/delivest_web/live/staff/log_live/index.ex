@@ -4,11 +4,8 @@ defmodule DelivestWeb.Staff.LogLive.Index do
   alias Delivest.{Audit, Identity, Logs}
   alias DelivestWeb.Staff.LogLive.{EventText, Query}
 
-  alias DelivestWeb.Staff.LogLive.Components.{
-    EntriesComponent,
-    EventsComponent,
-    TabsComponent
-  }
+  alias DelivestWeb.Staff.DataSystemNavigation
+  alias DelivestWeb.Staff.LogLive.Components.{EntriesComponent, EventsComponent}
 
   @levels ~w(error warning info)
 
@@ -208,7 +205,7 @@ defmodule DelivestWeb.Staff.LogLive.Index do
 
     ~H"""
     <div id={if(@live_action == :data_system, do: "data-system-content")} class="space-y-6">
-      <TabsComponent.render_tabs
+      <DataSystemNavigation.tabs
         active={if(@events?, do: :events, else: @live_action)}
         staff={@current_staff}
         scope_branch={@settings_scope_branch}

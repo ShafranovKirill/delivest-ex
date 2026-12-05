@@ -3,21 +3,22 @@ defmodule Delivest.Storefront do
   import Ecto.Query
 
   alias Delivest.{Franchise, Identity, Repo}
-  alias Delivest.Integrations.{Dadata, YandexAds, Zvonok}
+  alias Delivest.Integrations.{Dadata, Zvonok}
   alias Delivest.Franchise.Rating
   alias Delivest.Franchise.SettingsStore
   alias Delivest.Net.PublicOffers
   alias Delivest.Promo.Promotion
-  alias Delivest.Storefront.Revisions
-  alias Delivest.Storefront.BranchProjection
-  alias DelivestWeb.Client.Branch.BranchJSON
-  alias DelivestWeb.Client.Franchise.FranchiseJSON
-  alias DelivestWeb.Client.Stock.StockJSON
-  alias DelivestWeb.Plugs.Locale
+
+  alias Delivest.Storefront.{
+    AdvertisingProjection,
+    BranchProjection,
+    FranchiseProjection,
+    MenuProjection,
+    Revisions,
+    StoriesProjection
+  }
 
   @cache :storefront_cache
-  @popular_category_id "00000000-0000-4000-8000-000000000001"
-  @popular_label "Popular"
   @cache_max_ms :timer.hours(1)
 
   def bootstrap(params), do: retry_stale(fn -> do_bootstrap(params) end, 2)
@@ -31,7 +32,7 @@ defmodule Delivest.Storefront do
   def section(_name, _params), do: {:error, :unknown_section}
 
   defp do_section(name, params) do
-    locale = normalize_locale(params["locale"])
+    locale = MenuProjection.normalize_locale(params["locale"])
     branch_id = normalize_id(params["branch_id"])
 
     cond do
@@ -122,7 +123,7 @@ defmodule Delivest.Storefront do
 
   defp do_bootstrap(params) do
     slug = normalize_slug(params["slug"])
-    locale = normalize_locale(params["locale"])
+    locale = MenuProjection.normalize_locale(params["locale"])
     preferred_id = normalize_id(params["branch_id"])
 
     with {:ok, branches_revision} <- Revisions.current("branches"),
@@ -157,7 +158,7 @@ defmodule Delivest.Storefront do
          {:ok, revisions} <- section_revisions(uuid, branches_revision),
          {:ok, advertising} <-
            cached({:advertising, uuid, revisions.advertising}, fn ->
-             YandexAds.public_config(uuid)
+             AdvertisingProjection.for_branch(uuid)
            end) do
       result = %{
         revisions: revisions,
@@ -249,7 +250,10 @@ defmodule Delivest.Storefront do
   defp maybe_advertising(nil, _revision), do: {:ok, nil}
 
   defp maybe_advertising(branch_id, revision),
-    do: cached({:advertising, branch_id, revision}, fn -> YandexAds.public_config(branch_id) end)
+    do:
+      cached({:advertising, branch_id, revision}, fn ->
+        AdvertisingProjection.for_branch(branch_id)
+      end)
 
   defp section_revisions(branch_id, branches_revision \\ nil, franchise_revision \\ nil)
 
@@ -392,7 +396,7 @@ defmodule Delivest.Storefront do
     boundary = if rating, do: DateTime.add(rating.fetched_at, 7, :day), else: nil
 
     data =
-      FranchiseJSON.show(%{
+      FranchiseProjection.show(%{
         settings: settings,
         documents: Franchise.list_documents(),
         address_map: Dadata.active?(),
@@ -404,7 +408,7 @@ defmodule Delivest.Storefront do
             do: %{value: rating.rating, count: rating.reviews_count, url: nil},
             else: nil
           )
-      }).data
+      })
 
     {:timed, data, boundary}
   end
@@ -428,40 +432,10 @@ defmodule Delivest.Storefront do
     details =
       full
       |> BranchProjection.prepare()
-      |> BranchJSON.index()
-      |> Map.fetch!(:data)
+      |> BranchProjection.index()
       |> Map.new(&{&1.id, &1})
 
-    compact =
-      Enum.map(full, fn branch ->
-        info = details[branch.id].branch_info
-
-        %{
-          id: branch.id,
-          slug: branch.slug,
-          name: branch.name,
-          is_active: true,
-          branch_info:
-            if(info,
-              do:
-                Map.take(info, [
-                  :address,
-                  :city,
-                  :phone_number,
-                  :manual_rating,
-                  :latitude,
-                  :longitude,
-                  :timezone,
-                  :working_hours,
-                  :special_hours,
-                  :intake,
-                  :maintenance,
-                  :fulfillment_methods
-                ]),
-              else: nil
-            )
-        }
-      end)
+    compact = Enum.map(full, &BranchProjection.compact(Map.fetch!(details, &1.id)))
 
     if crossed_boundary?(boundary) do
       {:error, :stale}
@@ -475,17 +449,7 @@ defmodule Delivest.Storefront do
   defp load_menu(branch_id, locale, stops) do
     case PublicOffers.menu_fresh_known_active(branch_id, stops) do
       {:ok, categories} ->
-        Gettext.with_locale(DelivestWeb.Gettext, locale, fn ->
-          categories
-          |> Enum.map(fn
-            %{id: @popular_category_id} = category ->
-              %{category | name: Gettext.gettext(DelivestWeb.Gettext, @popular_label)}
-
-            category ->
-              category
-          end)
-          |> then(&DelivestWeb.Client.Menu.MenuJSON.index(%{menu: &1, prepared: true}).data)
-        end)
+        MenuProjection.localize(categories, locale)
 
       _ ->
         {:error, :unavailable}
@@ -523,9 +487,11 @@ defmodule Delivest.Storefront do
     |> Enum.min_by(&DateTime.to_unix(&1, :millisecond), fn -> nil end)
   end
 
-  defp load_stories(branch_id),
-    do:
-      StockJSON.index(%{stocks: Delivest.Net.Stocks.list_stocks_uncached_for_branch(branch_id)}).data
+  defp load_stories(branch_id) do
+    branch_id
+    |> Delivest.Net.Stocks.list_stocks_uncached_for_branch()
+    |> StoriesProjection.list()
+  end
 
   defp normalize_slug(value) when is_binary(value) and byte_size(value) in 1..128,
     do: String.trim(value)
@@ -540,7 +506,4 @@ defmodule Delivest.Storefront do
   end
 
   defp normalize_id(_), do: nil
-
-  defp normalize_locale(locale) when locale in ["ru", "en"], do: locale
-  defp normalize_locale(_), do: Locale.default_locale()
 end

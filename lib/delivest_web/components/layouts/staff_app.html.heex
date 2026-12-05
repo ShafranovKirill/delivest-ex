@@ -124,7 +124,7 @@
         scope_branch={section_scope}
         return_source={section_return}
       />
-      <DelivestWeb.StaffNav.local_navigation
+      <DelivestWeb.Staff.LocalNavigation.local_navigation
         capability_revision={assigns[:capability_revision] || 0}
         staff={@current_staff}
         branch={if chooser_path, do: nil, else: assigns[:current_branch]}

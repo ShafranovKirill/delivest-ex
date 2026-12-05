@@ -1,5 +1,7 @@
 defmodule Delivest.Marketing.Report do
   @moduledoc "Bounded, cached observational reports for marketing policies."
+  @behaviour Delivest.Background.Handler
+
   import Ecto.Query
 
   alias Delivest.{Background, Features, Repo}
@@ -227,6 +229,7 @@ defmodule Delivest.Marketing.Report do
     end
   end
 
+  @impl Delivest.Background.Handler
   def perform(:franchise, context) do
     with :ok <- Background.checkpoint(context) do
       result =

@@ -136,55 +136,65 @@ defmodule Delivest.Net.Combos do
       end
     end)
 
-    normalized
+    save_in_order(normalized, product, &write_group/3)
+  end
+
+  defp write_group(group, position, product) do
+    with {:ok, saved_group} <-
+           %ModifierGroup{}
+           |> ModifierGroup.changeset(%{
+             name: group.name,
+             min: if(group.required, do: 1, else: 0),
+             max: 1,
+             position: position
+           })
+           |> Repo.insert(),
+         {:ok, _} <-
+           Repo.insert(%ProductModifierGroup{
+             product_id: product.id,
+             group_id: saved_group.id,
+             position: position
+           }),
+         {:ok, _} <- save_in_order(group.options, saved_group, &write_option/3) do
+      {:ok, saved_group}
+    end
+  end
+
+  defp write_option(option, position, group) do
+    %Modifier{}
+    |> Modifier.changeset(%{
+      group_id: group.id,
+      name: option.name,
+      component_product_id: option.component_product_id,
+      price: option.price,
+      max_quantity: 1,
+      position: position
+    })
+    |> Repo.insert()
+  end
+
+  defp save_in_order(items, parent, write) do
+    items
     |> Enum.with_index()
-    |> Enum.each(fn {group, position} ->
-      {:ok, saved_group} =
-        %ModifierGroup{}
-        |> ModifierGroup.changeset(%{
-          name: group.name,
-          min: if(group.required, do: 1, else: 0),
-          max: 1,
-          position: position
-        })
-        |> Repo.insert()
-
-      Repo.insert!(%ProductModifierGroup{
-        product_id: product.id,
-        group_id: saved_group.id,
-        position: position
-      })
-
-      group.options
-      |> Enum.with_index()
-      |> Enum.each(fn {option, option_position} ->
-        %Modifier{}
-        |> Modifier.changeset(%{
-          group_id: saved_group.id,
-          name: option.name,
-          component_product_id: option.component_product_id,
-          price: option.price,
-          max_quantity: 1,
-          position: option_position
-        })
-        |> Repo.insert!()
-      end)
+    |> Enum.reduce_while({:ok, parent}, fn {item, position}, result ->
+      case write.(item, position, parent) do
+        {:ok, _} -> {:cont, result}
+        {:error, _} -> {:halt, {:error, :invalid_combo}}
+      end
     end)
-
-    {:ok, product}
   end
 
   defp validate(groups, branch_id, product_id) when is_list(groups) and groups != [] do
     available = options(branch_id, product_id) |> Map.new(fn {name, id} -> {id, name} end)
 
     Enum.reduce_while(groups, {:ok, []}, fn group, {:ok, acc} ->
-      name = group |> Map.get("name", "") |> String.trim()
-      required = Map.get(group, "required") in [true, "true", "on", "1"]
-      options = Map.get(group, "options", [])
-
-      with true <- name != "" and String.length(name) <= 100,
-           true <- is_list(options) and options != [],
+      with %{} <- group,
+           name when is_binary(name) <- field(group, :name, ""),
+           name = String.trim(name),
+           true <- name != "" and String.length(name) <= 100,
+           options when is_list(options) and options != [] <- field(group, :options, []),
            {:ok, resolved} <- validate_options(options, available) do
+        required = field(group, :required, false) in [true, "true", "on", "1"]
         {:cont, {:ok, acc ++ [%{name: name, required: required, options: resolved}]}}
       else
         _ -> {:halt, {:error, :invalid_combo}}
@@ -197,10 +207,10 @@ defmodule Delivest.Net.Combos do
   defp validate_options(options, available) do
     result =
       Enum.reduce_while(options, {:ok, []}, fn option, {:ok, acc} ->
-        id = Map.get(option, "component_product_id")
-
-        with name when is_binary(name) <- Map.get(available, id),
-             {:ok, price} <- Money.parse(Map.get(option, "price", "0")),
+        with %{} <- option,
+             id = field(option, :component_product_id, nil),
+             name when is_binary(name) <- Map.get(available, id),
+             {:ok, price} <- Money.parse(field(option, :price, "0")),
              true <- price >= 0 do
           {:cont, {:ok, acc ++ [%{component_product_id: id, name: name, price: price}]}}
         else
@@ -218,4 +228,7 @@ defmodule Delivest.Net.Combos do
         error
     end
   end
+
+  defp field(attrs, key, default),
+    do: Map.get(attrs, Atom.to_string(key), Map.get(attrs, key, default))
 end

@@ -4,6 +4,7 @@ defmodule DelivestWeb.Client.Storefront.SectionController do
   def open_api_operation(action), do: DelivestWeb.ApiContracts.operation(__MODULE__, action)
 
   alias Delivest.Storefront
+  alias Delivest.Storefront.MenuProjection
 
   @cache_control "public, no-cache, must-revalidate"
 
@@ -51,9 +52,7 @@ defmodule DelivestWeb.Client.Storefront.SectionController do
         else: "*"
 
     locale =
-      if section == "menu" and params["locale"] in ~w(ru en),
-        do: params["locale"],
-        else: if(section == "menu", do: DelivestWeb.Plugs.Locale.default_locale(), else: "*")
+      if section == "menu", do: MenuProjection.normalize_locale(params["locale"]), else: "*"
 
     digest = :crypto.hash(:sha256, "1:#{section}:#{scope}:#{locale}:#{revision}")
     ~s(W/"#{Base.url_encode64(digest, padding: false)}")

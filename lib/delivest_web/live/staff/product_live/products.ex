@@ -217,24 +217,20 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
 
   def handle_event("stop", %{"id" => id, "period" => period}, socket)
       when period in ~w(today until_resumed) do
-    with_branch_product(socket, id, fn product ->
+    result =
       Stops.stop(
-        Identity.fresh_staff(socket.assigns.current_staff),
+        socket.assigns.current_staff,
         socket.assigns.branch_id,
-        product,
+        id,
         String.to_existing_atom(period)
       )
-    end)
+
+    handle_stop_result(socket, result)
   end
 
   def handle_event("resume", %{"id" => id}, socket) do
-    with_branch_product(socket, id, fn product ->
-      Stops.resume(
-        Identity.fresh_staff(socket.assigns.current_staff),
-        socket.assigns.branch_id,
-        product
-      )
-    end)
+    result = Stops.resume(socket.assigns.current_staff, socket.assigns.branch_id, id)
+    handle_stop_result(socket, result)
   end
 
   def handle_event("update_page_size", %{"page_size" => size}, socket) do
@@ -455,15 +451,13 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
     |> Map.new(fn {filter, idx} -> {to_string(idx), filter} end)
   end
 
-  defp with_branch_product(socket, id, action) do
-    with {:ok, product} <- Net.get_branch_product(socket.assigns.branch_id, id),
-         {:ok, _result} <- action.(product) do
-      {:noreply, socket}
-    else
-      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-      _error -> {:noreply, put_flash(socket, :error, gettext("Failed to update the stop list"))}
-    end
-  end
+  defp handle_stop_result(socket, {:ok, _}), do: {:noreply, socket}
+
+  defp handle_stop_result(socket, {:error, :forbidden}),
+    do: {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
+
+  defp handle_stop_result(socket, _error),
+    do: {:noreply, put_flash(socket, :error, gettext("Failed to update the stop list"))}
 
   defp parse_boolean_status("true"), do: true
   defp parse_boolean_status("false"), do: false

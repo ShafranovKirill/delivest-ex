@@ -7,13 +7,13 @@ The machine-readable [inventory](inventory.json) contains stable IDs, source anc
 | --- | ---: |
 | Screens | 110 |
 | Staff form controls | 487 |
-| Actions (handler clauses and controls) | 869 |
+| Actions (handler clauses and controls) | 886 |
 | Features/integrations | 35 |
 | Background jobs | 83 |
 
-The separate schema census has 903 declarations. It guards source drift; only staff controls receive editor assignments. The 21 service, authentication and internal routes are outside the four page types. The foundation gallery is an internal dev/test fixture and is excluded from controls and actions.
+The separate schema census has 911 declarations. It guards source drift; only staff controls receive editor assignments. The 21 service, authentication and internal routes are outside the four page types. The foundation gallery is an internal dev/test fixture and is excluded from controls and actions.
 
-327/332 literal event controls have a source handler candidate. `lib/delivest_web/live/staff/order_live/components/intake_controls.ex:161` intake_load; `lib/delivest_web/live/staff/order_live/components/intake_controls.ex:117` intake_pause; `lib/delivest_web/live/staff/order_live/components/intake_controls.ex:105` intake_resume; `lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1051` correct_receipt; `lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1064` refund_receipt has no receiver in `lib/delivest_web` or `assets/js` according to repository search. The hook receiver for `acknowledge_cancel` and `crm_alert` is `DelivestWeb.Hooks.NewOrders`.
+332/332 literal event controls have a source handler candidate. The hook receiver for `acknowledge_cancel` and `crm_alert` is `DelivestWeb.Hooks.NewOrders`.
 
 ## Evidence and limits
 

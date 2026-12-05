@@ -7,7 +7,7 @@ defmodule DelivestWeb.Staff.IntakeLiveTest do
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Intake
 
-  test "the operator pauses and resumes the intake", %{conn: conn} do
+  test "the operator changes load, pauses and resumes intake from branch settings", %{conn: conn} do
     branch = insert(:branch, is_active: true)
     Delivest.Repo.insert!(%BranchInfo{branch_id: branch.id, delivery_time: 40})
     staff = insert(:staff, role: insert(:role, permissions: ["orders.read", "orders.update"]))
@@ -23,6 +23,12 @@ defmodule DelivestWeb.Staff.IntakeLiveTest do
     {:ok, second_settings, _html} = live(conn, ~p"/staff/branches/#{branch.slug}/edit")
     refute has_element?(orders, "#intake-menu")
     assert has_element?(lv, "#intake-menu[aria-controls='intake-dialog']")
+
+    lv
+    |> form("#intake-load-form", %{"minutes" => "20", "duration" => "30"})
+    |> render_submit()
+
+    assert %{mode: :load, extra_minutes: 20} = Intake.status(branch.id)
 
     assert has_element?(
              lv,
@@ -43,5 +49,14 @@ defmodule DelivestWeb.Staff.IntakeLiveTest do
     refute has_element?(lv, "#intake-status")
     assert Intake.accepting?(branch.id)
     refute has_element?(second_settings, "#intake-status")
+
+    reader = insert(:staff, role: insert(:role, permissions: ["orders.read"]))
+    insert(:staff_branch, staff: reader, branch: branch)
+    reader_conn = init_test_session(recycle(conn), %{"staff_id" => reader.id})
+
+    assert {:error, {:live_redirect, %{to: "/staff/branches"}}} =
+             live(reader_conn, ~p"/staff/branches/#{branch.slug}/edit")
+
+    assert Intake.accepting?(branch.id)
   end
 end

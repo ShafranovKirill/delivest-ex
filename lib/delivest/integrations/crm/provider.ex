@@ -9,8 +9,6 @@ defmodule Delivest.Integrations.Crm.Provider do
 
   @type error_kind :: Delivest.Integrations.Error.kind()
 
-  @type catalog_item :: %{external_id: String.t(), name: String.t(), price: integer()}
-
   @type capability ::
           :cancel
           | :update_items
@@ -19,6 +17,7 @@ defmodule Delivest.Integrations.Crm.Provider do
           | :update_time
           | :update_payments
           | :own_pos
+          | :delivery
 
   @type dictionary :: %{optional(atom()) => [%{id: String.t(), name: String.t()}]}
 
@@ -44,9 +43,6 @@ defmodule Delivest.Integrations.Crm.Provider do
   @callback rate_limit(settings :: struct()) ::
               {key :: term(), interval_ms :: pos_integer()} | nil
 
-  @callback catalog_source(settings :: struct()) :: term()
-  @callback fetch_catalog(settings :: struct()) :: {:ok, [catalog_item()]} | {:error, term()}
-
   @callback handle_webhook(token :: String.t(), params :: map()) :: webhook_reply()
 
   @callback fetch_menu(settings :: struct()) ::
@@ -61,8 +57,6 @@ defmodule Delivest.Integrations.Crm.Provider do
                       update_order: 3,
                       status_map: 1,
                       dictionaries: 1,
-                      catalog_source: 1,
-                      fetch_catalog: 1,
                       fetch_menu: 1,
                       handle_webhook: 2,
                       stops_enabled?: 1,

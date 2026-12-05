@@ -30,6 +30,11 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonesTest do
     assert has_element?(lv, "#delivery-time-section")
     assert has_element?(lv, "#delivery-price-section")
 
+    assert has_element?(
+             lv,
+             "#delivery-settings [class~='sm:grid-cols-3'] input[name='delivery[price]']:not([disabled])"
+           )
+
     lv
     |> form("#delivery-settings",
       delivery: %{mode: "flat", min_order: "", price: "200", free_from: "1500"}
@@ -94,6 +99,12 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonesTest do
     assert [zone] = Delivery.list_zones(branch.id)
     assert_push_event(lv, "zones:reset", %{selected: selected})
     assert selected == zone.id
+    assert has_element?(lv, "#delivery-zone-form input[name='zone[price]']:not([disabled])")
+
+    refute has_element?(
+             lv,
+             "#delivery-zone-form [class~='sm:grid-cols-3'] input[name='zone[price]']"
+           )
 
     lv
     |> form("#delivery-zone-form",
@@ -165,6 +176,10 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonesTest do
 
   test "staff without branch editing only looks", %{conn: conn} do
     branch = insert(:branch)
+
+    read_only = sign_in(conn, branch, ["delivery.read"])
+    {:ok, flat, _html} = live(read_only, ~p"/staff/b/#{branch}/delivery/zones")
+    assert has_element?(flat, "#delivery-settings input[name='delivery[price]'][disabled]")
 
     {:ok, _} =
       Delivery.update_settings(

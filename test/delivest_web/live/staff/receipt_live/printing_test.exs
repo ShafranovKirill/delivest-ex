@@ -56,6 +56,20 @@ defmodule DelivestWeb.Staff.ReceiptLive.PrintingTest do
     end
   end
 
+  test "row reorder survives a patch, save and reopening", %{conn: conn} do
+    {:ok, view, _} = live(conn, ~p"/staff/franchise/printing/kitchen")
+
+    render_hook(view, "layout_reorder_rows", %{"rows" => ["2", "0", "1", "3"]})
+    assert has_element?(view, ~s(#print-layout [data-row="0"] [data-id="items"]))
+
+    view |> form("#editor-settings", %{"editor" => %{"paper" => "roll80"}}) |> render_change()
+    assert has_element?(view, ~s(#print-layout [data-row="0"] [data-id="items"]))
+    render_click(view, "save", %{})
+
+    {:ok, reopened, _} = live(conn, ~p"/staff/franchise/printing/kitchen")
+    assert has_element?(reopened, ~s(#print-layout [data-row="0"] [data-id="items"]))
+  end
+
   test "unsaved customer QR preview exports a PDF", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/staff/franchise/printing/customer")
     render_click(view, "layout_action", %{"action" => "add_block", "block" => "qr"})

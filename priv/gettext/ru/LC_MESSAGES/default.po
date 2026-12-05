@@ -14642,3 +14642,6 @@ msgstr "Проверен во Frontpad"
 
 msgid "Order %{subject} checked in Frontpad: %{changes}"
 msgstr "Заказ %{subject} проверен во Frontpad: %{changes}"
+
+msgid "Web"
+msgstr "Веб"

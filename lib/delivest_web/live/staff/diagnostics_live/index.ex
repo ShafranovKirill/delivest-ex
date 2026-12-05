@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.DiagnosticsLive.Index do
   use DelivestWeb, :live_view
 
-  alias DelivestWeb.Staff.LogLive.Components.TabsComponent
+  alias DelivestWeb.Staff.DataSystemNavigation
 
   on_mount {DelivestWeb.Hooks.Permission, "logs.read"}
 
@@ -19,7 +19,7 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.Index do
   @impl true
   def render(assigns) do
     ~H"""
-    <TabsComponent.render_tabs active={:metrics} staff={@current_staff} />
+    <DataSystemNavigation.tabs active={:metrics} staff={@current_staff} />
     <.button
       href={~p"/staff/metrics"}
       target="_blank"

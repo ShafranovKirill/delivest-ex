@@ -95,6 +95,27 @@ defmodule Delivest.Integrations.YandexDelivery do
   def state(status) when status in @returning, do: :returning
   def state(_status), do: :searching
 
+  @impl Delivest.Couriers.Provider
+  def stale_report?(known, state, incoming) do
+    case {known["provider_revision"], incoming["provider_revision"]} do
+      {old, new} when is_integer(old) and is_integer(new) and old != new ->
+        old > new
+
+      _ ->
+        known["status"]
+        |> state()
+        |> provider_stage()
+        |> Kernel.>(provider_stage(state))
+    end
+  end
+
+  defp provider_stage(:searching), do: 0
+  defp provider_stage(:assigned), do: 1
+  defp provider_stage(:picked_up), do: 2
+  defp provider_stage(:returning), do: 4
+  defp provider_stage(:returned_finished), do: 5
+  defp provider_stage(_terminal), do: 3
+
   def returning?(%Delivery{provider: :yandex, details: %{"status" => status}}),
     do: status in @returning
 

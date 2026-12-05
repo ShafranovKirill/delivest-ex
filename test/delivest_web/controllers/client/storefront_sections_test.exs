@@ -13,6 +13,161 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
     :ok
   end
 
+  test "menu fixture preserves its public projection and validators across cache hits", %{
+    conn: conn
+  } do
+    branch = insert(:branch, is_active: true)
+    category = insert(:category, name: "Stage one menu")
+    product = insert_branch_product(branch.id, category: category, price: 12_345)
+    Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+    refresh_worker()
+
+    path = "/client/storefront/v1/sections/menu?branch_id=#{branch.id}&locale=ru"
+    {cold, cold_metrics} = measure_request(fn -> get(conn, path) end)
+    {warm, warm_metrics} = measure_request(fn -> conn |> recycle() |> get(path) end)
+    assert warm_metrics.sql <= cold_metrics.sql
+    body = json_response(cold, 200)
+    category_id = category.id
+    product_id = product.id
+
+    assert %{
+             "data" => [
+               %{
+                 "id" => ^category_id,
+                 "name" => "Stage one menu",
+                 "products" => [%{"id" => ^product_id, "price" => 12_345, "stopped" => false}]
+               }
+             ]
+           } = body
+
+    assert_section_contract(body)
+    warm_body = json_response(warm, 200)
+    assert Map.delete(warm_body, "valid_until") == Map.delete(body, "valid_until")
+
+    for {response, payload} <- [{cold, body}, {warm, warm_body}] do
+      assert [valid_until] = get_resp_header(response, "x-storefront-valid-until")
+      assert {:ok, _, 0} = DateTime.from_iso8601(valid_until)
+      assert {:ok, _, 0} = DateTime.from_iso8601(payload["valid_until"])
+    end
+
+    assert [etag] = get_resp_header(cold, "etag")
+    assert get_resp_header(warm, "etag") == [etag]
+    assert get_resp_header(warm, "cache-control") == ["public, no-cache, must-revalidate"]
+
+    conditional = conn |> recycle() |> put_req_header("if-none-match", etag) |> get(path)
+    assert conditional.status == 304
+    assert conditional.resp_body == ""
+    assert get_resp_header(conditional, "etag") == [etag]
+
+    if System.get_env("DELIVEST_STAGE_ONE_MEASURE") == "1" do
+      IO.puts("stage one menu: #{Jason.encode!(%{cold: cold_metrics, warm: warm_metrics})}")
+    end
+  end
+
+  defp measure_request(request) do
+    counter = :atomics.new(1, [])
+    handler = {__MODULE__, self()}
+    config = {self(), counter}
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        &__MODULE__.count_request_sql/4,
+        config
+      )
+
+    try do
+      {microseconds, response} = :timer.tc(request)
+      {response, %{sql: :atomics.get(counter, 1), microseconds: microseconds}}
+    after
+      :telemetry.detach(handler)
+    end
+  end
+
+  @doc false
+  def count_request_sql(_event, _measurements, _metadata, {owner, counter}) do
+    if owner == self() or owner in Process.get(:"$callers", []) do
+      :atomics.add(counter, 1, 1)
+    end
+  end
+
+  test "legacy REST, section and bootstrap share the same public projections", %{conn: conn} do
+    branch = insert(:branch, is_active: true)
+    category = insert(:category)
+    product = insert_branch_product(branch.id, category: category, price: 12_345)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+
+    Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+
+    media =
+      Repo.insert!(%Delivest.Media.File{
+        bucket: "delivest",
+        key: "stock/projection-#{branch.id}.png",
+        original_name: "projection.png",
+        mime_type: "image/png",
+        size: 100,
+        context: :stock,
+        owner_id: staff.id,
+        is_private: false
+      })
+
+    assert {:ok, _story} =
+             Delivest.Net.Stocks.create_stock(staff, branch.id, %{
+               "text" => "Visible story",
+               "media_id" => media.id,
+               "is_active" => true,
+               "product_id" => product.id
+             })
+
+    refresh_worker()
+
+    bootstrap =
+      conn
+      |> get("/client/storefront/v1/bootstrap?slug=#{branch.slug}&locale=ru")
+      |> json_response(200)
+
+    routes = [
+      {"branches", "/client/branches"},
+      {"franchise", "/client/franchise"},
+      {"menu", "/client/branches/#{branch.id}/menu"},
+      {"stories", "/client/#{branch.id}/stocks"},
+      {"advertising", "/client/branches/#{branch.id}/advertising/config"}
+    ]
+
+    for {section, route} <- routes do
+      path = "/client/storefront/v1/sections/#{section}?branch_id=#{branch.id}&locale=ru"
+      response = conn |> recycle() |> get(path)
+      data = json_response(response, 200)["data"]
+
+      legacy =
+        conn
+        |> recycle()
+        |> put_req_header("accept-language", "ru")
+        |> get(route)
+        |> json_response(200)
+
+      assert legacy["data"] == data
+
+      if section == "branches" do
+        assert Enum.find(data, &(&1["id"] == branch.id)) == bootstrap["selected_branch"]
+      else
+        assert bootstrap[section] == data
+      end
+
+      assert [etag] = get_resp_header(response, "etag")
+
+      assert conn
+             |> recycle()
+             |> put_req_header("if-none-match", etag)
+             |> get(path)
+             |> Map.fetch!(:status) == 304
+    end
+
+    assert [%{"text" => "Visible story", "product_slug" => slug}] = bootstrap["stories"]
+    assert slug == product.slug
+  end
+
   test "CRM route changes menu revision, section ETag and manifest", %{conn: conn} do
     branch = insert(:branch, is_active: true)
     category = insert(:category)
@@ -266,6 +421,68 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
            |> recycle()
            |> get("/client/storefront/v1/sections/unknown")
            |> json_response(404)
+  end
+
+  test "a branch disabled during a section request cannot return its cached representation", %{
+    conn: conn
+  } do
+    branch = insert(:branch, is_active: true)
+    other = insert(:branch, is_active: true)
+    refresh_worker()
+
+    path = "/client/storefront/v1/sections/stories?branch_id=#{branch.id}"
+    assert [tag] = conn |> get(path) |> get_resp_header("etag")
+    Cachex.clear(:storefront_cache)
+
+    handler = {__MODULE__, self(), :branch_read}
+    read_once = :atomics.new(1, [])
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        &__MODULE__.pause_branch_read/4,
+        {self(), read_once}
+      )
+
+    task =
+      Task.async(fn ->
+        conn |> recycle() |> put_req_header("if-none-match", tag) |> get(path)
+      end)
+
+    assert_receive {:branch_read, read_process}, 2_000
+
+    try do
+      branch |> Ecto.Changeset.change(is_active: false) |> Repo.update!()
+      refresh_worker()
+    after
+      send(read_process, :resume_branch_read)
+    end
+
+    response = Task.await(task)
+    assert json_response(response, 404)["error"] == "branch_not_found"
+    assert get_resp_header(response, "cache-control") == ["no-store"]
+
+    assert conn
+           |> recycle()
+           |> get(String.replace(path, branch.id, other.id))
+           |> json_response(200)
+  end
+
+  @doc false
+  def pause_branch_read(_event, _measurements, %{query: query}, {owner, read_once}) do
+    if (owner == self() or owner in Process.get(:"$callers", [])) and
+         String.contains?(query, ~s(FROM "branches" AS)) and
+         :atomics.compare_exchange(read_once, 1, 0, 1) == :ok do
+      send(owner, {:branch_read, self()})
+
+      receive do
+        :resume_branch_read -> :ok
+      after
+        5_000 -> :ok
+      end
+    end
   end
 
   test "global sections retain complete branch fields and support 304", %{conn: conn} do
@@ -560,8 +777,7 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
   end
 
   defp refresh_worker do
-    send(Delivest.Storefront.Revisions, :refresh)
-    :sys.get_state(Delivest.Storefront.Revisions)
+    :ok = Delivest.Storefront.Revisions.sync()
   end
 
   defp assert_section_contract(body) do

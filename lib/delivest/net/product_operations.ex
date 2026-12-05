@@ -87,6 +87,8 @@ defmodule Delivest.Net.ProductOperations do
            ),
          :ok <- unchanged?(preview, fresh) do
       Repo.transaction(fn ->
+        Catalogs.lock_tag_membership(:assign)
+
         Repo.query!("SELECT pg_advisory_xact_lock(hashtext($1))", [
           "product-operations:" <> branch_id
         ])
@@ -164,7 +166,6 @@ defmodule Delivest.Net.ProductOperations do
   defp notify_after_commit(event, branch_id) do
     safe_notify(fn -> Audit.publish(event) end)
     safe_notify(fn -> Catalogs.invalidate_menu_cache(branch_id) end)
-    safe_notify(fn -> Cachex.clear(:cart_cache) end)
   end
 
   defp safe_notify(fun) do

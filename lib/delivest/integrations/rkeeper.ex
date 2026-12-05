@@ -1,5 +1,6 @@
 defmodule Delivest.Integrations.Rkeeper do
   @behaviour Delivest.Integrations.Crm.Provider
+  @behaviour Delivest.Integrations.Crm.Catalog.Provider
 
   import Ecto.Query
 
@@ -108,22 +109,23 @@ defmodule Delivest.Integrations.Rkeeper do
     end
   end
 
-  @impl true
   def catalog_source(%{object_id: id, sandbox: sandbox}), do: {:rkeeper, id, sandbox}
 
-  @impl true
+  @impl Delivest.Integrations.Crm.Catalog.Provider
   def fetch_catalog(settings) do
-    with {:ok, response} <- Api.task(settings, "GetMenu") do
+    with {:ok, response} <- Api.task(settings, "GetMenu"),
+         dishes when is_list(dishes) <- list(response, ["dishes", "products", "items"], nil) do
       {:ok,
-       response
-       |> list(["dishes", "products", "items"])
-       |> Enum.map(fn dish ->
+       Enum.map(dishes, fn dish ->
          %{
            external_id: to_string(dish["id"] || dish["code"]),
            name: dish["name"],
            price: round((dish["price"] || 0) * 100)
          }
        end)}
+    else
+      nil -> {:error, :unexpected_catalog_response}
+      other -> other
     end
   end
 
@@ -377,8 +379,8 @@ defmodule Delivest.Integrations.Rkeeper do
 
   defp void_reason(_settings), do: 1
 
-  defp list(response, keys) do
-    Enum.find_value(keys, [], fn key ->
+  defp list(response, keys, default \\ []) do
+    Enum.find_value(keys, default, fn key ->
       case response do
         %{^key => list} when is_list(list) -> list
         _other -> nil

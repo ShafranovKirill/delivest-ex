@@ -1,5 +1,5 @@
 defmodule Delivest.Background.Registry do
-  @moduledoc "Allowlist of optional calculations; add consumers here when implemented."
+  @moduledoc "Allowlist of optional calculations implementing `Delivest.Background.Handler`."
   # The shared dispatcher can wake up five minutes after a due time, and an
   # analytics run has a two-minute budget. Schedule before the 15m/24h stale
   # thresholds so a normal run can finish inside those targets.

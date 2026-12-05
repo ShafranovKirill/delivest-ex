@@ -34,7 +34,7 @@ defmodule Mix.Tasks.Admin.InventoryTest do
   } do
     assert Enum.any?(inventory["fields"], fn field ->
              field["id"] ==
-               "form:lib/delivest_web/live/staff/integration_live/frontpad.ex:frontpad:api_key" and
+               "form:lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:frontpad:api_key" and
                field["owner"] == "lib/delivest/integrations/frontpad/settings.ex"
            end)
 
@@ -109,7 +109,10 @@ defmodule Mix.Tasks.Admin.InventoryTest do
 
     assert Enum.any?(fields, fn field ->
              field["field"] == "q" and
-               String.contains?(field["source"], "integration_live/frontpad.ex") and
+               String.contains?(
+                 field["source"],
+                 "integration_live/frontpad/catalog_components.ex"
+               ) and
                String.starts_with?(field["owner"], "transient search/query operation") and
                field["schema_field"] == nil and
                String.starts_with?(field["default"], "not applicable")
@@ -124,6 +127,52 @@ defmodule Mix.Tasks.Admin.InventoryTest do
              screen["route"] == "LIVE /staff/branches/new" and
                screen["page_type"] == "settings"
            end)
+  end
+
+  test "intake and receipt controls resolve to their owning LiveView clauses", %{
+    inventory: inventory
+  } do
+    for {event, owner, count} <- [
+          {"intake_pause", "branch_live/edit.ex", 2},
+          {"intake_load", "branch_live/edit.ex", 2},
+          {"intake_resume", "branch_live/edit.ex", 2},
+          {"correct_receipt", "order_live/orders.ex", 1},
+          {"refund_receipt", "order_live/orders.ex", 1}
+        ] do
+      assert [control] =
+               Enum.filter(inventory["actions"], fn action ->
+                 String.starts_with?(action["id"], "control:") and action["event"] == event
+               end)
+
+      clauses = control["handler_clauses"]
+      assert length(clauses) == count
+      assert Enum.all?(clauses, &String.contains?(&1, "/#{owner}:#{event}:"))
+    end
+  end
+
+  test "extracted Frontpad and order queue controls resolve to their route handlers", %{
+    inventory: inventory
+  } do
+    for {source, event, receiver} <- [
+          {"frontpad/catalog_components.ex", "accept_price", "integration_live/frontpad.ex"},
+          {"frontpad/catalog_components.ex", "search", "integration_live/frontpad.ex"},
+          {"frontpad/setup.ex", "save", "integration_live/frontpad.ex"},
+          {"frontpad/stop_refresh.ex", "sync_stops", "integration_live/frontpad.ex"},
+          {"order_card/queue.html.heex", "delete_click", "order_live/orders.ex"}
+        ] do
+      assert [control] =
+               Enum.filter(inventory["actions"], fn action ->
+                 String.starts_with?(action["id"], "control:") and action["event"] == event and
+                   String.contains?(action["source"], source)
+               end)
+
+      assert control["handler_clauses"] != []
+
+      assert Enum.all?(
+               control["handler_clauses"],
+               &String.contains?(&1, "/#{receiver}:#{event}:")
+             )
+    end
   end
 
   test "shared filter bars retain their source-backed search controls", %{inventory: inventory} do
