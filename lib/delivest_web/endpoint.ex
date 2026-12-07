@@ -86,8 +86,13 @@ defmodule DelivestWeb.Endpoint do
     cookie_key: "request_logger"
   )
 
+  plug(:discard_webhook_request_id)
   plug(Plug.RequestId)
-  plug(Plug.Telemetry, event_prefix: [:phoenix, :endpoint])
+
+  plug(Plug.Telemetry,
+    event_prefix: [:phoenix, :endpoint],
+    log: {__MODULE__, :request_log_level, []}
+  )
 
   plug(Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -99,4 +104,19 @@ defmodule DelivestWeb.Endpoint do
   plug(Plug.Head)
   plug(Plug.Session, @session_options)
   plug(DelivestWeb.Router)
+
+  # Phoenix's endpoint log uses the raw path, which contains the webhook credential.
+  def request_log_level(conn) do
+    if zvonok_webhook?(conn), do: false, else: :info
+  end
+
+  defp discard_webhook_request_id(conn, _opts) do
+    if zvonok_webhook?(conn), do: Plug.Conn.delete_req_header(conn, "x-request-id"), else: conn
+  end
+
+  defp zvonok_webhook?(%Plug.Conn{path_info: [scope, provider | _]}) do
+    URI.decode(scope) == "integrations" and URI.decode(provider) == "zvonok"
+  end
+
+  defp zvonok_webhook?(_conn), do: false
 end

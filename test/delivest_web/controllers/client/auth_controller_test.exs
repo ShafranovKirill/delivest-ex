@@ -180,17 +180,9 @@ defmodule DelivestWeb.Client.AuthControllerTest do
              |> json_response(200)
   end
 
-  test "postback without the call parameters is logged with what came", %{conn: conn} do
-    start_call(conn, 3003)
-
-    log =
-      ExUnit.CaptureLog.capture_log(fn ->
-        assert %{"result" => "ignored"} =
-                 conn |> get("/integrations/zvonok/zvonok-token?foo=bar") |> json_response(200)
-      end)
-
-    assert log =~ "zvonok webhook matched no pending sign-in"
-    assert log =~ ~s("foo" => "bar")
+  test "postback without call parameters is ignored", %{conn: conn} do
+    assert %{"result" => "ignored"} =
+             conn |> get("/integrations/zvonok/zvonok-token?foo=bar") |> json_response(200)
   end
 
   test "unknown webhook token is rejected", %{conn: conn} do

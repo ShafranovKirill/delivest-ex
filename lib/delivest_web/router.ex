@@ -276,7 +276,10 @@ defmodule DelivestWeb.Router do
   end
 
   pipeline :zvonok_journal do
-    plug DelivestWeb.Plugs.IntegrationJournal, provider: :zvonok
+    plug DelivestWeb.Plugs.IntegrationJournal,
+      provider: :zvonok,
+      log_path: "/integrations/zvonok/[REDACTED]",
+      log_request: false
   end
 
   scope "/integrations", DelivestWeb.Integrations do
@@ -299,7 +302,7 @@ defmodule DelivestWeb.Router do
   scope "/integrations", DelivestWeb.Integrations do
     pipe_through :zvonok_journal
 
-    get "/zvonok/:token", ZvonokWebhookController, :create
+    get "/zvonok/:token", ZvonokWebhookController, :create, log: false
   end
 
   pipeline :yandex_eda do

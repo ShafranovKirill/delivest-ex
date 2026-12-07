@@ -109,7 +109,7 @@ defmodule Delivest.Identity.PhoneConfirmations do
     |> where([c], c.call_id == ^call_id and c.phone == ^phone and is_nil(c.confirmed_at))
     |> where([c], c.purpose == :login or c.mode == :inbound)
     |> select([c], c.id)
-    |> Repo.update_all(set: [confirmed_at: now()])
+    |> Repo.update_all([set: [confirmed_at: now()]], log: false)
     |> case do
       {0, _} -> {:error, :not_found}
       {_count, ids} -> {:ok, ids}
