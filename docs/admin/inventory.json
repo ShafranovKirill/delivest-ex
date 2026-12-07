@@ -41550,7 +41550,7 @@
         ]
       },
       "route": "LIVE /staff/analytics/:section",
-      "source": "lib/delivest_web/router.ex:488",
+      "source": "lib/delivest_web/router.ex:491",
       "target_section": "Analytics",
       "variant": "analytics"
     },
@@ -41583,7 +41583,7 @@
         ]
       },
       "route": "LIVE /staff/analytics/advertising",
-      "source": "lib/delivest_web/router.ex:487",
+      "source": "lib/delivest_web/router.ex:490",
       "target_section": "Marketing",
       "variant": "analytics"
     },
@@ -41614,7 +41614,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/advertising-links",
-      "source": "lib/delivest_web/router.ex:554",
+      "source": "lib/delivest_web/router.ex:557",
       "target_section": "Marketing",
       "variant": null
     },
@@ -41647,7 +41647,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/analytics/:section",
-      "source": "lib/delivest_web/router.ex:553",
+      "source": "lib/delivest_web/router.ex:556",
       "target_section": "Analytics",
       "variant": "analytics"
     },
@@ -41682,7 +41682,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/categories/:id/edit",
-      "source": "lib/delivest_web/router.ex:584",
+      "source": "lib/delivest_web/router.ex:587",
       "target_section": "Menu",
       "variant": null
     },
@@ -41717,7 +41717,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/categories/:id/products",
-      "source": "lib/delivest_web/router.ex:585",
+      "source": "lib/delivest_web/router.ex:588",
       "target_section": "Menu",
       "variant": null
     },
@@ -41752,7 +41752,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/categories/new",
-      "source": "lib/delivest_web/router.ex:586",
+      "source": "lib/delivest_web/router.ex:589",
       "target_section": "Menu",
       "variant": null
     },
@@ -41787,7 +41787,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/categories",
-      "source": "lib/delivest_web/router.ex:583",
+      "source": "lib/delivest_web/router.ex:586",
       "target_section": "Menu",
       "variant": null
     },
@@ -41818,7 +41818,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/couriers",
-      "source": "lib/delivest_web/router.ex:560",
+      "source": "lib/delivest_web/router.ex:563",
       "target_section": "Delivery",
       "variant": null
     },
@@ -41857,7 +41857,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/dashboard",
-      "source": "lib/delivest_web/router.ex:551",
+      "source": "lib/delivest_web/router.ex:554",
       "target_section": "Overview",
       "variant": "overview"
     },
@@ -41888,7 +41888,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/deliveries",
-      "source": "lib/delivest_web/router.ex:559",
+      "source": "lib/delivest_web/router.ex:562",
       "target_section": "Delivery",
       "variant": null
     },
@@ -41921,7 +41921,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/delivery/address",
-      "source": "lib/delivest_web/router.ex:556",
+      "source": "lib/delivest_web/router.ex:559",
       "target_section": "Settings / Delivery",
       "variant": null
     },
@@ -41954,7 +41954,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/delivery/couriers",
-      "source": "lib/delivest_web/router.ex:558",
+      "source": "lib/delivest_web/router.ex:561",
       "target_section": "Delivery",
       "variant": null
     },
@@ -41986,7 +41986,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/delivery/zones",
-      "source": "lib/delivest_web/router.ex:557",
+      "source": "lib/delivest_web/router.ex:560",
       "target_section": "Settings / Delivery",
       "variant": null
     },
@@ -42017,7 +42017,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/delivery",
-      "source": "lib/delivest_web/router.ex:555",
+      "source": "lib/delivest_web/router.ex:558",
       "target_section": "Delivery",
       "variant": "hub"
     },
@@ -42050,7 +42050,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/finance/payments",
-      "source": "lib/delivest_web/router.ex:561",
+      "source": "lib/delivest_web/router.ex:564",
       "target_section": "Settings / Branch / Payment methods",
       "variant": null
     },
@@ -42083,7 +42083,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/finance/receipts",
-      "source": "lib/delivest_web/router.ex:563",
+      "source": "lib/delivest_web/router.ex:566",
       "target_section": "Finance",
       "variant": null
     },
@@ -42115,7 +42115,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/finance/transactions",
-      "source": "lib/delivest_web/router.ex:562",
+      "source": "lib/delivest_web/router.ex:565",
       "target_section": "Finance",
       "variant": null
     },
@@ -42146,7 +42146,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/dadata",
-      "source": "lib/delivest_web/router.ex:575",
+      "source": "lib/delivest_web/router.ex:578",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42179,7 +42179,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/fiscal",
-      "source": "lib/delivest_web/router.ex:579",
+      "source": "lib/delivest_web/router.ex:582",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42212,7 +42212,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/frontpad",
-      "source": "lib/delivest_web/router.ex:568",
+      "source": "lib/delivest_web/router.ex:571",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42244,7 +42244,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/iiko",
-      "source": "lib/delivest_web/router.ex:571",
+      "source": "lib/delivest_web/router.ex:574",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42276,7 +42276,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/recovery",
-      "source": "lib/delivest_web/router.ex:567",
+      "source": "lib/delivest_web/router.ex:570",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42308,7 +42308,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/rkeeper",
-      "source": "lib/delivest_web/router.ex:572",
+      "source": "lib/delivest_web/router.ex:575",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42341,7 +42341,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/routes",
-      "source": "lib/delivest_web/router.ex:573",
+      "source": "lib/delivest_web/router.ex:576",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42373,7 +42373,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/vk-ads",
-      "source": "lib/delivest_web/router.ex:570",
+      "source": "lib/delivest_web/router.ex:573",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42405,7 +42405,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/yandex-delivery",
-      "source": "lib/delivest_web/router.ex:578",
+      "source": "lib/delivest_web/router.ex:581",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42441,7 +42441,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/yandex-eda",
-      "source": "lib/delivest_web/router.ex:577",
+      "source": "lib/delivest_web/router.ex:580",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42473,7 +42473,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/ycart",
-      "source": "lib/delivest_web/router.ex:569",
+      "source": "lib/delivest_web/router.ex:572",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42504,7 +42504,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/yookassa",
-      "source": "lib/delivest_web/router.ex:576",
+      "source": "lib/delivest_web/router.ex:579",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42535,7 +42535,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations/zvonok",
-      "source": "lib/delivest_web/router.ex:574",
+      "source": "lib/delivest_web/router.ex:577",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42568,7 +42568,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/integrations",
-      "source": "lib/delivest_web/router.ex:566",
+      "source": "lib/delivest_web/router.ex:569",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -42600,7 +42600,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/kitchen",
-      "source": "lib/delivest_web/router.ex:520",
+      "source": "lib/delivest_web/router.ex:523",
       "target_section": "Orders",
       "variant": "fullscreen kitchen"
     },
@@ -42633,7 +42633,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/loyalty",
-      "source": "lib/delivest_web/router.ex:615",
+      "source": "lib/delivest_web/router.ex:618",
       "target_section": "Settings / Loyalty",
       "variant": null
     },
@@ -42665,7 +42665,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/menu/popular",
-      "source": "lib/delivest_web/router.ex:606",
+      "source": "lib/delivest_web/router.ex:609",
       "target_section": "Menu",
       "variant": null
     },
@@ -42697,7 +42697,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/orders/:id/edit",
-      "source": "lib/delivest_web/router.ex:630",
+      "source": "lib/delivest_web/router.ex:633",
       "target_section": "Orders",
       "variant": null
     },
@@ -42730,7 +42730,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/orders/:id",
-      "source": "lib/delivest_web/router.ex:631",
+      "source": "lib/delivest_web/router.ex:634",
       "target_section": "Orders",
       "variant": null
     },
@@ -42762,7 +42762,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/orders/new",
-      "source": "lib/delivest_web/router.ex:629",
+      "source": "lib/delivest_web/router.ex:632",
       "target_section": "Orders",
       "variant": null
     },
@@ -42795,7 +42795,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/orders",
-      "source": "lib/delivest_web/router.ex:628",
+      "source": "lib/delivest_web/router.ex:631",
       "target_section": "Orders",
       "variant": null
     },
@@ -42823,7 +42823,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/pos",
-      "source": "lib/delivest_web/router.ex:535",
+      "source": "lib/delivest_web/router.ex:538",
       "target_section": "Orders",
       "variant": "fullscreen POS"
     },
@@ -42858,7 +42858,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/:id/edit",
-      "source": "lib/delivest_web/router.ex:600",
+      "source": "lib/delivest_web/router.ex:603",
       "target_section": "Menu",
       "variant": null
     },
@@ -42893,7 +42893,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/:id",
-      "source": "lib/delivest_web/router.ex:602",
+      "source": "lib/delivest_web/router.ex:605",
       "target_section": "Menu",
       "variant": null
     },
@@ -42924,7 +42924,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/bulk",
-      "source": "lib/delivest_web/router.ex:591",
+      "source": "lib/delivest_web/router.ex:594",
       "target_section": "Menu",
       "variant": null
     },
@@ -42955,7 +42955,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/collections",
-      "source": "lib/delivest_web/router.ex:595",
+      "source": "lib/delivest_web/router.ex:598",
       "target_section": "Menu",
       "variant": null
     },
@@ -42989,7 +42989,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/modifiers",
-      "source": "lib/delivest_web/router.ex:594",
+      "source": "lib/delivest_web/router.ex:597",
       "target_section": "Menu",
       "variant": null
     },
@@ -43024,7 +43024,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/new",
-      "source": "lib/delivest_web/router.ex:601",
+      "source": "lib/delivest_web/router.ex:604",
       "target_section": "Menu",
       "variant": null
     },
@@ -43055,7 +43055,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/operations",
-      "source": "lib/delivest_web/router.ex:592",
+      "source": "lib/delivest_web/router.ex:595",
       "target_section": "Menu",
       "variant": null
     },
@@ -43087,7 +43087,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/stops",
-      "source": "lib/delivest_web/router.ex:593",
+      "source": "lib/delivest_web/router.ex:596",
       "target_section": "Menu",
       "variant": null
     },
@@ -43119,7 +43119,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/suggested",
-      "source": "lib/delivest_web/router.ex:596",
+      "source": "lib/delivest_web/router.ex:599",
       "target_section": "Menu",
       "variant": null
     },
@@ -43151,7 +43151,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/tags/:id/edit",
-      "source": "lib/delivest_web/router.ex:599",
+      "source": "lib/delivest_web/router.ex:602",
       "target_section": "Menu",
       "variant": null
     },
@@ -43183,7 +43183,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/tags/new",
-      "source": "lib/delivest_web/router.ex:598",
+      "source": "lib/delivest_web/router.ex:601",
       "target_section": "Menu",
       "variant": null
     },
@@ -43215,7 +43215,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products/tags",
-      "source": "lib/delivest_web/router.ex:597",
+      "source": "lib/delivest_web/router.ex:600",
       "target_section": "Menu",
       "variant": null
     },
@@ -43250,7 +43250,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/products",
-      "source": "lib/delivest_web/router.ex:590",
+      "source": "lib/delivest_web/router.ex:593",
       "target_section": "Menu",
       "variant": null
     },
@@ -43284,7 +43284,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/:id/codes",
-      "source": "lib/delivest_web/router.ex:624",
+      "source": "lib/delivest_web/router.ex:627",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43318,7 +43318,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/:id/edit",
-      "source": "lib/delivest_web/router.ex:623",
+      "source": "lib/delivest_web/router.ex:626",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43352,7 +43352,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/new/first-order",
-      "source": "lib/delivest_web/router.ex:621",
+      "source": "lib/delivest_web/router.ex:624",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43386,7 +43386,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/new/full",
-      "source": "lib/delivest_web/router.ex:620",
+      "source": "lib/delivest_web/router.ex:623",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43420,7 +43420,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/new",
-      "source": "lib/delivest_web/router.ex:619",
+      "source": "lib/delivest_web/router.ex:622",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43454,7 +43454,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions/sale",
-      "source": "lib/delivest_web/router.ex:622",
+      "source": "lib/delivest_web/router.ex:625",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43488,7 +43488,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/promotions",
-      "source": "lib/delivest_web/router.ex:618",
+      "source": "lib/delivest_web/router.ex:621",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43521,7 +43521,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/statistics",
-      "source": "lib/delivest_web/router.ex:552",
+      "source": "lib/delivest_web/router.ex:555",
       "target_section": "Analytics",
       "variant": "analytics"
     },
@@ -43556,7 +43556,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/stocks/:id/edit",
-      "source": "lib/delivest_web/router.ex:611",
+      "source": "lib/delivest_web/router.ex:614",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43591,7 +43591,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/stocks/new",
-      "source": "lib/delivest_web/router.ex:612",
+      "source": "lib/delivest_web/router.ex:615",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43626,7 +43626,7 @@
         ]
       },
       "route": "LIVE /staff/b/:branch_slug/stocks",
-      "source": "lib/delivest_web/router.ex:610",
+      "source": "lib/delivest_web/router.ex:613",
       "target_section": "Marketing",
       "variant": null
     },
@@ -43663,7 +43663,7 @@
         ]
       },
       "route": "LIVE /staff/branches/:slug/edit/:section",
-      "source": "lib/delivest_web/router.ex:442",
+      "source": "lib/delivest_web/router.ex:445",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -43700,7 +43700,7 @@
         ]
       },
       "route": "LIVE /staff/branches/:slug/edit",
-      "source": "lib/delivest_web/router.ex:441",
+      "source": "lib/delivest_web/router.ex:444",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -43737,7 +43737,7 @@
         ]
       },
       "route": "LIVE /staff/branches/new",
-      "source": "lib/delivest_web/router.ex:440",
+      "source": "lib/delivest_web/router.ex:443",
       "target_section": "Settings / Branches",
       "variant": "branch creation"
     },
@@ -43769,7 +43769,7 @@
         ]
       },
       "route": "LIVE /staff/branches/select",
-      "source": "lib/delivest_web/router.ex:436",
+      "source": "lib/delivest_web/router.ex:439",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -43801,7 +43801,7 @@
         ]
       },
       "route": "LIVE /staff/branches",
-      "source": "lib/delivest_web/router.ex:439",
+      "source": "lib/delivest_web/router.ex:442",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -43835,7 +43835,7 @@
         ]
       },
       "route": "LIVE /staff/clients/:id/edit",
-      "source": "lib/delivest_web/router.ex:468",
+      "source": "lib/delivest_web/router.ex:471",
       "target_section": "Clients",
       "variant": null
     },
@@ -43872,7 +43872,7 @@
         ]
       },
       "route": "LIVE /staff/clients/:id",
-      "source": "lib/delivest_web/router.ex:467",
+      "source": "lib/delivest_web/router.ex:470",
       "target_section": "Clients",
       "variant": null
     },
@@ -43906,7 +43906,7 @@
         ]
       },
       "route": "LIVE /staff/clients/new",
-      "source": "lib/delivest_web/router.ex:466",
+      "source": "lib/delivest_web/router.ex:469",
       "target_section": "Clients",
       "variant": null
     },
@@ -43940,7 +43940,7 @@
         ]
       },
       "route": "LIVE /staff/clients",
-      "source": "lib/delivest_web/router.ex:465",
+      "source": "lib/delivest_web/router.ex:468",
       "target_section": "Clients",
       "variant": null
     },
@@ -43977,7 +43977,7 @@
         ]
       },
       "route": "LIVE /staff/dashboard",
-      "source": "lib/delivest_web/router.ex:406",
+      "source": "lib/delivest_web/router.ex:409",
       "target_section": "Overview",
       "variant": "overview"
     },
@@ -44008,7 +44008,7 @@
         ]
       },
       "route": "LIVE /staff/diagnostics",
-      "source": "lib/delivest_web/router.ex:489",
+      "source": "lib/delivest_web/router.ex:492",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -44042,7 +44042,7 @@
         ]
       },
       "route": "LIVE /staff/employee/:id/edit",
-      "source": "lib/delivest_web/router.ex:447",
+      "source": "lib/delivest_web/router.ex:450",
       "target_section": "Employees / Team and access",
       "variant": null
     },
@@ -44076,7 +44076,7 @@
         ]
       },
       "route": "LIVE /staff/employee/new",
-      "source": "lib/delivest_web/router.ex:448",
+      "source": "lib/delivest_web/router.ex:451",
       "target_section": "Employees / Team and access",
       "variant": null
     },
@@ -44110,7 +44110,7 @@
         ]
       },
       "route": "LIVE /staff/employee",
-      "source": "lib/delivest_web/router.ex:446",
+      "source": "lib/delivest_web/router.ex:449",
       "target_section": "Employees / Team and access",
       "variant": null
     },
@@ -44142,7 +44142,7 @@
         ]
       },
       "route": "LIVE /staff/franchise/:section",
-      "source": "lib/delivest_web/router.ex:455",
+      "source": "lib/delivest_web/router.ex:458",
       "target_section": "Settings / Network and brand",
       "variant": null
     },
@@ -44173,7 +44173,7 @@
         ]
       },
       "route": "LIVE /staff/franchise/android",
-      "source": "lib/delivest_web/router.ex:452",
+      "source": "lib/delivest_web/router.ex:455",
       "target_section": "Settings / Network and brand",
       "variant": null
     },
@@ -44205,7 +44205,7 @@
         ]
       },
       "route": "LIVE /staff/franchise/documents/:kind",
-      "source": "lib/delivest_web/router.ex:454",
+      "source": "lib/delivest_web/router.ex:457",
       "target_section": "Settings / Network and brand",
       "variant": null
     },
@@ -44237,7 +44237,7 @@
         ]
       },
       "route": "LIVE /staff/franchise/fiscal",
-      "source": "lib/delivest_web/router.ex:427",
+      "source": "lib/delivest_web/router.ex:430",
       "target_section": "Settings / Network / Fiscal",
       "variant": null
     },
@@ -44268,7 +44268,7 @@
         ]
       },
       "route": "LIVE /staff/franchise/printing/:type",
-      "source": "lib/delivest_web/router.ex:429",
+      "source": "lib/delivest_web/router.ex:432",
       "target_section": "Settings / Network / Printing",
       "variant": null
     },
@@ -44299,7 +44299,7 @@
         ]
       },
       "route": "LIVE /staff/franchise/printing",
-      "source": "lib/delivest_web/router.ex:428",
+      "source": "lib/delivest_web/router.ex:431",
       "target_section": "Settings / Network / Printing",
       "variant": null
     },
@@ -44331,7 +44331,7 @@
         ]
       },
       "route": "LIVE /staff/franchise",
-      "source": "lib/delivest_web/router.ex:453",
+      "source": "lib/delivest_web/router.ex:456",
       "target_section": "Settings / Network and brand",
       "variant": null
     },
@@ -44362,7 +44362,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/dadata",
-      "source": "lib/delivest_web/router.ex:494",
+      "source": "lib/delivest_web/router.ex:497",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -44393,7 +44393,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/yandex-ads",
-      "source": "lib/delivest_web/router.ex:497",
+      "source": "lib/delivest_web/router.ex:500",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -44424,7 +44424,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/yandex-eda",
-      "source": "lib/delivest_web/router.ex:496",
+      "source": "lib/delivest_web/router.ex:499",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -44455,7 +44455,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/yookassa",
-      "source": "lib/delivest_web/router.ex:495",
+      "source": "lib/delivest_web/router.ex:498",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -44486,7 +44486,7 @@
         ]
       },
       "route": "LIVE /staff/integrations/zvonok",
-      "source": "lib/delivest_web/router.ex:493",
+      "source": "lib/delivest_web/router.ex:496",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -44519,7 +44519,7 @@
         ]
       },
       "route": "LIVE /staff/integrations",
-      "source": "lib/delivest_web/router.ex:492",
+      "source": "lib/delivest_web/router.ex:495",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -44550,7 +44550,7 @@
         ]
       },
       "route": "LIVE /staff/logs/errors",
-      "source": "lib/delivest_web/router.ex:503",
+      "source": "lib/delivest_web/router.ex:506",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -44581,7 +44581,7 @@
         ]
       },
       "route": "LIVE /staff/logs/raw",
-      "source": "lib/delivest_web/router.ex:502",
+      "source": "lib/delivest_web/router.ex:505",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -44612,7 +44612,7 @@
         ]
       },
       "route": "LIVE /staff/logs",
-      "source": "lib/delivest_web/router.ex:501",
+      "source": "lib/delivest_web/router.ex:504",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -44648,7 +44648,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/:id/edit",
-      "source": "lib/delivest_web/router.ex:483",
+      "source": "lib/delivest_web/router.ex:486",
       "target_section": "Marketing",
       "variant": null
     },
@@ -44684,7 +44684,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/:id",
-      "source": "lib/delivest_web/router.ex:482",
+      "source": "lib/delivest_web/router.ex:485",
       "target_section": "Marketing",
       "variant": null
     },
@@ -44716,7 +44716,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/bonuses",
-      "source": "lib/delivest_web/router.ex:435",
+      "source": "lib/delivest_web/router.ex:438",
       "target_section": "Settings / Loyalty",
       "variant": null
     },
@@ -44752,7 +44752,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/new",
-      "source": "lib/delivest_web/router.ex:481",
+      "source": "lib/delivest_web/router.ex:484",
       "target_section": "Marketing",
       "variant": null
     },
@@ -44788,7 +44788,7 @@
         ]
       },
       "route": "LIVE /staff/marketing/policies",
-      "source": "lib/delivest_web/router.ex:480",
+      "source": "lib/delivest_web/router.ex:483",
       "target_section": "Marketing",
       "variant": null
     },
@@ -44819,7 +44819,7 @@
         ]
       },
       "route": "LIVE /staff/marketing",
-      "source": "lib/delivest_web/router.ex:479",
+      "source": "lib/delivest_web/router.ex:482",
       "target_section": "Marketing",
       "variant": null
     },
@@ -44854,7 +44854,7 @@
         ]
       },
       "route": "LIVE /staff/roles/:id/edit",
-      "source": "lib/delivest_web/router.ex:460",
+      "source": "lib/delivest_web/router.ex:463",
       "target_section": "Employees / Team and access",
       "variant": null
     },
@@ -44889,7 +44889,7 @@
         ]
       },
       "route": "LIVE /staff/roles/new",
-      "source": "lib/delivest_web/router.ex:461",
+      "source": "lib/delivest_web/router.ex:464",
       "target_section": "Employees / Team and access",
       "variant": null
     },
@@ -44924,7 +44924,7 @@
         ]
       },
       "route": "LIVE /staff/roles",
-      "source": "lib/delivest_web/router.ex:459",
+      "source": "lib/delivest_web/router.ex:462",
       "target_section": "Employees / Team and access",
       "variant": null
     },
@@ -44959,7 +44959,7 @@
         ]
       },
       "route": "LIVE /staff/segments/:id/edit",
-      "source": "lib/delivest_web/router.ex:474",
+      "source": "lib/delivest_web/router.ex:477",
       "target_section": "Clients",
       "variant": null
     },
@@ -44994,7 +44994,7 @@
         ]
       },
       "route": "LIVE /staff/segments/:id",
-      "source": "lib/delivest_web/router.ex:475",
+      "source": "lib/delivest_web/router.ex:478",
       "target_section": "Clients",
       "variant": null
     },
@@ -45029,7 +45029,7 @@
         ]
       },
       "route": "LIVE /staff/segments/new",
-      "source": "lib/delivest_web/router.ex:473",
+      "source": "lib/delivest_web/router.ex:476",
       "target_section": "Clients",
       "variant": null
     },
@@ -45064,7 +45064,7 @@
         ]
       },
       "route": "LIVE /staff/segments",
-      "source": "lib/delivest_web/router.ex:472",
+      "source": "lib/delivest_web/router.ex:475",
       "target_section": "Clients",
       "variant": null
     },
@@ -45095,7 +45095,7 @@
         ]
       },
       "route": "LIVE /staff/settings/data-system",
-      "source": "lib/delivest_web/router.ex:426",
+      "source": "lib/delivest_web/router.ex:429",
       "target_section": "Settings / System",
       "variant": null
     },
@@ -45128,7 +45128,7 @@
         ]
       },
       "route": "LIVE /staff/settings/data-transfer",
-      "source": "lib/delivest_web/router.ex:425",
+      "source": "lib/delivest_web/router.ex:428",
       "target_section": "Settings / System",
       "variant": null
     },
@@ -45159,7 +45159,7 @@
         ]
       },
       "route": "LIVE /staff/settings/features",
-      "source": "lib/delivest_web/router.ex:424",
+      "source": "lib/delivest_web/router.ex:427",
       "target_section": "Settings / System",
       "variant": null
     },
@@ -45191,7 +45191,7 @@
         ]
       },
       "route": "LIVE /staff/settings/system",
-      "source": "lib/delivest_web/router.ex:423",
+      "source": "lib/delivest_web/router.ex:426",
       "target_section": "Settings / System",
       "variant": null
     },
@@ -45223,7 +45223,7 @@
         ]
       },
       "route": "LIVE /staff/settings",
-      "source": "lib/delivest_web/router.ex:422",
+      "source": "lib/delivest_web/router.ex:425",
       "target_section": "Settings",
       "variant": null
     },
@@ -45256,7 +45256,7 @@
         ]
       },
       "route": "LIVE /staff/statistics",
-      "source": "lib/delivest_web/router.ex:486",
+      "source": "lib/delivest_web/router.ex:489",
       "target_section": "Analytics",
       "variant": "analytics"
     }
@@ -45277,7 +45277,7 @@
         "session_hooks": []
       },
       "route": "DELETE /staff/auth/log_out",
-      "source": "lib/delivest_web/router.ex:362",
+      "source": "lib/delivest_web/router.ex:365",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45296,7 +45296,7 @@
         "session_hooks": []
       },
       "route": "DELETE /staff/push/subscriptions",
-      "source": "lib/delivest_web/router.ex:355",
+      "source": "lib/delivest_web/router.ex:358",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45317,7 +45317,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/finance/printing",
-      "source": "lib/delivest_web/router.ex:372",
+      "source": "lib/delivest_web/router.ex:375",
       "target_section": "Finance",
       "variant": null
     },
@@ -45338,7 +45338,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/printing/:type/:order_id/print",
-      "source": "lib/delivest_web/router.ex:371",
+      "source": "lib/delivest_web/router.ex:374",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45359,7 +45359,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/printing/:type/:order_id",
-      "source": "lib/delivest_web/router.ex:370",
+      "source": "lib/delivest_web/router.ex:373",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45378,7 +45378,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/products/export",
-      "source": "lib/delivest_web/router.ex:368",
+      "source": "lib/delivest_web/router.ex:371",
       "target_section": "Menu",
       "variant": null
     },
@@ -45397,7 +45397,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/products/workbook",
-      "source": "lib/delivest_web/router.ex:369",
+      "source": "lib/delivest_web/router.ex:372",
       "target_section": "Menu",
       "variant": null
     },
@@ -45416,7 +45416,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/b/:branch_slug/site-snapshot",
-      "source": "lib/delivest_web/router.ex:373",
+      "source": "lib/delivest_web/router.ex:376",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -45435,7 +45435,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/branches/all",
-      "source": "lib/delivest_web/router.ex:365",
+      "source": "lib/delivest_web/router.ex:368",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -45454,7 +45454,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/branches/select/:branch_id",
-      "source": "lib/delivest_web/router.ex:364",
+      "source": "lib/delivest_web/router.ex:367",
       "target_section": "Settings / Branches",
       "variant": null
     },
@@ -45473,7 +45473,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/franchise/instance-backup/:id",
-      "source": "lib/delivest_web/router.ex:375",
+      "source": "lib/delivest_web/router.ex:378",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -45492,7 +45492,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/franchise/site-snapshot",
-      "source": "lib/delivest_web/router.ex:374",
+      "source": "lib/delivest_web/router.ex:377",
       "target_section": "Settings / Data and system",
       "variant": null
     },
@@ -45513,7 +45513,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/integrations/yandex-ads/callback",
-      "source": "lib/delivest_web/router.ex:367",
+      "source": "lib/delivest_web/router.ex:370",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -45534,7 +45534,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/integrations/yandex-ads/connect",
-      "source": "lib/delivest_web/router.ex:366",
+      "source": "lib/delivest_web/router.ex:369",
       "target_section": "Settings / Integrations",
       "variant": null
     },
@@ -45553,7 +45553,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/manifest.webmanifest",
-      "source": "lib/delivest_web/router.ex:347",
+      "source": "lib/delivest_web/router.ex:350",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45572,7 +45572,7 @@
         "session_hooks": []
       },
       "route": "GET /staff/sw.js",
-      "source": "lib/delivest_web/router.ex:348",
+      "source": "lib/delivest_web/router.ex:351",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45595,7 +45595,7 @@
         "session_hooks": []
       },
       "route": "GET /staff",
-      "source": "lib/delivest_web/router.ex:363",
+      "source": "lib/delivest_web/router.ex:366",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45616,7 +45616,7 @@
         ]
       },
       "route": "LIVE /staff/auth/login",
-      "source": "lib/delivest_web/router.ex:391",
+      "source": "lib/delivest_web/router.ex:394",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45645,7 +45645,7 @@
         ]
       },
       "route": "LIVE /staff/foundation-gallery",
-      "source": "lib/delivest_web/router.ex:432",
+      "source": "lib/delivest_web/router.ex:435",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45664,7 +45664,7 @@
         "session_hooks": []
       },
       "route": "POST /staff/auth/log_in",
-      "source": "lib/delivest_web/router.ex:359",
+      "source": "lib/delivest_web/router.ex:362",
       "target_section": "System / staff service",
       "variant": null
     },
@@ -45683,7 +45683,7 @@
         "session_hooks": []
       },
       "route": "POST /staff/push/subscriptions",
-      "source": "lib/delivest_web/router.ex:354",
+      "source": "lib/delivest_web/router.ex:357",
       "target_section": "System / staff service",
       "variant": null
     }
