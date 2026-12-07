@@ -29,7 +29,8 @@ defmodule Delivest.Oms.Orders.DeliveryFee do
         {:ok, %{price: 0, minutes: nil}}
 
       true ->
-        quote(branch_id, address(attrs, order), pricing.total, source)
+        subtotal = Map.get(pricing, :total_before_stars) || pricing.total
+        quote(branch_id, address(attrs, order), subtotal, source)
     end
   end
 
