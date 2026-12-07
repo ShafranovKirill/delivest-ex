@@ -22,7 +22,9 @@ defmodule DelivestWeb.Client.Geo.GeoController do
     ],
     responses: [
       ok: {"Адреса", "application/json", GeoAddressListResponse},
-      service_unavailable: {"Подсказки выключены", "application/json", ErrorResponse}
+      service_unavailable: {"Подсказки выключены", "application/json", ErrorResponse},
+      bad_gateway: {"Ошибка сервиса подсказок", "application/json", ErrorResponse},
+      too_many_requests: {"Слишком много запросов", "application/json", ErrorResponse}
     ]
   )
 
@@ -57,7 +59,9 @@ defmodule DelivestWeb.Client.Geo.GeoController do
     responses: [
       ok: {"Адреса", "application/json", GeoAddressListResponse},
       unprocessable_entity: {"Неверные координаты", "application/json", ErrorResponse},
-      service_unavailable: {"Подсказки выключены", "application/json", ErrorResponse}
+      service_unavailable: {"Подсказки выключены", "application/json", ErrorResponse},
+      bad_gateway: {"Ошибка сервиса подсказок", "application/json", ErrorResponse},
+      too_many_requests: {"Слишком много запросов", "application/json", ErrorResponse}
     ]
   )
 

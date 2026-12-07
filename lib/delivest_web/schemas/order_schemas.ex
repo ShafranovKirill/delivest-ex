@@ -96,8 +96,17 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         },
         cook_by: %Schema{
           type: :string,
-          format: :date_time,
-          example: "2026-10-05T18:30:00",
+          anyOf: [
+            %Schema{type: :string, format: :"date-time", nullable: true},
+            %Schema{
+              type: :string,
+              description:
+                "Местное время филиала без смещения для совместимости со старыми клиентами",
+              pattern:
+                ~S"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.,][0-9]+)?)?$"
+            }
+          ],
+          example: "2026-10-05T18:30:00+03:00",
           nullable: true,
           description:
             "Желаемое время приготовления. Если пусто — как можно скорее. Не более 30 дней от текущей даты"
@@ -289,7 +298,7 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
               format: :uuid,
               example: "8f3b2c10-91ab-4cd2-81e2-123456789abc"
             },
-            inserted_at: %Schema{type: :string, format: :date_time},
+            inserted_at: %Schema{type: :string, format: :"date-time"},
             client_id: %Schema{
               type: :string,
               format: :uuid,
@@ -298,18 +307,18 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
             },
             promised_delivery_at: %Schema{
               type: :string,
-              format: :date_time,
+              format: :"date-time",
               nullable: true,
               description: "Подтверждённый крайний срок вручения (UTC), не желаемое cook_by"
             },
             cook_by: %Schema{
               type: :string,
-              format: :date_time,
+              format: :"date-time",
               nullable: true,
-              example: "2026-10-05T18:30:00"
+              example: "2026-10-05T18:30:00+03:00"
             },
-            estimated_ready_at: %Schema{type: :string, format: :date_time, nullable: true},
-            estimated_delivery_at: %Schema{type: :string, format: :date_time, nullable: true},
+            estimated_ready_at: %Schema{type: :string, format: :"date-time", nullable: true},
+            estimated_delivery_at: %Schema{type: :string, format: :"date-time", nullable: true},
             comment: %Schema{type: :string, nullable: true, example: "Без лука"},
             customer_phone: %Schema{type: :string, nullable: true, example: "+79990000000"},
             customer_phone_ext: %Schema{type: :string, nullable: true, example: "1234"},
@@ -418,18 +427,18 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         },
         promotions: %Schema{type: :array, items: DelivestWeb.Schemas.OrderSchemas.OrderPromotion},
         branch_id: %Schema{type: :string, format: :uuid},
-        cook_by: %Schema{type: :string, format: :date_time, nullable: true},
-        estimated_ready_at: %Schema{type: :string, format: :date_time, nullable: true},
-        estimated_delivery_at: %Schema{type: :string, format: :date_time, nullable: true},
+        cook_by: %Schema{type: :string, format: :"date-time", nullable: true},
+        estimated_ready_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        estimated_delivery_at: %Schema{type: :string, format: :"date-time", nullable: true},
         promised_delivery_at: %Schema{
           type: :string,
-          format: :date_time,
+          format: :"date-time",
           nullable: true,
           description: "Подтверждённый крайний срок вручения (UTC)"
         },
         comment: %Schema{type: :string, nullable: true},
         address: %Schema{type: :object, nullable: true, additionalProperties: true},
-        inserted_at: %Schema{type: :string, format: :date_time},
+        inserted_at: %Schema{type: :string, format: :"date-time"},
         courier: DelivestWeb.Schemas.OrderSchemas.OrderCourier,
         can_cancel: %Schema{
           type: :boolean,

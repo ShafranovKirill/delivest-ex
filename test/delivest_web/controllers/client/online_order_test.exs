@@ -190,7 +190,7 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
     payload = params(branch, cart_id)
 
     assert %{"error" => "payment_unavailable"} =
-             conn |> post(~p"/client/orders", payload) |> json_response(502)
+             conn |> post(~p"/client/orders", payload) |> contract_json_response(502)
 
     assert [%Order{status: :created, awaiting_payment: true} = order] = Repo.all(Order)
     assert [payment] = Payments.list(order.id)
@@ -250,7 +250,7 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
              conn
              |> recycle_with_headers()
              |> post(~p"/client/orders/#{id}/pay")
-             |> json_response(422)
+             |> contract_json_response(422)
   end
 
   test "the operator cannot take an unpaid order into work", %{
@@ -297,7 +297,9 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
     end)
 
     assert %{"error" => "payment_unavailable"} =
-             conn |> post(~p"/client/orders", params(branch, cart_id)) |> json_response(502)
+             conn
+             |> post(~p"/client/orders", params(branch, cart_id))
+             |> contract_json_response(502)
 
     assert [%Order{status: :cancelled, cancel_reason: :not_paid}] = Repo.all(Order)
   end

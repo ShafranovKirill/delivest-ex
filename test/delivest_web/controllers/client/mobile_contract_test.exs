@@ -211,7 +211,7 @@ defmodule DelivestWeb.Client.MobileContractTest do
              checkout_conn
              |> put_req_header("idempotency-key", key)
              |> post(~p"/client/orders", params)
-             |> json_response(422)
+             |> contract_json_response(422)
 
     assert recover_checkout(app, tokens, branch.id, key).status == 404
     refute Repo.get_by(Order, cart_id: cart_id)

@@ -232,12 +232,12 @@ defmodule DelivestWeb.Client.AuthControllerTest do
              conn |> get(~p"/client/franchise") |> json_response(200)
 
     assert %{"error" => "auth_disabled"} =
-             conn |> post(~p"/client/auth/call", %{phone: @phone}) |> json_response(403)
+             conn |> post(~p"/client/auth/call", %{phone: @phone}) |> contract_json_response(403)
 
     assert %{"error" => "auth_disabled"} =
              conn
              |> post(~p"/client/auth/refresh", %{refresh_token: refresh})
-             |> json_response(403)
+             |> contract_json_response(403)
 
     assert %{"error" => "unauthorized"} =
              build_conn()
@@ -380,12 +380,13 @@ defmodule DelivestWeb.Client.AuthControllerTest do
         assert %{"error" => "invalid_code", "details" => %{"attempts_left" => ^left}} =
                  conn
                  |> post(~p"/client/auth/call/#{id}/confirm", %{code: wrong})
-                 |> json_response(422)
+                 |> contract_json_response(422)
       end
 
-      assert conn
-             |> post(~p"/client/auth/call/#{id}/confirm", %{code: code_of(id)})
-             |> json_response(429)
+      assert %{"error" => "attempts_exhausted"} =
+               conn
+               |> post(~p"/client/auth/call/#{id}/confirm", %{code: code_of(id)})
+               |> contract_json_response(429)
 
       assert conn |> post(~p"/client/auth/call/#{id}/complete") |> json_response(202)
     end

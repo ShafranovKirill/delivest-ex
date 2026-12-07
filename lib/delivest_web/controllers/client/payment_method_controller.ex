@@ -4,6 +4,7 @@ defmodule DelivestWeb.Client.PaymentMethodController do
 
   alias Delivest.Payments.SavedMethods
   alias DelivestWeb.Helpers.ApiError
+  alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
 
   operation(:index,
     summary: "Сохранённые способы оплаты текущего клиента",
@@ -29,7 +30,8 @@ defmodule DelivestWeb.Client.PaymentMethodController do
              }
            },
            required: [:data]
-         }}
+         }},
+      unauthorized: {"Нужна авторизация", "application/json", ErrorResponse}
     ]
   )
 
@@ -46,7 +48,11 @@ defmodule DelivestWeb.Client.PaymentMethodController do
     summary: "Локально удалить сохранённый способ оплаты",
     tags: ["Payments"],
     parameters: [id: [in: :path, type: :string, description: "Локальный UUID способа оплаты"]],
-    responses: [no_content: "Способ удалён", not_found: "Способ не найден"]
+    responses: [
+      no_content: "Способ удалён",
+      unauthorized: {"Нужна авторизация", "application/json", ErrorResponse},
+      not_found: {"Способ не найден", "application/json", ErrorResponse}
+    ]
   )
 
   def delete(conn, %{"id" => id}) do

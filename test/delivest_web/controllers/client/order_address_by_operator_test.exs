@@ -117,7 +117,7 @@ defmodule DelivestWeb.Client.OrderAddressByOperatorTest do
     }
 
     assert %{"error" => "address_by_operator_unavailable"} =
-             conn |> post(~p"/client/orders", payload) |> json_response(422)
+             conn |> post(~p"/client/orders", payload) |> contract_json_response(422)
   end
 
   test "explicit map mode requires coordinates", %{conn: conn} do

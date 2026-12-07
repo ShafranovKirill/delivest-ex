@@ -42,6 +42,7 @@ defmodule DelivestWeb.Client.Auth.AuthController do
     request_body: {"Номер телефона", "application/json", AuthSchemas.StartCallRequest},
     responses: [
       ok: {"Ожидается звонок", "application/json", AuthSchemas.StartCallResponse},
+      forbidden: {"Вход отключён", "application/json", ErrorResponse},
       unprocessable_entity: {"Некорректный номер", "application/json", ErrorResponse},
       service_unavailable: {"Сервис звонков недоступен", "application/json", ErrorResponse},
       too_many_requests: {"Слишком много запросов", "application/json", ErrorResponse}
@@ -72,6 +73,7 @@ defmodule DelivestWeb.Client.Auth.AuthController do
     responses: [
       ok:
         {"Код верный, можно вызывать complete", "application/json", AuthSchemas.SessionResponse},
+      forbidden: {"Вход отключён", "application/json", ErrorResponse},
       not_found: {"Подтверждение не найдено или истекло", "application/json", ErrorResponse},
       unprocessable_entity: {"Неверный код", "application/json", ErrorResponse},
       too_many_requests: {"Попытки закончились", "application/json", ErrorResponse}
@@ -94,7 +96,8 @@ defmodule DelivestWeb.Client.Auth.AuthController do
       ok: {"Номер подтверждён", "application/json", AuthSchemas.SessionResponse},
       accepted: {"Ожидается звонок", "application/json", AuthSchemas.SessionResponse},
       not_found: {"Подтверждение не найдено или истекло", "application/json", ErrorResponse},
-      forbidden: {"Клиент заблокирован", "application/json", ErrorResponse}
+      forbidden: {"Вход отключён или клиент заблокирован", "application/json", ErrorResponse},
+      service_unavailable: {"Не удалось завершить вход", "application/json", ErrorResponse}
     ]
   )
 
@@ -118,7 +121,7 @@ defmodule DelivestWeb.Client.Auth.AuthController do
     responses: [
       ok: {"Новые токены", "application/json", AuthSchemas.SessionResponse},
       unauthorized: {"Токен недействителен", "application/json", ErrorResponse},
-      forbidden: {"Клиент заблокирован", "application/json", ErrorResponse}
+      forbidden: {"Вход отключён или клиент заблокирован", "application/json", ErrorResponse}
     ]
   )
 
@@ -147,7 +150,10 @@ defmodule DelivestWeb.Client.Auth.AuthController do
     responses: [
       ok: {"Device session", "application/json", AuthSchemas.SessionResponse},
       accepted: {"Pending call", "application/json", AuthSchemas.SessionResponse},
-      unauthorized: {"Unknown app or installation", "application/json", ErrorResponse}
+      unauthorized: {"Unknown app or installation", "application/json", ErrorResponse},
+      forbidden: {"Sign-in disabled or client blocked", "application/json", ErrorResponse},
+      not_found: {"Confirmation unavailable", "application/json", ErrorResponse},
+      too_many_requests: {"Rate limited", "application/json", ErrorResponse}
     ]
   )
 
