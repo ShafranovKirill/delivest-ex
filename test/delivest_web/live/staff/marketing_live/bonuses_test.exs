@@ -9,6 +9,7 @@ defmodule DelivestWeb.Staff.MarketingLive.BonusesTest do
 
   setup %{conn: conn} do
     Cachex.clear(:franchise_cache)
+    on_exit(fn -> Cachex.clear(:franchise_cache) end)
     branch = insert(:branch)
     other = insert(:branch)
     Repo.insert!(%BranchInfo{branch_id: branch.id})
