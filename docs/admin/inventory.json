@@ -23190,7 +23190,7 @@
       "in_flight_obligation": "Queued note may be delivered after order change; subscription send result must be recorded",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "lib/delivest/push.ex:40",
+        "lib/delivest/push.ex:41",
         "lib/delivest/push.ex:68"
       ],
       "source": "lib/delivest/push/note_worker.ex",
@@ -23205,7 +23205,7 @@
       "in_flight_obligation": "In-flight push may already have reached device; retry must avoid claiming guaranteed once-only delivery",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "lib/delivest/push.ex:111"
+        "lib/delivest/push.ex:107"
       ],
       "source": "lib/delivest/push/staff_worker.ex",
       "worker_process": "Delivest.Push.StaffWorker"
@@ -23219,9 +23219,9 @@
       "in_flight_obligation": "Pending push may outlive source status; Dispatch result/retry must be observed",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "lib/delivest/push.ex:111",
+        "lib/delivest/push.ex:107",
         "lib/delivest/push.ex:34",
-        "lib/delivest/push.ex:40",
+        "lib/delivest/push.ex:41",
         "lib/delivest/push.ex:68"
       ],
       "source": "lib/delivest/push/worker.ex",
