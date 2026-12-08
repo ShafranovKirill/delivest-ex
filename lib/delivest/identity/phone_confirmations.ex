@@ -4,7 +4,8 @@ defmodule Delivest.Identity.PhoneConfirmations do
   alias Delivest.Identity.PhoneConfirmation
   alias Delivest.Repo
 
-  @ttl_minutes 10
+  @inbound_ttl_minutes 5
+  @flash_ttl_minutes 10
   @max_attempts 3
   @limits [{600, 3}, {86_400, 10}]
 
@@ -236,7 +237,15 @@ defmodule Delivest.Identity.PhoneConfirmations do
     count
   end
 
-  def ttl_minutes, do: @ttl_minutes
+  def expires_in(%PhoneConfirmation{inserted_at: inserted_at, mode: mode}) do
+    inserted_at
+    |> DateTime.add(ttl_minutes(mode), :minute)
+    |> DateTime.diff(now(), :second)
+    |> max(0)
+  end
+
+  defp ttl_minutes(:inbound), do: @inbound_ttl_minutes
+  defp ttl_minutes(:flash), do: @flash_ttl_minutes
 
   defp take_confirmed(query) do
     query
@@ -278,8 +287,15 @@ defmodule Delivest.Identity.PhoneConfirmations do
   end
 
   defp fresh(query) do
-    since = DateTime.add(now(), -@ttl_minutes, :minute)
-    where(query, [c], c.inserted_at >= ^since)
+    now = now()
+    flash_since = DateTime.add(now, -@flash_ttl_minutes, :minute)
+    inbound_since = DateTime.add(now, -@inbound_ttl_minutes, :minute)
+
+    where(
+      query,
+      [c],
+      c.inserted_at > ^flash_since and (c.mode == :flash or c.inserted_at > ^inbound_since)
+    )
   end
 
   defp now, do: DateTime.utc_now(:second)

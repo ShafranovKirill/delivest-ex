@@ -55,7 +55,7 @@ defmodule DelivestWeb.Client.Auth.AuthController do
         render(conn, :start,
           confirmation: confirmation,
           call_number: call_number,
-          expires_in: PhoneConfirmations.ttl_minutes() * 60
+          expires_in: PhoneConfirmations.expires_in(confirmation)
         )
 
       {:error, reason} ->
@@ -250,15 +250,10 @@ defmodule DelivestWeb.Client.Auth.AuthController do
     with_mobile_session(conn, fn conn, session ->
       case AccountDeletion.start(session, conn.assigns.current_client) do
         {:ok, confirmation, call_number} ->
-          expires_at =
-            DateTime.add(confirmation.inserted_at, PhoneConfirmations.ttl_minutes(), :minute)
-
-          expires_in = max(0, DateTime.diff(expires_at, DateTime.utc_now(:second)))
-
           render(conn, :start,
             confirmation: confirmation,
             call_number: call_number,
-            expires_in: expires_in
+            expires_in: PhoneConfirmations.expires_in(confirmation)
           )
 
         {:submitted, request} ->

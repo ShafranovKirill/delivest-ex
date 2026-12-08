@@ -88,6 +88,7 @@ defmodule DelivestWeb.Client.AuthControllerTest do
   test "full call confirmation flow issues working tokens", %{conn: conn} do
     data = start_call(conn)
     assert data["call_number"] == "+78005553535"
+    assert data["expires_in"] in 295..300
 
     pending = conn |> post(~p"/client/auth/call/#{data["confirmation_id"]}/complete")
     assert %{"data" => %{"status" => "pending"}} = json_response(pending, 202)
@@ -263,6 +264,11 @@ defmodule DelivestWeb.Client.AuthControllerTest do
 
   test "an active unconfirmed call is reused without a new Zvonok request", %{conn: conn} do
     first = start_call(conn)
+
+    Delivest.Repo.get!(Delivest.Identity.PhoneConfirmation, first["confirmation_id"])
+    |> Ecto.Changeset.change(inserted_at: DateTime.add(DateTime.utc_now(:second), -60, :second))
+    |> Delivest.Repo.update!()
+
     Req.Test.stub(Delivest.HTTP.Client, fn _conn -> flunk("Zvonok must not be called again") end)
 
     second =
@@ -270,6 +276,7 @@ defmodule DelivestWeb.Client.AuthControllerTest do
 
     assert second["data"]["confirmation_id"] == first["confirmation_id"]
     assert second["data"]["call_number"] == first["call_number"]
+    assert second["data"]["expires_in"] in 1..240
   end
 
   test "the fourth call request for a phone in ten minutes gets 429", %{conn: conn} do
