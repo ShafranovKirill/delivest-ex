@@ -14625,11 +14625,14 @@ msgstr "Календарь"
 msgid "Check Frontpad order status before closing"
 msgstr "Сверять статусы заказов во Frontpad"
 
-msgid "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. If Frontpad confirms it is still not ready at closing, the order is cancelled automatically."
-msgstr "После согласования с Frontpad проверка запускается через 30 минут после срока заказа и при закрытии филиала. Если при закрытии Frontpad подтверждает, что заказ ещё не готов, Delivest отменяет его. Оплаченные заказы и заказы с онлайн-платежом в процессе остаются на ручную проверку."
+msgid "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. At closing, we cancel an order that has not reached Ready if Frontpad confirms it is still not ready or cannot find it. Paid orders and orders with a payment in progress require manual review."
+msgstr "После согласования с Frontpad проверка запускается через 30 минут после срока заказа и при закрытии филиала. Если заказ ещё не дошёл до статуса «Готов» и Frontpad подтверждает, что он не готов или отсутствует, Delivest отменяет его. Оплаченные заказы и заказы с платежом в процессе проверяет оператор."
 
 msgid "Frontpad confirmed the order was not ready at closing"
 msgstr "Frontpad подтвердил, что заказ не готов к закрытию филиала"
+
+msgid "Order not found in Frontpad at closing"
+msgstr "К закрытию филиала заказ не найден во Frontpad"
 
 msgid "Status verified in Frontpad"
 msgstr "Статус подтверждён во Frontpad"

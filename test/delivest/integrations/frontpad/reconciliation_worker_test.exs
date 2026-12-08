@@ -85,6 +85,54 @@ defmodule Delivest.Integrations.Frontpad.ReconciliationWorkerTest do
            } = Repo.reload!(order)
   end
 
+  test "cancels a missing unpaid order only at closing", %{branch: branch} do
+    order = sent_order(branch, :preparing)
+
+    Req.Test.expect(Delivest.HTTP.Client, fn conn ->
+      Req.Test.json(conn, %{"result" => "error", "error" => "invalid_order_id"})
+    end)
+
+    Req.Test.expect(Delivest.HTTP.Client, fn conn ->
+      Req.Test.json(conn, %{"result" => "error", "status" => "invalid_order_id"})
+    end)
+
+    assert :ok = check(order, "overdue", @overdue)
+    assert Repo.reload!(order).status == :preparing
+    assert :ok = check(order, "closing", @closing)
+    assert :ok = check(order, "closing", @closing)
+
+    assert %{status: :cancelled, crm: %{frontpad_closing_checked_at: @closing}} =
+             Repo.reload!(order)
+
+    event = Repo.get_by!(Event, aggregate_id: order.id, type: "order.cancelled")
+    assert event.actor["kind"] == "crm"
+  end
+
+  test "keeps paid, ready, and conflicting orders open on a missing response", %{branch: branch} do
+    paid = sent_order(branch)
+    ready = sent_order(branch, :ready)
+
+    conflicting =
+      branch |> sent_order() |> Order.crm_changeset(%{remote_status: "ready"}) |> Repo.update!()
+
+    Payment
+    |> Repo.get_by!(order_id: paid.id)
+    |> Ecto.Changeset.change(method: :online, provider: "yookassa", status: :paid)
+    |> Repo.update!()
+
+    Req.Test.expect(Delivest.HTTP.Client, 3, fn conn ->
+      Req.Test.json(conn, %{"result" => "error", "error" => "invalid_order_id"})
+    end)
+
+    for order <- [paid, ready, conflicting] do
+      assert :ok = check(order, "closing", @closing)
+      assert %{status: status, crm: %{alert: alert}} = Repo.reload!(order)
+      assert status == order.status
+      assert is_binary(alert)
+      refute Repo.get_by(Event, aggregate_id: order.id, type: "order.cancelled")
+    end
+  end
+
   test "leaves a ready order and a paid order for review", %{branch: branch} do
     ready = sent_order(branch, :ready)
     paid = sent_order(branch)
@@ -107,6 +155,7 @@ defmodule Delivest.Integrations.Frontpad.ReconciliationWorkerTest do
     unknown = sent_order(branch)
     failed = sent_order(branch)
     conflicting = sent_order(branch)
+    unsupported = sent_order(branch)
 
     Req.Test.expect(Delivest.HTTP.Client, &Req.Test.json(&1, success("Особый статус")))
     Req.Test.expect(Delivest.HTTP.Client, &Req.Test.transport_error(&1, :timeout))
@@ -115,11 +164,16 @@ defmodule Delivest.Integrations.Frontpad.ReconciliationWorkerTest do
       Req.Test.json(conn, Map.put(success("Выполнен"), "status_code", "3"))
     end)
 
+    Req.Test.expect(Delivest.HTTP.Client, fn conn ->
+      Req.Test.json(conn, %{"result" => "error", "error" => "invalid_method"})
+    end)
+
     assert :ok = check(unknown, "closing", @closing)
     assert :ok = check(failed, "closing", @closing)
     assert :ok = check(conflicting, "closing", @closing)
+    assert :ok = check(unsupported, "closing", @closing)
 
-    for order <- [unknown, failed, conflicting] do
+    for order <- [unknown, failed, conflicting, unsupported] do
       assert %{status: :accepted, crm: %{alert: alert, frontpad_closing_checked_at: @closing}} =
                Repo.reload!(order)
 

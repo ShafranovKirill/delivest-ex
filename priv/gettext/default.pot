@@ -6252,7 +6252,7 @@ msgid "Cancelled by %{channel}"
 msgstr ""
 
 #: lib/delivest/integrations/crm/sync_state.ex:179
-#: lib/delivest/integrations/frontpad/reconciliation_worker.ex:217
+#: lib/delivest/integrations/frontpad/reconciliation_worker.ex:234
 #, elixir-autogen, elixir-format
 msgid "Cancelled in CRM"
 msgstr ""
@@ -14472,7 +14472,7 @@ msgstr ""
 msgid "Control share, %"
 msgstr ""
 
-#: lib/delivest/integrations/frontpad/reconciliation_worker.ex:231
+#: lib/delivest/integrations/frontpad/reconciliation_worker.ex:248
 #, elixir-autogen, elixir-format
 msgid "Could not reconcile the order status automatically. Check the order in Frontpad."
 msgstr ""
@@ -14672,9 +14672,14 @@ msgstr ""
 msgid "From starting preparation until the order is ready for handover."
 msgstr ""
 
-#: lib/delivest/integrations/frontpad/reconciliation_worker.ex:215
+#: lib/delivest/integrations/frontpad/reconciliation_worker.ex:231
 #, elixir-autogen, elixir-format
 msgid "Frontpad confirmed the order was not ready at closing"
+msgstr ""
+
+#: lib/delivest/integrations/frontpad/reconciliation_worker.ex:233
+#, elixir-autogen, elixir-format
+msgid "Order not found in Frontpad at closing"
 msgstr ""
 
 #: lib/delivest/integrations/frontpad/warnings.ex:73
@@ -15123,7 +15128,7 @@ msgstr ""
 msgid "Small sample: the effect is uncertain"
 msgstr ""
 
-#: lib/delivest/integrations/frontpad/reconciliation_worker.ex:218
+#: lib/delivest/integrations/frontpad/reconciliation_worker.ex:235
 #, elixir-autogen, elixir-format
 msgid "Status verified in Frontpad"
 msgstr ""
@@ -15301,7 +15306,7 @@ msgstr ""
 
 #: lib/delivest_web/live/staff/integration_live/frontpad/setup.ex:95
 #, elixir-autogen, elixir-format
-msgid "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. If Frontpad confirms it is still not ready at closing, the order is cancelled automatically."
+msgid "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. At closing, we cancel an order that has not reached Ready if Frontpad confirms it is still not ready or cannot find it. Paid orders and orders with a payment in progress require manual review."
 msgstr ""
 
 #: lib/delivest_web/live/staff/branch_live/working_hours_component.ex:69

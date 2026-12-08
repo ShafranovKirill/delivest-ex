@@ -46,6 +46,9 @@ defmodule Delivest.Integrations.Frontpad.Api do
   defp status({:ok, %{"result" => "error", "error" => error}}),
     do: {:error, {:frontpad, error}}
 
+  defp status({:ok, %{"result" => "error", "status" => "invalid_order_id"}}),
+    do: {:error, {:frontpad, "invalid_order_id"}}
+
   defp status({:ok, body}), do: {:error, {:unexpected_response, body}}
   defp status(error), do: error
 

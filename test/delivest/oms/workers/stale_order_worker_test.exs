@@ -38,7 +38,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
     |> Repo.update!()
   end
 
-  test "cancels only expired unaccepted unpaid orders, once", %{branch: branch} do
+  test "cancels expired unpaid orders below ready, once", %{branch: branch} do
     stale = order_at(branch, ~U[2026-10-19 10:00:00Z])
     accepted = order_at(branch, ~U[2026-10-19 10:00:00Z], status: :accepted)
     preparing = order_at(branch, ~U[2026-10-19 10:00:00Z], status: :preparing)
@@ -47,11 +47,15 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
     future = order_at(branch, ~U[2026-10-19 10:00:00Z], cook_by: ~U[2026-10-21 09:00:00Z])
     processing = order_at(branch, ~U[2026-10-19 10:00:00Z], awaiting_payment: true)
 
-    assert StaleOrderWorker.close_past_days(@now) == %{completed: 0, cancelled: 1}
+    assert StaleOrderWorker.close_past_days(~U[2026-10-19 19:59:59Z]) == %{
+             completed: 0,
+             cancelled: 0
+           }
+
+    assert StaleOrderWorker.close_past_days(@now) == %{completed: 0, cancelled: 3}
     assert StaleOrderWorker.close_past_days(@now) == %{completed: 0, cancelled: 0}
 
     info = Repo.get_by!(BranchInfo, branch_id: branch.id)
-    assert StaleOrderWorker.review_due?(preparing, info, @now)
     assert StaleOrderWorker.review_due?(delivering, info, @now)
     assert StaleOrderWorker.review_due?(processing, info, @now)
     refute StaleOrderWorker.review_due?(future, info, @now)
@@ -61,7 +65,18 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
     assert [%OrderTransition{reason: "Истёк срок принятия", source: :system}] =
              Repo.all(from(t in OrderTransition, where: t.order_id == ^stale.id))
 
-    for order <- [accepted, preparing, ready, delivering, future, processing] do
+    for order <- [accepted, preparing] do
+      assert %{
+               status: :cancelled,
+               cancel_reason: :other,
+               cancel_note: "Заказ не готов к закрытию филиала"
+             } = Repo.reload!(order)
+
+      assert [%OrderTransition{to: :cancelled, source: :system}] =
+               Repo.all(from(t in OrderTransition, where: t.order_id == ^order.id))
+    end
+
+    for order <- [ready, delivering, future, processing] do
       assert Repo.reload!(order).status == order.status
     end
   end
@@ -116,6 +131,36 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
     assert StaleOrderWorker.close_past_days(@now) == %{completed: 0, cancelled: 0}
     assert Repo.reload!(paying).status == :created
     assert Repo.reload!(crm).status == :created
+  end
+
+  test "leaves accepted and preparing orders with online payment for operator review", %{
+    branch: branch
+  } do
+    orders =
+      for {status, payment_status} <- [accepted: :paid, preparing: :authorized] do
+        order = order_at(branch, ~U[2026-10-19 10:00:00Z], status: status)
+
+        payment =
+          Repo.insert!(%Payment{
+            order_id: order.id,
+            branch_id: branch.id,
+            method: :online,
+            amount: 100,
+            status: payment_status
+          })
+
+        {order, payment}
+      end
+
+    assert StaleOrderWorker.close_past_days(@now) == %{completed: 0, cancelled: 0}
+
+    info = Repo.get_by!(BranchInfo, branch_id: branch.id)
+
+    for {order, payment} <- orders do
+      assert Repo.reload!(order).status == order.status
+      assert Repo.reload!(payment).status == payment.status
+      assert StaleOrderWorker.review_due?(order, info, @now)
+    end
   end
 
   test "unaccepted Frontpad orders cancel only after their business shift ends, once", %{
@@ -225,7 +270,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
       |> Repo.update!()
     end
 
-    for status <- [:accepted, :preparing, :ready, :delivering, :completed] do
+    for status <- [:ready, :delivering, :completed] do
       branch
       |> order_at(~U[2026-10-19 10:00:00Z], status: status)
       |> Delivest.Oms.Order.crm_changeset(%{provider: "frontpad", status: "pending"})
