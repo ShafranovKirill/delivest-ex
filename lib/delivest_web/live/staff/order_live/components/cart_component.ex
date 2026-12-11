@@ -209,22 +209,17 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
           {gettext("Gift from %{promotion}", promotion: @promotion.name)}
         </legend>
         <p :if={!@choice.available} class="text-xs">{gettext("Not enough available gifts")}</p>
-        <select
+        <.input
           :if={@choice.available && @choice.required == 1}
-          class="staff-input w-full"
+          type="select"
+          id={"gift-product-#{@promotion.promotion_id}"}
           name="products[]"
+          value={List.first(@choice.selected)}
+          options={Enum.map(@choice.options, &{&1.name, &1.product_id})}
+          prompt={gettext("Choose a gift")}
           aria-label={gettext("Choose a gift")}
           required
-        >
-          <option value="" selected={@choice.selected == []}>{gettext("Choose a gift")}</option>
-          <option
-            :for={option <- @choice.options}
-            value={option.product_id}
-            selected={option.product_id in @choice.selected}
-          >
-            {option.name}
-          </option>
-        </select>
+        />
         <div :if={@choice.available && @choice.required > 1}>
           <p class="text-xs">{gettext("Select exactly %{count} gifts", count: @choice.required)}</p>
           <div class="max-h-36 overflow-y-auto">
