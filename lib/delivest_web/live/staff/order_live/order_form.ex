@@ -212,7 +212,8 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
     end
   end
 
-  def handle_event("apply_promo", %{"promo" => %{"code" => code}}, socket) do
+  def handle_event("apply_promo", %{"promo" => %{"code" => code}}, socket)
+      when is_binary(code) and code != "" do
     case Oms.apply_promo_code(socket.assigns.cart.id, code) do
       {:ok, cart} ->
         {:noreply, assign(socket, cart: cart)}
@@ -224,6 +225,8 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
         {:noreply, put_flash(socket, :error, gettext("Promo code cannot be applied"))}
     end
   end
+
+  def handle_event("apply_promo", _params, socket), do: {:noreply, socket}
 
   def handle_event("choose_gifts", %{"promotion_id" => id} = params, socket) do
     case params["products"] do

@@ -13284,3 +13284,6 @@ msgstr "Check the number of selected gifts"
 
 msgid "Gift"
 msgstr "Gift"
+
+msgid "Choose a promo code"
+msgstr "Choose a promo code"

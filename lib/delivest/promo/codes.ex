@@ -1,7 +1,7 @@
 defmodule Delivest.Promo.Codes do
   import Ecto.Query, warn: false
 
-  alias Delivest.Promo.{PromoCode, Promotion}
+  alias Delivest.Promo.{Context, Eligibility, PromoCode, Promotion, Usage}
   alias Delivest.Repo
 
   @alphabet ~c"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -22,6 +22,37 @@ defmodule Delivest.Promo.Codes do
         where: is_nil(p.deleted_at)
       )
     )
+  end
+
+  def checkout_options(branch_id, client_id) do
+    if Delivest.Features.enabled?("promotions", {:branch, branch_id}) do
+      owner =
+        if client_id,
+          do: dynamic([c], is_nil(c.client_id) or c.client_id == ^client_id),
+          else: dynamic([c], is_nil(c.client_id))
+
+      codes =
+        Repo.all(
+          from c in PromoCode,
+            join: p in assoc(c, :promotion),
+            where:
+              c.branch_id == ^branch_id and p.branch_id == ^branch_id and p.enabled and
+                is_nil(p.deleted_at),
+            where: p.kind in [:public_code, :personal_code],
+            where: ^owner,
+            order_by: [desc: p.priority, asc: p.name, asc: c.code],
+            preload: [promotion: p]
+        )
+
+      context = Context.new(branch_id: branch_id, client_id: client_id, source: "staff")
+      usage = Usage.load_limited(Enum.map(codes, & &1.promotion), client_id, codes, nil)
+
+      for code <- codes,
+          Eligibility.check(code.promotion, code, context, usage) == :ok,
+          do: {"#{code.code} — #{code.promotion.name}", code.code}
+    else
+      []
+    end
   end
 
   def public_code(%Promotion{id: nil}), do: nil

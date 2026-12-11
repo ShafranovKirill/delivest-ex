@@ -122,29 +122,12 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
   def render_promo(assigns) do
     ~H"""
     <div :if={@cart.items != []} id={@id} class="my-4 space-y-2">
-      <.form
+      <.promo_picker
         :if={is_nil(@cart.promo_code)}
-        for={%{}}
-        as={:promo}
-        id={"#{@id}-form"}
-        phx-submit="apply_promo"
-        class="staff-control-group w-full"
-      >
-        <input
-          id={"#{@id}-code"}
-          type="text"
-          name="promo[code]"
-          aria-label={gettext("Promo code")}
-          placeholder={gettext("Promo code")}
-          maxlength="32"
-          autocomplete="off"
-          class="staff-input staff-input-sm staff-control-group-item w-full font-mono uppercase"
-        />
-        <button
-          type="submit"
-          class="staff-button staff-button-sm staff-button-primary staff-control-group-item"
-        >{gettext("Apply")}</button>
-      </.form>
+        id={@id}
+        branch_id={@cart.branch_id}
+        client_id={@cart.client_id}
+      />
 
       <div
         :if={@cart.code}
@@ -189,6 +172,47 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
         promotion={promotion}
       />
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :branch_id, :string, required: true
+  attr :client_id, :any, required: true
+
+  defp promo_picker(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :options,
+        Delivest.Promo.Codes.checkout_options(assigns.branch_id, assigns.client_id)
+      )
+
+    ~H"""
+    <form
+      :if={@options != []}
+      id={"#{@id}-form"}
+      phx-change="apply_promo"
+      class="staff-combobox-field w-full"
+    >
+      <select
+        id={"#{@id}-code"}
+        name="promo[code]"
+        aria-label={gettext("Choose a promo code")}
+        class="staff-select w-full"
+      >
+        <option value="" disabled selected>{gettext("Choose a promo code")}</option>
+        {Phoenix.HTML.Form.options_for_select(@options, nil)}
+      </select>
+      <div
+        id={"#{@id}-picker-#{@client_id || "guest"}"}
+        phx-hook="StaffSelectCombobox"
+        phx-update="ignore"
+        data-select={"#{@id}-code"}
+        data-module={~p"/assets/js/shadcn_combobox.js"}
+        data-label={gettext("Choose a promo code")}
+        data-empty={gettext("Nothing found")}
+      />
+    </form>
     """
   end
 

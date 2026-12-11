@@ -14912,3 +14912,6 @@ msgstr "Проверьте количество выбранных подарк�
 
 msgid "Gift"
 msgstr "Подарок"
+
+msgid "Choose a promo code"
+msgstr "Выберите промокод"
