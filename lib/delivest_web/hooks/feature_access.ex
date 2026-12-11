@@ -10,7 +10,6 @@ defmodule DelivestWeb.Hooks.FeatureAccess do
     Staff.MarketingLive.Index => "marketing_policies",
     Staff.CourierLive.Index => "couriers",
     Staff.CourierLive.Board => "couriers",
-    Staff.DeliveryLive.Couriers => "couriers",
     Staff.ProductLive.Bulk => "product_import",
     Staff.StockLive.Stocks => "stocks",
     Staff.PromotionLive.Promotions => "promotions",

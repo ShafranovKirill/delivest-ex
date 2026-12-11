@@ -5,9 +5,9 @@ The machine-readable [inventory](inventory.json) contains stable IDs, source anc
 
 | Register | Entries |
 | --- | ---: |
-| Screens | 110 |
-| Staff form controls | 487 |
-| Actions (handler clauses and controls) | 886 |
+| Screens | 113 |
+| Staff form controls | 485 |
+| Actions (handler clauses and controls) | 888 |
 | Features/integrations | 35 |
 | Background jobs | 83 |
 

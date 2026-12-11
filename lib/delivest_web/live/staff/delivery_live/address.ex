@@ -6,6 +6,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
 
   alias Delivest.{Delivery, Identity}
   alias Delivest.Integrations.Dadata
+  alias Delivest.Integrations.StaffAccess
 
   on_mount {DelivestWeb.Hooks.Permission, "delivery.read"}
 
@@ -90,6 +91,12 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
     )
   end
 
+  defp integration_path(branch) do
+    if StaffAccess.allowed?(:dadata),
+      do: ~p"/staff/integrations/dadata?#{%{return_branch: branch.slug}}",
+      else: ~p"/staff/settings/features?#{%{feature: "integration_dadata"}}"
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
@@ -107,7 +114,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
         for={@form}
         id="address-settings"
         phx-change="change"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-5 rounded-lg border border-base-300 bg-base-100 p-4 sm:p-6"
       >
@@ -151,10 +158,13 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
           <div :if={@map_mode} class="space-y-2 rounded-box bg-base-200/60 p-4 text-sm">
             <p>{gettext("Customers confirm their address on the map before checkout.")}</p>
             <p :if={not @dadata_active} role="alert" class="text-warning">
-              {gettext("Configure DaData before enabling map selection.")}
+              {if Identity.can?(@current_staff, "admin"),
+                do: gettext("Configure DaData before enabling map selection."),
+                else: gettext("Ask a network administrator to connect address suggestions.")}
             </p>
             <.link
-              navigate={~p"/staff/b/#{@current_branch}/integrations/dadata"}
+              :if={Identity.can?(@current_staff, "admin")}
+              navigate={integration_path(@current_branch)}
               class="staff-link staff-link-primary"
             >
               {gettext("DaData integration settings")}

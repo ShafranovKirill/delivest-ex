@@ -4,6 +4,11 @@ defmodule DelivestWeb.Client.V1ContractTest do
   @fixture Path.expand("../../../fixtures/s3_v1_contract.json", __DIR__)
   # Added by 35d4b5c0 after the dfadbe5 snapshot; keep the historical fixture intact.
   @approved_response_enum_extensions %{"PromoReason.type" => ["first_order"]}
+  @corrected_response_date_times [
+    "ActiveOrder.cook_by",
+    "ActiveOrder.inserted_at",
+    "OrderResponse.data.cook_by"
+  ]
 
   test "selected pre-S3 v1 routes and DTOs remain readable by old clients" do
     old = @fixture |> File.read!() |> Jason.decode!()
@@ -29,6 +34,56 @@ defmodule DelivestWeb.Client.V1ContractTest do
              get_in(schemas, ["ItemModifier", "properties", "modifier_id"])
 
     refute "modifier_id" in schemas["ItemModifier"]["required"]
+  end
+
+  test "order timestamps use RFC 3339 and checkout still accepts branch-local time" do
+    spec = DelivestWeb.OpenApi.spec()
+    schemas = spec.components.schemas
+    request_time = schemas["CreateOrderRequest"].properties.cook_by
+
+    assert %OpenApiSpex.Schema{anyOf: [%{format: :"date-time"}, _]} = request_time
+
+    for value <- [nil, "2026-10-05T18:30", "2026-10-05T18:30:00", "2026-10-05T18:30:00+03:00"] do
+      assert {:ok, _} = OpenApiSpex.cast_value(value, request_time, spec)
+    end
+
+    assert {:error, _} = OpenApiSpex.cast_value("not a date", request_time, spec)
+
+    fields =
+      ~w(cook_by inserted_at promised_delivery_at estimated_ready_at estimated_delivery_at)a
+
+    for schema <- [schemas["ActiveOrder"], schemas["OrderResponse"].properties.data],
+        field <- fields do
+      timestamp = Map.fetch!(schema.properties, field)
+      assert timestamp.format == :"date-time"
+      assert {:ok, %DateTime{}} = OpenApiSpex.cast_value("2026-10-05T15:30:00Z", timestamp, spec)
+      assert {:error, _} = OpenApiSpex.cast_value("2026-10-05T15:30:00", timestamp, spec)
+    end
+  end
+
+  test "checkout validation errors require structured field details" do
+    spec = DelivestWeb.OpenApi.spec()
+    schema = spec.paths["/client/orders"].post.responses[422].content["application/json"].schema
+
+    body = %{
+      "error" => "validation_failed",
+      "message" => "Validation failed",
+      "details" => %{
+        "customer_phone" => ["is invalid"],
+        "address" => %{"apartment" => ["is too long"]},
+        "items" => [%{}, %{"quantity" => ["is invalid"]}]
+      }
+    }
+
+    assert {:ok, _} = OpenApiSpex.cast_value(body, schema, spec)
+    assert {:error, _} = OpenApiSpex.cast_value(Map.delete(body, "details"), schema, spec)
+
+    assert {:error, _} =
+             OpenApiSpex.cast_value(
+               put_in(body, ["details", "customer_phone"], "is invalid"),
+               schema,
+               spec
+             )
   end
 
   test "the gate rejects removed fields, new request requirements, widened response values and nullable output" do
@@ -100,11 +155,13 @@ defmodule DelivestWeb.Client.V1ContractTest do
   end
 
   defp assert_compatible(old, current, path, request?) do
-    for key <- ~w(type format $ref) do
+    for key <- ~w(type $ref) do
       if Map.has_key?(old, key) do
         assert current[key] == old[key], "changed #{path}.#{key}"
       end
     end
+
+    assert_compatible_format(old, current, path)
 
     if request? do
       assert old["nullable"] != true or current["nullable"] == true,
@@ -145,4 +202,24 @@ defmodule DelivestWeb.Client.V1ContractTest do
       assert_compatible(old_field, current_field, "#{path}.#{field}", request?)
     end
   end
+
+  defp assert_compatible_format(%{"format" => "date_time"}, current, "CreateOrderRequest.cook_by") do
+    assert [
+             %{"type" => "string", "format" => "date-time"},
+             %{"type" => "string", "pattern" => local_time_pattern}
+           ] = current["anyOf"]
+
+    assert Regex.match?(Regex.compile!(local_time_pattern), "2026-10-05T18:30:00")
+  end
+
+  defp assert_compatible_format(%{"format" => "date_time"}, current, path)
+       when path in @corrected_response_date_times do
+    assert current["format"] == "date-time", "changed #{path}.format"
+  end
+
+  defp assert_compatible_format(%{"format" => format}, current, path) do
+    assert current["format"] == format, "changed #{path}.format"
+  end
+
+  defp assert_compatible_format(_old, _current, _path), do: :ok
 end

@@ -47,6 +47,11 @@ defmodule DelivestWeb.Staff.IntegrationLive.Index do
      assign(socket,
        selected_branch: context.branch,
        states: provider_states(branch, context),
+       blocked_providers:
+         if(Identity.can?(socket.assigns.current_staff, "admin"),
+           do: blocked_providers(),
+           else: []
+         ),
        network_states:
          if(branch,
            do: provider_states(nil, Presentation.context(nil)),
@@ -54,6 +59,14 @@ defmodule DelivestWeb.Staff.IntegrationLive.Index do
          ),
        routes_state: if(branch, do: routes_state(context), else: nil)
      )}
+  end
+
+  defp blocked_providers do
+    permissions = StaffAccess.snapshot()
+
+    for {provider, key} <- StaffAccess.providers(), permissions[provider] == false do
+      {provider, key}
+    end
   end
 
   defp provider_states(branch, context) do
@@ -113,6 +126,22 @@ defmodule DelivestWeb.Staff.IntegrationLive.Index do
           {gettext("All branches")}
         </h2>
         <.provider_table id="network-integrations" rows={@network_rows} />
+      </section>
+      <section
+        :if={@blocked_providers != []}
+        class="space-y-2"
+        aria-labelledby="blocked-providers-heading"
+      >
+        <h2 id="blocked-providers-heading" class="font-semibold">
+          {gettext("Disabled across the network")}
+        </h2>
+        <ul>
+          <li :for={{provider, key} <- @blocked_providers}>
+            <.link navigate={~p"/staff/settings/features?#{%{feature: key}}"} class="link">
+              {DelivestWeb.StaffNav.integration_entry(provider, @current_staff, @selected_branch).label}
+            </.link>
+          </li>
+        </ul>
       </section>
       <section :if={@selected_branch} class="space-y-3" aria-labelledby="integration-selected-branch">
         <h2 id="integration-selected-branch" class="text-lg font-semibold">

@@ -463,6 +463,43 @@ article:has(> .order-card-header .order-card-printer[open]) {
   #orders-page:fullscreen #orders-filters .orders-fullscreen-label.orders-fullscreen-exit { display: inline; }
 }
 
+#orders-filters:has(#intake-menu) {
+  grid-template-columns: minmax(0, 1fr) repeat(3, 2rem) minmax(7.5rem, max-content);
+  grid-template-areas: "search search search period period" "status filters intake fullscreen new";
+}
+#orders-filters #intake-menu {
+  grid-area: intake;
+  min-width: 0;
+  height: 2.125rem;
+  min-height: 2.125rem;
+  padding: 0;
+  justify-content: center;
+}
+#orders-filters .orders-intake-label { display: none; }
+#orders-filters:has(#intake-menu):not(:has(.orders-new-order)) {
+  grid-template-columns: minmax(0, 1fr) repeat(3, 2rem);
+  grid-template-areas: "search period period period" "status filters intake fullscreen";
+}
+#orders-filters:has(#intake-menu) #order-status-tabs { grid-area: status; }
+#orders-filters:has(#intake-menu) .orders-extra-filters { grid-area: filters; }
+#orders-filters:has(#intake-menu) #orders-fullscreen { grid-area: fullscreen; }
+
+@container orders-toolbar (min-width: 860px) {
+  #orders-filters:has(#intake-menu),
+  #orders-filters:has(#intake-menu):not(:has(.orders-new-order)) {
+    grid-template-columns: minmax(12rem, 1fr) minmax(8rem, 11rem) minmax(7rem, 10rem) auto 2rem auto max-content;
+    grid-template-areas: "search period status filters intake fullscreen new";
+  }
+}
+@container orders-toolbar (min-width: 1080px) {
+  #orders-filters:has(#intake-menu),
+  #orders-filters:has(#intake-menu):not(:has(.orders-new-order)) {
+    grid-template-columns: minmax(12rem, 1fr) minmax(8rem, 11rem) minmax(7rem, 10rem) repeat(4, max-content);
+  }
+  #orders-filters #intake-menu { padding-inline: .625rem; }
+  #orders-filters .orders-intake-label { display: inline; }
+}
+
 html:has(#order-workspace) {
   overflow: hidden;
 }

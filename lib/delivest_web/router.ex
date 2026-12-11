@@ -276,7 +276,10 @@ defmodule DelivestWeb.Router do
   end
 
   pipeline :zvonok_journal do
-    plug DelivestWeb.Plugs.IntegrationJournal, provider: :zvonok
+    plug DelivestWeb.Plugs.IntegrationJournal,
+      provider: :zvonok,
+      log_path: "/integrations/zvonok/[REDACTED]",
+      log_request: false
   end
 
   scope "/integrations", DelivestWeb.Integrations do
@@ -299,7 +302,7 @@ defmodule DelivestWeb.Router do
   scope "/integrations", DelivestWeb.Integrations do
     pipe_through :zvonok_journal
 
-    get "/zvonok/:token", ZvonokWebhookController, :create
+    get "/zvonok/:token", ZvonokWebhookController, :create, log: false
   end
 
   pipeline :yandex_eda do
@@ -419,9 +422,12 @@ defmodule DelivestWeb.Router do
         {DelivestWeb.Hooks.FeatureAccess, :default},
         {DelivestWeb.Hooks.StaffPath, :default}
       ] do
-      live "/settings", SettingsLive.Index, :index
+      live "/settings", SettingsLive.Home, :index
+      live "/settings/system", SettingsLive.Home, :system
+      live "/settings/features", SettingsLive.Index, :index
       live "/settings/data-transfer", SettingsLive.DataTransfer, :index
       live "/settings/data-system", LogLive.Index, :data_system
+      live "/franchise/fiscal", ReceiptLive.FiscalSettings, :index
       live "/franchise/printing", ReceiptLive.Printing, :index
       live "/franchise/printing/:type", ReceiptLive.Printing, :editor
 

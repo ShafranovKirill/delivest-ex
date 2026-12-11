@@ -223,7 +223,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
           {"/staff/b/#{branch.slug}/deliveries",
            "#staff-section-navigation #section-nav-deliveries[aria-current='page']"},
           {"/staff/b/#{branch.slug}/integrations",
-           "#settings-navigation #settings-nav-integrations[aria-current='page']"}
+           "#settings-navigation #settings-nav-branches[aria-current='page']"}
         ] do
       chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/dashboard")
       {:ok, view, _} = live(conn, chooser)

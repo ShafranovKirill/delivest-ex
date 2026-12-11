@@ -148,7 +148,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
         :if={@form}
         for={@form}
         id="delivery-zone-form"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save_zone"
         class="space-y-3 rounded-box border border-base-300 bg-base-100 p-4"
       >

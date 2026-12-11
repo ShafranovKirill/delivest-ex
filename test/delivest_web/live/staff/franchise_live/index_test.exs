@@ -15,7 +15,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.IndexTest do
   test "settings are split into sections", %{conn: conn} do
     {:ok, lv, _html} = live(conn, ~p"/staff/franchise")
 
-    for section <- ~w(brand cutlery seller loyalty logo images documents printing) do
+    for section <-
+          ~w(brand cutlery seller communications logo images documents printing rating timezone android) do
       assert has_element?(
                lv,
                ~s(#franchise-section-#{section}[href="/staff/franchise/#{section}"])
@@ -79,11 +80,85 @@ defmodule DelivestWeb.Staff.FranchiseLive.IndexTest do
              Franchise.get_settings()
   end
 
+  test "network time zone changes in its own section and brand writes are scoped", %{conn: conn} do
+    {:ok, brand, _} = live(conn, ~p"/staff/franchise/brand")
+    refute has_element?(brand, ~s(select[name="settings[timezone]"]))
+    refute has_element?(brand, "#franchise-yandex-rating-form")
+
+    brand
+    |> element("#franchise-settings-form")
+    |> render_submit(%{"settings" => %{"name" => "Pizza", "timezone" => "Asia/Tokyo"}})
+
+    assert Franchise.get_settings().timezone == "Europe/Moscow"
+
+    {:ok, zone, _} = live(conn, ~p"/staff/franchise/timezone")
+
+    zone
+    |> form("#franchise-settings-form", settings: %{timezone: "Asia/Yekaterinburg"})
+    |> render_submit()
+
+    assert Franchise.get_settings().timezone == "Asia/Yekaterinburg"
+  end
+
+  test "checkout modes are saved together while provider credentials stay in integrations", %{
+    conn: conn
+  } do
+    insert(:zvonok_settings)
+    {:ok, view, _} = live(conn, ~p"/staff/franchise/auth")
+    assert has_element?(view, ~s(a[href="/staff/integrations/zvonok"]))
+
+    for {mode, enabled, required} <- [
+          {"required", true, true},
+          {"guest", false, false},
+          {"optional", true, false}
+        ] do
+      view |> form("#checkout-sign-in-form", checkout: %{mode: mode}) |> render_submit()
+      assert Delivest.Integrations.Zvonok.enabled?() == enabled
+      assert Franchise.get_settings().client_auth_required == required
+    end
+  end
+
+  test "requiring sign-in without provider credentials keeps guest checkout available", %{
+    staff: staff
+  } do
+    assert {:ok, _} = Delivest.Franchise.CheckoutSignIn.configure(staff, "guest")
+
+    assert {:error, :not_configured} =
+             Delivest.Franchise.CheckoutSignIn.configure(staff, "required")
+
+    refute Delivest.Integrations.Zvonok.enabled?()
+    refute Franchise.get_settings().client_auth_required
+  end
+
+  test "franchise editor cannot turn the sign-in provider on or off", %{conn: conn} do
+    insert(:zvonok_settings)
+    staff = insert(:staff, role: insert(:role, permissions: ["franchise.update"]))
+
+    {:ok, view, _} =
+      conn |> init_test_session(%{"staff_id" => staff.id}) |> live(~p"/staff/franchise/auth")
+
+    refute has_element?(view, ~s(a[href="/staff/integrations/zvonok"]))
+    assert has_element?(view, ~s(option[value="guest"][disabled]))
+
+    view |> form("#checkout-sign-in-form", checkout: %{mode: "required"}) |> render_submit()
+    assert Franchise.get_settings().client_auth_required
+
+    view
+    |> element("#checkout-sign-in-form")
+    |> render_submit(%{"checkout" => %{"mode" => "guest"}})
+
+    assert Delivest.Integrations.Zvonok.enabled?()
+    assert Franchise.get_settings().client_auth_required
+  end
+
   test "marketing Push limit is editable in loyalty settings and validates bounds", %{
     conn: conn,
     staff: staff
   } do
-    {:ok, inactive, _html} = live(conn, ~p"/staff/franchise/loyalty")
+    assert {:error, {:live_redirect, %{to: "/staff/franchise/communications"}}} =
+             live(conn, ~p"/staff/franchise/loyalty")
+
+    {:ok, inactive, _html} = live(conn, ~p"/staff/franchise/communications")
     refute has_element?(inactive, ~s(input[name="settings[loyalty_per_rubles]"]))
     refute has_element?(inactive, ~s(input[name="settings[loyalty_stars]"]))
     refute has_element?(inactive, ~s(input[name="settings[loyalty_expire_days]"]))
@@ -91,7 +166,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.IndexTest do
 
     assert {:ok, _} = Features.configure("notifications", :franchise, true, actor: "test")
     assert {:ok, _} = Features.configure("marketing_policies", :franchise, true, actor: "test")
-    {:ok, lv, _html} = live(conn, ~p"/staff/franchise/loyalty")
+    {:ok, lv, _html} = live(conn, ~p"/staff/franchise/communications")
     assert has_element?(lv, "#marketing-push-frequency")
     assert has_element?(lv, ~s(input[name="settings[marketing_push_limit_count]"]))
 
@@ -134,8 +209,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.IndexTest do
              })
   end
 
-  test "admin enters a manual Yandex rating on the brand page", %{conn: conn} do
-    {:ok, lv, _html} = live(conn, ~p"/staff/franchise/brand")
+  test "admin enters a manual Yandex rating in the network rating editor", %{conn: conn} do
+    {:ok, lv, _html} = live(conn, ~p"/staff/franchise/rating")
 
     assert has_element?(lv, "#franchise-yandex-rating-form")
 

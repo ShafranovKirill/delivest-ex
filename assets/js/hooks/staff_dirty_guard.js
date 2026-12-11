@@ -11,6 +11,8 @@ const values = (form) => JSON.stringify([...new FormData(form)].map(([key, value
 export const StaffDirtyGuard = {
   mounted() {
     this.dialog = this.el.querySelector('#staff-unsaved-dialog');
+    this.saveLeave = this.el.querySelector('#staff-unsaved-save');
+    this.exitAfterSave = null;
     this.baselines = new WeakMap();
     this.pending = null;
     this.saving = new WeakSet();
@@ -34,21 +36,61 @@ export const StaffDirtyGuard = {
       if (!this.baselines.has(form)) return false;
       return values(form) !== this.baselines.get(form);
     });
+    this.saveAction = (container) => {
+      const within = element => !container || container.contains(element);
+      const pending = [...document.querySelectorAll('[data-staff-pending="true"]')];
+      if (pending.some(within)) return null;
+
+      const changed = this.forms().filter(form =>
+        within(form) && this.baselines.has(form) && values(form) !== this.baselines.get(form)
+      );
+      if (changed.length !== 1) return null;
+      const [form] = changed;
+      if (form.dataset?.staffDirty !== 'save' || this.saving.has(form)) return null;
+
+      const button = [...form.elements].find(control =>
+        control.type === 'submit' && !control.disabled && control.getClientRects().length > 0
+      );
+      return button ? {form, button} : null;
+    };
+    this.ask = (to, container = null) => {
+      this.exitAfterSave = null;
+      this.pending = to;
+      this.pendingContainer = container;
+      this.saveLeave.hidden = !this.saveAction(container);
+      if (!this.dialog.open) this.dialog.showModal();
+    };
     this.capture();
     this.refreshSaveButtons();
     this.observer = new MutationObserver(() => { this.capture(); this.refreshSaveButtons(); });
     this.observer.observe(document.body, {childList: true, subtree: true});
     this.onInput = (event) => {
+      this.exitAfterSave = null;
       const form = event.target.closest?.('form[data-staff-dirty]');
       if (form && !this.baselines.has(form)) this.baselines.set(form, values(form));
       this.refreshSaveButtons();
     };
     this.onSubmit = (event) => {
       if (this.forms().includes(event.target)) {
+        if (this.exitAfterSave?.submitted) this.exitAfterSave = null;
+        if (this.exitAfterSave?.form === event.target) this.exitAfterSave.submitted = true;
         this.saving.add(event.target);
         this.lastSubmittedForm = event.target;
         this.refreshSaveButtons();
       }
+    };
+    this.onPush = (event) => {
+      const exit = this.exitAfterSave;
+      if (!exit || event.target !== exit.form || event.detail.eventType !== 'submit') return;
+
+      // Phoenix applies the reply and dispatches server events before this promise settles.
+      // A validation error can return a changeset without a dedicated failure event.
+      event.detail.loadingComplete.then(() => {
+        if (this.exitAfterSave !== exit) return;
+        this.exitAfterSave = null;
+        this.saving.delete(exit.form);
+        this.refreshSaveButtons();
+      });
     };
     this.onSaved = (event) => {
       if (event.detail?.group) {
@@ -69,10 +111,16 @@ export const StaffDirtyGuard = {
         this.baselines.set(form, values(form));
       }
       this.refreshSaveButtons();
+      const exit = this.exitAfterSave;
+      if (exit && id === exit.form.id && form === exit.form) {
+        this.exitAfterSave = null;
+        if (!this.dirty(exit.container)) this.leave(exit.to);
+      }
     };
     this.onFailed = (event) => {
       const form = this.forms().find((candidate) => candidate.id === event.detail?.id);
       if (form) this.saving.delete(form);
+      if (this.exitAfterSave?.form === form) this.exitAfterSave = null;
       if (form && this.lastSubmittedForm === form) this.lastSubmittedForm = null;
       this.refreshSaveButtons();
     };
@@ -98,8 +146,7 @@ export const StaffDirtyGuard = {
       event.stopImmediatePropagation();
       const sheetPatch = link.matches('.staff-stage-four [data-phx-link="patch"]') &&
         document.querySelector('.staff-stage-four [data-slot="sheet-content"][data-open="true"]');
-      this.pending = sheetPatch ? () => link.click() : to;
-      this.dialog.showModal();
+      this.ask(sheetPatch ? () => link.click() : to);
     };
     this.onPopState = (event) => {
       if (this.bypass || !this.dirty()) return;
@@ -108,27 +155,39 @@ export const StaffDirtyGuard = {
       if (sameDocument(to, this.currentUrl)) { this.currentUrl = to; return; }
       event.stopImmediatePropagation();
       history.pushState(null, '', this.currentUrl);
-      this.pending = to;
-      this.dialog.showModal();
+      this.ask(to);
     };
     this.onRequestClose = (event) => {
       const {container, close} = event.detail;
       if (this.bypass || !this.dirty(container)) return;
       event.preventDefault();
-      this.pending = close;
-      if (!this.dialog.open) this.dialog.showModal();
+      this.ask(close, container);
     };
     this.onUnload = (event) => {
       if (!this.dirty() || this.bypass) return;
       event.preventDefault();
       event.returnValue = '';
     };
-    this.onStay = () => { this.pending = null; this.dialog.close(); };
-    this.onLeave = () => {
+    this.onStay = () => {
+      this.pending = null;
+      this.pendingContainer = null;
+      this.dialog.close();
+    };
+    this.onSaveAndLeave = () => {
+      const container = this.pendingContainer;
+      const action = this.saveAction(container);
       const to = this.pending;
+      this.onStay();
+      if (!action || !to || !action.form.reportValidity()) return;
+      this.exitAfterSave = {form: action.form, container, to};
+      action.form.requestSubmit(action.button);
+      if (!this.saving.has(action.form)) this.exitAfterSave = null;
+    };
+    this.onLeave = () => this.leave(this.pending);
+    this.leave = (to) => {
       this.pending = null;
       this.bypass = true;
-      this.dialog.close();
+      if (this.dialog.open) this.dialog.close();
       if (typeof to === "function") {
         to();
         this.bypass = false;
@@ -140,6 +199,7 @@ export const StaffDirtyGuard = {
     document.addEventListener('change', this.onInput, true);
     document.addEventListener('submit', this.onSubmit, true);
     document.addEventListener('click', this.onClick, true);
+    document.addEventListener('phx:push', this.onPush);
     document.addEventListener('phx:update', this.onPatch);
     document.addEventListener('staff:request-close', this.onRequestClose);
     window.addEventListener('popstate', this.onPopState, true);
@@ -147,6 +207,7 @@ export const StaffDirtyGuard = {
     window.addEventListener('phx:page-loading-stop', this.onPageLoaded);
     window.addEventListener('phx:staff:form-saved', this.onSaved);
     window.addEventListener('phx:staff:form-failed', this.onFailed);
+    this.saveLeave.addEventListener('click', this.onSaveAndLeave);
     this.el.querySelector('#staff-unsaved-stay').addEventListener('click', this.onStay);
     this.el.querySelector('#staff-unsaved-leave').addEventListener('click', this.onLeave);
   },
@@ -157,6 +218,7 @@ export const StaffDirtyGuard = {
     document.removeEventListener('change', this.onInput, true);
     document.removeEventListener('submit', this.onSubmit, true);
     document.removeEventListener('click', this.onClick, true);
+    document.removeEventListener('phx:push', this.onPush);
     document.removeEventListener('phx:update', this.onPatch);
     document.removeEventListener('staff:request-close', this.onRequestClose);
     window.removeEventListener('popstate', this.onPopState, true);
@@ -164,6 +226,7 @@ export const StaffDirtyGuard = {
     window.removeEventListener('phx:page-loading-stop', this.onPageLoaded);
     window.removeEventListener('phx:staff:form-saved', this.onSaved);
     window.removeEventListener('phx:staff:form-failed', this.onFailed);
+    this.saveLeave.removeEventListener('click', this.onSaveAndLeave);
     this.el.querySelector('#staff-unsaved-stay').removeEventListener('click', this.onStay);
     this.el.querySelector('#staff-unsaved-leave').removeEventListener('click', this.onLeave);
   },

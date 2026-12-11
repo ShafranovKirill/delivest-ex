@@ -75,6 +75,7 @@ defmodule DelivestWeb.Staff.MarketingLive.IndexTest do
     |> render_submit()
 
     assert has_element?(view, "#marketing-policy-message")
+    refute has_element?(view, "#marketing-network-push-limits")
 
     view
     |> form("#marketing-policy-message",

@@ -1,7 +1,7 @@
 defmodule Delivest.Oms.OrderTiming do
   @moduledoc "Branch timing rules and a database-free calculation for an already priced cart."
 
-  import Ecto.Query
+  import Ecto.Query, only: [from: 2]
 
   alias Delivest.{Identity, Intake, Repo}
   alias Delivest.Identity.Branch
@@ -11,6 +11,8 @@ defmodule Delivest.Oms.OrderTiming do
 
   @fixed_minutes 60
   @additional_work_divisor 10
+  @delivery_fields ~w(mode fixed_delivery_minutes travel_minutes)
+  @kitchen_fields ~w(mode fixed_delivery_minutes kitchen_minutes packing_minutes category_minutes product_minutes)
 
   def get(branch_id) do
     case Identity.get_branch(branch_id, preload: :info) do
@@ -33,11 +35,52 @@ defmodule Delivest.Oms.OrderTiming do
   def update(staff, branch_id, attrs), do: save(staff, branch_id, attrs, "branches.update")
 
   def update_delivery(staff, branch_id, attrs) do
-    allowed = ~w(mode fixed_delivery_minutes travel_minutes)
-    save(staff, branch_id, attrs |> stringify_keys() |> Map.take(allowed), "delivery.update")
+    save(
+      staff,
+      branch_id,
+      attrs |> stringify_keys() |> Map.take(@delivery_fields),
+      "delivery.update"
+    )
   end
 
-  defp save(staff, branch_id, attrs, permission) do
+  def editor_values(settings, fixed) do
+    %{
+      "mode" => to_string(settings.mode),
+      "fixed_delivery_minutes" => to_string(fixed || @fixed_minutes),
+      "travel_minutes" => to_string(settings.travel_minutes),
+      "kitchen_minutes" => to_string(settings.kitchen_minutes),
+      "packing_minutes" => to_string(settings.packing_minutes),
+      "category_minutes" =>
+        Map.new(settings.category_minutes || %{}, fn {id, n} -> {id, to_string(n)} end),
+      "product_minutes" =>
+        Map.new(settings.product_minutes || %{}, fn {id, n} -> {id, to_string(n)} end)
+    }
+  end
+
+  def editor_access(staff) do
+    %{
+      kitchen: Identity.can?(staff, "branches.read") and Identity.can?(staff, "branches.update"),
+      travel: Identity.can?(staff, "delivery.read") and Identity.can?(staff, "delivery.update")
+    }
+  end
+
+  def update_from_editor(staff, branch_id, attrs, initial) do
+    attrs = stringify_keys(attrs)
+
+    case editor_access(staff) do
+      %{kitchen: true, travel: travel?} ->
+        fields = if travel?, do: ["travel_minutes" | @kitchen_fields], else: @kitchen_fields
+        save(staff, branch_id, Map.take(attrs, fields), "branches.update", initial)
+
+      %{travel: true} ->
+        save(staff, branch_id, Map.take(attrs, @delivery_fields), "delivery.update", initial)
+
+      _ ->
+        {:error, :forbidden}
+    end
+  end
+
+  defp save(staff, branch_id, attrs, permission, initial \\ nil) do
     with :ok <- Identity.authorize(staff, permission, branch_id) do
       attrs = stringify_keys(attrs)
 
@@ -48,6 +91,12 @@ defmodule Delivest.Oms.OrderTiming do
           info =
             Repo.one(from i in BranchInfo, where: i.branch_id == ^branch_id, lock: "FOR UPDATE") ||
               %BranchInfo{branch_id: branch.id}
+
+          if initial do
+            current = editor_values(info.timing || %Settings{}, info.delivery_time)
+            fields = ["mode" | Map.keys(attrs)]
+            if Map.take(current, fields) != Map.take(initial, fields), do: Repo.rollback(:stale)
+          end
 
           timing_attrs = Map.drop(attrs, ["fixed_delivery_minutes"])
           validate_overrides!(branch_id, timing_attrs)

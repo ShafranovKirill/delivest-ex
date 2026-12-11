@@ -32,6 +32,19 @@ defmodule DelivestWeb.Staff.IntegrationLive.SharedScopeTest do
     end
   end
 
+  test "setup opened from a branch returns to the original branch editor", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+
+    for {provider, editor} <- [{"dadata", "delivery/address"}, {"yookassa", "finance/payments"}] do
+      {:ok, view, _} = live(conn, "/staff/integrations/#{provider}?return_branch=#{branch.slug}")
+      assert has_element?(view, "#staff-page-header a[href='/staff/b/#{branch.slug}/#{editor}']")
+      {:ok, view, _} = live(conn, "/staff/integrations/#{provider}?return_branch=unknown-branch")
+      assert has_element?(view, "#staff-page-header a[href='/staff/integrations']")
+    end
+  end
+
   test "reader cannot open shared settings without an active branch", %{conn: conn} do
     staff = insert(:staff, role: insert(:role, permissions: ["integrations.read"]))
     conn = init_test_session(conn, %{"staff_id" => staff.id})

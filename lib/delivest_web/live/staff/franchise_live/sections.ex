@@ -1,9 +1,79 @@
 defmodule DelivestWeb.Staff.FranchiseLive.Sections do
   use Gettext, backend: DelivestWeb.Gettext
 
-  @ids ~w(brand maintenance auth cutlery seller loyalty logo images documents analytics snapshot)a
+  @ids ~w(brand maintenance auth cutlery seller communications timezone rating logo images documents analytics fiscal snapshot)a
 
   def all, do: Enum.map(@ids, &describe/1)
+
+  def groups(staff, settings) do
+    appearance = [
+      %{describe(:brand) | description: settings.name},
+      describe(:logo),
+      describe(:images)
+    ]
+
+    appearance =
+      if Delivest.Identity.can?(staff, "admin"),
+        do: appearance ++ [describe(:rating)],
+        else: appearance
+
+    android =
+      section(
+        :android,
+        "hero-device-phone-mobile",
+        gettext("Android application"),
+        gettext("Application profiles, domains and RuStore publishing.")
+      )
+
+    printing =
+      section(
+        :printing,
+        "hero-printer",
+        gettext("Print templates"),
+        gettext("Receipt, kitchen and order layouts across all branches.")
+      )
+
+    bonuses =
+      section(
+        :bonuses,
+        "hero-star",
+        gettext("Bonuses"),
+        gettext("Common bonus rules and branch settings.")
+      )
+
+    analytics = describe(:analytics)
+
+    integrations =
+      section(
+        :integrations,
+        "hero-puzzle-piece",
+        gettext("Shared connections"),
+        gettext("Providers configured across all branches.")
+      )
+
+    [
+      {:appearance, gettext("Appearance"), appearance ++ [android]},
+      {:checkout, gettext("Checkout"), Enum.map([:auth, :cutlery], &describe/1)},
+      {:seller, gettext("Seller and legal documents"),
+       Enum.map([:seller, :documents], &describe/1)},
+      {:printing, gettext("Printing"), [printing]},
+      {:fiscal, gettext("Finance"), [describe(:fiscal)]},
+      {:operations, gettext("Network operation"),
+       [%{describe(:timezone) | description: settings.timezone}, describe(:maintenance)]},
+      {:marketing, gettext("Marketing and analytics"),
+       [
+         %{bonuses | path: "/staff/marketing/bonuses"},
+         describe(:communications),
+         %{analytics | path: "/staff/settings/features#settings-group-analytics"}
+       ]},
+      {:connections, gettext("Integrations"),
+       if(Delivest.Identity.can?(staff, "integrations.read"),
+         do: [%{integrations | path: "/staff/integrations"}],
+         else: []
+       )}
+    ]
+    |> Enum.reject(fn {_id, _label, rows} -> rows == [] end)
+  end
 
   def export_sections do
     [
@@ -86,11 +156,29 @@ defmodule DelivestWeb.Staff.FranchiseLive.Sections do
         gettext("Shown in the site footer and inserted into the legal documents.")
       )
 
-  def describe(:loyalty),
+  def describe(:timezone),
     do:
       section(
-        :loyalty,
+        :timezone,
+        "hero-clock",
+        gettext("Time zone"),
+        gettext("Default time zone for the network.")
+      )
+
+  def describe(:rating),
+    do:
+      section(
+        :rating,
         "hero-star",
+        gettext("Yandex rating"),
+        gettext("Network rating and review count.")
+      )
+
+  def describe(:communications),
+    do:
+      section(
+        :communications,
+        "hero-chat-bubble-left-right",
         gettext("Marketing Push messages"),
         gettext("Message frequency limits across all branches.")
       )
@@ -133,6 +221,15 @@ defmodule DelivestWeb.Staff.FranchiseLive.Sections do
         )
       )
 
+  def describe(:fiscal),
+    do:
+      section(
+        :fiscal,
+        "hero-banknotes",
+        gettext("Network fiscal settings"),
+        gettext("Fiscal receipts and branch providers.")
+      )
+
   def describe(:snapshot),
     do:
       section(
@@ -143,5 +240,11 @@ defmodule DelivestWeb.Staff.FranchiseLive.Sections do
       )
 
   defp section(id, icon, title, description),
-    do: %{id: id, icon: icon, title: title, description: description}
+    do: %{
+      id: id,
+      icon: icon,
+      title: title,
+      description: description,
+      path: "/staff/franchise/#{id}"
+    }
 end

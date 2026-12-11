@@ -41,7 +41,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
          |> assign_settings(settings)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "fiscal-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply,
@@ -137,7 +137,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
         for={@form}
         id="fiscal-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
@@ -153,9 +153,9 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
           Для выпуска чеков также должен быть включён общий переключатель франшизы.
           <.link
             :if={Identity.can?(@current_staff, "franchise.update")}
-            navigate={~p"/staff/franchise/printing"}
+            navigate={~p"/staff/franchise/fiscal"}
             class="staff-link"
-          >Чеки и печать</.link>
+          >{gettext("Network fiscal settings")}</.link>
         </p>
         <.input
           field={@form[:mode]}

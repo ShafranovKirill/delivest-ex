@@ -41,7 +41,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
          |> load_management()
          |> assign(checks: nil)
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "yandex-ads-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(changeset, as: :yandex_ads))}
@@ -286,7 +286,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
         id="yandex-ads-settings"
         phx-change="validate"
         phx-submit="save"
-        data-staff-dirty
+        data-staff-dirty="save"
         class="space-y-5"
       >
         <section class="rounded-box border border-base-300 bg-base-100 p-5 space-y-4">

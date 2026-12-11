@@ -6,7 +6,10 @@ defmodule Mix.Tasks.Admin.Inventory do
   @summary "docs/admin/inventory.md"
   @staff "lib/delivest_web/live/staff"
   @control_receivers %{
-    (@staff <> "/branch_live/intake_controls.ex") => @staff <> "/branch_live/edit.ex",
+    (@staff <> "/branch_live/intake_controls.ex") => [
+      @staff <> "/branch_live/edit.ex",
+      @staff <> "/order_live/orders.ex"
+    ],
     (@staff <> "/integration_live/frontpad/catalog_components.ex") =>
       @staff <> "/integration_live/frontpad.ex",
     (@staff <> "/integration_live/frontpad/setup.ex") =>
@@ -317,6 +320,24 @@ defmodule Mix.Tasks.Admin.Inventory do
 
   defp section(route) do
     cond do
+      String.contains?(route, ["/finance/payments", "/finance_live/payments.ex"]) ->
+        "Settings / Branch / Payment methods"
+
+      String.contains?(route, ["/franchise/fiscal", "/receipt_live/fiscal_settings.ex"]) ->
+        "Settings / Network / Fiscal"
+
+      String.contains?(route, ["/franchise/printing", "/receipt_live/printing"]) ->
+        "Settings / Network / Printing"
+
+      String.contains?(route, [
+        "/settings/system",
+        "/settings/features",
+        "/settings/data-",
+        "/settings_live/index.ex",
+        "/settings_live/data_transfer.ex"
+      ]) ->
+        "Settings / System"
+
       String.contains?(route, "/stock_live/") or String.contains?(route, "/stocks") ->
         "Marketing"
 
@@ -335,7 +356,7 @@ defmodule Mix.Tasks.Admin.Inventory do
         "Settings / Branches"
 
       String.contains?(route, "/staff_live/") or String.contains?(route, "/role_live/") ->
-        "Settings / Team and access"
+        "Employees / Team and access"
 
       String.contains?(route, "/client_live/") or String.contains?(route, "/segment_live/") ->
         "Clients"
@@ -379,7 +400,7 @@ defmodule Mix.Tasks.Admin.Inventory do
         "Settings / Branches"
 
       String.contains?(route, "/employee") or String.contains?(route, "/roles") ->
-        "Settings / Team and access"
+        "Employees / Team and access"
 
       String.contains?(route, "/finance") ->
         "Finance"
@@ -1088,12 +1109,13 @@ defmodule Mix.Tasks.Admin.Inventory do
         path = control["source"] |> String.split(":") |> hd()
         event = control["event"]
 
-        receiver = Map.get(@control_receivers, path, path)
+        receiver_prefixes =
+          @control_receivers |> Map.get(path, path) |> List.wrap() |> Enum.map(&(&1 <> ":"))
 
         exact =
           Enum.filter(
             events,
-            &(&1["event"] == event and String.starts_with?(&1["source"], receiver <> ":"))
+            &(&1["event"] == event and String.starts_with?(&1["source"], receiver_prefixes))
           )
 
         family =

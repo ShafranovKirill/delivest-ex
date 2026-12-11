@@ -4,7 +4,8 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
   import DelivestWeb.Staff.FoundationComponents,
     only: [filter_bar: 1, pagination_footer: 1, status_badge: 1]
 
-  alias Delivest.Fiscal
+  alias Delivest.{Fiscal, Identity}
+  alias Delivest.Integrations.StaffAccess
   alias Delivest.Fiscal.Receipt
 
   on_mount {DelivestWeb.Hooks.Permission, "orders.read"}
@@ -57,7 +58,14 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
   end
 
   def staff_page_header(assigns) do
-    assigns = assign(assigns, filters: filters())
+    assigns =
+      assign(assigns,
+        filters: filters(),
+        show_fiscal:
+          Identity.can?(assigns.current_staff, "integrations.read") and
+            StaffAccess.allowed?(:atol),
+        show_printing: Identity.can?(assigns.current_staff, "franchise.update")
+      )
 
     ~H"""
     <.page_toolbar id="receipts-toolbar" title={gettext("Receipts")}>
@@ -117,6 +125,20 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
           </.filter_bar>
         </div>
       </:filters>
+      <:more_actions :if={@show_fiscal or @show_printing}>
+        <.link
+          :if={@show_fiscal}
+          id="receipts-fiscal-setup"
+          navigate={~p"/staff/b/#{@current_branch}/integrations/fiscal"}
+          class="staff-button staff-button-ghost staff-button-sm justify-start"
+        >{gettext("Branch fiscal settings")}</.link>
+        <.link
+          :if={@show_printing}
+          id="receipts-network-templates"
+          navigate={~p"/staff/franchise/printing"}
+          class="staff-button staff-button-ghost staff-button-sm justify-start"
+        >{gettext("Network print templates")}</.link>
+      </:more_actions>
     </.page_toolbar>
     """
   end

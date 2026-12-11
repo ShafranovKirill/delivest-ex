@@ -62,6 +62,24 @@ defmodule Delivest.Push.StaffPushTest do
     for job <- all_enqueued(worker: StaffWorker), do: perform_job(StaffWorker, job.args)
   end
 
+  test "the worker accepts exactly the five documented events" do
+    assert StaffWorker.events() ==
+             ~w(order_created order_ready channel_cancelled delivery_requested delivery_assigned)
+
+    for event <- StaffWorker.events() do
+      assert :ok =
+               StaffWorker.perform(%Oban.Job{
+                 args: %{"event" => event, "id" => Ecto.UUID.generate()}
+               })
+    end
+
+    assert_raise FunctionClauseError, fn ->
+      StaffWorker.perform(%Oban.Job{
+        args: %{"event" => "unsupported", "id" => Ecto.UUID.generate()}
+      })
+    end
+  end
+
   test "operators of the branch hear about a new order", ctx do
     order = order_fixture(ctx.branch.id)
     run_jobs()

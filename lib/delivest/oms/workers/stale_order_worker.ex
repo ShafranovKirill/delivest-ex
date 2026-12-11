@@ -13,14 +13,16 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
 
   @weekdays ~w(monday tuesday wednesday thursday friday saturday sunday)
   @page_size 100
-  @reason "Истёк срок принятия"
+  @not_ready [:created, :accepted, :preparing]
+  @unaccepted_reason "Истёк срок принятия"
+  @not_ready_reason "Заказ не готов к закрытию филиала"
 
   @impl Oban.Worker
   def perform(_job) do
     closed = close_past_days()
 
     if closed.cancelled > 0,
-      do: Logger.info("cancelled #{closed.cancelled} expired unaccepted orders")
+      do: Logger.info("cancelled #{closed.cancelled} orders not ready at branch closing")
 
     {:ok, closed}
   end
@@ -53,7 +55,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
     query =
       from o in Order,
         where:
-          o.status == :created and is_nil(o.deleted_at) and
+          o.status in @not_ready and is_nil(o.deleted_at) and
             not o.awaiting_payment and o.inserted_at < ^now,
         order_by: [asc: o.id],
         limit: @page_size
@@ -70,18 +72,26 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
   end
 
   defp cancel_expired(order, counts, now) do
+    {attrs, reason} = cancellation(order.status)
+
     case Orders.advance_order(order, :cancelled, :system,
-           attrs: %{cancel_reason: :not_confirmed},
-           reason: @reason,
+           attrs: attrs,
+           reason: reason,
            with: &clear_unaccepted_crm_alert/1,
-           precondition: fn repo, locked -> eligible?(repo, locked, now) end
+           precondition: fn repo, locked -> eligible?(repo, locked, order.status, now) end
          ) do
       {:ok, %{status: :cancelled}} -> %{counts | cancelled: counts.cancelled + 1}
       _ -> counts
     end
   end
 
-  defp eligible?(repo, %Order{status: :created, deleted_at: nil} = order, now) do
+  defp cancellation(:created), do: {%{cancel_reason: :not_confirmed}, @unaccepted_reason}
+
+  defp cancellation(_status),
+    do: {%{cancel_reason: :other, cancel_note: @not_ready_reason}, @not_ready_reason}
+
+  defp eligible?(repo, %Order{status: status, deleted_at: nil} = order, status, now)
+       when status in @not_ready do
     info = repo.one(from(i in BranchInfo, where: i.branch_id == ^order.branch_id))
     deadline = closing_deadline(info, order)
 
@@ -94,7 +104,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
     end
   end
 
-  defp eligible?(_repo, _order, _now), do: {:error, :not_unaccepted}
+  defp eligible?(_repo, _order, _status, _now), do: {:error, :order_changed}
 
   # A successful send is acceptance, even for legacy rows whose local status
   # was not advanced. In-flight requests must settle before cancellation.

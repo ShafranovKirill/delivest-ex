@@ -13,7 +13,10 @@ defmodule DelivestWeb.StaffNav do
   def active_setting(path) when is_binary(path) do
     cond do
       path == "/staff/settings" ->
-        :features
+        :settings
+
+      path in ["/staff/settings/system", "/staff/settings/features"] ->
+        :system
 
       path in ["/staff/settings/data-transfer", "/staff/settings/data-system"] ->
         :data_system
@@ -23,6 +26,9 @@ defmodule DelivestWeb.StaffNav do
 
       String.contains?(path, "/integrations") ->
         :integrations
+
+      String.ends_with?(path, "/finance/payments") ->
+        :branches
 
       String.contains?(path, "/delivery/zones") ->
         :branches
@@ -34,7 +40,7 @@ defmodule DelivestWeb.StaffNav do
         :branches
 
       String.contains?(path, "/branches/") and String.ends_with?(path, "/snapshot") ->
-        :data_system
+        :branches
 
       String.contains?(path, "/branches/") and String.contains?(path, "/edit") ->
         :branches
@@ -61,11 +67,15 @@ defmodule DelivestWeb.StaffNav do
 
   def active_setting(_), do: nil
 
-  def feature_entry(key, staff) do
+  def feature_name(key), do: elem(feature_description(key), 0)
+
+  def feature_entry(key, staff), do: feature_entry(key, staff, catalog(staff, nil))
+
+  def feature_entry(key, staff, pages) do
     {label, id} = feature_description(key)
 
     path =
-      staff |> catalog(nil) |> Enum.find_value(fn entry -> if entry.id == id, do: entry.path end)
+      Enum.find_value(pages, fn entry -> if entry.id == id, do: entry.path end)
 
     path =
       if key == "yandex_costs" and can?(staff, "statistics.read") and
@@ -395,12 +405,17 @@ defmodule DelivestWeb.StaffNav do
       when is_binary(path) do
     ancestors =
       if active_setting(path) do
-        settings = settings_entries(staff, branch)
-        root = Enum.find(settings, &(&1.id == :settings))
-        category = Enum.find(settings, &(&1.id == active_setting(path)))
+        settings = settings_entries(staff, scope_branch)
+        parent_ids = setting_parents(active_setting(path), scope_branch)
 
-        [root, category | breadcrumb_prefixes(settings, path)]
-        |> Enum.reject(&is_nil/1)
+        parents =
+          for id <- parent_ids, item <- settings, item.id == id do
+            if id == :branch_settings && scope_branch,
+              do: %{item | label: scope_branch.name},
+              else: item
+          end
+
+        parents ++ breadcrumb_prefixes(settings, path)
       else
         staff
         |> entries(branch)
@@ -429,6 +444,16 @@ defmodule DelivestWeb.StaffNav do
   end
 
   def breadcrumb_ancestors(_staff, _branch, _path, _scope_branch, _return_source), do: []
+
+  defp setting_parents(:branches, nil), do: [:settings, :branches]
+  defp setting_parents(:branches, _), do: [:settings, :branches, :branch_settings]
+  defp setting_parents(:integrations, nil), do: [:settings, :franchise, :integrations]
+
+  defp setting_parents(:integrations, _),
+    do: [:settings, :branches, :branch_settings, :integrations]
+
+  defp setting_parents(:data_system, _), do: [:settings, :system, :data_system]
+  defp setting_parents(id, _), do: [:settings, id]
 
   defp breadcrumb_prefixes(items, path) do
     items
@@ -554,6 +579,8 @@ defmodule DelivestWeb.StaffNav do
           "branches.read",
           "delivery.read",
           "orders.update",
+          "finance.read",
+          "promotions.read",
           "integrations.read",
           "logs.read"
         ]
@@ -568,17 +595,20 @@ defmodule DelivestWeb.StaffNav do
       ),
       setting(
         :franchise,
-        gettext("Franchise"),
+        gettext("Network"),
         "/staff/franchise",
         "hero-building-storefront",
         :network,
         ["franchise.update"],
-        [gettext("brand"), gettext("logo"), "бренд"]
+        [gettext("brand"), gettext("logo"), "бренд", "франшиза"]
       ),
       setting(:branches, gettext("Branches"), "/staff/branches", "hero-map-pin", :network, [
         "branches.read",
         "delivery.read",
-        "orders.update"
+        "orders.update",
+        "finance.read",
+        "integrations.read",
+        "promotions.read"
       ]),
       setting(
         :branch_settings,
@@ -586,7 +616,7 @@ defmodule DelivestWeb.StaffNav do
         branch && "/staff/branches/#{branch.slug}/edit",
         "hero-building-storefront",
         :branch,
-        ["branches.read", "delivery.read"],
+        ~w(branches.read delivery.read orders.update finance.read integrations.read promotions.read),
         [gettext("schedule"), "график", "часы работы"]
       ),
       setting(
@@ -599,12 +629,47 @@ defmodule DelivestWeb.StaffNav do
         ["зоны", "зоны доставки"]
       ),
       setting(
+        :checkout_sign_in,
+        gettext("Customer sign-in"),
+        "/staff/franchise/auth",
+        "hero-user-circle",
+        :network,
+        ["franchise.update"],
+        ["авторизация", "вход клиента", "гостевой заказ"]
+      ),
+      setting(
+        :address_selection,
+        gettext("Customer address selection"),
+        setting_path(:address_selection, branch),
+        "hero-map-pin",
+        :branch,
+        ["delivery.read"],
+        ["карта", "ввод адреса"]
+      ),
+      setting(
+        :payment_methods,
+        gettext("Payment methods"),
+        setting_path(:payment_methods, branch),
+        "hero-credit-card",
+        :branch,
+        ["finance.read"],
+        ["эквайринг", "способы оплаты"]
+      ),
+      setting(
         :integrations,
         gettext("Integrations"),
         if(branch, do: "/staff/b/#{branch.slug}/integrations", else: "/staff/integrations"),
         "hero-puzzle-piece",
         :mixed,
         ["integrations.read"]
+      ),
+      setting(
+        :system,
+        gettext("System"),
+        setting_path(:system, branch),
+        "hero-beaker",
+        :mixed,
+        ~w(franchise.update branches.read delivery.read integrations.read logs.read)
       ),
       setting(
         :features,
@@ -644,6 +709,12 @@ defmodule DelivestWeb.StaffNav do
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.filter(fn
+      %{id: :branch_settings} ->
+        DelivestWeb.Staff.BranchLive.Sections.overview_access?(staff)
+
+      %{id: :site_snapshot} ->
+        DelivestWeb.Staff.BranchLive.Sections.profile_access?(staff)
+
       %{id: :data_transfer} ->
         transfer_access?
 
@@ -681,8 +752,11 @@ defmodule DelivestWeb.StaffNav do
   end
 
   defp setting_path(:settings, _), do: "/staff/settings"
-  defp setting_path(:features, nil), do: "/staff/settings"
-  defp setting_path(:features, branch), do: "/staff/settings?branch=#{branch.slug}"
+  defp setting_path(:checkout_sign_in, _), do: "/staff/franchise/auth"
+  defp setting_path(:system, nil), do: "/staff/settings/system"
+  defp setting_path(:system, branch), do: "/staff/settings/system?branch=#{branch.slug}"
+  defp setting_path(:features, nil), do: "/staff/settings/features"
+  defp setting_path(:features, branch), do: "/staff/settings/features?branch=#{branch.slug}"
   defp setting_path(:data_transfer, nil), do: "/staff/settings/data-transfer"
 
   defp setting_path(:data_transfer, branch),
@@ -698,6 +772,8 @@ defmodule DelivestWeb.StaffNav do
   defp setting_path(_id, nil), do: nil
   defp setting_path(:branch_settings, branch), do: "/staff/branches/#{branch.slug}/edit"
   defp setting_path(:delivery_settings, branch), do: "/staff/b/#{branch.slug}/delivery"
+  defp setting_path(:address_selection, branch), do: "/staff/b/#{branch.slug}/delivery/address"
+  defp setting_path(:payment_methods, branch), do: "/staff/b/#{branch.slug}/finance/payments"
   defp setting_path(:frontpad, branch), do: "/staff/b/#{branch.slug}/integrations/frontpad"
   defp setting_path(:site_snapshot, branch), do: "/staff/branches/#{branch.slug}/edit/snapshot"
 
@@ -972,7 +1048,7 @@ defmodule DelivestWeb.StaffNav do
       item(:settings, ~p"/staff/settings", "hero-cog-6-tooth", gettext("Settings"))
       |> then(fn item ->
         if Enum.any?(
-             ~w(franchise.update branches.read delivery.read integrations.read logs.read),
+             ~w(franchise.update branches.read delivery.read orders.update finance.read promotions.read integrations.read logs.read),
              &can?(staff, &1)
            ),
            do: covering(item, [:branches, :integrations, :delivery])

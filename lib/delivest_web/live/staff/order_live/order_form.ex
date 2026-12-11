@@ -212,7 +212,8 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
     end
   end
 
-  def handle_event("apply_promo", %{"promo" => %{"code" => code}}, socket) do
+  def handle_event("apply_promo", %{"promo" => %{"code" => code}}, socket)
+      when is_binary(code) and code != "" do
     case Oms.apply_promo_code(socket.assigns.cart.id, code) do
       {:ok, cart} ->
         {:noreply, assign(socket, cart: cart)}
@@ -224,6 +225,18 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
         {:noreply, put_flash(socket, :error, gettext("Promo code cannot be applied"))}
     end
   end
+
+  def handle_event("apply_promo", _params, socket), do: {:noreply, socket}
+
+  def handle_event("choose_gifts", %{"promotion_id" => id} = params, socket) do
+    case params["products"] do
+      [_ | _] = ids -> update_gifts(socket, id, ids)
+      _ -> {:noreply, put_flash(socket, :error, gettext("Check the number of selected gifts"))}
+    end
+  end
+
+  def handle_event("clear_gifts", %{"promotion_id" => id}, socket),
+    do: update_gifts(socket, id, [])
 
   def handle_event("remove_promo", _params, socket) do
     case Oms.remove_promo_code(socket.assigns.cart.id) do
@@ -254,6 +267,26 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
     |> Map.put("cart_id", socket.assigns.cart.id)
     |> save(socket)
     |> handle_saved(socket)
+  end
+
+  defp update_gifts(socket, id, ids) do
+    cart_id = socket.assigns.cart.id
+
+    case Oms.choose_promotion_gifts(cart_id, id, ids) do
+      {:ok, cart} ->
+        {:noreply, assign(socket, cart: cart)}
+
+      {:error, reason} ->
+        message =
+          if reason == {:promo, :gift_invalid},
+            do: gettext("Check the number of selected gifts"),
+            else: SaveErrors.message(:promo_gift_not_available)
+
+        {:noreply,
+         socket
+         |> assign(cart: Oms.get_cart_by_id(cart_id, force: true) || socket.assigns.cart)
+         |> put_flash(:error, message)}
+    end
   end
 
   defp validate(socket, params) do
@@ -421,7 +454,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
       </div>
 
       <div class={[
-        "flex min-h-0 w-full flex-1 flex-col overflow-clip rounded-box border border-base-300 bg-base-100 shadow-sm lg:w-7/12 lg:flex-initial xl:w-8/12",
+        "flex min-h-0 w-full flex-1 flex-col overflow-clip rounded-box border border-base-300 bg-base-100 shadow-sm lg:min-w-0 lg:flex-1",
         @active_tab != :cart && "hidden lg:flex"
       ]}>
         <div class="hidden items-center gap-2 border-b border-base-300 px-3 py-2 lg:flex">
@@ -445,14 +478,14 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
       </div>
 
       <div class={[
-        "flex min-h-0 w-full flex-1 flex-col overflow-clip rounded-box border border-base-300 bg-base-100 shadow-sm lg:w-5/12 lg:flex-initial xl:w-4/12",
+        "flex min-h-0 w-full flex-1 flex-col overflow-clip rounded-box border border-base-300 bg-base-100 shadow-sm lg:w-[clamp(25rem,36%,34rem)] lg:flex-none",
         @active_tab != :details && "hidden lg:flex"
       ]}>
         <div
           id="order-checkout-scroll"
-          class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-3 lg:p-4"
+          class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-base-200/60 p-2.5 sm:p-3 space-y-3"
         >
-          <div class="hidden lg:block">
+          <div class="hidden rounded-xl border border-base-300 bg-base-100 p-3.5 lg:block">
             <CartComponent.render_items cart={@cart} out_of_stock={@is_edit} />
           </div>
           <CartComponent.render_summary cart={@cart} />

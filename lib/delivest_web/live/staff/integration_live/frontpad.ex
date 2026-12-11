@@ -190,7 +190,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
          |> assign_settings(crm)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "frontpad-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(Map.put(changeset, :action, :update), as: "crm"))}

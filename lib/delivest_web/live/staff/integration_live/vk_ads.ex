@@ -44,7 +44,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.VkAds do
          |> assign(settings: settings, current_branch: updated)
          |> assign_form(VkAdsSettings.changeset(settings, %{}))
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "vk-ads-settings"})}
 
       {:error, :info, %Ecto.Changeset{} = changeset} ->
         form_changeset =
@@ -96,7 +96,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.VkAds do
         for={@form}
         id="vk-ads-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >

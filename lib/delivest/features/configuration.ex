@@ -24,7 +24,9 @@ defmodule Delivest.Features.Configuration do
              not Keyword.get(opts, :selected_integration_branches, false) do
           preview = activation_preview(changes, gates, Keyword.get(opts, :activation_branch))
 
-          if preview.branches != [] and Keyword.get(opts, :confirm_activation) != preview,
+          crosses_scope? = not is_nil(opts[:activation_branch]) and preview.features != []
+
+          if (crosses_scope? or preview.branches != []) and opts[:confirm_activation] != preview,
             do: Repo.rollback({:activation_required, preview})
         end
 
@@ -155,11 +157,12 @@ defmodule Delivest.Features.Configuration do
       end)
 
     fingerprint =
-      {parents, Enum.map(children, &{&1.feature, &1.scope_key, &1.generation}), branches}
+      {target_key, parents, Enum.map(children, &{&1.feature, &1.scope_key, &1.generation}),
+       branches}
       |> :erlang.term_to_binary()
       |> then(&:crypto.hash(:sha256, &1))
       |> Base.encode16(case: :lower)
 
-    %{branches: branches, fingerprint: fingerprint}
+    %{features: disabled, branches: branches, fingerprint: fingerprint}
   end
 end

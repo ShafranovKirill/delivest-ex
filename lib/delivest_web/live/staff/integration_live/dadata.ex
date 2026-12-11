@@ -38,7 +38,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Dadata do
          |> assign_settings(settings)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "dadata-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(changeset, as: "dadata"))}
@@ -62,14 +62,22 @@ defmodule DelivestWeb.Staff.IntegrationLive.Dadata do
     assign(socket, context: Presentation.context(nil))
   end
 
+  @impl true
+  def handle_params(params, _url, socket) do
+    branch = Enum.find(socket.assigns.selectable_branches, &(&1.slug == params["return_branch"]))
+    {:noreply, assign(socket, :return_path, branch && ~p"/staff/b/#{branch}/delivery/address")}
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       back={
-        if(assigns[:current_branch] && String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
-          do: ~p"/staff/b/#{@current_branch}/integrations",
-          else: ~p"/staff/integrations"
-        )
+        @return_path ||
+          if(
+            assigns[:current_branch] && String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
+            do: ~p"/staff/b/#{@current_branch}/integrations",
+            else: ~p"/staff/integrations"
+          )
       }
       title={gettext("Delivery address on the map")}
       subtitle={
@@ -107,7 +115,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Dadata do
         for={@form}
         id="dadata-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >

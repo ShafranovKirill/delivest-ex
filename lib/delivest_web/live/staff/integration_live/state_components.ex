@@ -13,6 +13,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
   attr :state, :map, required: true
   attr :id, :string, required: true
   attr :branch, :any, default: nil
+  attr :can_recover, :boolean, default: false
   slot :action
 
   def summary(assigns) do
@@ -51,6 +52,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
       </p>
       <p :if={@obligations.uncertain > 0} id={"#{@id}-uncertain"} class="text-xs text-warning">
         {gettext("Orders with uncertain CRM outcome: %{count}", count: @obligations.uncertain)}
+        <.link
+          :if={@can_recover && @branch}
+          id={"#{@id}-review-syncs"}
+          navigate={~p"/staff/b/#{@branch.slug}/integrations/recovery" <> "#recovery-syncs-title"}
+          class="staff-link staff-link-primary"
+        >{gettext("CRM orders needing review")}</.link>
       </p>
       <p :if={@obligations.accepted > 0} id={"#{@id}-accepted"} class="text-xs text-warning">
         {gettext("Accepted orders still open: %{count}", count: @obligations.accepted)}

@@ -124,6 +124,25 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaTest do
     assert Delivest.Integrations.Journal.list(:yandex_eda, nil) == []
   end
 
+  test "the queue offers a separate channel pause only to authorized operators", %{conn: conn} do
+    push_credentials()
+    branch = yandex_branch()
+    permissions = ~w(orders.read orders.update integrations.read)
+
+    {:ok, reader, _} = live(sign_in(conn, branch, permissions), ~p"/staff/b/#{branch}/orders")
+    refute has_element?(reader, "#intake-yandex-eda-pause")
+
+    {:ok, editor, _} =
+      live(sign_in(conn, branch, ["stops.update" | permissions]), ~p"/staff/b/#{branch}/orders")
+
+    assert has_element?(
+             editor,
+             ~s(#intake-yandex-eda-pause[href="/staff/b/#{branch.slug}/integrations/yandex-eda#yandex-eda-pause"])
+           )
+
+    assert Delivest.Intake.accepting?(branch.id)
+  end
+
   test "a branch editor pauses the branch and lifts the pause", %{conn: conn} do
     push_credentials()
     branch = yandex_branch()

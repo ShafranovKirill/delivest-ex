@@ -268,7 +268,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
         for={@form}
         id="loyalty-form"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >

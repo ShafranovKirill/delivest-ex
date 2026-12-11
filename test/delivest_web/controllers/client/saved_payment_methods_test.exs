@@ -84,7 +84,7 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
   test "methods are private and tombstone prevents late provider replay", context do
     %{conn: conn, client: client, other: other} = context
     saved = method(client.id)
-    method(other.id)
+    foreign = method(other.id)
     method(client.id, "other-shop")
 
     assert %{"data" => [%{"id" => id, "title" => "Visa"}]} =
@@ -94,6 +94,11 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
 
     refute json_response(conn |> get(~p"/client/payment-methods"), 200) |> inspect() =~
              saved.provider_method_id
+
+    assert %{"error" => "saved_payment_method_not_found"} =
+             conn
+             |> delete(~p"/client/payment-methods/#{foreign.id}")
+             |> contract_json_response(404)
 
     assert conn |> delete(~p"/client/payment-methods/#{saved.id}") |> response(204)
     assert %{"data" => []} = conn |> get(~p"/client/payment-methods") |> json_response(200)
@@ -129,7 +134,7 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
     attrs = Map.put(attrs(context), "saved_payment_method_id", foreign.id)
 
     assert %{"error" => "saved_payment_method_not_found"} =
-             conn |> post(~p"/client/orders", attrs) |> json_response(422)
+             conn |> post(~p"/client/orders", attrs) |> contract_json_response(422)
 
     refute Repo.get_by(Order, cart_id: context.cart_id)
 
@@ -141,7 +146,7 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
       |> Map.put("confirmed_payment_total", 301)
 
     assert %{"error" => "payment_amount_changed"} =
-             conn |> post(~p"/client/orders", attrs) |> json_response(422)
+             conn |> post(~p"/client/orders", attrs) |> contract_json_response(422)
 
     refute Repo.get_by(Order, cart_id: context.cart_id)
   end
@@ -228,7 +233,7 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
                ~p"/client/orders",
                Map.put(attrs(context), "saved_payment_method_id", foreign_shop.id)
              )
-             |> json_response(422)
+             |> contract_json_response(422)
 
     refute Repo.get_by(Order, cart_id: context.cart_id)
   end
@@ -576,6 +581,6 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
                Map.put(attrs, "save_payment_method", true)
                |> Map.delete("saved_payment_method_id")
              )
-             |> json_response(422)
+             |> contract_json_response(422)
   end
 end

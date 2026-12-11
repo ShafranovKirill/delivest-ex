@@ -1,11 +1,12 @@
 defmodule DelivestWeb.Staff.OrderLive.Orders do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Couriers, DeliveryMeasurement, Identity, LocalTime, Money}
+  alias Delivest.{Couriers, DeliveryMeasurement, Identity, Intake, LocalTime, Money}
   alias Delivest.Fiscal.Receipt
   alias Delivest.Integrations.{Crm, StaffAccess, YandexEda}
   alias Delivest.Oms.{Order, OrderDeadline, Orders}
   alias Delivest.Oms.Orders.StatusChange
+  alias DelivestWeb.Staff.BranchLive.IntakeControls
   alias DelivestWeb.CourierPresence
   alias DelivestWeb.Staff.OrderLive.{OrdersQuery, StatusErrors}
 
@@ -29,7 +30,11 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   def mount(_params, _session, socket) do
     branch_id = socket.assigns.current_branch.id
 
+    manage_intake? =
+      Identity.authorize(socket.assigns.current_staff, "orders.update", branch_id) == :ok
+
     if connected?(socket) do
+      if manage_intake?, do: Intake.subscribe(branch_id)
       Orders.subscribe(branch_id)
       Couriers.subscribe(branch_id)
       CourierPresence.subscribe(branch_id)
@@ -44,6 +49,12 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
      socket
      |> assign(
        current_branch: branch,
+       can_manage_intake: manage_intake?,
+       yandex_channel_path:
+         if(manage_intake?,
+           do: IntakeControls.yandex_channel_path(socket.assigns.current_staff, branch)
+         ),
+       intake: if(manage_intake?, do: Intake.status(branch.id)),
        order_to_delete: nil,
        action_error: nil,
        paid_cancel: nil,
@@ -179,6 +190,11 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   end
 
   @impl true
+  def handle_event(event, params, socket)
+      when event in ["intake_pause", "intake_load", "intake_resume"] do
+    IntakeControls.change_intake(socket, event, params, socket.assigns.current_branch)
+  end
+
   def handle_event("filter", params, socket) do
     socket.assigns.query
     |> Map.take(["page_size", "status", "sort"])
@@ -514,6 +530,9 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
     do: {:noreply, assign(socket, order_to_delete: nil, action_error: nil)}
 
   @impl true
+  def handle_info({:intake_changed, branch_id}, socket),
+    do: {:noreply, assign(socket, :intake, Intake.status(branch_id))}
+
   def handle_info(:features_changed, socket) do
     branch_id = socket.assigns.current_branch.id
     {own_couriers_enabled, estimable} = courier_capabilities(branch_id)
@@ -740,6 +759,20 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
           />
         </OrdersToolbar.orders_toolbar>
         <button
+          :if={@can_manage_intake}
+          id="intake-menu"
+          type="button"
+          aria-label={gettext("Order intake") <> " · " <> IntakeControls.mode_label(@intake, @current_branch.id)}
+          title={gettext("Order intake") <> " · " <> IntakeControls.mode_label(@intake, @current_branch.id)}
+          aria-haspopup="dialog"
+          aria-controls="intake-dialog"
+          phx-click={JS.dispatch("delivest:show-intake", to: "#intake-dialog")}
+          class="staff-button staff-button-sm staff-button-outline"
+        >
+          <.icon name="hero-adjustments-horizontal" class="size-4" />
+          <span class="orders-intake-label">{gettext("Order intake")}</span>
+        </button>
+        <button
           id="orders-fullscreen"
           type="button"
           class="staff-button staff-button-sm staff-button-outline"
@@ -765,6 +798,14 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
           <span>{gettext("New Order")}</span>
         </.link>
       </.card>
+      <IntakeControls.dialog
+        :if={@can_manage_intake}
+        intake={@intake}
+        branch_id={@current_branch.id}
+        branch={@current_branch}
+        yandex_channel_path={@yandex_channel_path}
+        branches={Enum.reject(@staff_branches, &(&1.id == @current_branch.id))}
+      />
       <DelivestWeb.Staff.IntegrationLive.YandexEdaBusy.plate
         busy={@busy_mode}
         branch_id={@current_branch.id}

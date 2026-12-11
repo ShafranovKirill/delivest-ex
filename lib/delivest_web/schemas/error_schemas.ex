@@ -71,19 +71,86 @@ defmodule DelivestWeb.Schemas.ErrorSchemas do
             "promo_client_limit",
             "promo_not_owner",
             "promo_code_used",
-            "promo_code_required"
+            "promo_code_required",
+            "address_by_operator_unavailable",
+            "address_suggestions_disabled",
+            "address_suggestions_failed",
+            "attempts_exhausted",
+            "auth_disabled",
+            "expected_total_required",
+            "invalid_coordinates",
+            "invalid_pagination",
+            "invalid_subscription",
+            "order_not_awaiting_payment",
+            "payment_amount_changed",
+            "payment_method_disabled",
+            "payment_retry_unavailable",
+            "saved_payment_method_conflict",
+            "saved_payment_method_not_found",
+            "saved_payment_methods_disabled"
           ]
         },
         message: %Schema{type: :string, example: "Validation failed"},
         details: %Schema{
           type: :object,
           nullable: true,
-          description: "Ошибки валидации по полям: {поле: [сообщения]}",
+          description: "Дополнительные данные. Структура зависит от кода ошибки.",
           additionalProperties: true,
           example: %{customer_phone: ["must be in format +7XXXXXXXXXX"]}
         }
       },
       required: [:error, :message]
     })
+  end
+
+  defmodule CheckoutValidationDetails do
+    require OpenApiSpex
+
+    @nested %OpenApiSpex.Reference{"$ref": "#/components/schemas/CheckoutValidationDetails"}
+
+    OpenApiSpex.schema(
+      %{
+        type: :object,
+        description:
+          "Ключи — имена полей. Ошибка поля содержит массив строк. Вложенный объект или список объектов содержит ошибки по своим полям.",
+        additionalProperties: %Schema{
+          anyOf: [
+            %Schema{type: :array, items: %Schema{type: :string}},
+            @nested,
+            %Schema{type: :array, items: @nested}
+          ]
+        },
+        example: %{customer_phone: ["must be in format +7XXXXXXXXXX"]}
+      },
+      struct?: false
+    )
+  end
+
+  defmodule CheckoutValidationErrorResponse do
+    require OpenApiSpex
+
+    OpenApiSpex.schema(%{
+      type: :object,
+      properties: %{
+        error: %Schema{type: :string, enum: ["validation_failed"]},
+        message: %Schema{type: :string},
+        details: CheckoutValidationDetails
+      },
+      required: [:error, :message, :details]
+    })
+  end
+
+  def checkout_error_schema do
+    base = ErrorResponse.schema()
+    code = base.properties.error
+
+    properties = %{
+      base.properties
+      | error: %{code | enum: List.delete(code.enum, "validation_failed")}
+    }
+
+    other_errors = %{base | title: nil, "x-struct": nil, properties: properties}
+
+    %Schema{oneOf: [CheckoutValidationErrorResponse, other_errors]}
   end
 end

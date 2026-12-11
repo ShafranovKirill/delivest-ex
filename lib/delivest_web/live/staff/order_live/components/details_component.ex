@@ -25,16 +25,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
       phx-submit="save_order"
       class="space-y-3 pb-1"
     >
-      <.error_summary
-        id="order-details-errors"
-        errors={changeset_errors(@form.source)}
-        form_name="order"
-      />
-      <.section title={gettext("Client")}>
+      <.section title={gettext("Client")} icon="hero-user">
         <.client_panel form={@form} known_client={@known_client} />
       </.section>
 
-      <.section title={gettext("Fulfillment")}>
+      <.section title={gettext("Fulfillment")} icon="hero-truck">
         <.segmented
           id="order-fulfillment"
           stacked={true}
@@ -63,7 +58,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
           </div>
           <.inputs_for :let={address_form} field={@form[:address]}>
             <div class="grid grid-cols-6 gap-2">
-              <div class="col-span-6 sm:col-span-2">
+              <div class="col-span-6">
                 <.input
                   field={address_form[:city]}
                   type="text"
@@ -71,7 +66,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
                   maxlength="100"
                 />
               </div>
-              <div class="col-span-4 sm:col-span-3">
+              <div class="col-span-4">
                 <.input
                   field={address_form[:street]}
                   type="text"
@@ -79,7 +74,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
                   maxlength="150"
                 />
               </div>
-              <div class="col-span-2 sm:col-span-1">
+              <div class="col-span-2">
                 <.input
                   field={address_form[:house]}
                   type="text"
@@ -87,7 +82,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
                   maxlength="20"
                 />
               </div>
-              <div class="col-span-1">
+              <div class="col-span-2 min-w-0">
                 <.input
                   field={address_form[:block]}
                   type="text"
@@ -95,7 +90,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
                   maxlength="10"
                 />
               </div>
-              <div class="col-span-1">
+              <div class="col-span-2 min-w-0">
                 <.input
                   field={address_form[:building]}
                   type="text"
@@ -132,7 +127,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
         </div>
       </.section>
 
-      <.section title={gettext("Time")}>
+      <.section title={gettext("Time")} icon="hero-clock">
         <.segmented
           id="order-timing"
           name="order[timing]"
@@ -152,7 +147,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
         </div>
       </.section>
 
-      <.section title={gettext("Payment")}>
+      <.section title={gettext("Payment")} icon="hero-credit-card">
         <.segmented
           id="order-payment"
           name={@form[:payment_method].name}
@@ -164,7 +159,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
         />
       </.section>
 
-      <div class="rounded-box border border-base-300 bg-base-100 p-3 sm:p-4">
+      <div class="rounded-xl border border-base-300 bg-base-100 p-3.5">
         <.input
           field={@form[:comment]}
           type="textarea"
@@ -174,17 +169,26 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
           phx-debounce="300"
         />
       </div>
+
+      <.error_summary
+        id="order-details-errors"
+        errors={changeset_errors(@form.source)}
+        form_name="order"
+      />
     </.form>
     """
   end
 
   attr :title, :string, required: true
+  attr :icon, :string, required: true
   slot :inner_block, required: true
 
   defp section(assigns) do
     ~H"""
-    <section class="rounded-box border border-base-300 bg-base-100 p-3 sm:p-4">
-      <h3 class="mb-3 text-sm font-semibold text-base-content">{@title}</h3>
+    <section class="rounded-xl border border-base-300 bg-base-100 p-3.5">
+      <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold text-base-content">
+        <.icon name={@icon} class="size-4 text-base-content/65" />{@title}
+      </h3>
       {render_slot(@inner_block)}
     </section>
     """

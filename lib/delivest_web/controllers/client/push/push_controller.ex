@@ -28,6 +28,7 @@ defmodule DelivestWeb.Client.Push.PushController do
     request_body: {"Подписка браузера", "application/json", PushSubscriptionRequest},
     responses: [
       no_content: "Подписка сохранена",
+      unauthorized: {"Недействительный токен", "application/json", ErrorResponse},
       not_found: {"Заказ не найден", "application/json", ErrorResponse},
       unprocessable_entity: {"Неверная подписка", "application/json", ErrorResponse}
     ]
@@ -60,6 +61,7 @@ defmodule DelivestWeb.Client.Push.PushController do
     request_body: {"Подписка браузера", "application/json", PushSubscriptionRequest},
     responses: [
       no_content: "Подписка сохранена",
+      unauthorized: {"Нужна авторизация", "application/json", ErrorResponse},
       unprocessable_entity: {"Неверная подписка", "application/json", ErrorResponse}
     ]
   )

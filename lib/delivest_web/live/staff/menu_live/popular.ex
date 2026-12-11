@@ -49,7 +49,7 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
          )
          |> load()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "popular-settings"})}
 
       {:error, :forbidden} ->
         {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
@@ -233,7 +233,7 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
         for={@settings_form}
         id="popular-settings"
         phx-change="settings"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save_settings"
         class="staff-card space-y-4 p-4 sm:p-5"
       >

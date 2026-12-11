@@ -59,11 +59,22 @@ defmodule DelivestWeb.Client.GeoControllerTest do
     assert %{"error" => "invalid_coordinates"} =
              conn
              |> get(~p"/client/geo/reverse", %{latitude: "95", longitude: "65"})
-             |> json_response(422)
+             |> contract_json_response(422)
   end
 
   test "reports disabled suggestions", %{conn: conn} do
     assert %{"error" => "address_suggestions_disabled"} =
-             conn |> get(~p"/client/geo/suggest", %{query: "ленина"}) |> json_response(503)
+             conn
+             |> get(~p"/client/geo/suggest", %{query: "ленина"})
+             |> contract_json_response(503)
+  end
+
+  test "reports a provider response without suggestions as 502", %{conn: conn} do
+    configure()
+    Req.Test.stub(Delivest.HTTP.Client, &Req.Test.json(&1, %{"invalid_response" => true}))
+    query = "ленина #{System.unique_integer([:positive])}"
+
+    assert %{"error" => "address_suggestions_failed"} =
+             conn |> get(~p"/client/geo/suggest", %{query: query}) |> contract_json_response(502)
   end
 end

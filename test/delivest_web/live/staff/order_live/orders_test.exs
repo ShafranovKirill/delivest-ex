@@ -118,7 +118,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       assert has_element?(lv, "#orders-filters #order-status-select")
       assert has_element?(lv, "#orders-filters #orders-fullscreen")
       refute has_element?(lv, "#orders-page #orders-sort-urgency, #orders-page #orders-sort-time")
-      refute has_element?(lv, "#orders-page #intake-dialog, #orders-page #intake-menu")
+      assert has_element?(lv, "#orders-filters #intake-menu[aria-controls=intake-dialog]")
       refute has_element?(lv, "#orders-page #receipt-alerts")
       assert has_element?(lv, "#orders.orders-queue-grid")
       refute has_element?(lv, "#orders-page table#orders-table")
@@ -257,6 +257,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       |> Ecto.Changeset.change(fulfillment_type: :delivery, status: :accepted)
       |> Repo.update!()
 
+    assert {:ok, _} = Settings.configure(staff, "couriers", :franchise, true)
     assert {:ok, _} = Settings.configure(staff, "couriers", {:branch, branch.id}, true)
 
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})

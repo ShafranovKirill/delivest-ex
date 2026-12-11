@@ -45,7 +45,7 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.IndexTest do
 
       assert has_element?(
                view,
-               "#sidebar-group-settings[open] #sidebar-settings-nav-data_system[aria-current='page']"
+               "#sidebar-group-settings[open] #sidebar-settings-nav-system[aria-current='page']"
              )
 
       assert has_element?(

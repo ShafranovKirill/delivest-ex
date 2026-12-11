@@ -202,7 +202,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     assert has_element?(
              logs,
-             "#sidebar-group-settings[open] #sidebar-settings-nav-data_system[aria-current='page']"
+             "#sidebar-group-settings[open] #sidebar-settings-nav-system[aria-current='page']"
            )
 
     assert has_element?(
@@ -255,11 +255,11 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
     pages = [
-      {"/staff/settings?branch=#{branch.slug}", "features", "#settings-features"},
+      {"/staff/settings/features?branch=#{branch.slug}", "system", "#settings-features"},
       {"/staff/franchise/brand", "franchise", "#franchise-settings-form"},
       {"/staff/branches/#{branch.slug}/edit", "branches", "#branch-section-hours"},
       {"/staff/branches/#{branch.slug}/edit/hours", "branches", "#branch-form"},
-      {"/staff/b/#{branch.slug}/integrations", "integrations", "#integration-frontpad"},
+      {"/staff/b/#{branch.slug}/integrations", "branches", "#integration-frontpad"},
       {"/staff/b/#{branch.slug}/delivery", "branches", "#delivery-couriers-card"}
     ]
 

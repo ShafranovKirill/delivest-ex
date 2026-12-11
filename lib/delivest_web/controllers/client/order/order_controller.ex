@@ -8,6 +8,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
   alias Delivest.Oms
   alias Delivest.Oms.{Checkout, Order, Orders}
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
+  alias DelivestWeb.Schemas.ErrorSchemas
   alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
 
   alias DelivestWeb.Schemas.OrderSchemas.{
@@ -38,7 +39,8 @@ defmodule DelivestWeb.Client.Order.OrderController do
       ok: {"Созданный заказ", "application/json", OrderResponse},
       unauthorized: {"Требуется вход", "application/json", ErrorResponse},
       conflict: {"Ключ уже использован с другим запросом", "application/json", ErrorResponse},
-      unprocessable_entity: {"Ошибка создания заказа", "application/json", ErrorResponse},
+      unprocessable_entity:
+        {"Ошибка создания заказа", "application/json", ErrorSchemas.checkout_error_schema()},
       bad_gateway: {"Сервис оплаты недоступен", "application/json", ErrorResponse},
       service_unavailable: {"На витрине технические работы", "application/json", ErrorResponse},
       too_many_requests: {"Слишком много запросов", "application/json", ErrorResponse}
@@ -266,7 +268,9 @@ defmodule DelivestWeb.Client.Order.OrderController do
       ok: {"Страница оплаты", "application/json", PaymentLinkResponse},
       no_content: "Ссылка на оплату не требуется",
       not_found: {"Заказ не найден", "application/json", ErrorResponse},
-      unprocessable_entity: {"Заказ не ждёт оплаты", "application/json", ErrorResponse}
+      unauthorized: {"Недействительный токен", "application/json", ErrorResponse},
+      unprocessable_entity: {"Заказ не ждёт оплаты", "application/json", ErrorResponse},
+      bad_gateway: {"Сервис оплаты недоступен", "application/json", ErrorResponse}
     ]
   )
 

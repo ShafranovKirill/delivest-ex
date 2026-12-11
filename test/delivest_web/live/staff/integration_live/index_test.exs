@@ -64,11 +64,11 @@ defmodule DelivestWeb.Staff.IntegrationLive.IndexTest do
 
     assert has_element?(
              lv,
-             "#sidebar-group-settings[open] #sidebar-settings-nav-integrations[aria-current='page']"
+             "#sidebar-group-settings[open] #sidebar-settings-nav-branches[aria-current='page']"
            )
 
     refute has_element?(lv, "#nav-section-main a[href='/staff/integrations']")
-    assert has_element?(lv, "#nav-section-main a[href='/staff/b/#{branch.slug}/integrations']")
+    assert has_element?(lv, "#sidebar-settings-nav-branches[href='/staff/branches']")
   end
 
   test "global integrations use the header scope and preserve legacy branch links", %{
@@ -203,7 +203,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.IndexTest do
   test "opens settings when frontpad is not set up", %{conn: conn, branch: branch} do
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/integrations/frontpad")
 
-    assert has_element?(lv, "#sidebar-settings-nav-integrations[aria-current='page']")
+    assert has_element?(lv, "#sidebar-settings-nav-branches[aria-current='page']")
     refute has_element?(lv, "#sidebar-settings-nav-frontpad")
     refute has_element?(lv, "#settings-nav-frontpad")
 

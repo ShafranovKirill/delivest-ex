@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.ReceiptLive.Printing do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Fiscal, Franchise, Identity, Printing}
+  alias Delivest.{Identity, Printing}
   alias Delivest.Printing.Preset
 
   import DelivestWeb.Staff.ReceiptLive.PrintingLayout
@@ -14,9 +14,8 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
     {:ok,
      socket
      |> assign(
-       page_title: "Чеки и печать",
+       page_title: gettext("Print templates"),
        can_edit: Identity.can?(socket.assigns.current_staff, "franchise.update"),
-       fiscal_enabled: Fiscal.globally_enabled?(),
        legacy_conflict: Printing.legacy_conflict?(),
        sample_branch_id: Map.get(List.first(socket.assigns.staff_branches) || %{}, :id),
        selected: nil,
@@ -32,31 +31,12 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
   end
 
   def handle_params(%{"type" => "fiscal"}, _, socket),
-    do: {:noreply, assign(socket, page: :fiscal, page_title: "Фискальные чеки")}
+    do: {:noreply, push_navigate(socket, to: ~p"/staff/franchise/fiscal")}
 
   def handle_params(_, _, socket),
-    do: {:noreply, assign(socket, page: :index, page_title: "Чеки и печать")}
+    do: {:noreply, assign(socket, page: :index, page_title: gettext("Print templates"))}
 
   @impl true
-  def handle_event("fiscal_toggle", _, socket) do
-    if socket.assigns.can_edit do
-      case Franchise.update_settings(Identity.fresh_staff(socket.assigns.current_staff), %{
-             "fiscal_enabled" => !socket.assigns.fiscal_enabled
-           }) do
-        {:ok, settings} ->
-          {:noreply,
-           socket
-           |> assign(fiscal_enabled: settings.fiscal_enabled)
-           |> put_flash(:info, "Настройки сохранены")}
-
-        _ ->
-          {:noreply, put_flash(socket, :error, "Не удалось сохранить настройки")}
-      end
-    else
-      {:noreply, socket}
-    end
-  end
-
   def handle_event("toggle_enabled", %{"type" => type}, socket)
       when type in ["kitchen", "customer"] do
     if socket.assigns.can_edit and not socket.assigns.legacy_conflict do
@@ -319,15 +299,6 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
   defp kind_enabled?(settings, kind),
     do: Map.fetch!(settings, if(kind == :kitchen, do: :kitchen_enabled, else: :customer_enabled))
 
-  defp fiscal_status(branch) do
-    case Fiscal.settings(branch.id) do
-      %{mode: :own, enabled: true} -> "АТОЛ включён"
-      %{mode: :own} -> "АТОЛ выключен"
-      %{mode: :external} -> "Внешняя система"
-      _ -> "Не настроен"
-    end
-  end
-
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
@@ -442,285 +413,247 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
             >Настроить</.link>
           </:action>
         </.table>
-
-        <.card id="preset-fiscal" class="space-y-3 p-4">
-          <h2 class="font-semibold">Фискальные чеки</h2>
-          <p class="text-sm text-base-content/60">Выпуск чеков и подключение АТОЛ по филиалам</p>
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="staff-badge staff-badge-outline">{if @fiscal_enabled,
-              do: "Включены",
-              else: "Выключены"}</span>
-            <input
-              :if={@can_edit}
-              id="fiscal-toggle"
-              type="checkbox"
-              role="switch"
-              aria-label="Выпуск фискальных чеков"
-              checked={@fiscal_enabled}
-              phx-click="fiscal_toggle"
-              class="staff-switch staff-switch-sm"
-            />
-            <.link
-              navigate={~p"/staff/franchise/printing/fiscal"}
-              class="staff-button staff-button-outline staff-button-sm"
-            >Настроить</.link>
-          </div>
-        </.card>
       <% else %>
-        <%= if @page == :fiscal do %>
-          <div class="grid gap-3 md:grid-cols-2">
-            <.link
-              :for={branch <- @staff_branches}
-              navigate={~p"/staff/b/#{branch}/integrations/fiscal"}
-              class="staff-card border border-base-300 bg-base-100 hover:border-primary"
-            ><div class="staff-card-body">
-              <h3 class="font-semibold">{branch.name}</h3><span class="staff-badge staff-badge-sm">{fiscal_status(
-                branch
-              )}</span><span class="staff-link text-sm">Настроить АТОЛ →</span>
-            </div></.link>
-          </div>
-        <% else %>
+        <div
+          id="printing-editor-workspace"
+          class="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[175px_minmax(0,1fr)_220px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_280px]"
+        >
+          <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
+            <div class="staff-card-body p-4">
+              <h2 class="font-semibold">Блоки</h2>
+              <button
+                :for={block <- available_blocks(@layout, @kind)}
+                type="button"
+                phx-click="layout_action"
+                phx-value-action="add_block"
+                phx-value-block={block}
+                disabled={not @can_edit}
+                class="staff-button staff-button-outline staff-button-sm justify-start"
+              >+ {label(block)}</button>
+            </div>
+          </aside>
           <div
-            id="printing-editor-workspace"
-            class="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[175px_minmax(0,1fr)_220px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_280px]"
+            class="min-w-0 rounded-2xl bg-base-200/60 p-4 lg:overflow-auto lg:overscroll-contain xl:p-8"
+            role="region"
+            aria-label="Предпросмотр документа"
+            tabindex="0"
           >
-            <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
-              <div class="staff-card-body p-4">
-                <h2 class="font-semibold">Блоки</h2>
-                <button
-                  :for={block <- available_blocks(@layout, @kind)}
-                  type="button"
-                  phx-click="layout_action"
-                  phx-value-action="add_block"
-                  phx-value-block={block}
-                  disabled={not @can_edit}
-                  class="staff-button staff-button-outline staff-button-sm justify-start"
-                >+ {label(block)}</button>
-              </div>
-            </aside>
             <div
-              class="min-w-0 rounded-2xl bg-base-200/60 p-4 lg:overflow-auto lg:overscroll-contain xl:p-8"
-              role="region"
-              aria-label="Предпросмотр документа"
-              tabindex="0"
+              id={"preview-#{@kind}"}
+              class={[
+                "mx-auto min-h-[550px] bg-white text-black shadow-xl ring-1 ring-black/10 transition-all",
+                if(@preset.paper in [:roll58, :roll80],
+                  do: "max-w-[330px] p-4",
+                  else: "max-w-[620px] p-8"
+                )
+              ]}
             >
+              <div class="mb-5 flex justify-between border-b pb-3 text-xs text-gray-400">
+                <span>ОБРАЗЕЦ</span><span>{paper_label(@preset.paper)}</span>
+              </div>
               <div
-                id={"preview-#{@kind}"}
-                class={[
-                  "mx-auto min-h-[550px] bg-white text-black shadow-xl ring-1 ring-black/10 transition-all",
-                  if(@preset.paper in [:roll58, :roll80],
-                    do: "max-w-[330px] p-4",
-                    else: "max-w-[620px] p-8"
-                  )
-                ]}
+                id="print-layout"
+                phx-hook="SortablePrintLayout"
+                data-type={@kind}
+                class="space-y-3"
               >
-                <div class="mb-5 flex justify-between border-b pb-3 text-xs text-gray-400">
-                  <span>ОБРАЗЕЦ</span><span>{paper_label(@preset.paper)}</span>
-                </div>
                 <div
-                  id="print-layout"
-                  phx-hook="SortablePrintLayout"
-                  data-type={@kind}
-                  class="space-y-3"
+                  :for={{row, r} <- Enum.with_index(@layout["rows"])}
+                  class="print-row space-y-2"
+                  data-row={r}
                 >
-                  <div
-                    :for={{row, r} <- Enum.with_index(@layout["rows"])}
-                    class="print-row space-y-2"
-                    data-row={r}
-                  >
-                    <button
-                      :if={@can_edit}
-                      type="button"
-                      class="row-handle cursor-grab text-xs text-gray-400"
-                    >☰ Строка {r + 1}</button>
-                    <div class="grid grid-cols-12 gap-2">
+                  <button
+                    :if={@can_edit}
+                    type="button"
+                    class="row-handle cursor-grab text-xs text-gray-400"
+                  >☰ Строка {r + 1}</button>
+                  <div class="grid grid-cols-12 gap-2">
+                    <div
+                      :for={{column, c} <- Enum.with_index(row["columns"])}
+                      class="min-w-0"
+                      style={"grid-column: span #{column["width"]} / span #{column["width"]}"}
+                    >
                       <div
-                        :for={{column, c} <- Enum.with_index(row["columns"])}
-                        class="min-w-0"
-                        style={"grid-column: span #{column["width"]} / span #{column["width"]}"}
+                        class="print-column min-h-20 space-y-2 rounded border border-dashed border-gray-300 p-2"
+                        data-column={c}
+                        data-row={r}
                       >
-                        <div
-                          class="print-column min-h-20 space-y-2 rounded border border-dashed border-gray-300 p-2"
-                          data-column={c}
-                          data-row={r}
-                        >
-                          <button
-                            :for={{block, b} <- Enum.with_index(column["blocks"])}
-                            type="button"
-                            data-id={block["id"]}
-                            phx-click="select_block"
-                            phx-value-row={r}
-                            phx-value-column={c}
-                            phx-value-block={b}
-                            class={[
-                              "print-block group block w-full cursor-grab rounded border p-2 text-left hover:border-blue-500",
-                              if(@selected == {r, c, b},
-                                do: "border-blue-500 bg-blue-50",
-                                else: "border-transparent"
-                              )
-                            ]}
-                          >
-                            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-400">☰ {label(
-                              block["type"]
-                            )}</span>
-                            <span
-                              class="block overflow-hidden"
-                              style={"text-align: #{block["align"] || "left"}; font-size: #{block["font_size"] || 14}px; width: #{round((block["width"] || 12) * 100 / 12)}%"}
-                            >{Phoenix.HTML.raw(
-                              sample_preview(Map.get(@samples, block["type"], ""), block)
-                            )}</span>
-                          </button>
-                          <span
-                            :if={column["blocks"] == []}
-                            class="block py-5 text-center text-xs text-gray-400"
-                          >Перетащите блок сюда</span>
-                        </div>
                         <button
-                          :if={@can_edit and length(row["columns"]) > 1 and column["blocks"] == []}
+                          :for={{block, b} <- Enum.with_index(column["blocks"])}
                           type="button"
-                          phx-click="layout_action"
-                          phx-value-action="remove_column"
+                          data-id={block["id"]}
+                          phx-click="select_block"
                           phx-value-row={r}
                           phx-value-column={c}
-                          class="mt-1 text-xs text-gray-400 hover:text-red-600"
-                        >Удалить колонку</button>
+                          phx-value-block={b}
+                          class={[
+                            "print-block group block w-full cursor-grab rounded border p-2 text-left hover:border-blue-500",
+                            if(@selected == {r, c, b},
+                              do: "border-blue-500 bg-blue-50",
+                              else: "border-transparent"
+                            )
+                          ]}
+                        >
+                          <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-400">☰ {label(
+                            block["type"]
+                          )}</span>
+                          <span
+                            class="block overflow-hidden"
+                            style={"text-align: #{block["align"] || "left"}; font-size: #{block["font_size"] || 14}px; width: #{round((block["width"] || 12) * 100 / 12)}%"}
+                          >{Phoenix.HTML.raw(
+                            sample_preview(Map.get(@samples, block["type"], ""), block)
+                          )}</span>
+                        </button>
+                        <span
+                          :if={column["blocks"] == []}
+                          class="block py-5 text-center text-xs text-gray-400"
+                        >Перетащите блок сюда</span>
                       </div>
+                      <button
+                        :if={@can_edit and length(row["columns"]) > 1 and column["blocks"] == []}
+                        type="button"
+                        phx-click="layout_action"
+                        phx-value-action="remove_column"
+                        phx-value-row={r}
+                        phx-value-column={c}
+                        class="mt-1 text-xs text-gray-400 hover:text-red-600"
+                      >Удалить колонку</button>
                     </div>
-                    <button
-                      :if={@can_edit and length(row["columns"]) < 3}
+                  </div>
+                  <button
+                    :if={@can_edit and length(row["columns"]) < 3}
+                    type="button"
+                    phx-click="layout_action"
+                    phx-value-action="add_column"
+                    phx-value-row={r}
+                    class="text-xs text-blue-600"
+                  >+ Колонка</button>
+                </div>
+              </div>
+              <button
+                :if={@can_edit}
+                type="button"
+                phx-click="layout_action"
+                phx-value-action="add_row"
+                class="mt-5 w-full rounded border border-dashed border-gray-300 py-3 text-xs text-gray-500 hover:border-blue-500"
+              >+ Строка</button>
+            </div>
+          </div>
+          <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
+            <div class="staff-card-body p-4">
+              <h3 class="font-semibold">Настройки</h3>
+              <form id="editor-settings" phx-change="editor_change" class="space-y-4">
+                <.input
+                  id="print-editor-paper"
+                  type="select"
+                  name="editor[paper]"
+                  label="Формат бумаги"
+                  options={[{"58 мм", "roll58"}, {"80 мм", "roll80"}, {"A4", "a4"}, {"A5", "a5"}]}
+                  value={to_string(@preset.paper)}
+                  disabled={not @can_edit}
+                  class="staff-select-sm"
+                />
+                <div :if={@selected_block} class="space-y-3 border-t border-base-300 pt-4">
+                  <div class="flex items-center justify-between">
+                    <h4 class="font-medium">{label(@selected_block["type"])}</h4><button
+                      :if={@can_edit}
                       type="button"
                       phx-click="layout_action"
-                      phx-value-action="add_column"
-                      phx-value-row={r}
-                      class="text-xs text-blue-600"
-                    >+ Колонка</button>
+                      phx-value-action="remove_block"
+                      class="text-xs text-red-600"
+                    >Удалить</button>
                   </div>
-                </div>
-                <button
-                  :if={@can_edit}
-                  type="button"
-                  phx-click="layout_action"
-                  phx-value-action="add_row"
-                  class="mt-5 w-full rounded border border-dashed border-gray-300 py-3 text-xs text-gray-500 hover:border-blue-500"
-                >+ Строка</button>
-              </div>
-            </div>
-            <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
-              <div class="staff-card-body p-4">
-                <h3 class="font-semibold">Настройки</h3>
-                <form id="editor-settings" phx-change="editor_change" class="space-y-4">
                   <.input
-                    id="print-editor-paper"
+                    id="print-editor-align"
                     type="select"
-                    name="editor[paper]"
-                    label="Формат бумаги"
-                    options={[{"58 мм", "roll58"}, {"80 мм", "roll80"}, {"A4", "a4"}, {"A5", "a5"}]}
-                    value={to_string(@preset.paper)}
+                    name="editor[align]"
+                    label="Выравнивание"
+                    options={[{"Слева", "left"}, {"По центру", "center"}, {"Справа", "right"}]}
+                    value={@selected_block["align"]}
                     disabled={not @can_edit}
                     class="staff-select-sm"
                   />
-                  <div :if={@selected_block} class="space-y-3 border-t border-base-300 pt-4">
-                    <div class="flex items-center justify-between">
-                      <h4 class="font-medium">{label(@selected_block["type"])}</h4><button
-                        :if={@can_edit}
-                        type="button"
-                        phx-click="layout_action"
-                        phx-value-action="remove_block"
-                        class="text-xs text-red-600"
-                      >Удалить</button>
-                    </div>
-                    <.input
-                      id="print-editor-align"
-                      type="select"
-                      name="editor[align]"
-                      label="Выравнивание"
-                      options={[{"Слева", "left"}, {"По центру", "center"}, {"Справа", "right"}]}
-                      value={@selected_block["align"]}
-                      disabled={not @can_edit}
-                      class="staff-select-sm"
-                    />
-                    <label class="form-control block"><span class="staff-label-text">Размер текста, px</span><input
-                      name="editor[font_size]"
-                      type="number"
-                      min="8"
-                      max="48"
-                      value={@selected_block["font_size"]}
-                      class="staff-input staff-input-sm w-full"
-                      disabled={not @can_edit}
-                    /></label>
-                    <label class="form-control block"><span class="staff-label-text">Ширина блока, доли из 12</span><input
-                      name="editor[width]"
-                      type="number"
-                      min="1"
-                      max="12"
-                      value={@selected_block["width"]}
-                      class="staff-input staff-input-sm w-full"
-                      disabled={not @can_edit}
-                    /></label>
-                    <label :if={@selected_block["type"] == "qr"} class="form-control block"><span class="staff-label-text">Размер QR, мм</span><input
-                      name="editor[qr_size]"
-                      type="number"
-                      min="10"
-                      max="100"
-                      value={@selected_block["qr_size"] || 35}
-                      class="staff-input staff-input-sm w-full"
-                      disabled={not @can_edit}
-                    /></label>
-                    <label :if={@selected_block["type"] == "logo"} class="form-control block"><span class="staff-label-text">Ширина логотипа, мм</span><input
-                      name="editor[logo_width]"
-                      type="number"
-                      min="10"
-                      max="150"
-                      value={@selected_block["logo_width"] || 55}
-                      class="staff-input staff-input-sm w-full"
-                      disabled={not @can_edit}
-                    /></label>
-                    <label :if={@selected_block["type"] == "text"} class="form-control block"><span class="staff-label-text">Текст блока</span><textarea
-                      name="editor[text]"
-                      maxlength="1000"
-                      class="staff-textarea w-full"
-                      disabled={not @can_edit}
-                    >{@selected_block["text"]}</textarea></label>
-                  </div>
-                  <div :if={"free_text" in block_types(@layout)} class="border-t border-base-300 pt-4">
-                    <label class="form-control block"><span class="staff-label-text">Свободный текст</span><textarea
-                      name="editor[free_text]"
-                      class="staff-textarea w-full"
-                      disabled={not @can_edit}
-                    >{@preset.free_text}</textarea></label>
-                  </div>
-                  <div
-                    :if={"qr" in block_types(@layout)}
-                    class="space-y-3 border-t border-base-300 pt-4"
-                  >
-                    <.input
-                      id="print-editor-qr_kind"
-                      type="select"
-                      name="editor[qr_kind]"
-                      label="Ссылка QR"
-                      options={[
-                        {"Меню филиала", "menu"},
-                        {"Отзывы", "review"},
-                        {"Своя ссылка", "custom"}
-                      ]}
-                      value={to_string(@preset.qr_kind)}
-                      disabled={not @can_edit}
-                      class="staff-select-sm"
-                    />
-                    <label :if={@preset.qr_kind in [:review, :custom]} class="form-control block"><span class="staff-label-text">HTTPS ссылка</span><input
-                      name="editor[qr_url]"
-                      type="url"
-                      value={@preset.qr_url}
-                      class="staff-input staff-input-sm w-full"
-                      disabled={not @can_edit}
-                    /></label>
-                  </div>
-                </form>
-                <p :if={@dirty} class="text-xs text-warning">Есть несохранённые изменения</p>
-              </div>
-            </aside>
-          </div>
-        <% end %>
+                  <label class="form-control block"><span class="staff-label-text">Размер текста, px</span><input
+                    name="editor[font_size]"
+                    type="number"
+                    min="8"
+                    max="48"
+                    value={@selected_block["font_size"]}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                  <label class="form-control block"><span class="staff-label-text">Ширина блока, доли из 12</span><input
+                    name="editor[width]"
+                    type="number"
+                    min="1"
+                    max="12"
+                    value={@selected_block["width"]}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                  <label :if={@selected_block["type"] == "qr"} class="form-control block"><span class="staff-label-text">Размер QR, мм</span><input
+                    name="editor[qr_size]"
+                    type="number"
+                    min="10"
+                    max="100"
+                    value={@selected_block["qr_size"] || 35}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                  <label :if={@selected_block["type"] == "logo"} class="form-control block"><span class="staff-label-text">Ширина логотипа, мм</span><input
+                    name="editor[logo_width]"
+                    type="number"
+                    min="10"
+                    max="150"
+                    value={@selected_block["logo_width"] || 55}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                  <label :if={@selected_block["type"] == "text"} class="form-control block"><span class="staff-label-text">Текст блока</span><textarea
+                    name="editor[text]"
+                    maxlength="1000"
+                    class="staff-textarea w-full"
+                    disabled={not @can_edit}
+                  >{@selected_block["text"]}</textarea></label>
+                </div>
+                <div :if={"free_text" in block_types(@layout)} class="border-t border-base-300 pt-4">
+                  <label class="form-control block"><span class="staff-label-text">Свободный текст</span><textarea
+                    name="editor[free_text]"
+                    class="staff-textarea w-full"
+                    disabled={not @can_edit}
+                  >{@preset.free_text}</textarea></label>
+                </div>
+                <div
+                  :if={"qr" in block_types(@layout)}
+                  class="space-y-3 border-t border-base-300 pt-4"
+                >
+                  <.input
+                    id="print-editor-qr_kind"
+                    type="select"
+                    name="editor[qr_kind]"
+                    label="Ссылка QR"
+                    options={[
+                      {"Меню филиала", "menu"},
+                      {"Отзывы", "review"},
+                      {"Своя ссылка", "custom"}
+                    ]}
+                    value={to_string(@preset.qr_kind)}
+                    disabled={not @can_edit}
+                    class="staff-select-sm"
+                  />
+                  <label :if={@preset.qr_kind in [:review, :custom]} class="form-control block"><span class="staff-label-text">HTTPS ссылка</span><input
+                    name="editor[qr_url]"
+                    type="url"
+                    value={@preset.qr_url}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                </div>
+              </form>
+              <p :if={@dirty} class="text-xs text-warning">Есть несохранённые изменения</p>
+            </div>
+          </aside>
+        </div>
       <% end %>
     </div>
     """

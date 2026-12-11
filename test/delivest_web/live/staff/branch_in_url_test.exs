@@ -192,7 +192,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
   end
 
   test "shared integration routes keep network scope when selecting a point", ctx do
-    for provider <- ~w(dadata zvonok yookassa yandex-eda) do
+    for provider <- ~w(dadata zvonok yookassa) do
       network_path = "/staff/integrations/#{provider}"
 
       assert {:ok, %{path: ^network_path}} =
@@ -204,6 +204,18 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
       assert {:ok, %{path: ^network_path}} =
                StaffBranchPath.transition(network_path, {:branch, ctx.second.slug})
     end
+  end
+
+  test "Yandex Eda keeps branch restaurants separate from shared credentials", ctx do
+    restaurant = "/staff/b/#{ctx.own.slug}/integrations/yandex-eda"
+    next_restaurant = "/staff/b/#{ctx.second.slug}/integrations/yandex-eda"
+    shared = "/staff/integrations/yandex-eda"
+
+    assert {:ok, %{path: ^next_restaurant}} =
+             StaffBranchPath.transition(restaurant, {:branch, ctx.second.slug})
+
+    assert {:ok, %{path: ^shared}} =
+             StaffBranchPath.transition(shared, {:branch, ctx.second.slug})
   end
 
   test "controller requires an explicit overview choice and rejects arbitrary destinations",

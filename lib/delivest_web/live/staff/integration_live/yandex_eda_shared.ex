@@ -36,7 +36,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaShared do
          |> assign_shared(settings)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "yandex-eda-shared"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, shared_form: to_form(changeset, as: "yandex_eda_shared"))}

@@ -217,6 +217,16 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
         <h2 class="md:col-span-2 text-lg font-semibold">{gettext("Notification")}</h2>
         <div class="md:col-span-2">
           <p class="mb-2 font-medium">{gettext("Channels")}</p>
+          <.link
+            :if={Identity.can?(@current_staff, "franchise.update")}
+            id="marketing-network-push-limits"
+            href={~p"/staff/franchise/communications"}
+            target="_blank"
+            rel="noopener"
+            class="staff-link mb-2 block text-sm"
+          >
+            {gettext("Network push frequency (opens in a new tab)")}
+          </.link>
           <button
             :for={
               {id, title} <- [

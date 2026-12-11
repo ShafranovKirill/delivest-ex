@@ -69,16 +69,32 @@ defmodule Delivest.Features.SettingsTest do
     assert Repo.all(Gate) == gates_before
   end
 
-  test "branch enable activates its parent and leaves other branches untouched", %{
-    admin: admin,
-    scope: scope
-  } do
+  test "first branch activation requires confirmation of network changes and leaves other branches untouched",
+       %{
+         admin: admin,
+         scope: scope
+       } do
     other = insert(:branch)
     audit_ids_before = Repo.all(from audit in "feature_audits", select: audit.id)
 
     for feature <-
           ~w(segments notifications marketing_policies analytics_funnel analytics_extended analytics_links) do
-      assert {:ok, _} = Settings.configure(admin, feature, scope, true)
+      assert {:error, {:activation_required, preview}} =
+               Settings.configure(admin, feature, scope, true)
+
+      assert feature in preview.features
+      assert preview.branches == []
+
+      if feature == "segments" do
+        assert {:error, {:activation_required, other_preview}} =
+                 Settings.configure(admin, feature, {:branch, other.id}, true, preview)
+
+        refute preview.fingerprint == other_preview.fingerprint
+      end
+
+      refute Features.enabled?(feature, :franchise)
+      refute Features.enabled?(feature, scope)
+      assert {:ok, _} = Settings.configure(admin, feature, scope, true, preview)
       assert Features.enabled?(feature, :franchise)
       assert Features.enabled?(feature, scope)
       refute Features.enabled?(feature, {:branch, other.id})
@@ -113,6 +129,19 @@ defmodule Delivest.Features.SettingsTest do
     end
   end
 
+  test "the first branch preview identifies every network dependency that would be enabled", %{
+    admin: admin,
+    scope: scope
+  } do
+    assert {:error, {:activation_required, preview}} =
+             Settings.configure(admin, "marketing_policies", scope, true)
+
+    assert Enum.sort(preview.features) == ~w(marketing_policies notifications segments)
+    assert Enum.all?(preview.features, &(not Features.enabled?(&1, :franchise)))
+    assert {:ok, _} = Settings.configure(admin, "marketing_policies", scope, true, preview)
+    assert Enum.all?(preview.features, &Features.enabled?(&1, scope))
+  end
+
   test "network controls enable dependencies without enabling every branch", %{
     admin: admin,
     scope: scope
@@ -140,6 +169,7 @@ defmodule Delivest.Features.SettingsTest do
   } do
     other = insert(:branch)
     other_scope = {:branch, other.id}
+    assert {:ok, _} = Settings.configure(admin, "analytics_funnel", :franchise, true)
     assert {:ok, _} = Settings.configure(admin, "analytics_funnel", scope, true)
     assert {:ok, _} = Settings.configure(admin, "analytics_funnel", other_scope, true)
 

@@ -73,7 +73,7 @@ defmodule DelivestWeb.Client.PushControllerTest do
     assert %{"error" => "invalid_subscription"} =
              conn
              |> post(~p"/client/orders/#{order_id}/push", %{"endpoint" => "https://x"})
-             |> json_response(422)
+             |> contract_json_response(422)
   end
 
   test "subscribes a signed-in client to loyalty reminders once" do
@@ -156,7 +156,7 @@ defmodule DelivestWeb.Client.PushControllerTest do
     assert %{"error" => "invalid_subscription"} =
              authed(client)
              |> post(~p"/client/push", %{"endpoint" => "https://x"})
-             |> json_response(422)
+             |> contract_json_response(422)
   end
 
   defp authed(client) do

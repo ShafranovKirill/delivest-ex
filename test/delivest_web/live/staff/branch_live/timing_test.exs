@@ -7,7 +7,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingTest do
   alias Delivest.{Relations, Repo}
   alias Delivest.Oms.OrderTiming
 
-  test "branch timing and delivery settings edit the same time rules", %{conn: conn} do
+  test "one editor saves branch and delivery rules and zones link to it", %{conn: conn} do
     branch = insert(:branch)
     category = insert(:category, name: "Pizza")
     {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
@@ -25,7 +25,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingTest do
     assert has_element?(branch_view, "table #timing_kitchen_minutes")
     assert has_element?(branch_view, "table #timing-category-#{category.id}")
     refute has_element?(branch_view, "#timing-add-category")
-    refute has_element?(branch_view, "#timing_travel_minutes")
+    assert has_element?(branch_view, "#timing_travel_minutes")
 
     branch_view |> element("#timing-advanced summary") |> render_click()
     assert has_element?(branch_view, "#timing-advanced[open]")
@@ -38,11 +38,8 @@ defmodule DelivestWeb.Staff.BranchLive.TimingTest do
 
     {:ok, delivery_view, _} = live(conn, ~p"/staff/b/#{branch}/delivery/zones")
 
-    delivery_view
-    |> form("#delivery-timing-form",
-      order_timing: %{mode: "calculated", fixed_delivery_minutes: "60", travel_minutes: "22"}
-    )
-    |> render_submit()
+    assert has_element?(delivery_view, ~s(a[href="/staff/branches/#{branch.slug}/edit/timing"]))
+    refute has_element?(delivery_view, "#delivery-timing-form")
 
     branch_view
     |> form("#branch-timing-form",
@@ -51,6 +48,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingTest do
         fixed_delivery_minutes: "45",
         kitchen_minutes: "20",
         packing_minutes: "3",
+        travel_minutes: "22",
         category_minutes: %{category.id => "12"}
       }
     )
@@ -63,12 +61,8 @@ defmodule DelivestWeb.Staff.BranchLive.TimingTest do
 
     assert OrderTiming.fixed_minutes(branch.id) == 45
 
-    assert has_element?(delivery_view, "#delivery-timing-form")
-
-    delivery_view
-    |> form("#delivery-timing-form",
-      order_timing: %{mode: "fixed", fixed_delivery_minutes: "50", travel_minutes: "22"}
-    )
+    branch_view
+    |> form("#branch-timing-form", timing: %{mode: "fixed", fixed_delivery_minutes: "50"})
     |> render_submit()
 
     assert %{mode: :fixed, kitchen_minutes: 20, packing_minutes: 3, travel_minutes: 22} =
@@ -77,11 +71,92 @@ defmodule DelivestWeb.Staff.BranchLive.TimingTest do
     assert OrderTiming.fixed_minutes(branch.id) == 50
 
     branch_view
+    |> form("#branch-timing-form", timing: %{mode: "calculated"})
+    |> render_change()
+
+    branch_view
     |> form("#branch-timing-form",
       timing: %{mode: "calculated", category_minutes: %{category.id => ""}}
     )
     |> render_submit()
 
     assert OrderTiming.get(branch.id).category_minutes == %{}
+  end
+
+  test "delivery-only staff can edit travel and the common estimate without changing kitchen rules",
+       %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ~w(delivery.read delivery.update)))
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/timing")
+    view |> form("#branch-timing-form", timing: %{mode: "calculated"}) |> render_change()
+    refute has_element?(view, "#timing_kitchen_minutes")
+    original_kitchen = OrderTiming.get(branch.id).kitchen_minutes
+
+    view
+    |> element("#branch-timing-form")
+    |> render_submit(%{
+      "timing" => %{"mode" => "calculated", "travel_minutes" => "17", "kitchen_minutes" => "88"}
+    })
+
+    assert %{travel_minutes: 17, kitchen_minutes: ^original_kitchen} = OrderTiming.get(branch.id)
+  end
+
+  test "branch-only staff cannot overwrite travel; a stale form preserves other changes", %{
+    conn: conn
+  } do
+    branch = insert(:branch)
+    admin = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    staff = insert(:staff, role: insert(:role, permissions: ~w(branches.read branches.update)))
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+    {:ok, _} = OrderTiming.update(admin, branch.id, %{mode: "calculated"})
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/timing")
+    refute has_element?(view, "#timing_travel_minutes")
+    {:ok, _} = OrderTiming.update(admin, branch.id, %{travel_minutes: "31", packing_minutes: "8"})
+
+    view
+    |> element("#branch-timing-form")
+    |> render_submit(%{"timing" => %{"kitchen_minutes" => "17", "travel_minutes" => "88"}})
+
+    assert %{travel_minutes: 31, packing_minutes: 8, kitchen_minutes: 17} =
+             OrderTiming.get(branch.id)
+  end
+
+  test "editing the same field concurrently asks the second operator to reload", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/timing")
+    {:ok, _} = OrderTiming.update(staff, branch.id, %{fixed_delivery_minutes: "43"})
+
+    view
+    |> form("#branch-timing-form", timing: %{fixed_delivery_minutes: "50"})
+    |> render_submit()
+
+    assert OrderTiming.fixed_minutes(branch.id) == 43
+
+    assert has_element?(
+             view,
+             ~s(#timing-reload[href="/staff/branches/#{branch.slug}/edit/timing"])
+           )
+  end
+
+  test "delivery read-only staff can inspect the common rules", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["delivery.read"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/timing")
+    assert has_element?(view, "#timing-mode-fixed[disabled]")
+    refute has_element?(view, "#timing-save")
+    before = OrderTiming.fixed_minutes(branch.id)
+
+    view
+    |> element("#branch-timing-form")
+    |> render_submit(%{"timing" => %{"fixed_delivery_minutes" => "123"}})
+
+    assert OrderTiming.fixed_minutes(branch.id) == before
   end
 end

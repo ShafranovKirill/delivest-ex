@@ -530,7 +530,7 @@ defmodule DelivestWeb.Client.OrderControllerTest do
     params = Map.put(order_params(branch, cart_id), "payment_method", "cash")
 
     assert %{"error" => "payment_method_disabled"} =
-             conn |> post(~p"/client/orders", params) |> json_response(422)
+             conn |> post(~p"/client/orders", params) |> contract_json_response(422)
   end
 
   test "the customer cancels an unaccepted order once", %{
@@ -772,10 +772,10 @@ defmodule DelivestWeb.Client.OrderControllerTest do
     body =
       conn
       |> post(~p"/client/orders", order_params(branch, cart_id, %{"customer_phone" => "123"}))
-      |> json_response(422)
+      |> contract_json_response(422)
 
-    assert body["error"] == "validation_failed"
-    assert body["details"]["customer_phone"]
+    assert %{"error" => "validation_failed", "details" => %{"customer_phone" => [message]}} = body
+    assert is_binary(message)
   end
 
   test "blocked clients cannot order", %{conn: conn, branch: branch, product: product} do
@@ -926,7 +926,7 @@ defmodule DelivestWeb.Client.OrderControllerTest do
             "/client/orders?limit=6&cursor=abc"
           ] do
         assert %{"error" => "invalid_pagination"} =
-                 actor |> get(path) |> json_response(400)
+                 actor |> get(path) |> contract_json_response(400)
       end
     end
 

@@ -44,7 +44,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Ycart do
          |> assign(settings: settings, current_branch: updated)
          |> assign_form(YcartSettings.changeset(settings, %{}))
          |> put_flash(:info, "#{gettext("Settings saved")} · #{updated.name}")
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "ycart-settings"})}
 
       {:error, :info, %Ecto.Changeset{} = changeset} ->
         form_changeset =
@@ -96,7 +96,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Ycart do
         for={@form}
         id="ycart-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >

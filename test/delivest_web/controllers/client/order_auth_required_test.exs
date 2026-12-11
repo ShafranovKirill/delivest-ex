@@ -71,14 +71,17 @@ defmodule DelivestWeb.Client.OrderAuthRequiredTest do
     assert Repo.get!(Order, id).client_id == client.id
   end
 
-  test "other settings remain editable if sign-in is later disabled", %{
-    conn: conn,
-    branch: branch,
-    admin: admin
-  } do
+  test "provider cannot be disabled while sign-in is required and other settings remain editable",
+       %{
+         conn: conn,
+         branch: branch,
+         admin: admin
+       } do
     insert(:zvonok_settings)
     assert {:ok, _} = Franchise.update_settings(admin, %{"client_auth_required" => true})
-    assert {:ok, _} = Zvonok.update_settings(admin, %{"enabled" => false})
+    assert {:error, changeset} = Zvonok.update_settings(admin, %{"enabled" => false})
+    assert Keyword.has_key?(changeset.errors, :enabled)
+    assert Zvonok.enabled?()
 
     assert {:ok, %{name: "Новая витрина", client_auth_required: true}} =
              Franchise.update_settings(admin, %{"name" => "Новая витрина"})

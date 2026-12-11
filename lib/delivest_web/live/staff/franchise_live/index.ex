@@ -7,6 +7,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
   alias DelivestWeb.Staff.OrderLive.OrderHelpers
 
   alias DelivestWeb.Staff.FranchiseLive.{
+    CheckoutSignInComponent,
     DocumentFormComponent,
     FranchiseHelpers,
     ImagesComponent,
@@ -19,9 +20,6 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
 
   @impl true
   def mount(params, _session, socket) do
-    if connected?(socket) and Identity.can?(socket.assigns.current_staff, "admin"),
-      do: Process.send_after(self(), :backup_poll, 2_000)
-
     socket =
       socket
       |> assign(
@@ -32,6 +30,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
 
     if socket.assigns.live_action == :section and params["section"] == "snapshot" and
          Identity.can?(socket.assigns.current_staff, "admin") do
+      if connected?(socket), do: Process.send_after(self(), :backup_poll, 2_000)
+
       {:ok,
        socket
        |> allow_upload(:instance_archive,
@@ -50,20 +50,32 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
   end
 
   @impl true
+  def handle_params(%{"section" => "loyalty"}, _url, socket),
+    do: {:noreply, push_navigate(socket, to: ~p"/staff/franchise/communications")}
+
   def handle_params(params, _url, socket) do
     case section(socket.assigns.live_action, params) do
       {:ok, section} ->
-        if section && section.id == :analytics do
-          {:noreply,
-           socket
-           |> push_navigate(to: ~p"/staff/settings")}
-        else
-          {:noreply,
-           assign(socket,
-             section: section,
-             document: document(socket, params),
-             page_title: title(section)
-           )}
+        cond do
+          section && section.id == :rating &&
+              not Identity.can?(socket.assigns.current_staff, "admin") ->
+            {:noreply,
+             socket
+             |> put_flash(:error, gettext("Permission denied"))
+             |> push_navigate(to: ~p"/staff/franchise")}
+
+          section && section.id == :analytics ->
+            {:noreply,
+             socket
+             |> push_navigate(to: ~p"/staff/settings/features#settings-group-analytics")}
+
+          true ->
+            {:noreply,
+             assign(socket,
+               section: section,
+               document: document(socket, params),
+               page_title: title(section)
+             )}
         end
 
       :error ->
@@ -126,13 +138,6 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
   end
 
   defp load_documents(socket), do: assign(socket, documents: Franchise.list_documents())
-
-  defp visible_sections(_staff),
-    do:
-      Enum.reject(
-        Sections.all(),
-        &(&1.id in [:snapshot, :analytics])
-      )
 
   @impl true
   def handle_event("backup_validate", _params, socket), do: {:noreply, backup_authorize(socket)}
@@ -354,7 +359,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
     ~H"""
     <.page_header
       title={gettext("Franchise settings")}
-      subtitle={gettext("Name, brand color, seller details and legal documents for all branches.")}
+      subtitle={gettext("Settings that apply across all branches.")}
     >
     </.page_header>
     """
@@ -365,7 +370,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
     <.page_header
       title={@section.title}
       subtitle={@section.description}
-      back={~p"/staff/franchise"}
+      back={~p"/staff/settings/data-transfer"}
     >
     </.page_header>
     """
@@ -385,43 +390,15 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
   @impl true
   def render(%{section: nil} = assigns) do
     ~H"""
-    <% {appearance, other} =
-      Enum.split_with(visible_sections(@current_staff), &(&1.id in [:brand, :logo, :images])) %>
-    <% other = [
-      %{
-        id: :android,
-        icon: "hero-device-phone-mobile",
-        title: "Android-приложение",
-        description: "Профили приложения, домены и публикация в RuStore."
-      },
-      %{
-        id: :printing,
-        icon: "hero-printer",
-        title: "Чеки и печать",
-        description: "Фискальные чеки, кухонные талоны и листы заказа для всех филиалов."
-      }
-      | other
-    ] %>
     <div class="space-y-8">
       <section
-        id="franchise-appearance"
-        aria-labelledby="franchise-appearance-heading"
+        :for={{id, label, sections} <- Sections.groups(@current_staff, @settings)}
+        id={"franchise-#{id}"}
+        aria-labelledby={"franchise-#{id}-heading"}
         class="space-y-3"
       >
-        <h2 id="franchise-appearance-heading" class="text-lg font-semibold">
-          {gettext("Appearance")}
-        </h2>
-        <.section_table id="franchise-appearance-sections" sections={appearance} />
-      </section>
-      <section
-        id="franchise-other-settings"
-        aria-labelledby="franchise-other-settings-heading"
-        class="space-y-3"
-      >
-        <h2 id="franchise-other-settings-heading" class="text-lg font-semibold">
-          {gettext("Other settings")}
-        </h2>
-        <.section_table id="franchise-other-sections" sections={other} />
+        <h2 id={"franchise-#{id}-heading"} class="text-lg font-semibold">{label}</h2>
+        <.section_table id={"franchise-#{id}-sections"} sections={sections} />
       </section>
     </div>
     """
@@ -616,11 +593,28 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
     ~H"""
     <div class="space-y-6">
       <.live_component
-        :if={@section.id in [:brand, :maintenance, :auth, :cutlery, :seller, :loyalty]}
+        :if={
+          @section.id in [
+            :brand,
+            :maintenance,
+            :timezone,
+            :rating,
+            :cutlery,
+            :seller,
+            :communications
+          ]
+        }
         module={SettingsFormComponent}
-        id="franchise-settings"
+        id={"franchise-settings-#{@section.id}"}
         section={@section.id}
         settings={@settings}
+        current_staff={@current_staff}
+      />
+
+      <.live_component
+        :if={@section.id == :auth}
+        module={CheckoutSignInComponent}
+        id="checkout-sign-in"
         current_staff={@current_staff}
       />
 
@@ -705,7 +699,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
       <:action :let={section}>
         <.button
           id={"franchise-section-#{section.id}"}
-          navigate={~p"/staff/franchise/#{section.id}"}
+          navigate={section.path}
           class="staff-button staff-button-outline staff-button-sm"
         >{gettext("Open")}</.button>
       </:action>

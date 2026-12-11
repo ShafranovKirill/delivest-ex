@@ -32,6 +32,19 @@ defmodule DelivestWeb.Staff.DeliveryLive.CouriersTest do
     assert %CourierSettings{source: :yandex, search: :ready} = Couriers.settings(branch.id)
   end
 
+  test "courier rules remain configurable while operational courier boards are disabled", %{
+    conn: conn
+  } do
+    branch = insert(:branch)
+    conn = sign_in(conn, branch, ["admin"])
+    {:ok, _} = Features.configure("couriers", {:branch, branch.id}, false, actor: "test")
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/delivery/couriers")
+    assert has_element?(view, "#couriers-availability[href*='feature=couriers']")
+    assert has_element?(view, "#couriers-form select:not([disabled])")
+    assert {:error, _} = live(conn, ~p"/staff/b/#{branch}/couriers")
+    refute Features.enabled?("couriers", {:branch, branch.id})
+  end
+
   test "without delivery editing the couriers only show", %{conn: conn} do
     branch = insert(:branch)
 

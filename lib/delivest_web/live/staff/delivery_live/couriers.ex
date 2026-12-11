@@ -106,6 +106,19 @@ defmodule DelivestWeb.Staff.DeliveryLive.Couriers do
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <span :if={not Delivest.Features.enabled?("couriers", {:branch, @current_branch.id})}>
+          {gettext("This capability is disabled")}
+        </span>
+        <.link
+          :if={Identity.can?(@current_staff, "admin")}
+          id="couriers-availability"
+          navigate={
+            ~p"/staff/settings/features?#{%{branch: @current_branch.slug, feature: "couriers"}}"
+          }
+          class="staff-link"
+        >{gettext("Own courier availability")}</.link>
+      </div>
       <.form
         for={@form}
         id="couriers-form"

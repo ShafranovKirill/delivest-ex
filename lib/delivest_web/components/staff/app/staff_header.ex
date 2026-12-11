@@ -191,6 +191,8 @@ defmodule DelivestWeb.StaffHeader do
 
       path in [
         "/staff/settings",
+        "/staff/settings/system",
+        "/staff/settings/features",
         "/staff/settings/data-transfer",
         "/staff/settings/data-system",
         "/staff/integrations"
@@ -202,12 +204,12 @@ defmodule DelivestWeb.StaffHeader do
     end
   end
 
-  defp shared_integration?(path) when is_binary(path),
+  def shared_integration?(path) when is_binary(path),
     do:
       String.match?(path, ~r{^/staff(?:/b/[^/]+)?/integrations/(?:dadata|zvonok|yookassa)$}) or
         path == "/staff/integrations/yandex-eda"
 
-  defp shared_integration?(_), do: false
+  def shared_integration?(_), do: false
 
   defp working_context?(path) when is_binary(path),
     do: String.match?(path, ~r{^/staff/b/[^/]+/(?:orders(?:/|$)|kitchen$|pos$)})

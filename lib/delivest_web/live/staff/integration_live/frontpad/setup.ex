@@ -16,7 +16,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.Setup do
       for={@form}
       id="frontpad-settings"
       phx-change="validate"
-      data-staff-dirty
+      data-staff-dirty="save"
       phx-submit="save"
       class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
     >
@@ -93,7 +93,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.Setup do
             />
             <p class="text-xs text-base-content/60">
               {gettext(
-                "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. If Frontpad confirms it is still not ready at closing, the order is cancelled automatically."
+                "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. At closing, we cancel an order that has not reached Ready if Frontpad confirms it is still not ready or cannot find it. Paid orders and orders with a payment in progress require manual review."
               )}
             </p>
           </div>

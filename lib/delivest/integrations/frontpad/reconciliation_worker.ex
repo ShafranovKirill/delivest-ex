@@ -196,24 +196,41 @@ defmodule Delivest.Integrations.Frontpad.ReconciliationWorker do
   defp decision(order, :cancelled, _mode, _result), do: {order.status, :conflicting_status}
 
   defp decision(
-         %{status: local, crm: %{remote_status: previous}} = order,
+         %{status: local} = order,
          status,
          "closing",
          _result
        )
        when local in @not_ready and status in @not_ready do
-    if previous in ["ready", "delivering", "completed"],
-      do: {order.status, :conflicting_status},
-      else: {:cancelled, :not_ready_at_closing}
+    closing_cancellation(order, :not_ready_at_closing)
+  end
+
+  defp decision(
+         %{status: local, crm: %{external_id: external_id}} = order,
+         nil,
+         "closing",
+         {:error, {:frontpad, "invalid_order_id"}}
+       )
+       when local in @not_ready do
+    if Regex.match?(~r/\A[1-9][0-9]*\z/, external_id),
+      do: closing_cancellation(order, :missing_in_frontpad),
+      else: {local, :request_failed}
   end
 
   defp decision(order, nil, _mode, {:ok, _result}), do: {order.status, :unknown_status}
   defp decision(order, nil, _mode, _error), do: {order.status, :request_failed}
   defp decision(order, _status, _mode, _result), do: {order.status, :left_open}
 
+  defp closing_cancellation(%{status: local, crm: %{remote_status: previous}}, outcome) do
+    if previous in ["ready", "delivering", "completed"],
+      do: {local, :conflicting_status},
+      else: {:cancelled, outcome}
+  end
+
   defp reason(:not_ready_at_closing),
     do: gettext("Frontpad confirmed the order was not ready at closing")
 
+  defp reason(:missing_in_frontpad), do: gettext("Order not found in Frontpad at closing")
   defp reason(:cancelled_in_frontpad), do: gettext("Cancelled in CRM")
   defp reason(:completed), do: gettext("Status verified in Frontpad")
   defp reason(_outcome), do: nil
