@@ -15791,3 +15791,18 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "This capability is unavailable."
 msgstr ""
+
+msgid "Gift from %{promotion}"
+msgstr ""
+
+msgid "Choose a gift"
+msgstr ""
+
+msgid "Select exactly %{count} gifts"
+msgstr ""
+
+msgid "Remove gift"
+msgstr ""
+
+msgid "Check the number of selected gifts"
+msgstr ""

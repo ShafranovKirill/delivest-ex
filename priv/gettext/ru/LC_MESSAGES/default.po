@@ -14894,3 +14894,21 @@ msgstr "Выберите возможности для филиала. Если 
 #, elixir-autogen, elixir-format
 msgid "CRM orders needing review"
 msgstr "Заказы CRM, требующие проверки"
+
+msgid "Gift from %{promotion}"
+msgstr "Подарок по акции «%{promotion}»"
+
+msgid "Choose a gift"
+msgstr "Выберите подарок"
+
+msgid "Select exactly %{count} gifts"
+msgstr "Выберите подарки: %{count} шт."
+
+msgid "Remove gift"
+msgstr "Убрать подарок"
+
+msgid "Check the number of selected gifts"
+msgstr "Проверьте количество выбранных подарков"
+
+msgid "Gift"
+msgstr "Подарок"

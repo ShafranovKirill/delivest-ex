@@ -40,6 +40,46 @@ defmodule DelivestWeb.Staff.OrderLive.OrderFormTest do
     refute has_element?(view, "#order-details-errors a[href='#order_cart_id']")
   end
 
+  test "operator chooses an earned gift and saves it as a free order item", %{
+    conn: conn,
+    branch: branch
+  } do
+    paid = insert_branch_product(branch.id, price: 100_000)
+    gift = insert_branch_product(branch.id, slug: "gift-a")
+    other = insert_branch_product(branch.id, slug: "gift-b")
+
+    promo =
+      insert_promotion(branch.id,
+        rules: ~s|when subtotal >= 1999 then gift ("gift-a", "gift-b") x1|
+      )
+
+    picker = "#gift-choice-#{promo.id}"
+
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/orders/new")
+    render_click(view, "add_item", %{"product-id" => paid.id})
+    refute has_element?(view, picker)
+    render_click(view, "add_item", %{"product-id" => paid.id})
+    assert has_element?(view, picker)
+    view |> form(picker, products: [gift.id]) |> render_submit()
+    assert has_element?(view, "#{picker} option[selected][value='#{gift.id}']")
+    view |> element("#{picker} button[phx-click=clear_gifts]") |> render_click()
+    refute has_element?(view, "#{picker} button[phx-click=clear_gifts]")
+    view |> form(picker, products: [other.id]) |> render_submit()
+    render_click(view, "remove_item", %{"product-id" => paid.id})
+    refute has_element?(view, picker)
+    render_click(view, "add_item", %{"product-id" => paid.id})
+    view |> form(picker, products: [gift.id]) |> render_submit()
+
+    view
+    |> form("#order-details-form", order: %{customer_phone: "+79995551122"})
+    |> render_submit()
+
+    order = Repo.get_by!(Order, branch_id: branch.id) |> Repo.preload(:items)
+    assert order.total_amount == 200_000
+    assert [%{product_id: id, price: 0, quantity: 1}] = Enum.filter(order.items, & &1.gift)
+    assert id == gift.id
+  end
+
   test "cart survives a remount", %{conn: conn, branch: branch, product: product} do
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/orders/new")
     render_click(lv, "add_item", %{"product-id" => product.id})

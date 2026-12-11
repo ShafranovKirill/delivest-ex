@@ -13266,3 +13266,21 @@ msgstr ""
 
 msgid "Web"
 msgstr "Web"
+
+msgid "Gift from %{promotion}"
+msgstr "Gift from %{promotion}"
+
+msgid "Choose a gift"
+msgstr "Choose a gift"
+
+msgid "Select exactly %{count} gifts"
+msgstr "Select exactly %{count} gifts"
+
+msgid "Remove gift"
+msgstr "Remove gift"
+
+msgid "Check the number of selected gifts"
+msgstr "Check the number of selected gifts"
+
+msgid "Gift"
+msgstr "Gift"

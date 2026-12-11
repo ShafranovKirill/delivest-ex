@@ -225,6 +225,16 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
     end
   end
 
+  def handle_event("choose_gifts", %{"promotion_id" => id} = params, socket) do
+    case params["products"] do
+      [_ | _] = ids -> update_gifts(socket, id, ids)
+      _ -> {:noreply, put_flash(socket, :error, gettext("Check the number of selected gifts"))}
+    end
+  end
+
+  def handle_event("clear_gifts", %{"promotion_id" => id}, socket),
+    do: update_gifts(socket, id, [])
+
   def handle_event("remove_promo", _params, socket) do
     case Oms.remove_promo_code(socket.assigns.cart.id) do
       {:ok, cart} -> {:noreply, assign(socket, cart: cart)}
@@ -254,6 +264,26 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
     |> Map.put("cart_id", socket.assigns.cart.id)
     |> save(socket)
     |> handle_saved(socket)
+  end
+
+  defp update_gifts(socket, id, ids) do
+    cart_id = socket.assigns.cart.id
+
+    case Oms.choose_promotion_gifts(cart_id, id, ids) do
+      {:ok, cart} ->
+        {:noreply, assign(socket, cart: cart)}
+
+      {:error, reason} ->
+        message =
+          if reason == {:promo, :gift_invalid},
+            do: gettext("Check the number of selected gifts"),
+            else: SaveErrors.message(:promo_gift_not_available)
+
+        {:noreply,
+         socket
+         |> assign(cart: Oms.get_cart_by_id(cart_id, force: true) || socket.assigns.cart)
+         |> put_flash(:error, message)}
+    end
   end
 
   defp validate(socket, params) do

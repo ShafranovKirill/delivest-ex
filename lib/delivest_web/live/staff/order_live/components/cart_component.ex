@@ -171,7 +171,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
         </button>
       </div>
 
-      <div :for={promotion <- @cart.promotions} class="flex justify-between text-xs text-success">
+      <div
+        :for={promotion <- @cart.promotions}
+        :if={is_nil(promotion.gift_choice) or promotion.discount > 0}
+        class="flex justify-between text-xs text-success"
+      >
         <span class="truncate">
           <.icon name="hero-receipt-percent" class="size-3.5" /> {promotion.name}
         </span>
@@ -179,7 +183,80 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
           promotion.discount
         )}</span>
       </div>
+
+      <.gift_picker
+        :for={promotion <- Enum.filter(@cart.promotions, & &1.gift_choice)}
+        promotion={promotion}
+      />
     </div>
+    """
+  end
+
+  attr :promotion, :map, required: true
+
+  defp gift_picker(assigns) do
+    assigns = assign(assigns, :choice, assigns.promotion.gift_choice)
+
+    ~H"""
+    <form
+      id={"gift-choice-#{@promotion.promotion_id}"}
+      phx-submit="choose_gifts"
+      class="space-y-2 rounded-box border border-success/40 p-3"
+    >
+      <input type="hidden" name="promotion_id" value={@promotion.promotion_id} />
+      <fieldset class="min-w-0 space-y-2">
+        <legend class="text-sm font-semibold">
+          {gettext("Gift from %{promotion}", promotion: @promotion.name)}
+        </legend>
+        <p :if={!@choice.available} class="text-xs">{gettext("Not enough available gifts")}</p>
+        <select
+          :if={@choice.available && @choice.required == 1}
+          class="staff-input w-full"
+          name="products[]"
+          aria-label={gettext("Choose a gift")}
+          required
+        >
+          <option value="" selected={@choice.selected == []}>{gettext("Choose a gift")}</option>
+          <option
+            :for={option <- @choice.options}
+            value={option.product_id}
+            selected={option.product_id in @choice.selected}
+          >
+            {option.name}
+          </option>
+        </select>
+        <div :if={@choice.available && @choice.required > 1}>
+          <p class="text-xs">{gettext("Select exactly %{count} gifts", count: @choice.required)}</p>
+          <div class="max-h-36 overflow-y-auto">
+            <label :for={option <- @choice.options} class="flex items-center gap-2 py-1">
+              <input
+                type="checkbox"
+                name="products[]"
+                value={option.product_id}
+                checked={option.product_id in @choice.selected}
+              />
+              {option.name}
+            </label>
+          </div>
+        </div>
+      </fieldset>
+      <button
+        :if={@choice.available}
+        type="submit"
+        class="staff-button staff-button-sm staff-button-primary"
+      >
+        {gettext("Apply")}
+      </button>
+      <button
+        :if={@choice.selected != []}
+        type="button"
+        phx-click="clear_gifts"
+        phx-value-promotion_id={@promotion.promotion_id}
+        class="staff-button staff-button-sm staff-button-ghost"
+      >
+        {gettext("Remove gift")}
+      </button>
+    </form>
     """
   end
 
