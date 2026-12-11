@@ -25,11 +25,6 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
       phx-submit="save_order"
       class="space-y-3 pb-1"
     >
-      <.error_summary
-        id="order-details-errors"
-        errors={changeset_errors(@form.source)}
-        form_name="order"
-      />
       <.section title={gettext("Client")}>
         <.client_panel form={@form} known_client={@known_client} />
       </.section>
@@ -174,6 +169,12 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
           phx-debounce="300"
         />
       </div>
+
+      <.error_summary
+        id="order-details-errors"
+        errors={changeset_errors(@form.source)}
+        form_name="order"
+      />
     </.form>
     """
   end

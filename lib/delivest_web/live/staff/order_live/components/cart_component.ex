@@ -179,15 +179,6 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
           promotion.discount
         )}</span>
       </div>
-
-      <div :for={hint <- @cart.hints} class="text-xs text-base-content/60">
-        <.icon name="hero-light-bulb" class="size-3.5" />
-        <span class="font-medium">{hint.name}</span>: {Enum.map_join(
-          hint.reasons,
-          "; ",
-          &ReasonText.unmet/1
-        )}
-      </div>
     </div>
     """
   end
