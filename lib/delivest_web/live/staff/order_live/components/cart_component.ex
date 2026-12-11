@@ -21,14 +21,16 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
     />
 
     <div :if={@cart.items != []}>
-      <div class="flex justify-between items-center mb-3 pb-2 border-b border-base-200">
-        <span class="text-xs font-bold uppercase text-base-content/60">
+      <div class="flex justify-between items-center gap-2 mb-2">
+        <span class="flex items-center gap-2 text-base font-semibold tracking-tight">
+          <.icon name="hero-shopping-bag" class="size-5 text-base-content/65" />
           {gettext("Items in Cart")}
+          <span class="rounded-full bg-base-200 px-2 py-0.5 text-xs tabular-nums">{@cart.total_quantity}</span>
         </span>
         <button
           type="button"
           phx-click="detach_cart"
-          class="staff-button staff-button-ghost staff-button-xs text-error hover:bg-error/10"
+          class="staff-button staff-button-ghost staff-button-xs text-base-content/60 hover:text-error"
         >
           <.icon name="hero-trash" class="size-3.5 mr-1" />
           {gettext("Clear Cart")}
@@ -40,7 +42,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
         class="staff-table staff-table-xs w-full"
         aria-label={gettext("Items in Cart")}
       >
-        <thead class="bg-base-200/50 text-base-content/75">
+        <thead class="sr-only">
           <tr>
             <th scope="col">{gettext("Products")}</th>
             <th scope="col" class="text-center">{gettext("Quantity")}</th>
@@ -75,7 +77,10 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
             </td>
             <td class="w-0 text-center tabular-nums">
               <span :if={gift?(item)}>{item.quantity}</span>
-              <div :if={!gift?(item)} class="flex items-center justify-center">
+              <div
+                :if={!gift?(item)}
+                class="flex items-center justify-center rounded-lg border border-base-300 bg-base-100"
+              >
                 <button
                   type="button"
                   phx-click="remove_item"
@@ -94,20 +99,24 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
               </div>
             </td>
             <td class="w-0 text-right whitespace-nowrap">
-              <p class="font-mono font-semibold tabular-nums">
-                {OrderHelpers.money(item.total_price)}
-              </p>
-              <p :if={discounted?(item)} class="text-base-content/60 line-through">
-                {OrderHelpers.money(base_total(item))}
-              </p>
-              <button
-                :if={!gift?(item)}
-                type="button"
-                phx-click="delete_item"
-                phx-value-product-id={Map.get(item, :key, item.product_id)}
-                aria-label={gettext("Delete") <> " " <> item.name}
-                class="staff-button staff-button-xs staff-icon-button staff-button-ghost text-error"
-              ><.icon name="hero-trash" class="size-3.5" /></button>
+              <div class="flex items-center justify-end gap-1">
+                <div>
+                  <p class="font-semibold tabular-nums">
+                    {OrderHelpers.money(item.total_price)}
+                  </p>
+                  <p :if={discounted?(item)} class="text-base-content/60 line-through">
+                    {OrderHelpers.money(base_total(item))}
+                  </p>
+                </div>
+                <button
+                  :if={!gift?(item)}
+                  type="button"
+                  phx-click="delete_item"
+                  phx-value-product-id={Map.get(item, :key, item.product_id)}
+                  aria-label={gettext("Delete") <> " " <> item.name}
+                  class="staff-button staff-button-xs staff-icon-button staff-button-ghost text-base-content/50 hover:text-error"
+                ><.icon name="hero-trash" class="size-3.5" /></button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -121,7 +130,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
 
   def render_promo(assigns) do
     ~H"""
-    <div :if={@cart.items != []} id={@id} class="my-4 space-y-2">
+    <div :if={@cart.items != []} id={@id} class="space-y-2 empty:hidden">
       <.promo_picker
         :if={is_nil(@cart.promo_code)}
         id={@id}
@@ -145,9 +154,17 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
             {Enum.map_join(@cart.code.reasons, "; ", &ReasonText.unmet/1)}
           </p>
         </div>
+        <span
+          :for={promotion <- @cart.promotions}
+          :if={promotion.code == @cart.code.code and promotion.discount > 0}
+          class="self-center whitespace-nowrap text-sm font-semibold tabular-nums"
+        >
+          −{OrderHelpers.money(promotion.discount)}
+        </span>
         <button
           type="button"
           phx-click="remove_promo"
+          aria-label={gettext("Remove")}
           class="staff-button staff-button-ghost staff-button-xs staff-icon-button"
         >
           <.icon name="hero-x-mark" class="size-4" />
@@ -156,8 +173,8 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
 
       <div
         :for={promotion <- @cart.promotions}
-        :if={is_nil(promotion.gift_choice) or promotion.discount > 0}
-        class="flex justify-between text-xs text-success"
+        :if={is_nil(promotion.code) and (is_nil(promotion.gift_choice) or promotion.discount > 0)}
+        class="flex justify-between gap-2 rounded-lg bg-base-100 px-3 py-2 text-sm text-success"
       >
         <span class="truncate">
           <.icon name="hero-receipt-percent" class="size-3.5" /> {promotion.name}
@@ -192,8 +209,12 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
       :if={@options != []}
       id={"#{@id}-form"}
       phx-change="apply_promo"
-      class="staff-combobox-field w-full"
+      class="staff-combobox-field w-full rounded-xl border border-base-300 bg-base-100 p-3"
     >
+      <label for={"#{@id}-code"} class="mb-2 flex items-center gap-2 text-sm font-semibold"><.icon
+        name="hero-ticket"
+        class="size-4"
+      />{gettext("Promo code")}</label>
       <select
         id={"#{@id}-code"}
         name="promo[code]"
@@ -225,12 +246,16 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
     <form
       id={"gift-choice-#{@promotion.promotion_id}"}
       phx-submit="choose_gifts"
-      class="space-y-2 rounded-box border border-success/40 p-3"
+      class="space-y-2 rounded-xl border border-success/30 bg-base-100 p-3.5"
     >
       <input type="hidden" name="promotion_id" value={@promotion.promotion_id} />
       <fieldset class="min-w-0 space-y-2">
-        <legend class="text-sm font-semibold">
-          {gettext("Gift from %{promotion}", promotion: @promotion.name)}
+        <legend class="mb-1 flex items-center gap-2 text-sm font-semibold">
+          <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-success/10 text-success"><.icon
+            name="hero-gift"
+            class="size-4"
+          /></span>
+          {@promotion.name}
         </legend>
         <p :if={!@choice.available} class="text-xs">{gettext("Not enough available gifts")}</p>
         <.input
@@ -283,7 +308,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CartComponent do
 
   def render_summary(assigns) do
     ~H"""
-    <div class="lg:hidden mb-4 p-3 rounded-box bg-base-200/70 border border-base-300">
+    <div class="lg:hidden p-3 rounded-xl bg-base-100 border border-base-300">
       <div class="flex justify-between items-center mb-2 pb-2 border-b border-base-300">
         <span class="font-bold text-xs uppercase text-base-content/60">
           {gettext("Selected Items")} ({@cart.total_quantity})
