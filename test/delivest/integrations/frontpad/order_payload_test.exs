@@ -252,7 +252,7 @@ defmodule Delivest.Integrations.Frontpad.OrderPayloadTest do
       refute {"product_price[0]", "80"} in params
     end
 
-    test "keeps website discount for percent, mismatch, points and a second promotion" do
+    test "keeps website discount for a legacy percent snapshot, mismatch, points and a second promotion" do
       percent = %{"provider" => "frontpad", "code" => "CERT20", "type" => "percent", "sale" => 20}
 
       amount = %{

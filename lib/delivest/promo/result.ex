@@ -98,6 +98,7 @@ defmodule Delivest.Promo.Result do
 
   defp applied(%Compiled{promotion: promotion} = compiled, basket, code, choices) do
     {code_id, code_text} = code_of(promotion.id, code)
+    certificate = Map.get(promotion, :crm_certificate)
 
     %{
       promotion_id: promotion.id,
@@ -106,16 +107,27 @@ defmodule Delivest.Promo.Result do
       name: promotion.name,
       description: promotion.description,
       discount: Basket.discount_for(basket, promotion.id),
-      crm_certificate: Map.get(promotion, :crm_certificate),
-      certificate_export_mode: certificate_export_mode(compiled.strategy),
+      crm_certificate: certificate,
+      certificate_export_mode: certificate_export_mode(compiled.strategy, certificate),
       gift_choice: Delivest.Promo.Effects.Gifts.choice(compiled, choices),
       gifts: gifts(basket, promotion.id)
     }
   end
 
-  defp certificate_export_mode(%{effects: [{:amount, _value, :cart}]}), do: "cart_amount"
-  defp certificate_export_mode(%{effects: [{:gift, _slug, 1}]}), do: "single_gift"
-  defp certificate_export_mode(_strategy), do: nil
+  defp certificate_export_mode(
+         %{effects: [{:percent, sale, :cart, nil}]},
+         %{"provider" => "frontpad", "type" => "percent", "sale" => sale}
+       )
+       when sale in 1..100,
+       do: "cart_percent"
+
+  defp certificate_export_mode(%{effects: [{:amount, _value, :cart}]}, _certificate),
+    do: "cart_amount"
+
+  defp certificate_export_mode(%{effects: [{:gift, _slug, 1}]}, _certificate),
+    do: "single_gift"
+
+  defp certificate_export_mode(_strategy, _certificate), do: nil
 
   defp effective?(%{code: code}) when is_binary(code), do: true
   defp effective?(%{gift_choice: choice}) when not is_nil(choice), do: true

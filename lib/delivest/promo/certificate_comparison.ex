@@ -38,14 +38,7 @@ defmodule Delivest.Promo.CertificateComparison do
               "Frontpad API не возвращает срок и лимиты сертификата. Проверьте их во Frontpad вручную."
             ]
 
-        export =
-          if snapshot["type"] == "percent",
-            do: [
-              "Процентная скидка передаётся в CRM по расчёту сайта; сертификат Frontpad автоматически не активируется."
-            ],
-            else: []
-
-        benefit ++ conditions ++ export
+        benefit ++ conditions
 
       {:error, _} ->
         ["Не удалось сравнить выгоду: проверьте правила промокода на сайте."]
