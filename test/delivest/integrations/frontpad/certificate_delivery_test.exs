@@ -46,6 +46,35 @@ defmodule Delivest.Integrations.Frontpad.CertificateDeliveryTest do
     }
   end
 
+  defp percent_order(discount \\ 2_501) do
+    order = order()
+    [item] = order.items
+    [promotion] = order.promotions
+    subtotal = 10_002
+    total = subtotal - discount
+
+    %{
+      order
+      | items: [%{item | base_price: subtotal, price: total}],
+        subtotal_amount: subtotal,
+        discount_amount: discount,
+        total_amount: total,
+        promotions: [
+          %{
+            promotion
+            | discount: discount,
+              crm_certificate: %{
+                "provider" => "frontpad",
+                "code" => "CERT25",
+                "type" => "percent",
+                "sale" => 25
+              },
+              certificate_export_mode: "cart_percent"
+          }
+        ]
+    }
+  end
+
   defp stub(current) do
     test_pid = self()
 
@@ -76,6 +105,46 @@ defmodule Delivest.Integrations.Frontpad.CertificateDeliveryTest do
     assert_receive {"new_order", params}
     assert params["certificate"] == "CERT20"
     refute Map.has_key?(params, "sale_amount")
+  end
+
+  test "sends the checked percent certificate and the base price without a second discount" do
+    stub(%{"result" => "success", "sale" => "25"})
+    settings = %Frontpad.Settings{api_key: "secret", price_override: true}
+
+    assert {:ok, %{external_id: "555"}} = Frontpad.deliver_order(percent_order(), settings)
+
+    assert_receive {"get_certificate", %{"certificate" => "CERT25", "secret" => "secret"}}
+    assert_receive {"new_order", params}
+    assert params["certificate"] == "CERT25"
+    assert params["product_price[0]"] == "100.02"
+    refute Map.has_key?(params, "sale")
+    refute Map.has_key?(params, "sale_amount")
+  end
+
+  test "keeps the discounted website price when the Frontpad percentage changes" do
+    stub(%{"result" => "success", "sale" => "10"})
+    settings = %Frontpad.Settings{api_key: "secret", price_override: true}
+
+    assert {:ok, %{alert: alert}} = Frontpad.deliver_order(percent_order(), settings)
+
+    assert_receive {"get_certificate", _}
+    assert_receive {"new_order", params}
+    refute Map.has_key?(params, "certificate")
+    assert params["product_price[0]"] == "75.01"
+    assert String.contains?(alert, "изменился")
+  end
+
+  test "uses the website discount when checkout disagrees with the rounded percentage" do
+    stub(%{"result" => "success", "sale" => "25"})
+    settings = %Frontpad.Settings{api_key: "secret"}
+
+    assert {:ok, %{alert: alert}} = Frontpad.deliver_order(percent_order(2_500), settings)
+
+    assert_receive {"new_order", params}
+    refute_receive {"get_certificate", _}
+    refute Map.has_key?(params, "certificate")
+    assert params["sale_amount"] == "25"
+    assert String.contains?(alert, "CERT25")
   end
 
   test "sends the website price when the certificate changed after it was attached" do

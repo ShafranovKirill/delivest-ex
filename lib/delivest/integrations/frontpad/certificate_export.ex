@@ -42,6 +42,12 @@ defmodule Delivest.Integrations.Frontpad.CertificateExport do
       do: true
 
   def current?(
+        %{certificate_snapshot: %{"type" => "percent", "sale" => sale}},
+        %{type: :percent, sale: sale}
+      ),
+      do: true
+
+  def current?(
         %{
           certificate_snapshot: %{"type" => "product", "product_id" => id, "price" => price}
         },
@@ -69,7 +75,11 @@ defmodule Delivest.Integrations.Frontpad.CertificateExport do
       case {certificate, Map.get(promotion, :certificate_export_mode)} do
         {%{"type" => "amount", "amount" => amount}, "cart_amount"}
         when is_integer(amount) and amount > 0 ->
-          amount(order, settings, products, promotion, amount)
+          cart_discount(order, settings, products, promotion, amount)
+
+        {%{"type" => "percent", "sale" => sale}, "cart_percent"} when sale in 1..100 ->
+          subtotal = Enum.sum_by(order.items, &(&1.base_price * &1.quantity))
+          cart_discount(order, settings, products, promotion, Money.percent(subtotal, sale))
 
         {%{"type" => "product", "product_id" => id, "price" => 0}, "single_gift"}
         when is_binary(id) and id != "" ->
@@ -120,10 +130,11 @@ defmodule Delivest.Integrations.Frontpad.CertificateExport do
     if String.length(combined) <= 100, do: combined, else: description
   end
 
-  defp amount(order, settings, products, promotion, amount) do
+  defp cart_discount(order, settings, products, promotion, amount) do
     items = order.items
 
-    with true <- Enum.all?(items, &(not &1.gift and &1.base_price >= &1.price)),
+    with true <- amount > 0,
+         true <- Enum.all?(items, &(not &1.gift and &1.base_price >= &1.price)),
          ^amount <- Map.get(promotion, :discount),
          ^amount <- order.discount_amount,
          ^amount <- Enum.sum(Enum.map(items, &((&1.base_price - &1.price) * &1.quantity))),
