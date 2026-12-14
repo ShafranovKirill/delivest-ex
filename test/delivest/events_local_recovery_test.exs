@@ -443,6 +443,106 @@ defmodule Delivest.EventsLocalRecoveryTest do
     }
   end
 
+  test "event recovery checks order permission again after taking the recovery lock", %{
+    branch: branch
+  } do
+    branch_info(branch, %{})
+    order = order_fixture(branch.id)
+    staff = operator(branch)
+
+    event =
+      Repo.insert!(%Event{
+        type: "order.status_changed",
+        aggregate_type: "order",
+        aggregate_id: order.id,
+        sequence: next_sequence(order),
+        branch_id: branch.id
+      })
+
+    Repo.insert!(%Delivery{event_id: event.id, subscriber: "crm", status: "blocked"})
+
+    result =
+      revoke_at_lock(
+        "SELECT pg_advisory_xact_lock",
+        fn -> Events.resolve_delivery(staff, branch.id, event.id, "crm", "done") end,
+        staff
+      )
+
+    assert result == {:error, :forbidden}
+    assert Repo.get_by!(Delivery, event_id: event.id, subscriber: "crm").status == "blocked"
+  end
+
+  test "CRM retry checks admin again after taking the command lock", %{branch: branch} do
+    branch_info(branch, crm_settings())
+    order = order_fixture(branch.id)
+
+    staff =
+      insert(:staff, role: build(:role, permissions: ["admin"]), branches: [branch])
+      |> Repo.preload(:role)
+
+    command =
+      Repo.insert!(%Command{
+        order_id: order.id,
+        provider: "test_crm",
+        action: "update",
+        job_id: -System.unique_integer([:positive]),
+        status: "unknown"
+      })
+
+    result =
+      revoke_at_lock(
+        "SELECT pg_try_advisory_xact_lock",
+        fn -> Crm.resolve_command(staff, branch.id, command.id, "retry") end,
+        staff
+      )
+
+    assert result == {:error, :forbidden}
+    assert Repo.reload!(command).status == "unknown"
+
+    refute_enqueued(
+      worker: Delivest.Integrations.Crm.CommandWorker,
+      args: %{"command_id" => command.id}
+    )
+  end
+
+  defp revoke_at_lock(query, resolve, staff) do
+    owner = self()
+    handler_id = {__MODULE__, make_ref()}
+
+    task =
+      Task.async(fn ->
+        receive do
+          :start_recovery -> resolve.()
+        end
+      end)
+
+    :ok =
+      :telemetry.attach(
+        handler_id,
+        [:delivest, :repo, :query],
+        fn _event, _measurements, metadata, _config ->
+          if self() == task.pid and String.starts_with?(metadata.query || "", query) do
+            send(owner, :recovery_lock_acquired)
+
+            receive do
+              :continue_recovery -> :ok
+            end
+          end
+        end,
+        nil
+      )
+
+    try do
+      send(task.pid, :start_recovery)
+      assert_receive :recovery_lock_acquired, 5_000
+      staff.role |> Ecto.Changeset.change(permissions: ["orders.read"]) |> Repo.update!()
+      send(task.pid, :continue_recovery)
+      Task.await(task)
+    after
+      :telemetry.detach(handler_id)
+    end
+  end
+
   defp next_sequence(order) do
     %{rows: [[sequence]]} =
       Repo.query!(

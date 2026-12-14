@@ -13897,6 +13897,14 @@ msgstr ""
 msgid "Delivery recovery"
 msgstr ""
 
+#: lib/delivest_web/live/staff/integration_live/recovery.ex
+msgid "Administrator permission is required for CRM commands"
+msgstr ""
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex
+msgid "Ask an administrator to confirm this CRM command"
+msgstr ""
+
 #: lib/delivest_web/live/staff/settings_live/index.ex:424
 #, elixir-autogen
 msgid "Desired state"

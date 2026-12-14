@@ -14449,6 +14449,14 @@ msgstr "Стоимость доставки"
 msgid "Delivery recovery"
 msgstr "Восстановление доставки событий"
 
+#: lib/delivest_web/live/staff/integration_live/recovery.ex
+msgid "Administrator permission is required for CRM commands"
+msgstr "Для действий с командами CRM нужны права администратора"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex
+msgid "Ask an administrator to confirm this CRM command"
+msgstr "Для подтверждения команды CRM обратитесь к администратору"
+
 #: lib/delivest_web/live/staff/settings_live/index.ex:459
 msgid "Desired state"
 msgstr "Настроенное состояние"
