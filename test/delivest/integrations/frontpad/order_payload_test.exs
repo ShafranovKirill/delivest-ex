@@ -291,7 +291,7 @@ defmodule Delivest.Integrations.Frontpad.OrderPayloadTest do
         modifiers: []
       }
 
-      checked = %{base | items: base.items ++ [other], total_amount: 12000, delivery_amount: 1000}
+      checked = %{base | items: base.items ++ [other], total_amount: 12_000, delivery_amount: 1000}
 
       {payload, _} =
         form(checked, %Settings{api_key: "secret", delivery_article: "ship"}, %{
