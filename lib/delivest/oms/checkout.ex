@@ -313,8 +313,9 @@ defmodule Delivest.Oms.Checkout do
           "online payment of order #{order.number} was not started: #{inspect(reason)}"
         )
 
-        if is_nil(input.idempotency_key) and is_nil(input.payment_context),
-          do: Delivest.Payments.Online.abandon(order)
+        if reason != :payment_outcome_unknown and is_nil(input.idempotency_key) and
+             is_nil(input.payment_context),
+           do: Delivest.Payments.Online.abandon(order)
 
         {:error, :payment_unavailable}
     end

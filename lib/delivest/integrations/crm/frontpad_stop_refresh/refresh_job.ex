@@ -33,17 +33,11 @@ defmodule Delivest.Integrations.Crm.FrontpadStopRefresh.RefreshJob do
       FrontpadStopRefresh.broadcast(branch_id)
 
       case StopSync.sync_generation(branch_id, args["generation"]) do
-        {:ok, %{stopped: count, unlinked: unlinked}} ->
-          FrontpadStopRefresh.put_state(branch_id, %{
-            status: "success",
-            last_success_at: DateTime.utc_now(),
-            last_good_count: count,
-            last_good_unlinked: unlinked,
-            last_error: nil
-          })
+        {:ok, %{} = snapshot} ->
+          succeeded(branch_id, snapshot)
 
-          FrontpadStopRefresh.broadcast(branch_id)
-          :ok
+        {:ok, :superseded} ->
+          succeeded(branch_id, StopSync.last(branch_id))
 
         {:ok, :disabled} ->
           disabled(branch_id)
@@ -59,6 +53,25 @@ defmodule Delivest.Integrations.Crm.FrontpadStopRefresh.RefreshJob do
     end
   rescue
     _error -> failed(branch_id, job)
+  end
+
+  defp succeeded(branch_id, snapshot) do
+    attrs =
+      case snapshot do
+        %{stopped: count, unlinked: unlinked, synced_at: synced_at} ->
+          %{last_success_at: synced_at, last_good_count: count, last_good_unlinked: unlinked}
+
+        nil ->
+          %{}
+      end
+
+    FrontpadStopRefresh.put_state(
+      branch_id,
+      Map.merge(attrs, %{status: "success", last_error: nil})
+    )
+
+    FrontpadStopRefresh.broadcast(branch_id)
+    :ok
   end
 
   defp disabled(branch_id) do

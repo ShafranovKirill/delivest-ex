@@ -21,7 +21,11 @@ defmodule DelivestWeb.Staff.IntegrationLive.JournalComponent do
 
   defp load(socket) do
     %{provider: provider, branch_id: branch_id, failed: failed} = socket.assigns
-    assign(socket, requests: Journal.list(provider, branch_id, failed: failed))
+
+    requests =
+      provider |> Journal.list(branch_id, failed: failed) |> Enum.map(&Journal.for_display/1)
+
+    assign(socket, requests: requests)
   end
 
   @impl true

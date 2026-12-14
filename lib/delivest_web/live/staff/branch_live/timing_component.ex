@@ -1,9 +1,12 @@
 defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
   use DelivestWeb, :live_component
 
+  import DelivestWeb.Staff.FoundationComponents, only: [changeset_errors: 1]
+
   alias Delivest.Identity
   alias Delivest.Net.{Categories, Products}
   alias Delivest.Oms.OrderTiming
+  alias DelivestWeb.Staff.BranchLive.SettingsActions
 
   @impl true
   def update(assigns, socket) do
@@ -42,6 +45,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
            for({_name, id} <- products, Map.has_key?(params["product_minutes"], id), do: id),
          stale: false,
          advanced_open: false,
+         errors: %{},
          form: to_form(params, as: "timing")
        )}
     end
@@ -49,7 +53,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
 
   @impl true
   def handle_event("change", %{"timing" => params}, socket) do
-    {:noreply, put_params(socket, params)}
+    {:noreply, socket |> assign(errors: %{}) |> put_params(params)}
   end
 
   def handle_event("toggle_advanced", _params, socket) do
@@ -72,6 +76,14 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
      socket
      |> assign(product_ids: List.delete(socket.assigns.product_ids, id))
      |> put_params(Map.update!(socket.assigns.params, "product_minutes", &Map.delete(&1, id)))}
+  end
+
+  def handle_event("discard", _params, socket) do
+    {:noreply,
+     socket
+     |> reset_saved(socket.assigns.saved)
+     |> assign(stale: socket.assigns.stale)
+     |> push_event("staff:settings-reset", %{id: "branch-timing-form"})}
   end
 
   def handle_event("save", %{"timing" => params}, socket) do
@@ -122,10 +134,11 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
          )
          |> push_event("staff:form-failed", %{id: "branch-timing-form"})}
 
-      {:error, _reason} ->
+      {:error, reason} ->
         {:noreply,
          socket
          |> put_params(params)
+         |> assign(errors: timing_errors(reason))
          |> put_flash(:error, gettext("Check the time settings"))
          |> push_event("staff:form-failed", %{id: "branch-timing-form"})}
     end
@@ -138,7 +151,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
           do: id
 
     socket
-    |> assign(stale: false, saved: saved, product_ids: ids)
+    |> assign(stale: false, saved: saved, product_ids: ids, errors: %{})
     |> put_params(Map.put(saved, "new_product_id", ""))
   end
 
@@ -150,6 +163,46 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
   defp put_params(socket, params) do
     merged = Map.merge(socket.assigns.params, params)
     assign(socket, params: merged, form: to_form(merged, as: "timing"))
+  end
+
+  defp timing_errors(%Ecto.Changeset{} = changeset),
+    do: changeset_errors(%{changeset | action: :update})
+
+  defp timing_errors(_reason), do: %{}
+
+  defp field_errors(errors, name), do: List.wrap(errors[name])
+
+  defp settings_defaults(saved, access, categories, products) do
+    fields = if access.kitchen or access.travel, do: ~w(mode fixed_delivery_minutes), else: []
+    fields = if access.travel, do: ["travel_minutes" | fields], else: fields
+    defaults = Map.take(saved, fields)
+
+    defaults =
+      if access.kitchen do
+        defaults
+        |> Map.merge(Map.take(saved, ~w(kitchen_minutes packing_minutes)))
+        |> Map.put(
+          "category_minutes",
+          Map.take(saved["category_minutes"], Enum.map(categories, & &1.id))
+        )
+        |> Map.put(
+          "product_minutes",
+          Map.take(saved["product_minutes"], Enum.map(products, &elem(&1, 1)))
+        )
+      else
+        defaults
+      end
+
+    defaults
+    |> Enum.flat_map(fn
+      {name, overrides} when is_map(overrides) ->
+        Enum.map(overrides, fn {id, value} -> {"timing[#{name}][#{id}]", value} end)
+
+      {name, value} ->
+        [{"timing[#{name}]", value}]
+    end)
+    |> Map.new()
+    |> Jason.encode!()
   end
 
   @impl true
@@ -169,6 +222,8 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
         phx-change="change"
         phx-submit="save"
         data-staff-dirty="save"
+        data-staff-settings="timing"
+        data-staff-settings-defaults={settings_defaults(@saved, @access, @categories, @products)}
         class="space-y-5"
       >
         <section class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6">
@@ -216,7 +271,10 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
           </div>
           <.input
             disabled={not (@access.kitchen or @access.travel)}
-            field={@form[:fixed_delivery_minutes]}
+            id={@form[:fixed_delivery_minutes].id}
+            name={@form[:fixed_delivery_minutes].name}
+            value={@form[:fixed_delivery_minutes].value}
+            errors={field_errors(@errors, "delivery_time")}
             type="number"
             min="1"
             max="600"
@@ -225,7 +283,10 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
           <.input
             :if={@params["mode"] == "calculated" and Identity.can?(@current_staff, "delivery.read")}
             disabled={not @access.travel}
-            field={@form[:travel_minutes]}
+            id={@form[:travel_minutes].id}
+            name={@form[:travel_minutes].name}
+            value={@form[:travel_minutes].value}
+            errors={field_errors(@errors, "timing_travel_minutes")}
             type="number"
             min="1"
             max="600"
@@ -243,6 +304,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
 
         <section
           :if={@params["mode"] == "calculated" and @access.kitchen}
+          data-staff-settings-products
           class="space-y-5 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
         >
           <div>
@@ -278,6 +340,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                       id="timing_kitchen_minutes"
                       name="timing[kitchen_minutes]"
                       value={@params["kitchen_minutes"]}
+                      errors={field_errors(@errors, "timing_kitchen_minutes")}
                       type="number"
                       min="1"
                       max="600"
@@ -297,6 +360,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                       id={"timing-category-#{category.id}"}
                       name={"timing[category_minutes][#{category.id}]"}
                       value={@params["category_minutes"][category.id]}
+                      errors={field_errors(@errors, "timing_category_minutes")}
                       type="number"
                       min="1"
                       max="600"
@@ -336,6 +400,7 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                   id={"timing-product-#{id}"}
                   name={"timing[product_minutes][#{id}]"}
                   value={@params["product_minutes"][id]}
+                  errors={field_errors(@errors, "timing_product_minutes")}
                   type="number"
                   min="1"
                   max="600"
@@ -397,7 +462,10 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
             </summary>
             <div class="mt-4 max-w-xs space-y-2">
               <.input
-                field={@form[:packing_minutes]}
+                id={@form[:packing_minutes].id}
+                name={@form[:packing_minutes].name}
+                value={@form[:packing_minutes].value}
+                errors={field_errors(@errors, "timing_packing_minutes")}
                 type="number"
                 min="0"
                 max="120"
@@ -411,14 +479,12 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
             </div>
           </details>
         </section>
-        <div :if={@access.kitchen or @access.travel} class="flex justify-end">
-          <button
-            id="timing-save"
-            type="submit"
-            class="staff-button staff-button-primary"
-            phx-disable-with={gettext("Saving...")}
-          >{gettext("Save")}</button>
-        </div>
+        <SettingsActions.bar
+          :if={@access.kitchen or @access.travel}
+          form_id="branch-timing-form"
+          save_id="timing-save"
+          target={@myself}
+        />
       </.form>
     </div>
     """

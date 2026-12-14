@@ -315,6 +315,7 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={@page_title}
       back={if @selected_feature, do: capabilities_path(@settings_scope_branch)}
     />

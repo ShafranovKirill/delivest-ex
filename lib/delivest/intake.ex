@@ -8,6 +8,7 @@ defmodule Delivest.Intake do
   @load_minutes [10, 20, 30, 45, 60]
 
   def subscribe(branch_id), do: Phoenix.PubSub.subscribe(Delivest.PubSub, topic(branch_id))
+  def unsubscribe(branch_id), do: Phoenix.PubSub.unsubscribe(Delivest.PubSub, topic(branch_id))
 
   def pause_minutes, do: @pause_minutes
   def load_minutes, do: @load_minutes

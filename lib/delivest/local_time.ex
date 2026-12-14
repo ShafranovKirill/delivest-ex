@@ -63,23 +63,27 @@ defmodule Delivest.LocalTime do
   def input(%DateTime{} = datetime, branch),
     do: datetime |> local(branch) |> Calendar.strftime("%Y-%m-%dT%H:%M")
 
-  @spec parse(term(), term()) :: DateTime.t() | term()
-  def parse(%NaiveDateTime{} = naive, branch), do: naive_to_utc(naive, timezone(branch))
+  @spec parse(term(), term(), :shift | :reject) :: DateTime.t() | term()
+  def parse(value, branch, gap \\ :shift)
 
-  def parse(value, branch) when is_binary(value) do
+  def parse(%NaiveDateTime{} = naive, branch, gap) do
+    to_utc(NaiveDateTime.to_date(naive), NaiveDateTime.to_time(naive), timezone(branch), gap)
+  end
+
+  def parse(value, branch, gap) when is_binary(value) do
     case DateTime.from_iso8601(value) do
       {:ok, datetime, _offset} ->
         datetime
 
       {:error, _reason} ->
         case NaiveDateTime.from_iso8601(seconds(value)) do
-          {:ok, naive} -> parse(naive, branch)
+          {:ok, naive} -> parse(naive, branch, gap)
           {:error, _reason} -> value
         end
     end
   end
 
-  def parse(value, _branch), do: value
+  def parse(value, _branch, _gap), do: value
 
   defp seconds(<<_date::binary-size(10), "T", _hm::binary-size(5)>> = value), do: value <> ":00"
   defp seconds(<<_date::binary-size(10), " ", _hm::binary-size(5)>> = value), do: value <> ":00"
@@ -129,14 +133,12 @@ defmodule Delivest.LocalTime do
   def utc_to_naive(%DateTime{} = datetime, zone \\ timezone()),
     do: datetime |> DateTime.shift_zone!(zone) |> DateTime.to_naive()
 
-  defp to_utc(date, time, zone) do
-    local =
-      case DateTime.new(date, time, zone) do
-        {:ok, dt} -> dt
-        {:ambiguous, first, _second} -> first
-        {:gap, _before, just_after} -> just_after
-      end
-
-    DateTime.shift_zone!(local, "Etc/UTC")
+  defp to_utc(date, time, zone, gap \\ :shift) do
+    case DateTime.new(date, time, zone) do
+      {:ok, dt} -> DateTime.shift_zone!(dt, "Etc/UTC")
+      {:ambiguous, first, _second} -> DateTime.shift_zone!(first, "Etc/UTC")
+      {:gap, _before, _after} when gap == :reject -> {:error, :nonexistent_local_time}
+      {:gap, _before, just_after} -> DateTime.shift_zone!(just_after, "Etc/UTC")
+    end
   end
 end

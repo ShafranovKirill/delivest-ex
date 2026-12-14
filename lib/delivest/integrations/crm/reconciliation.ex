@@ -47,7 +47,7 @@ defmodule Delivest.Integrations.Crm.Reconciliation do
          {:ok, updated} <- Crm.resolve_alert(staff, branch_id, order_id, action, number),
          {:ok, _audit} <-
            Audit.record(staff, audit_action(action), updated,
-             metadata: %{result: audit_result(action), provider: updated.crm.provider}
+             metadata: %{result: audit_result(action, updated), provider: updated.crm.provider}
            ) do
       {:ok, updated}
     else
@@ -61,8 +61,9 @@ defmodule Delivest.Integrations.Crm.Reconciliation do
   defp audit_action("exists"), do: "order.crm_reconciled_exists"
   defp audit_action("resend"), do: "order.crm_resend_requested"
 
-  defp audit_result("exists"), do: "confirmed_existing"
-  defp audit_result("resend"), do: "queued"
+  defp audit_result("exists", %{crm: %{status: "unknown"}}), do: "needs_review"
+  defp audit_result("exists", _order), do: "confirmed_existing"
+  defp audit_result("resend", _order), do: "queued"
 
   defp validate_number("exists", number) when is_binary(number) do
     if String.trim(number) == "", do: {:error, :number_required}, else: :ok

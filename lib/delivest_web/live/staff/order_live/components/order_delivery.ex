@@ -18,7 +18,10 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderDelivery do
   def panel(assigns) do
     assigns =
       assign(assigns,
-        assignable: assigns.can_manage and Couriers.assignable?(assigns.order),
+        assignable:
+          assigns.can_manage and Couriers.assignable?(assigns.order) and
+            not match?(%{provider: :yandex, external_id: nil}, assigns.delivery) and
+            not match?(%{details: %{"lookup_review" => true}}, assigns.yandex_claim),
         courier_id: assigns.delivery && assigns.delivery.courier_id,
         cancel_price: Couriers.cancel_pending(assigns.order)
       )
@@ -207,7 +210,9 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderDelivery do
       id={"order-yandex-claim-state-#{@delivery.order_id}"}
       class="staff-badge staff-badge-sm staff-badge-ghost"
     >
-      {gettext("Yandex claim: %{status}", status: yandex_claim_label(@details["status"]))}
+      {if @details["lookup_review"],
+        do: gettext("Check the request in Yandex Delivery"),
+        else: gettext("Yandex claim: %{status}", status: yandex_claim_label(@details["status"]))}
     </span>
     <span
       :if={@show_contact and @details["performer"]}

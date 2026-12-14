@@ -91,12 +91,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.Index do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={gettext("Integrations")}
-      subtitle={
-        if @selected_branch,
-          do: gettext("Branch: %{name}", name: @selected_branch.name),
-          else: gettext("All branches")
-      }
     >
       <:actions :if={@selected_branch && Identity.can?(@current_staff, "orders.update")}>
         <.button

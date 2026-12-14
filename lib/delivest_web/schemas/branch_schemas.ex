@@ -31,6 +31,9 @@ defmodule DelivestWeb.Schemas.BranchSchemas do
           description:
             "Общий срок доставки до выбора адреса: фиксированное время или базовый расчёт"
         },
+        preorder_enabled: %Schema{type: :boolean},
+        preorder_when_closed: %Schema{type: :boolean},
+        preorder_days: %Schema{type: :integer, minimum: 0, maximum: 30},
         timing_mode: %Schema{type: :string, enum: ["fixed", "calculated"]},
         fixed_delivery_minutes: %Schema{type: :integer},
         kitchen_minutes: %Schema{type: :integer},

@@ -29,16 +29,16 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
   def staff_page_header(assigns) do
     ~H"""
     <.page_toolbar
+      compact={assigns[:compact_settings_header] || false}
       id="branches-toolbar"
       title={gettext("Settings for branches")}
       back={~p"/staff/settings"}
     >
-      <:primary_action>
+      <:primary_action :if={
+        Identity.can?(@current_staff, "branches.read") and
+          Identity.can?(@current_staff, "branches.create")
+      }>
         <.link
-          :if={
-            Identity.can?(@current_staff, "branches.read") and
-              Identity.can?(@current_staff, "branches.create")
-          }
           id="create-branch"
           navigate={~p"/staff/branches/new"}
           class="staff-button staff-button-primary staff-button-sm"

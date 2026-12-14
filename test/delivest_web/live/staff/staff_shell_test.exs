@@ -211,17 +211,18 @@ defmodule DelivestWeb.Staff.StaffShellTest do
            )
   end
 
-  test "page title and actions remain in page content", %{conn: conn} do
+  test "settings title moves to the fixed header while actions remain in page content", %{
+    conn: conn
+  } do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     insert(:staff_branch, staff: staff, branch: branch)
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
     {:ok, lv, _} = live(conn, ~p"/staff/branches")
-    assert has_element?(lv, "main #branches-toolbar h1.sr-only", "Settings for branches")
+    assert has_element?(lv, "#staff-header h1", "Settings for branches")
     assert has_element?(lv, "main #branches-toolbar .staff-page-toolbar-actions #create-branch")
-    refute has_element?(lv, "#staff-header h1")
-    refute has_element?(lv, "#branch-settings-list h1")
+    refute has_element?(lv, "main h1")
   end
 
   test "header scope follows URL rather than a saved branch", %{conn: conn} do

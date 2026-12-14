@@ -6,6 +6,7 @@ defmodule Delivest.Integrations.Crm.CommandWorker do
   alias Delivest.Audit
   alias Delivest.Integrations.Crm
   alias Delivest.Integrations.Crm.Commands
+  alias Delivest.Integrations.Journal.Mask
   alias Delivest.Oms.{Order, Orders}
 
   @impl Oban.Worker
@@ -59,31 +60,33 @@ defmodule Delivest.Integrations.Crm.CommandWorker do
   defp handle(:ok, order, command, token, _job), do: done(order, command, token)
   defp handle({:pending, _ref}, order, command, token, _job), do: done(order, command, token)
 
-  defp handle({:error, reason} = error, order, command, token, job) do
-    Logger.error("crm order #{order.number} #{command.action} failed: #{inspect(reason)}")
+  defp handle({:error, reason}, order, command, token, job) do
+    safe_reason = Mask.reason(reason)
+    message = inspect(safe_reason)
+    Logger.error("crm order #{order.number} #{command.action} failed: #{message}")
 
     case Crm.classify_error(order, reason) do
       :unknown_outcome ->
-        :ok = Commands.finish(command, token, "unknown", inspect(reason))
+        :ok = Commands.finish(command, token, "unknown", message)
         Audit.record(:system, "order.crm_#{command.action}_unknown", order)
         {:cancel, :unknown_outcome}
 
       :retry when job.attempt < job.max_attempts ->
-        :ok = Commands.finish(command, token, "pending", inspect(reason))
-        error
+        :ok = Commands.finish(command, token, "pending", message)
+        {:error, safe_reason}
 
       {:snooze, seconds} ->
-        :ok = Commands.finish(command, token, "pending", inspect(reason))
+        :ok = Commands.finish(command, token, "pending", message)
         {:snooze, seconds}
 
       _ ->
-        :ok = Commands.finish(command, token, "failed", inspect(reason))
+        :ok = Commands.finish(command, token, "failed", message)
 
         Audit.record(:system, "order.crm_#{command.action}_failed", order,
-          metadata: %{error: inspect(reason)}
+          metadata: %{error: message}
         )
 
-        {:cancel, reason}
+        {:cancel, safe_reason}
     end
   end
 

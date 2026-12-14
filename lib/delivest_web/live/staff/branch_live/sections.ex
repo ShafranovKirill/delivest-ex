@@ -3,7 +3,7 @@ defmodule DelivestWeb.Staff.BranchLive.Sections do
 
   alias Delivest.{Delivery, Features, Gateway, Identity, Payments}
 
-  @ids ~w(general status rating cancellation fulfillment timing location hours kitchen board links analytics snapshot)a
+  @ids ~w(general status rating cancellation fulfillment timing location hours preorders kitchen board links analytics snapshot)a
   @child_permissions ~w(delivery.read finance.read integrations.read orders.update promotions.read)
 
   def list_access?(staff),
@@ -32,7 +32,8 @@ defmodule DelivestWeb.Staff.BranchLive.Sections do
     [
       {gettext("Branch profile"), if(profile?, do: [:general, :location], else: [])},
       {gettext("Storefront"), if(profile?, do: [:status, :links, :rating], else: [])},
-      {gettext("Order rules"), if(profile?, do: [:hours, :fulfillment, :cancellation], else: [])},
+      {gettext("Order rules"),
+       if(profile?, do: [:hours, :preorders, :fulfillment, :cancellation], else: [])},
       {gettext("Delivery"), [delivery? && :delivery, (delivery? or profile?) && :timing]},
       {gettext("Payment"), [Identity.can?(staff, "finance.read") && :payments]},
       {gettext("Kitchen and pickup"), if(profile?, do: [{:kitchen, gateway}, :board], else: [])},
@@ -191,6 +192,9 @@ defmodule DelivestWeb.Staff.BranchLive.Sections do
 
   def describe(:rating),
     do: section(:rating, "hero-star", gettext("Manual rating"), nil)
+
+  def describe(:preorders),
+    do: section(:preorders, "hero-calendar-days", gettext("Preorders"), nil)
 
   def describe(:cancellation),
     do: section(:cancellation, "hero-arrow-uturn-left", gettext("Customer cancellation"), nil)

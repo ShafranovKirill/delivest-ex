@@ -244,6 +244,77 @@ defmodule Delivest.Payments.OnlineFiscalTest do
            end)
   end
 
+  test "after a lost refund response the poller recovers once and late webhooks are harmless",
+       ctx do
+    sale = capture_before_receipt(ctx)
+    assert {:ok, _} = Fiscal.register(sale)
+    [payment] = Payments.list(ctx.order.id)
+    {:ok, refund} = Payments.refund(payment, 300)
+
+    remote = %{
+      "id" => "recovered",
+      "payment_id" => payment.external_id,
+      "metadata" => %{"refund_id" => refund.id},
+      "status" => "succeeded",
+      "amount" => rub("3.00")
+    }
+
+    job =
+      Repo.one!(from j in Oban.Job, where: fragment("?->>'refund_id' = ?", j.args, ^refund.id))
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      assert conn.request_path == "/v3/refunds"
+      send(self(), {:refund_call, conn.method})
+
+      if conn.method == "POST",
+        do: Req.Test.transport_error(conn, :timeout),
+        else: Req.Test.json(conn, %{"items" => []})
+    end)
+
+    assert {:error, _} = Online.RefundWorker.perform(%{job | attempt: 1})
+    assert_received {:refund_call, "POST"}
+
+    for attempt <- 2..10 do
+      assert {:error, :refund_outcome_unknown} =
+               Online.RefundWorker.perform(%{job | attempt: attempt})
+
+      assert_received {:refund_call, "GET"}
+    end
+
+    refute_received {:refund_call, "POST"}
+    assert Payments.refund_left(payment) == 0
+
+    assert %{status: :pending, external_id: nil, reconciliation_error: "refund_outcome_unknown"} =
+             Repo.reload!(refund)
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      case {conn.method, conn.request_path} do
+        {"POST", "/v3/refunds"} -> flunk("refund was already requested")
+        {"GET", "/v3/refunds"} -> Req.Test.json(conn, %{"items" => [remote]})
+        {"GET", "/v3/refunds/recovered"} -> Req.Test.json(conn, remote)
+        _ -> reply(conn)
+      end
+    end)
+
+    later = DateTime.add(DateTime.utc_now(), 300)
+    assert [] = Online.PollWorker.poll_refunds(later)
+    job |> Ecto.Changeset.change(state: "discarded", attempt: 10) |> Repo.update!()
+    assert [{_, {:ok, %{status: :succeeded}}}] = Online.PollWorker.poll_refunds(later)
+
+    for _ <- 1..2 do
+      assert :ok =
+               Yookassa.Webhook.handle_inbox(%{
+                 payload: %{"event" => "refund.succeeded", "object" => %{"id" => "recovered"}}
+               })
+    end
+
+    drain()
+    assert [%{kind: :sell}, %{kind: :sell_refund, status: :done}] = Fiscal.list(ctx.order.id)
+
+    assert [%{status: :succeeded, external_id: "recovered", reconciliation_error: nil}] =
+             Repo.all(Refund)
+  end
+
   test "a refund prints a refund receipt", ctx do
     sale = capture_before_receipt(ctx)
 

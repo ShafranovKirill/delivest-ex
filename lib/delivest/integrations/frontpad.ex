@@ -67,11 +67,34 @@ defmodule Delivest.Integrations.Frontpad do
     end
   end
 
+  defp recheck_certificate(%{certificate: nil, certificate_alert: alert} = payload, order, _, _)
+       when not is_nil(alert) do
+    if Enum.any?(order.promotions, &Delivest.Promo.CertificateReward.reward/1),
+      do: {:error, :promo_certificate_incompatible},
+      else: {:ok, payload, false}
+  end
+
   defp recheck_certificate(%{certificate: nil} = payload, _order, _settings, _products),
     do: {:ok, payload, false}
 
   defp recheck_certificate(%{certificate: code} = payload, order, settings, products) do
+    strict? = payload.certificate_snapshot["reward"] == true
+
     case Api.get_certificate(settings.api_key, code) do
+      {:ok, current} when strict? ->
+        if CertificateExport.current?(payload, current),
+          do: {:ok, payload, true},
+          else: {:error, :promo_certificate_changed}
+
+      {:error, {:frontpad, "invalid_certificate"}} = error ->
+        error
+
+      {:error, reason} when strict? ->
+        # Only the read failed. No new_order request has been sent yet.
+        if classify_error(reason) == :unknown_outcome,
+          do: {:error, :certificate_check_unavailable},
+          else: {:error, reason}
+
       {:ok, current} ->
         if CertificateExport.current?(payload, current),
           do: {:ok, payload, true},

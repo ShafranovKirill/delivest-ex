@@ -108,6 +108,69 @@ test('field error anchor and hash history do not trigger unsaved dialog', () => 
   hook.destroyed();
 });
 
+test('branch settings preserve an offline draft and retry without clearing it on rejection', () => {
+  const {hook, handlers, form, dialog} = setup();
+  const name = 'branch_form[name]';
+  const original = [[name, 'Original']];
+  const count = {textContent: '0'};
+  const offline = {hidden: true};
+  const save = {disabled: false};
+  const panel = {
+    hidden: true,
+    querySelector: selector => selector === '[data-staff-settings-count]' ? count : offline,
+    querySelectorAll: () => [save],
+  };
+  let focused = false;
+  form.dataset = {staffSettings: 'branch_form'};
+  form.querySelector = selector => selector === '[data-staff-settings-panel]' ? panel : null;
+  form.querySelectorAll = () => [{
+    closest: () => null,
+    focus() { focused = true; },
+    scrollIntoView() {},
+  }];
+  form.reset = () => { form.fields = original; };
+  form.fields = original;
+  globalThis.requestAnimationFrame = callback => callback();
+  hook.baselines.delete(form);
+  hook.updated();
+
+  form.fields = [[name, 'Draft']];
+  handlers.get('document:input')({target: {closest: () => form}});
+  assert.equal(count.textContent, '1');
+  assert.equal(panel.hidden, false);
+
+  hook.disconnected();
+  let blocked = false;
+  handlers.get('document:submit')({target: form, preventDefault() { blocked = true; }, stopImmediatePropagation() {}});
+  assert.equal(blocked, true);
+  assert.equal(save.disabled, true);
+  assert.equal(offline.hidden, false);
+  assert.equal(hook.dirty(), true);
+  handlers.get('document:click')(linkEvent());
+  assert.equal(dialog.open, true);
+  handlers.get('stay:click')();
+
+  hook.reconnected();
+  assert.equal(save.disabled, false);
+  handlers.get('document:submit')({target: form});
+  assert.equal(save.disabled, true);
+  handlers.get('window:phx:staff:form-saved')({detail: {}});
+  assert.equal(save.disabled, true);
+  assert.equal(hook.dirty(), true);
+  handlers.get('window:phx:staff:form-failed')({detail: {id: form.id}});
+  assert.equal(focused, true);
+  assert.equal(save.disabled, false);
+  assert.deepEqual(form.fields, [[name, 'Draft']]);
+  assert.equal(hook.dirty(), true);
+
+  handlers.get('window:phx:staff:settings-reset')({detail: {id: form.id}});
+  assert.equal(panel.hidden, true);
+  assert.equal(count.textContent, '0');
+  assert.deepEqual(form.fields, original);
+  hook.destroyed();
+  delete globalThis.requestAnimationFrame;
+});
+
 test('successful save clears dirty state and back navigation is guarded before save', () => {
   const {hook, handlers, form, dialog, location} = setup();
   form.fields = [['name', 'Changed']];

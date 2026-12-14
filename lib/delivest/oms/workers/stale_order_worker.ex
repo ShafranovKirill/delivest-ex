@@ -109,7 +109,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorker do
   # A successful send is acceptance, even for legacy rows whose local status
   # was not advanced. In-flight requests must settle before cancellation.
   defp unanswered_frontpad?(%Order{crm: %{provider: "frontpad", status: status} = crm}) do
-    status in ["pending", "failed", "unknown"] and
+    status in ["pending", "failed"] and
       Enum.all?(
         [
           crm.external_id,

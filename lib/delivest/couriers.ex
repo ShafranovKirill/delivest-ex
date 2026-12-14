@@ -8,6 +8,8 @@ defmodule Delivest.Couriers do
   alias Delivest.Identity.{Branch, Staff, StaffBranch}
   alias Delivest.Identity.Branch.{BranchInfo, CourierSettings}
   alias Delivest.Gateway
+  alias Delivest.Integrations.YandexDelivery
+  alias Delivest.Integrations.YandexDelivery.{ClaimLookupWorker, ClaimRequestWorker}
   alias Delivest.Oms.{Order, OrderFlow, Orders}
   alias Delivest.Oms.Orders.Notifier
   alias Delivest.Payments.Payment
@@ -171,16 +173,23 @@ defmodule Delivest.Couriers do
   end
 
   def order_moved(%Order{} = order, event_id \\ nil) do
-    case order.status do
-      :cancelled -> close_active(order.id, :cancelled, :order_cancelled)
-      :completed -> complete_active(order.id)
-      :delivering -> pick_up_active(order.id)
-      :ready -> [auto_start(order, event_id), notify_ready(order.id)]
-      status when is_map_key(@rank, status) -> auto_start(order, event_id)
-      _status -> :ok
-    end
+    result =
+      case order.status do
+        :cancelled -> close_active(order.id, :cancelled, :order_cancelled)
+        :completed -> complete_active(order.id)
+        :delivering -> pick_up_active(order.id)
+        :ready -> [auto_start(order, event_id), notify_ready(order.id)]
+        status when is_map_key(@rank, status) -> auto_start(order, event_id)
+        _status -> :ok
+      end
 
-    {:ok, order}
+    case {order.status, result} do
+      {status, {:error, _reason} = error} when status in [:cancelled, :completed, :delivering] ->
+        error
+
+      _other ->
+        {:ok, order}
+    end
   end
 
   def find(%Staff{} = staff, %Order{} = order) do
@@ -381,6 +390,13 @@ defmodule Delivest.Couriers do
     end
   end
 
+  defp reported_safely(
+         %Delivery{provider: :yandex, details: %{"status" => "cancelled_with_items_on_hands"}} =
+           delivery,
+         :cancelled
+       ),
+       do: {:ok, delivery}
+
   defp reported_safely(%Delivery{details: %{"manual_delivered" => true}} = delivery, state) do
     if state == :delivered,
       do: finish(delivery, :delivered, nil),
@@ -519,6 +535,9 @@ defmodule Delivest.Couriers do
   defp reassign(%Delivery{status: :picked_up}, _order, _courier, _staff),
     do: {:error, :picked_up}
 
+  defp reassign(%Delivery{provider: :yandex, external_id: nil}, _order, _courier, _staff),
+    do: {:error, :already_searching}
+
   defp reassign(
          %Delivery{status: :assigned, courier_id: id} = delivery,
          _order,
@@ -541,10 +560,14 @@ defmodule Delivest.Couriers do
   end
 
   defp reassign(nil, order, courier, staff) do
-    order.id
-    |> Delivery.new(order.branch_id, :staff)
-    |> Delivery.assign_changeset(courier, staff)
-    |> Repo.insert()
+    if unresolved_yandex?(order.id) do
+      {:error, :already_searching}
+    else
+      order.id
+      |> Delivery.new(order.branch_id, :staff)
+      |> Delivery.assign_changeset(courier, staff)
+      |> Repo.insert()
+    end
   end
 
   defp restart(%Delivery{provider: :staff} = delivery, reason) do
@@ -573,9 +596,13 @@ defmodule Delivest.Couriers do
     end
   end
 
-  defp start(order, key, event_id \\ nil)
+  defp start(%Order{} = order, key, event_id \\ nil) do
+    if unresolved_yandex?(order.id),
+      do: {:error, :already_searching},
+      else: start_delivery(order, key, event_id)
+  end
 
-  defp start(%Order{} = order, :staff, event_id) do
+  defp start_delivery(%Order{} = order, :staff, event_id) do
     event_transaction? = is_binary(event_id) and Repo.in_transaction?()
 
     with_own_couriers(order.branch_id, fn ->
@@ -596,38 +623,114 @@ defmodule Delivest.Couriers do
     end)
   end
 
-  defp start(%Order{} = order, key, event_id), do: do_start(order, key, event_id)
+  defp start_delivery(%Order{} = order, :yandex, event_id) do
+    deferred? = Repo.in_transaction?()
 
-  defp do_start(%Order{} = order, key, event_id) do
-    changeset = Delivery.new(order.id, order.branch_id, key)
+    changeset =
+      Delivery.new(order.id, order.branch_id, :yandex)
+      |> Ecto.Changeset.put_change(:details, %{"lookup" => true, "create_pending" => true})
 
     changeset =
       if is_binary(event_id),
         do: Ecto.Changeset.put_change(changeset, :id, event_id),
         else: changeset
 
-    with {:ok, provider} <- Registry.fetch(key),
-         {:ok, delivery} <- Repo.insert(changeset) do
-      case provider.start(delivery, order) do
-        {:ok, attrs} ->
-          delivery
-          |> Delivery.provider_changeset(attrs)
-          |> Repo.update()
-          |> changed()
-          |> requested()
-
-        {:error, reason} ->
-          Logger.warning(
-            "order #{order.number}: #{key} courier search failed (#{inspect(reason)})"
-          )
-
-          close(delivery, :failed, :provider_error)
-          {:error, reason}
+    with {:ok, provider} <- Registry.fetch(:yandex),
+         {:ok, delivery} <- reserve_external_search(order, changeset, deferred?) do
+      if deferred? do
+        {:ok, delivery}
+      else
+        send_external_search(provider, delivery, order)
       end
     else
       {:error, %Ecto.Changeset{}} -> {:error, :already_searching}
       error -> error
     end
+  end
+
+  defp reserve_external_search(order, changeset, deferred?) do
+    order_transaction(fn ->
+      current = Repo.one!(from o in Order, where: o.id == ^order.id, lock: "FOR UPDATE")
+
+      cond do
+        not assignable?(current) ->
+          Repo.rollback(:not_available)
+
+        unresolved_yandex?(order.id) ->
+          Repo.rollback(:already_searching)
+
+        true ->
+          # A job reserved from an order event must commit together with the
+          # delivery row before the provider ever sees its request ID.
+          delivery = Repo.insert(changeset) |> unwrap()
+          if deferred?, do: ClaimRequestWorker.enqueue(delivery.id) |> unwrap()
+          delivery
+      end
+    end)
+  end
+
+  def request_yandex_search(id) do
+    with %Delivery{provider: :yandex, external_id: nil} = delivery <- Repo.get(Delivery, id),
+         %Order{} = order <- Repo.get(Order, delivery.order_id) do
+      cond do
+        delivery.details["lookup_token"] ->
+          ClaimLookupWorker.enqueue(delivery, order)
+
+        delivery.details["create_pending"] != true ->
+          :ok
+
+        not Delivery.active?(delivery) or not assignable?(order) ->
+          close_missing_yandex_claim(delivery, :rejected)
+
+        true ->
+          case Registry.fetch(:yandex) do
+            {:ok, provider} -> send_external_search(provider, delivery, order)
+            error -> error
+          end
+      end
+    else
+      _missing_or_settled -> :ok
+    end
+  end
+
+  defp send_external_search(provider, delivery, order) do
+    case provider.start(delivery, order) do
+      {:ok, attrs} ->
+        result = delivery |> persist_external_search(attrs) |> changed()
+
+        with {:ok, %Delivery{external_id: id} = updated} when is_binary(id) <- result,
+             true <- Delivery.active?(updated),
+             %Order{status: :ready} <- Repo.get(Order, order.id) do
+          notify_ready(order.id)
+        end
+
+        result
+
+      {:error, reason} ->
+        Logger.warning("order #{order.number}: Yandex courier search failed (#{inspect(reason)})")
+        close_missing_yandex_claim(delivery, :rejected)
+        {:error, reason}
+    end
+  end
+
+  defp persist_external_search(delivery, attrs) do
+    order_transaction(fn ->
+      order = Repo.one!(from o in Order, where: o.id == ^delivery.order_id, lock: "FOR UPDATE")
+      current = Repo.one!(from d in Delivery, where: d.id == ^delivery.id, lock: "FOR UPDATE")
+
+      attrs =
+        if attrs[:external_id] && not Delivery.active?(current) do
+          # A concurrent cancellation had no claim ID to send to the provider.
+          # Keep the late response for manual verification and block replacement.
+          Map.put(attrs, :details, Map.merge(current.details, %{"lookup_review" => true}))
+        else
+          attrs
+        end
+
+      updated = current |> Delivery.provider_changeset(attrs) |> Repo.update() |> unwrap()
+      YandexDelivery.settle_claim_payment(order, updated)
+      updated
+    end)
   end
 
   defp with_own_couriers(branch_id, fun) do
@@ -663,9 +766,44 @@ defmodule Delivest.Couriers do
   defp own_generation(branch_id), do: Features.snapshot("couriers", {:branch, branch_id})
 
   def give_up(%Delivery{} = delivery) do
-    if Delivery.active?(delivery),
+    if Delivery.active?(delivery) and delivery.details["lookup"] != true,
       do: report(delivery, :failed, %{}),
       else: {:ok, delivery}
+  end
+
+  def close_missing_yandex_claim(%Delivery{} = delivery, evidence) do
+    result =
+      order_transaction(fn ->
+        Repo.one(from o in Order, where: o.id == ^delivery.order_id, lock: "FOR UPDATE")
+
+        case Repo.one(from d in Delivery, where: d.id == ^delivery.id, lock: "FOR UPDATE") do
+          %Delivery{provider: :yandex, external_id: nil} = current ->
+            clear_missing_yandex_claim(current, evidence)
+
+          _resolved ->
+            nil
+        end
+      end)
+
+    changed(result)
+  end
+
+  defp clear_missing_yandex_claim(delivery, evidence) do
+    if evidence == :rejected or delivery.details["lookup_multiple"] != true do
+      details =
+        Map.drop(delivery.details, ["create_pending", "lookup", "lookup_review", "lookup_token"])
+
+      changeset =
+        if Delivery.active?(delivery) do
+          delivery
+          |> Delivery.close_changeset(:failed, :provider_error)
+          |> Ecto.Changeset.put_change(:details, details)
+        else
+          Delivery.provider_changeset(delivery, %{details: details})
+        end
+
+      changeset |> Repo.update() |> unwrap()
+    end
   end
 
   defp notify_ready(order_id) do
@@ -711,8 +849,14 @@ defmodule Delivest.Couriers do
 
   defp close(%Delivery{} = delivery, status, reason) do
     case if(status != :delivered, do: cancel_at_provider(delivery), else: :ok) do
-      {:paid, price} when reason == :order_cancelled -> hold_cancel(delivery, price)
-      _result -> finish(delivery, status, reason)
+      :ok ->
+        finish(delivery, status, reason)
+
+      {:error, {:paid_cancel, price}} when reason == :order_cancelled ->
+        hold_cancel(delivery, price)
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -731,14 +875,17 @@ defmodule Delivest.Couriers do
   end
 
   defp cancel_at_provider(%Delivery{provider: key} = delivery) do
-    with {:ok, provider} <- Registry.fetch(key),
-         {:error, reason} <- provider.cancel(delivery) do
-      case reason do
-        {:paid_cancel, price} ->
-          {:paid, price}
+    with {:ok, provider} <- Registry.fetch(key) do
+      case provider.cancel(delivery) do
+        {:error, {:paid_cancel, _price}} = error ->
+          error
 
-        _other ->
+        {:error, reason} = error ->
           Logger.warning("delivery #{delivery.id}: #{key} cancel failed (#{inspect(reason)})")
+          error
+
+        :ok ->
+          :ok
       end
     end
   end
@@ -754,13 +901,21 @@ defmodule Delivest.Couriers do
 
   def confirm_cancel(%Staff{} = staff, %Order{} = order) do
     with :ok <- Identity.authorize(staff, "orders.update", order.branch_id),
-         %Delivery{details: %{"cancel_price" => _}, provider: key} = delivery <-
-           active(order.id) || {:error, :not_available},
-         {:ok, provider} <- Registry.fetch(key),
-         :ok <- provider.cancel(delivery) do
-      delivery
-      |> finish(:cancelled, :order_cancelled)
-      |> audited(staff, "order.courier_paid_cancel_confirmed", order)
+         %Delivery{details: %{"cancel_price" => _}, provider: :yandex} = delivery <-
+           active(order.id) || {:error, :not_available} do
+      case YandexDelivery.confirm_paid_cancel(delivery) do
+        :ok ->
+          delivery
+          |> finish(:cancelled, :order_cancelled)
+          |> audited(staff, "order.courier_paid_cancel_confirmed", order)
+
+        {:error, {:paid_cancel, price}} = error ->
+          hold_cancel(delivery, price)
+          error
+
+        error ->
+          error
+      end
     else
       %Delivery{} -> {:error, :not_available}
       error -> error
@@ -768,6 +923,15 @@ defmodule Delivest.Couriers do
   end
 
   defp started?(order_id), do: Repo.exists?(where(Delivery, [d], d.order_id == ^order_id))
+
+  defp unresolved_yandex?(order_id) do
+    Repo.exists?(
+      from d in Delivery,
+        where:
+          d.order_id == ^order_id and d.provider == :yandex and
+            fragment("?->>'lookup' = 'true'", d.details)
+    )
+  end
 
   defp mine?(%Delivery{courier_id: id, status: status}, %Staff{id: id}, status), do: true
   defp mine?(_delivery, _courier, _status), do: false

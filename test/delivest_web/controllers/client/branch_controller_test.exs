@@ -24,8 +24,26 @@ defmodule DelivestWeb.Client.BranchControllerTest do
              "address" => "ул Ленина, 1",
              "city" => "Тюмень",
              "manual_rating" => 4.5,
+             "preorder_enabled" => true,
+             "preorder_when_closed" => true,
+             "preorder_days" => 2,
              "timezone" => "Asia/Yekaterinburg"
            } = listed["branch_info"]
+  end
+
+  test "publishes the branch preorder restrictions", %{conn: conn} do
+    branch = insert(:branch, is_active: true)
+
+    %BranchInfo{branch_id: branch.id}
+    |> BranchInfo.changeset(%{
+      fulfillment: %{preorder_enabled: false, preorder_when_closed: false, preorder_days: 0}
+    })
+    |> Repo.insert!()
+
+    data = conn |> get(~p"/client/branches") |> json_response(200)
+
+    assert %{"preorder_enabled" => false, "preorder_when_closed" => false, "preorder_days" => 0} =
+             Enum.find(data["data"], &(&1["id"] == branch.id))["branch_info"]
   end
 
   test "pixel config belongs only to its enabled branch", %{conn: conn} do

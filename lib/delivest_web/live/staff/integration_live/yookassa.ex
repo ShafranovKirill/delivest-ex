@@ -79,6 +79,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={
         @return_path ||
           if(

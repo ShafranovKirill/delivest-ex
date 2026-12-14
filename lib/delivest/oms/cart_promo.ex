@@ -15,7 +15,9 @@ defmodule Delivest.Oms.CartPromo do
 
     with %CartView{} = view <- view || {:error, :cart_not_found},
          {:ok, code} <- normalize(code),
-         :ok <- accept(CartPricing.apply(view, Keyword.put(pricing, :code, code)).code) do
+         priced = CartPricing.apply(view, Keyword.put(pricing, :code, code)),
+         :ok <- accept(priced.code),
+         :ok <- Delivest.Promo.CertificateReward.verify_cart(priced) do
       change_code(cart_id, code, session_id)
     end
   end

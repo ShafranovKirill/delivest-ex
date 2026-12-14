@@ -34,6 +34,9 @@ defmodule Delivest.Integrations.Frontpad.CertificateTest do
     for {response, error} <- [
           {%{"result" => "error", "error" => "invalid_certificate"},
            {:frontpad, "invalid_certificate"}},
+          {%{"result" => "success", "amount" => "0"}, :invalid_certificate_response},
+          {%{"result" => "success", "sale" => "5", "amount" => "600"},
+           :invalid_certificate_response},
           {%{"result" => "success", "sale" => "10oops"}, :invalid_certificate_response},
           {%{"result" => "success", "sale" => %{"bad" => "value"}},
            :invalid_certificate_response},
@@ -118,7 +121,11 @@ defmodule Delivest.Integrations.Frontpad.CertificateTest do
     }
 
     assert {:ok, promotion} = Promotions.create(staff, branch.id, attrs)
+    snapshot = Map.put(snapshot, "reward", true)
     assert Repo.get!(Delivest.Promo.Promotion, promotion.id).crm_certificate == snapshot
+
+    assert {:error, %Ecto.Changeset{}} =
+             Promotions.update(staff, promotion, %{"rules" => "then discount 99%"})
 
     assert {:ok, retained} = Promotions.update(staff, promotion, %{"name" => "Новое имя"})
     assert retained.crm_certificate == snapshot

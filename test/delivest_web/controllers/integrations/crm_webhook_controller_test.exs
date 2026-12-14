@@ -31,7 +31,7 @@ defmodule DelivestWeb.Integrations.CrmWebhookControllerTest do
     assert request.direction == :in
     assert request.url == "/integrations/crm/frontpad/***"
     assert request.status == 200
-    assert Jason.decode!(request.request) == %{"action" => "other"}
+    assert Jason.decode!(request.request) == %{}
     assert Jason.decode!(request.response) == %{"result" => "ignored"}
   end
 end

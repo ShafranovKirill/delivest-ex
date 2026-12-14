@@ -38,7 +38,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderReceipts do
                   {receipt_status(receipt.status)}
                 </span>
                 <p
-                  :if={receipt.status == :fail}
+                  :if={receipt.status in [:fail, :wait] and is_binary(receipt.error)}
                   class="mt-1 text-error break-words"
                   title={receipt.error}
                 >

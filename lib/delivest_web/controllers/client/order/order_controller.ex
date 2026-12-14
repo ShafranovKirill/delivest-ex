@@ -395,6 +395,12 @@ defmodule DelivestWeb.Client.Order.OrderController do
   defp client_id(nil), do: nil
   defp client_id(client), do: client.id
 
+  defp render_error(conn, {:throttled, wait_ms}) do
+    conn
+    |> put_resp_header("retry-after", to_string(max(1, ceil(wait_ms / 1000))))
+    |> ApiError.send_error(:too_many_requests, :too_many_requests, "Too many requests")
+  end
+
   defp render_error(conn, %Ecto.Changeset{} = changeset) do
     ApiError.send_error(
       conn,
@@ -451,6 +457,15 @@ defmodule DelivestWeb.Client.Order.OrderController do
         :unprocessable_entity,
         :cook_by_in_past,
         "Choose a time in the future"
+      )
+
+  defp render_error(conn, :preorder_unavailable),
+    do:
+      ApiError.send_error(
+        conn,
+        :unprocessable_entity,
+        :preorder_unavailable,
+        "Preorders are unavailable for this time"
       )
 
   defp render_error(conn, :cook_by_outside_hours),
@@ -569,6 +584,10 @@ defmodule DelivestWeb.Client.Order.OrderController do
               :promo_gift_not_available,
               :fulfillment_unavailable,
               :promo_unavailable,
+              :promo_certificate_invalid,
+              :promo_certificate_changed,
+              :promo_certificate_unavailable,
+              :promo_certificate_incompatible,
               :points_unavailable,
               :insufficient_points,
               :points_over_limit,

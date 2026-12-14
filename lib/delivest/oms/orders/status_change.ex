@@ -32,7 +32,8 @@ defmodule Delivest.Oms.Orders.StatusChange do
   def apply(repo, %Order{} = order, to, by, opts \\ []) do
     case OrderFlow.steps(order, to, by) do
       {:ok, steps} ->
-        with :ok <- check_online_payment(repo, order, steps),
+        with :ok <- check_certificate(order, steps, opts),
+             :ok <- check_online_payment(repo, order, steps),
              {:ok, delivery} <- manual_delivery(repo, order, steps, by, opts),
              opts <- normalize_manual_reason(opts, delivery),
              {:ok, change} <- persist(repo, order, steps, by, opts),
@@ -48,6 +49,20 @@ defmodule Delivest.Oms.Orders.StatusChange do
         {:error, reason}
     end
   end
+
+  defp check_certificate(
+         %Order{crm: %{provider: "frontpad", status: status}} = order,
+         [{_, to} | _],
+         opts
+       )
+       when to != :cancelled and status != "sent" do
+    if Enum.any?(order.promotions || [], &Delivest.Promo.CertificateReward.reward/1) and
+         not Keyword.get(opts, :certificate_confirmed, false),
+       do: {:error, :promo_certificate_unverified},
+       else: :ok
+  end
+
+  defp check_certificate(_, _, _), do: :ok
 
   defp manual_delivery(_repo, _order, steps, by, _opts)
        when steps == [] or not is_tuple(by), do: {:ok, nil}

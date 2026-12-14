@@ -124,6 +124,8 @@ defmodule Delivest.Integrations.AtolOnline.Api do
   defp failure(%{"uuid" => uuid}, %{"code" => 33}) when is_binary(uuid),
     do: {:ok, %{"uuid" => uuid, "status" => "wait"}}
 
+  defp failure(body, %{"type" => "timeout"}), do: {:ok, body}
+
   defp failure(_body, error), do: {:error, {:atol, error["code"], error["text"]}}
 
   defp error_code(%{"error" => %{"code" => code}}), do: code

@@ -115,6 +115,8 @@ defmodule Delivest.Promo.Result do
 
   defp certificate_export_mode(%{effects: [{:amount, _value, :cart}]}), do: "cart_amount"
   defp certificate_export_mode(%{effects: [{:gift, _slug, 1}]}), do: "single_gift"
+  defp certificate_export_mode(%{effects: [{:percent, _, :cart, nil}]}), do: "cart_percent"
+  defp certificate_export_mode(%{effects: [{:price, _, _}]}), do: "single_price"
   defp certificate_export_mode(_strategy), do: nil
 
   defp effective?(%{code: code}) when is_binary(code), do: true

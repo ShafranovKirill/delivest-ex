@@ -172,6 +172,7 @@ defmodule DelivestWeb.Staff.LogLive.Index do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={if(@live_action == :data_system, do: gettext("Data and system"), else: gettext("Logs"))}
       subtitle={gettext("Who did what and when, application logs and errors.")}
     >

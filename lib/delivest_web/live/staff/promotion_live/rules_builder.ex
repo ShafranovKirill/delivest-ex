@@ -395,27 +395,27 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesBuilder do
 
   defp condition_row(:first_order), do: blank_condition("first_order")
 
-  defp effect_row({:percent, value, target, cap}) do
+  def effect_row({:percent, value, target, cap}) do
     "percent"
     |> blank_effect()
     |> Map.merge(%{"value" => to_string(value), "cap" => if(cap, do: Money.input(cap), else: "")})
     |> Map.merge(target_row(target))
   end
 
-  defp effect_row({:amount, value, target}),
+  def effect_row({:amount, value, target}),
     do:
       "amount"
       |> blank_effect()
       |> Map.put("value", Money.input(value))
       |> Map.merge(target_row(target))
 
-  defp effect_row({:gift_any, slugs, count}),
+  def effect_row({:gift_any, slugs, count}),
     do: %{"type" => "gift_any", "products" => slugs, "count" => to_string(count)}
 
-  defp effect_row({:gift, slug, count}),
+  def effect_row({:gift, slug, count}),
     do: %{"type" => "gift", "product" => slug, "count" => to_string(count)}
 
-  defp effect_row({:price, slug, price}),
+  def effect_row({:price, slug, price}),
     do: %{"type" => "price", "product" => slug, "price" => Money.input(price)}
 
   defp target_row(:cart), do: %{"target" => "cart", "products" => []}

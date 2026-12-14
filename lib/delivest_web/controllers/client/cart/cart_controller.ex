@@ -82,8 +82,25 @@ defmodule DelivestWeb.Client.Cart.CartController do
            ) do
       render_cart(conn, cart_view)
     else
-      {:error, {:promo, reason}} -> promo_error(conn, reason)
-      _ -> cart_not_found(conn)
+      {:error, {:throttled, wait_ms}} ->
+        conn
+        |> put_resp_header("retry-after", to_string(max(1, ceil(wait_ms / 1000))))
+        |> ApiError.send_error(:too_many_requests, :too_many_requests, "Too many requests")
+
+      {:error, {:promo, reason}} ->
+        promo_error(conn, reason)
+
+      {:error, reason}
+      when reason in [
+             :promo_certificate_invalid,
+             :promo_certificate_changed,
+             :promo_certificate_unavailable,
+             :promo_certificate_incompatible
+           ] ->
+        ApiError.send_error(conn, :unprocessable_entity, reason, Phoenix.Naming.humanize(reason))
+
+      _ ->
+        cart_not_found(conn)
     end
   end
 

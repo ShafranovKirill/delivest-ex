@@ -302,6 +302,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={@page_title}
       back={if @page == :index, do: ~p"/staff/franchise", else: ~p"/staff/franchise/printing"}
     >

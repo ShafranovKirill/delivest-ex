@@ -12,7 +12,7 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.Index do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header title={gettext("Metrics")} />
+    <.page_header compact={assigns[:compact_settings_header] || false} title={gettext("Metrics")} />
     """
   end
 

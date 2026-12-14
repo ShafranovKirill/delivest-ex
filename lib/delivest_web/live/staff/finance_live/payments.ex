@@ -2,7 +2,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
   use DelivestWeb, :live_view
 
   import DelivestWeb.Staff.FoundationComponents,
-    only: [error_summary: 1, changeset_errors: 1, form_section: 1]
+    only: [error_summary: 1, changeset_errors: 1]
 
   alias Delivest.{Identity, Payments}
   alias Delivest.Identity.Branch.PaymentSettings
@@ -85,6 +85,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
   def staff_page_header(assigns) do
     ~H"""
     <.page_toolbar
+      compact={assigns[:compact_settings_header] || false}
       id="payment-methods-toolbar"
       title={gettext("Payment methods")}
       back={~p"/staff/branches/#{@current_branch.slug}/edit"}
@@ -119,7 +120,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
           errors={changeset_errors(@form.source)}
           form_name="payments"
         />
-        <.form_section id="payment-methods-section" title={gettext("Payment methods")}>
+        <div id="payment-methods-section" class="space-y-4">
           <.input
             field={@form[:cash]}
             type="checkbox"
@@ -175,7 +176,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
           <p :if={@form[:cash].errors != []} class="text-sm text-error">
             {gettext("Enable at least one payment method")}
           </p>
-        </.form_section>
+        </div>
       </.form>
     </div>
     """

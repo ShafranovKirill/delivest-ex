@@ -66,6 +66,7 @@ defmodule Delivest.Promo.Promotions do
         %Promotion{branch_id: branch_id}
         |> Promotion.changeset(Map.delete(attrs, :crm_certificate))
         |> put_certificate(attrs)
+        |> Delivest.Promo.CertificateReward.validate()
         |> References.validate(branch_id)
         |> save(&Multi.insert(&1, :promotion, &2))
       end
@@ -79,6 +80,7 @@ defmodule Delivest.Promo.Promotions do
         promotion
         |> Promotion.changeset(Map.delete(attrs, :crm_certificate))
         |> put_certificate(attrs)
+        |> Delivest.Promo.CertificateReward.validate()
         |> References.validate(promotion.branch_id)
         |> save(&Multi.update(&1, :promotion, &2))
       end
@@ -103,8 +105,11 @@ defmodule Delivest.Promo.Promotions do
 
       true ->
         case Certificates.binding(branch_id, token) do
-          {:ok, snapshot} -> {:ok, Map.put(attrs, :crm_certificate, snapshot)}
-          error -> error
+          {:ok, snapshot} ->
+            {:ok, Map.put(attrs, :crm_certificate, Map.put(snapshot, "reward", true))}
+
+          error ->
+            error
         end
     end
   end

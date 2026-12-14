@@ -72,8 +72,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.Ycart do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={gettext("YCart Settings")}
-      subtitle={@current_branch.name}
       back={~p"/staff/b/#{@current_branch}/integrations"}
     >
       <:actions :if={@can_edit}>

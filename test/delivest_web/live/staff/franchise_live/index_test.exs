@@ -38,6 +38,17 @@ defmodule DelivestWeb.Staff.FranchiseLive.IndexTest do
              live(conn, ~p"/staff/franchise/unknown")
   end
 
+  test "section links use the Russian action label", %{conn: conn} do
+    conn = put_session(conn, "locale", "ru")
+    {:ok, lv, _html} = live(conn, ~p"/staff/franchise")
+
+    assert has_element?(
+             lv,
+             ~s(#franchise-section-fiscal[href="/staff/franchise/fiscal"]),
+             "Открыть"
+           )
+  end
+
   test "cutlery setting is off by default and can be enabled", %{conn: conn} do
     {:ok, lv, _html} = live(conn, ~p"/staff/franchise/cutlery")
     assert has_element?(lv, "#franchise-cutlery-settings")

@@ -95,20 +95,17 @@ defmodule Delivest.Integrations.AtolOnline do
     %{
       uuid: response["uuid"],
       external_id: response["external_id"],
-      retriable: retriable?(response),
-      status: status(response["status"]),
+      status: status(response),
       payload: response["payload"],
       error: error_text(response["error"])
     }
     |> Map.reject(fn {_key, value} -> is_nil(value) end)
   end
 
-  defp retriable?(%{"status" => "fail", "error" => %{"type" => "timeout"}}), do: true
-  defp retriable?(_response), do: nil
-
-  defp status("done"), do: :done
-  defp status("fail"), do: :fail
-  defp status(_status), do: :wait
+  defp status(%{"error" => %{"type" => "timeout"}}), do: :wait
+  defp status(%{"status" => "done"}), do: :done
+  defp status(%{"status" => "fail"}), do: :fail
+  defp status(_response), do: :wait
 
   defp error_text(%{"text" => text, "code" => code}), do: "#{code}: #{text}"
   defp error_text(%{"text" => text}), do: text

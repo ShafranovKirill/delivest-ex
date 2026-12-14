@@ -345,6 +345,14 @@
 .staff-page-header-title { max-width: none; white-space: normal; }
 .staff-header-actions { display: flex; position: static; width: 100%; height: auto; margin-top: .75rem; border: 0; }
 .staff-header-actions-scroll { flex: 1; min-width: 0; overflow-x: auto; padding: 0; }
+.staff-settings-page-header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.staff-settings-page-header > p { order: -1; flex: 1 1 18rem; }
+.staff-settings-page-header .staff-header-actions {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 0 auto;
+}
 .staff-header-actions-scroll, .staff-page-header-navigation { scrollbar-width: none; }
 .staff-header-actions-scroll::-webkit-scrollbar, .staff-page-header-navigation::-webkit-scrollbar { display: none; }
 .staff-page-header-actions { min-height: 2.5rem; }

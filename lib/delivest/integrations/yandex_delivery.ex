@@ -9,9 +9,10 @@ defmodule Delivest.Integrations.YandexDelivery do
   alias Delivest.Couriers.Delivery
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Journal, as: RequestJournal
+  alias Delivest.Integrations.Journal.Mask
   alias Delivest.Integrations.{Error, Poller, StaffAccess}
   alias Delivest.Integrations.YandexDelivery.{Api, Claim, ClaimLookupWorker, Journal, Settings}
-  alias Delivest.Oms.{Order, Orders}
+  alias Delivest.Oms.{Order, OrderFlow, Orders}
   alias Delivest.Oms.Orders.Notifier
 
   @searching ~w(new estimating ready_for_approval accepted performer_lookup performer_draft)
@@ -22,6 +23,9 @@ defmodule Delivest.Integrations.YandexDelivery do
   @cancelled ~w(cancelled cancelled_with_payment cancelled_with_items_on_hands)
   @returning ~w(returning return_arrived ready_for_return_confirmation returned returned_finish)
   @final ["delivered_finish", "returned_finish" | @lost ++ @failed ++ @cancelled]
+  @delivered ~w(delivered delivered_finish)
+  @closed_without_replacement ["cancelled_with_items_on_hands" | @delivered]
+  @release_after_cancel @final -- @closed_without_replacement
   @stale_seconds 60
   @create_retries 2
   @retry_pause 2_000
@@ -132,15 +136,15 @@ defmodule Delivest.Integrations.YandexDelivery do
     with {:ok, branch} <- Identity.get_branch(order.branch_id, preload: :info),
          %Settings{} = settings <- configured(branch),
          {:ok, body} <- Claim.build(order, branch, settings),
+         :ok <- ClaimLookupWorker.record_attempt(delivery, settings.token),
          {:ok, claim} <- create_with_retry(settings.token, delivery.id, body, @create_retries) do
-      switch_to_card(order)
       Poller.enqueue(__MODULE__.Poller, order.branch_id)
       {:ok, %{external_id: claim["id"], details: details(claim)}}
     else
       {:error, reason} = error ->
         if ambiguous?(reason) do
           ClaimLookupWorker.enqueue(delivery, order)
-          {:ok, %{details: %{"lookup" => true}}}
+          {:ok, %{}}
         else
           error
         end
@@ -150,17 +154,17 @@ defmodule Delivest.Integrations.YandexDelivery do
     end
   end
 
-  defp create_with_retry(token, request_id, body, retries) do
+  defp create_with_retry(token, request_id, body, retries, previous_unknown \\ nil) do
     case Api.create(token, request_id, body) do
-      {:ok, %{"id" => _id}} = ok ->
+      {:ok, %{"id" => id}} = ok when is_binary(id) and byte_size(id) > 0 ->
         ok
 
-      {:error, reason} = error ->
+      {:error, reason} ->
         if retries > 0 and ambiguous?(reason) do
           Process.sleep(retry_pause())
-          create_with_retry(token, request_id, body, retries - 1)
+          create_with_retry(token, request_id, body, retries - 1, reason)
         else
-          error
+          {:error, previous_unknown || reason}
         end
 
       {:ok, body} ->
@@ -170,6 +174,8 @@ defmodule Delivest.Integrations.YandexDelivery do
 
   def ambiguous?({:connection_error, _message, _reason}), do: true
   def ambiguous?({:yandex_delivery, status, _code}) when is_integer(status), do: status >= 500
+  def ambiguous?({:yandex_delivery, :unexpected, _body}), do: true
+  def ambiguous?(:claim_in_progress), do: true
   def ambiguous?(_reason), do: false
 
   defp retry_pause,
@@ -213,36 +219,89 @@ defmodule Delivest.Integrations.YandexDelivery do
 
   @impl true
   def cancel(%Delivery{external_id: nil}), do: :ok
-  def cancel(%Delivery{details: %{"status" => status}}) when status in @final, do: :ok
 
-  def cancel(%Delivery{} = delivery) do
+  def cancel(%Delivery{details: %{"status" => status}})
+      when status in @release_after_cancel or status in @closed_without_replacement,
+      do: cancellation_status(status)
+
+  def cancel(%Delivery{} = delivery), do: cancel_with_approval(delivery, nil)
+
+  def confirm_paid_cancel(%Delivery{details: %{"cancel_price" => price}} = delivery)
+      when is_integer(price) and price > 0,
+      do: cancel_with_approval(delivery, price)
+
+  def confirm_paid_cancel(%Delivery{}), do: {:error, :courier_cancel_unconfirmed}
+
+  defp cancel_with_approval(%Delivery{} = delivery, approved_price) do
     if StaffAccess.allowed?(:yandex_delivery),
       do:
         RequestJournal.scope([branch_id: delivery.branch_id, order_id: delivery.order_id], fn ->
-          cancel_claim(delivery)
+          cancel_claim(delivery, approved_price)
         end),
       else: {:error, :disabled}
   end
 
-  defp cancel_claim(%Delivery{external_id: claim_id} = delivery) do
-    token = settings(delivery.branch_id).token
-
-    with {:ok, %{"cancel_state" => cancel_state} = info} <- Api.cancel_info(token, claim_id),
-         :ok <- confirmed(delivery, cancel_state, info),
-         {:ok, %{"version" => version}} <- Api.info(token, claim_id),
-         {:ok, _response} <- Api.cancel(token, claim_id, version, cancel_state) do
-      :ok
+  defp cancel_claim(%Delivery{external_id: claim_id} = delivery, approved_price) do
+    with %Settings{token: token} = settings <- settings(delivery.branch_id),
+         true <- Settings.configured?(settings),
+         {:ok, %{"id" => ^claim_id, "status" => status, "version" => version}} <-
+           Api.info(token, claim_id) do
+      if status in @release_after_cancel or status in @closed_without_replacement,
+        do: cancellation_status(status),
+        else: request_cancel(token, claim_id, version, approved_price)
     else
-      {:error, {:yandex_delivery, _status, "inappropriate_status"}} -> :ok
-      error -> error
+      {:error, _reason} = error -> error
+      _unexpected -> {:error, :courier_cancel_unconfirmed}
     end
   end
 
-  defp confirmed(%Delivery{details: details}, "paid", info) do
-    if details["cancel_price"], do: :ok, else: {:error, {:paid_cancel, cents(info["price"])}}
+  defp request_cancel(token, claim_id, version, approved_price) do
+    with {:ok, %{"cancel_state" => state} = info} <- Api.cancel_info(token, claim_id),
+         :ok <- confirmed(state, info, approved_price),
+         {:ok, %{"id" => ^claim_id, "status" => status}}
+         when status in @release_after_cancel or status in @closed_without_replacement <-
+           Api.cancel(token, claim_id, version, state) do
+      cancellation_status(status)
+    else
+      {:error, {:yandex_delivery, _, "inappropriate_status"}} ->
+        verify_cancel(token, claim_id)
+
+      {:error, _reason} = error ->
+        error
+
+      _unexpected ->
+        verify_cancel(token, claim_id)
+    end
   end
 
-  defp confirmed(_delivery, _state, _info), do: :ok
+  defp verify_cancel(token, claim_id) do
+    case Api.info(token, claim_id) do
+      {:ok, %{"id" => ^claim_id, "status" => status}} -> cancellation_status(status)
+      _not_confirmed -> {:error, :courier_cancel_unconfirmed}
+    end
+  end
+
+  defp cancellation_status(status) when status in @release_after_cancel, do: :ok
+
+  defp cancellation_status(status) when status in @delivered,
+    do: {:error, :courier_already_delivered}
+
+  defp cancellation_status(_status), do: {:error, :courier_cancel_unconfirmed}
+
+  defp confirmed("free", _info, _approved_price), do: :ok
+
+  defp confirmed("paid", %{"price" => price}, approved_price) when is_binary(price) do
+    case Float.parse(price) do
+      {amount, ""} when amount > 0 ->
+        current_price = round(amount * 100)
+        if current_price == approved_price, do: :ok, else: {:error, {:paid_cancel, current_price}}
+
+      _invalid ->
+        {:error, :courier_cancel_unconfirmed}
+    end
+  end
+
+  defp confirmed(_state, _info, _approved_price), do: {:error, :courier_cancel_unconfirmed}
 
   @impl true
   def order_ready(%Delivery{external_id: nil}), do: :ok
@@ -267,6 +326,7 @@ defmodule Delivest.Integrations.YandexDelivery do
 
   defp poll_enabled(branch_id) do
     settings = settings(branch_id)
+    ClaimLookupWorker.resume_pending(branch_id)
 
     case active(branch_id) do
       [] ->
@@ -308,7 +368,8 @@ defmodule Delivest.Integrations.YandexDelivery do
 
   defp sync_claim(%Delivery{external_id: claim_id} = delivery, %Settings{token: token}) do
     with {:ok, %{"status" => status} = claim} <- Api.info(token, claim_id) do
-      if status == "ready_for_approval", do: accept(token, claim)
+      if status == "ready_for_approval" and active_order?(delivery.order_id),
+        do: accept(token, claim)
 
       details =
         claim
@@ -321,7 +382,10 @@ defmodule Delivest.Integrations.YandexDelivery do
         else: Couriers.report(delivery, state(status), details)
     else
       {:error, reason} = error ->
-        Logger.warning("delivery #{delivery.id}: yandex claim sync failed (#{inspect(reason)})")
+        Logger.warning(
+          "delivery #{delivery.id}: yandex claim sync failed (#{inspect(Mask.reason(reason))})"
+        )
+
         error
     end
   end
@@ -380,7 +444,14 @@ defmodule Delivest.Integrations.YandexDelivery do
 
   defp accept(token, %{"id" => claim_id, "version" => version}) do
     with {:error, reason} <- Api.accept(token, claim_id, version) do
-      Logger.warning("yandex claim #{claim_id}: accept failed (#{inspect(reason)})")
+      Logger.warning("yandex claim #{claim_id}: accept failed (#{inspect(Mask.reason(reason))})")
+    end
+  end
+
+  defp active_order?(id) do
+    case Repo.get(Order, id) do
+      %Order{} = order -> OrderFlow.active?(order)
+      nil -> false
     end
   end
 
@@ -467,7 +538,17 @@ defmodule Delivest.Integrations.YandexDelivery do
 
   defp configured(_branch), do: {:error, :not_configured}
 
-  defp switch_to_card(%Order{payment_method: :cash} = order) do
+  def settle_claim_payment(
+        %Order{payment_method: :cash} = order,
+        %Delivery{external_id: id} = delivery
+      )
+      when is_binary(id) do
+    if OrderFlow.active?(order) and Delivery.active?(delivery), do: switch_to_card(order)
+  end
+
+  def settle_claim_payment(_order, _delivery), do: :ok
+
+  defp switch_to_card(order) do
     case Orders.update_payment_method(order, %{"payment_method" => "card_offline"}) do
       {:ok, _order} ->
         Push.notify_note(order, :card_only)
@@ -476,8 +557,6 @@ defmodule Delivest.Integrations.YandexDelivery do
         Logger.warning("order #{order.number}: cash to card switch failed (#{inspect(reason)})")
     end
   end
-
-  defp switch_to_card(_order), do: :ok
 
   defp stale?(%Delivery{details: %{"synced_at" => synced_at}}) do
     case DateTime.from_iso8601(synced_at) do
@@ -498,7 +577,12 @@ defmodule Delivest.Integrations.YandexDelivery do
   def active_branches do
     if StaffAccess.allowed?(:yandex_delivery) do
       Delivery
-      |> where([d], d.provider == :yandex and d.status in ^Delivery.active())
+      |> where([d], d.provider == :yandex)
+      |> where(
+        [d],
+        d.status in ^Delivery.active() or
+          (is_nil(d.external_id) and fragment("?->>'lookup' = 'true'", d.details))
+      )
       |> distinct(true)
       |> select([d], d.branch_id)
       |> Repo.all()

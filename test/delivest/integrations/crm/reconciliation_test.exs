@@ -68,13 +68,20 @@ defmodule Delivest.Integrations.Crm.ReconciliationTest do
     staff: staff
   } do
     assert {:ok, _} = Reconciliation.resolve(staff, branch.id, order.id, "exists", "321")
-    assert %{status: "sent", external_id: "321"} = Repo.reload!(order).crm
+
+    assert %{status: "unknown", external_number: "321", external_id: nil} =
+             Repo.reload!(order).crm
 
     assert [%Event{action: "order.crm_reconciled_exists", actor_id: actor_id, metadata: metadata}] =
              Repo.all(from(e in Event, where: e.action == "order.crm_reconciled_exists"))
 
     assert actor_id == staff.id
-    assert metadata["result"] == "confirmed_existing"
+    assert metadata["result"] == "needs_review"
+
+    assert {:error, :not_reconcilable} =
+             Reconciliation.resolve(staff, branch.id, order.id, "resend")
+
+    assert Repo.reload!(order).status == :created
   end
 
   test "blank CRM numbers and terminal orders cannot be reconciled", %{

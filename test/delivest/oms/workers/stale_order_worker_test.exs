@@ -167,7 +167,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
     branch: branch
   } do
     orders =
-      for status <- ["pending", "failed", "unknown"] do
+      for status <- ["pending", "failed"] do
         branch
         |> order_at(~U[2026-10-19 10:00:00Z])
         |> Delivest.Oms.Order.crm_changeset(%{
@@ -185,7 +185,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
 
     assert StaleOrderWorker.close_past_days(~U[2026-10-19 20:00:01Z]) == %{
              completed: 0,
-             cancelled: 3
+             cancelled: 2
            }
 
     assert StaleOrderWorker.close_past_days(@now) == %{completed: 0, cancelled: 0}
@@ -232,7 +232,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
     order =
       branch
       |> order_at(~U[2026-10-19 10:00:00Z], cook_by: ~U[2026-10-19 22:00:00Z])
-      |> Delivest.Oms.Order.crm_changeset(%{provider: "frontpad", status: "unknown"})
+      |> Delivest.Oms.Order.crm_changeset(%{provider: "frontpad", status: "pending"})
       |> Repo.update!()
 
     assert StaleOrderWorker.close_past_days(~U[2026-10-19 22:59:59Z]) == %{
@@ -256,6 +256,7 @@ defmodule Delivest.Oms.Workers.StaleOrderWorkerTest do
     for changes <- [
           %{status: "sent"},
           %{status: "sending"},
+          %{status: "unknown"},
           %{status: "unknown", external_id: "123"},
           %{status: "unknown", external_number: "123"},
           %{status: "pending", ref: "receipt"},

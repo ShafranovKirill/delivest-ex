@@ -46,10 +46,23 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderPayments do
                   {payment_status_label(payment.status)}
                 </span>
                 <p
+                  :if={
+                    payment.provider == "yookassa" and payment.status == :pending and
+                      is_nil(payment.external_id) and
+                      is_binary(payment.details["provider_attempted_at"])
+                  }
+                  class="mt-1 text-error"
+                >
+                  {gettext("Проверьте платёж в ЮKassa по ID %{id}", id: payment.id)}
+                </p>
+                <p
                   :for={refund <- payment.refunds}
                   class={["mt-1", refund.status != :failed && "text-error"]}
                 >
                   {gettext("refund %{amount}", amount: Delivest.Money.format(refund.amount))}
+                  <span :if={refund.status == :pending and not is_nil(refund.reconciliation_error)}>
+                    {gettext("Проверьте возврат в ЮKassa по ID %{id}", id: refund.id)}
+                  </span>
                 </p>
               </td>
             </tr>

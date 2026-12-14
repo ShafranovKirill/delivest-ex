@@ -27,21 +27,27 @@ defmodule DelivestWeb.Staff.IntegrationLive.SharedScopeTest do
           ~p"/staff/integrations/yandex-eda"
         ] do
       assert {:ok, lv, _html} = live(conn, path)
-      assert render(element(lv, "#staff-page-header")) =~ ~s(href="/staff/integrations")
+      assert has_element?(lv, "#staff-header h1")
+      refute has_element?(lv, "#staff-page-header a[aria-label='Back']")
       assert render(lv) =~ "All branches"
     end
   end
 
-  test "setup opened from a branch returns to the original branch editor", %{conn: conn} do
+  test "shared setup keeps actions without adding a separate Back link", %{conn: conn} do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
-    for {provider, editor} <- [{"dadata", "delivery/address"}, {"yookassa", "finance/payments"}] do
-      {:ok, view, _} = live(conn, "/staff/integrations/#{provider}?return_branch=#{branch.slug}")
-      assert has_element?(view, "#staff-page-header a[href='/staff/b/#{branch.slug}/#{editor}']")
-      {:ok, view, _} = live(conn, "/staff/integrations/#{provider}?return_branch=unknown-branch")
-      assert has_element?(view, "#staff-page-header a[href='/staff/integrations']")
+    for {provider, title} <- [
+          {"dadata", "Delivery address on the map"},
+          {"yookassa", "Online payment"}
+        ],
+        slug <- [branch.slug, "unknown-branch"] do
+      {:ok, view, _} = live(conn, "/staff/integrations/#{provider}?return_branch=#{slug}")
+
+      assert has_element?(view, "#staff-header h1", title)
+      assert has_element?(view, "#staff-page-header button[form='#{provider}-settings']")
+      refute has_element?(view, "#staff-page-header a[aria-label='Back']")
     end
   end
 

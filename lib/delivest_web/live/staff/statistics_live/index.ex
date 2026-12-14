@@ -861,16 +861,25 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     end)
   end
 
-  defp report_available?(assigns, tab) do
-    feature = Reports.feature_for_tab(tab)
+  defp source_navigation_reports(%{section: section} = assigns)
+       when section in ~w(sources funnel) do
+    tabs = ~w(sources funnel)
+    features = Enum.map(tabs, &Reports.feature_for_tab/1)
 
-    if assigns.current_branch do
-      Features.enabled?(feature, {:branch, assigns.current_branch.id})
-    else
-      ids = Enum.map(assigns.staff_branches, & &1.id)
-      MapSet.size(Features.enabled_branches(feature, ids)) > 0
-    end
+    enabled? =
+      if assigns.current_branch do
+        values = Features.snapshots(features, {:branch, assigns.current_branch.id})
+        fn feature -> match?({:ok, _}, values[feature]) end
+      else
+        ids = Enum.map(assigns.staff_branches, & &1.id)
+        values = Features.enabled_branches_many(features, ids)
+        fn feature -> MapSet.size(Map.fetch!(values, feature)) > 0 end
+      end
+
+    Enum.filter(tabs, &enabled?.(Reports.feature_for_tab(&1)))
   end
+
+  defp source_navigation_reports(_assigns), do: []
 
   defp channel_options(assigns) do
     ids =
@@ -1119,6 +1128,8 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
 
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :source_navigation_reports, source_navigation_reports(assigns))
+
     ~H"""
     <div class="statistics-surface space-y-4">
       <nav
@@ -1127,13 +1138,13 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         class="staff-tabs staff-tabs-box staff-tabs-sm max-w-full flex-nowrap overflow-x-auto"
       >
         <.link
-          :if={report_available?(assigns, "sources")}
+          :if={"sources" in @source_navigation_reports}
           navigate={report_path(assigns, "sources")}
           class={["staff-tab", @section == "sources" && "staff-tab-active"]}
           aria-current={@section == "sources" && "page"}
         >{gettext("Sources")}</.link>
         <.link
-          :if={report_available?(assigns, "funnel")}
+          :if={"funnel" in @source_navigation_reports}
           navigate={report_path(assigns, "funnel")}
           class={["staff-tab", @section == "funnel" && "staff-tab-active"]}
           aria-current={@section == "funnel" && "page"}

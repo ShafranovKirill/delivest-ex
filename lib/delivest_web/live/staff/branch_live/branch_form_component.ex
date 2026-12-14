@@ -13,6 +13,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   alias DelivestWeb.Staff.BranchLive.{
     BranchForm,
     Location,
+    SettingsActions,
     SpecialHoursComponent,
     WorkingHoursComponent
   }
@@ -38,6 +39,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
          baseline: {branch, branch.info},
          conflict: false,
          form: to_form(changeset),
+         preorder_draft: %{},
          address_map: Dadata.active?(),
          location_suggestions: []
        )}
@@ -49,11 +51,13 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
     {:noreply, assign(socket, location_suggestions: Location.suggest(params["location_query"]))}
   end
 
-  def handle_event("validate", %{"branch_form" => params}, socket) do
+  def handle_event("validate", %{"branch_form" => params} = payload, socket) do
+    {params, socket} = form_params(params, payload, socket)
+
     changeset =
       socket.assigns.branch
       |> BranchForm.for_branch()
-      |> BranchForm.changeset(section_params(params, socket))
+      |> BranchForm.changeset(params)
       |> Map.put(:action, :validate)
 
     {:noreply, assign(socket, form: to_form(changeset))}
@@ -84,11 +88,17 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
     {:noreply, assign(socket, form: to_form(changeset))}
   end
 
-  def handle_event("save", %{"branch_form" => params}, socket) do
+  def handle_event("save", %{"branch_form" => params} = payload, socket) do
+    {params, socket} = form_params(params, payload, socket)
+
     socket.assigns.branch
     |> BranchForm.for_branch()
-    |> BranchForm.changeset(section_params(params, socket))
+    |> BranchForm.changeset(params)
     |> save(socket)
+  end
+
+  def handle_event("discard", _params, socket) do
+    {:noreply, reset_form(socket, socket.assigns.branch)}
   end
 
   def handle_event("reload", _params, socket) do
@@ -108,14 +118,32 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
        |> assign(
          branch: branch,
          baseline: {branch, branch.info},
-         conflict: false,
-         form: to_form(BranchForm.changeset(BranchForm.for_branch(branch), %{}))
+         conflict: false
        )
-       |> push_event("staff:form-saved", %{id: "branch-form"})}
+       |> reset_form(branch)}
     else
       _ -> {:noreply, put_flash(socket, :error, gettext("Could not reload current settings"))}
     end
   end
+
+  defp reset_form(socket, branch) do
+    original = BranchForm.for_branch(branch)
+
+    socket
+    |> assign(
+      form: to_form(BranchForm.changeset(original, %{})),
+      preorder_draft: %{},
+      location_suggestions: []
+    )
+    |> push_event("staff:settings-reset", %{id: "branch-form"})
+    |> reset_map(original)
+  end
+
+  defp reset_map(%{assigns: %{address_map: true}} = socket, original) do
+    push_event(socket, "location:center", %{lat: original.latitude, lng: original.longitude})
+  end
+
+  defp reset_map(socket, _original), do: socket
 
   defp put_location(socket, changes) do
     assign(socket, form: to_form(Ecto.Changeset.change(socket.assigns.form.source, changes)))
@@ -125,6 +153,34 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
     do: push_event(socket, "location:center", %{lat: lat, lng: lng})
 
   defp center_map(socket, _changes), do: socket
+
+  defp form_params(
+         %{"fulfillment" => values},
+         payload,
+         %{assigns: %{section: %{id: :preorders}}} = socket
+       )
+       when is_map(values) do
+    fields = ~w(preorder_when_closed preorder_days)
+    recovered = Map.get(payload, "preorder_draft", %{})
+    recovered = if is_map(recovered), do: Map.take(recovered, fields), else: %{}
+
+    draft =
+      socket.assigns.preorder_draft
+      |> Map.merge(recovered)
+      |> Map.merge(Map.take(values, fields))
+      |> Map.filter(fn {_name, value} ->
+        is_binary(value) or is_boolean(value) or is_integer(value)
+      end)
+
+    saved = socket.assigns.form.source.data.fulfillment
+    enabled = Map.get(values, "preorder_enabled", saved.preorder_enabled)
+    selected = Map.take(values, ["preorder_enabled"])
+    settings = if enabled in [false, "false"], do: selected, else: Map.merge(draft, selected)
+
+    {%{"fulfillment" => settings}, assign(socket, :preorder_draft, draft)}
+  end
+
+  defp form_params(params, _payload, socket), do: {section_params(params, socket), socket}
 
   defp section_params(params, %{assigns: %{action: :new}}),
     do:
@@ -136,13 +192,18 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   defp section_params(params, %{assigns: %{section: %{id: key}}})
        when key in [:fulfillment, :cancellation] do
     fields =
-      if key == :cancellation, do: ~w(client_cancellation), else: ~w(delivery pickup dine_in)
+      case key do
+        :cancellation -> ~w(client_cancellation)
+        :fulfillment -> ~w(delivery pickup dine_in)
+      end
 
     case params["fulfillment"] do
       values when is_map(values) -> %{"fulfillment" => Map.take(values, fields)}
       _ -> %{}
     end
   end
+
+  defp section_params(_params, %{assigns: %{section: %{id: :preorders}}}), do: %{}
 
   defp section_params(params, %{assigns: %{section: %{id: :hours}}} = socket) do
     current = Ecto.Changeset.get_field(socket.assigns.form.source, :working_hours) || %{}
@@ -241,8 +302,16 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
 
   defp sections_path(branch), do: ~p"/staff/branches/#{branch.slug}/edit"
 
-  defp cancel_path(%{action: :new}), do: ~p"/staff/branches"
-  defp cancel_path(%{branch: branch}), do: sections_path(branch)
+  defp settings_defaults(%{id: :preorders}, form) do
+    saved = form.source.data.fulfillment
+
+    Jason.encode!(%{
+      "branch_form[fulfillment][preorder_days]" => to_string(saved.preorder_days),
+      "branch_form[fulfillment][preorder_when_closed]" => to_string(saved.preorder_when_closed)
+    })
+  end
+
+  defp settings_defaults(_section, _form), do: nil
 
   @impl true
   def render(assigns) do
@@ -270,6 +339,8 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
         phx-target={@myself}
         phx-change="validate"
         data-staff-dirty
+        data-staff-settings={@action != :new && "branch_form"}
+        data-staff-settings-defaults={settings_defaults(@section, @form)}
         phx-submit="save"
         class="space-y-6"
       >
@@ -379,6 +450,58 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
             </div>
           </.inputs_for>
 
+          <.inputs_for :let={settings} :if={@section.id == :preorders} field={@form[:fulfillment]}>
+            <div class="space-y-4" id="branch-preorders">
+              <.input
+                field={settings[:preorder_enabled]}
+                type="checkbox"
+                role="switch"
+                label={gettext("Allow preorders")}
+              />
+              <p class="text-sm text-base-content/70">
+                {gettext("When disabled, customers can only order as soon as possible.")}
+              </p>
+              <div :if={settings[:preorder_enabled].value in [true, "true"]} class="space-y-4">
+                <.input
+                  field={settings[:preorder_when_closed]}
+                  type="checkbox"
+                  role="switch"
+                  label={gettext("Allow preorders outside order intake hours")}
+                />
+                <.input
+                  field={settings[:preorder_days]}
+                  type="number"
+                  min="0"
+                  max="30"
+                  required
+                  label={gettext("Maximum days in advance")}
+                />
+                <p class="text-sm text-base-content/70">
+                  {gettext(
+                    "Enter 0 for today only, or 2 for today, tomorrow and the day after. Maximum 30 days."
+                  )}
+                </p>
+              </div>
+              <%!-- Keep hidden draft values in the form for LiveView's reconnect recovery. --%>
+              <input
+                :for={{name, value} <- @preorder_draft}
+                :if={settings[:preorder_enabled].value in [false, "false"]}
+                type="hidden"
+                name={"preorder_draft[#{name}]"}
+                value={value}
+              />
+              <p class="text-sm text-base-content/70">
+                {gettext("A manual pause blocks all new orders, including preorders.")}
+              </p>
+              <DelivestWeb.Staff.BranchLive.PreorderPreview.preview
+                branch={@branch}
+                form={@form}
+                intake={@intake}
+                refresh_at={@preorder_preview_at}
+              />
+            </div>
+          </.inputs_for>
+
           <.inputs_for :let={method} :if={@section.id == :cancellation} field={@form[:fulfillment]}>
             <div class="space-y-2">
               <.input
@@ -457,10 +580,16 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
           </.table>
         </.form_section>
 
-        <div class="flex justify-end gap-3 border-t border-base-300 py-4">
-          <.link navigate={cancel_path(assigns)} class="staff-button staff-button-ghost">{gettext(
-            "Cancel"
-          )}</.link>
+        <SettingsActions.bar
+          :if={@action != :new}
+          form_id="branch-form"
+          save_id="branch-save"
+          target={@myself}
+        />
+        <div :if={@action == :new} class="flex justify-end gap-3 border-t border-base-300 py-4">
+          <.link navigate={~p"/staff/branches"} class="staff-button staff-button-ghost">
+            {gettext("Cancel")}
+          </.link>
         </div>
       </.form>
 

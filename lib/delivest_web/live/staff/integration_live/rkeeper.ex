@@ -115,6 +115,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={~p"/staff/b/#{@current_branch}/integrations"}
       title="r_keeper"
       subtitle={gettext("Orders go to the restaurant r_keeper POS through the White Server gateway.")}

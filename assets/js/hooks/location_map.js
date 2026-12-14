@@ -50,8 +50,9 @@ export const LocationMap = {
     });
 
     this.handleEvent("location:center", ({ lat, lng }) => {
-      this.marker.setLngLat([lng, lat]);
-      this.map.flyTo({ center: [lng, lat], zoom: 17 });
+      const point = Number.isFinite(lat) && Number.isFinite(lng) ? [lng, lat] : null;
+      this.marker.setLngLat(point || FALLBACK);
+      this.map.flyTo({ center: point || FALLBACK, zoom: point ? 17 : 10 });
     });
   },
 

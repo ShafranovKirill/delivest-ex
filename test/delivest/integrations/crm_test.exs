@@ -3,6 +3,7 @@ defmodule Delivest.Integrations.CrmTest do
   use Oban.Testing, repo: Delivest.Repo
 
   import Delivest.Factory
+  import ExUnit.CaptureLog
 
   alias Delivest.Audit.Event
   alias Delivest.Features
@@ -286,10 +287,24 @@ defmodule Delivest.Integrations.CrmTest do
 
   test "a server error is not retried" do
     {:ok, order} = place_order(branch(frontpad(true)))
-    Req.Test.stub(Delivest.HTTP.Client, &Plug.Conn.send_resp(&1, 502, "bad gateway"))
 
-    assert {:cancel, _reason} = sync(order)
-    assert %{status: "unknown"} = Repo.reload!(order).crm
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      conn
+      |> Plug.Conn.put_status(502)
+      |> Req.Test.json(%{"phone" => "79990002183", "address" => "private-address-marker"})
+    end)
+
+    log =
+      capture_log(fn ->
+        assert {:cancel, reason} = sync(order)
+        refute inspect(reason) =~ "private-address-marker"
+      end)
+
+    assert %{status: "unknown", last_error: error} = Repo.reload!(order).crm
+    assert log =~ order.number
+    assert error =~ "502"
+    refute log <> error =~ "79990002183"
+    refute log <> error =~ "private-address-marker"
   end
 
   test "the operator confirms that the order exists after a lost answer" do
@@ -303,7 +318,40 @@ defmodule Delivest.Integrations.CrmTest do
     assert {:ok, _order} =
              Crm.resolve_alert(staff, branch.id, order.id, "exists", "321")
 
-    assert %{status: "sent", external_id: "321", alert: nil} = Repo.reload!(order).crm
+    assert %{status: "unknown", external_number: "321", external_id: nil} =
+             Repo.reload!(order).crm
+  end
+
+  test "a lost worker response recovers the actual ID and rejection from the order journal" do
+    branch = branch(frontpad(true))
+    {:ok, order} = place_order(branch)
+    generation = Crm.get_branch_settings(branch.id).generation
+    {:ok, sending} = Crm.SyncState.claim_sending(order, 1, generation)
+
+    stub_frontpad(%{
+      "result" => "success",
+      "order_id" => 901,
+      "order_number" => 17,
+      "warnings" => %{"invalid_certificate" => true}
+    })
+
+    assert {:ok, _} = Crm.deliver(sending, generation)
+    Req.Test.stub(Delivest.HTTP.Client, fn _ -> flunk("must not send again") end)
+
+    assert :ok =
+             SyncWorker.perform(%Oban.Job{
+               attempt: 2,
+               args: %{"order_id" => order.id, "generation" => generation}
+             })
+
+    assert %{
+             status: :cancelled,
+             crm: %{
+               external_id: "901",
+               external_number: "17",
+               warnings: %{"invalid_certificate" => true}
+             }
+           } = Repo.reload!(order)
   end
 
   test "temporary crm errors are retried" do

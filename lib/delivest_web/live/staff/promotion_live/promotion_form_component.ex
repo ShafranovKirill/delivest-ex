@@ -2,9 +2,11 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   use DelivestWeb, :live_component
 
   alias Delivest.{Net, Promo, Repo}
+  alias Delivest.Integrations.{Crm, Frontpad}
   alias Delivest.Integrations.Crm.Certificates
-  alias Delivest.Promo.CertificateComparison
-  alias Delivest.Promo.Dsl
+  alias Delivest.Integrations.Crm.BranchSettings
+  alias Delivest.Integrations.StaffAccess
+  alias Delivest.Promo.{CertificateReward, Dsl}
   alias DelivestWeb.Staff.OrderLive.OrderHelpers
   alias Phoenix.LiveView.JS
 
@@ -54,6 +56,8 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           do: {:builder, RulesBuilder.template(assigns.template)},
           else: initial_builder(assigns.promotion.rules)
 
+      certificate = assigns.promotion.crm_certificate
+
       {:ok,
        socket
        |> assign(
@@ -67,10 +71,13 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
          params: %{},
          show_errors: false,
          mode_error: false,
-         certificate_provider: (assigns.promotion.crm_certificate || %{})["provider"] || "",
-         certificate_code: (assigns.promotion.crm_certificate || %{})["code"] || "",
-         certificate_original: assigns.promotion.crm_certificate,
-         certificate_result: assigns.promotion.crm_certificate,
+         certificate_available: certificate_available?(assigns.branch_id),
+         reward_mode: if(certificate, do: :certificate, else: :manual),
+         manual_effects: if(certificate, do: [], else: builder.effects),
+         certificate_code: (certificate || %{})["code"] || "",
+         certificate_original: certificate,
+         certificate_legacy_unchanged: certificate != nil,
+         certificate_result: certificate,
          certificate_token: nil,
          certificate_error: nil
        )
@@ -120,28 +127,93 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   end
 
   def handle_event("check_certificate", _params, socket) do
-    case Certificates.verify(
-           socket.assigns.current_staff,
-           socket.assigns.branch_id,
-           socket.assigns.certificate_provider,
-           socket.assigns.certificate_code,
-           if(socket.assigns.action == :new, do: "promotions.create", else: "promotions.update")
-         ) do
-      {:ok, snapshot, token} ->
-        {:noreply,
-         assign(socket,
-           certificate_result: snapshot,
-           certificate_token: token,
-           certificate_error: nil
-         )}
+    code = String.trim(socket.assigns.certificate_code)
 
-      {:error, reason} ->
-        {:noreply,
-         assign(socket,
-           certificate_result: nil,
-           certificate_token: nil,
-           certificate_error: certificate_error(reason)
-         )}
+    if socket.assigns.reward_mode != :certificate or not socket.assigns.certificate_available or
+         String.length(code) not in 4..20 do
+      {:noreply,
+       assign(socket,
+         certificate_result: nil,
+         certificate_token: nil,
+         certificate_legacy_unchanged: false,
+         certificate_error: "Укажите номер сертификата (от 4 до 20 символов)"
+       )}
+    else
+      case Certificates.verify(
+             socket.assigns.current_staff,
+             socket.assigns.branch_id,
+             "frontpad",
+             code,
+             if(socket.assigns.action == :new, do: "promotions.create", else: "promotions.update")
+           ) do
+        {:ok, snapshot, token} ->
+          case CertificateReward.effect(snapshot, socket.assigns.branch_id) do
+            {:ok, effect} ->
+              builder = %{socket.assigns.builder | effects: [RulesBuilder.effect_row(effect)]}
+
+              {:noreply,
+               socket
+               |> assign(
+                 builder: builder,
+                 certificate_code: code,
+                 certificate_result: snapshot,
+                 certificate_token: token,
+                 certificate_legacy_unchanged: false,
+                 certificate_error: nil
+               )
+               |> refresh(form_action(socket))}
+
+            {:error, reason} ->
+              {:noreply,
+               assign(socket,
+                 certificate_result: nil,
+                 certificate_token: nil,
+                 certificate_legacy_unchanged: false,
+                 certificate_error: certificate_error(reason)
+               )}
+          end
+
+        {:error, reason} ->
+          {:noreply,
+           assign(socket,
+             certificate_result: nil,
+             certificate_token: nil,
+             certificate_legacy_unchanged: false,
+             certificate_error: certificate_error(reason)
+           )}
+      end
+    end
+  end
+
+  def handle_event("reward_mode", %{"mode" => mode}, socket)
+      when mode in ~w(manual certificate) do
+    if mode == to_string(socket.assigns.reward_mode) or
+         (mode == "certificate" and not socket.assigns.certificate_available) do
+      {:noreply, socket}
+    else
+      manual_effects =
+        if mode == "certificate",
+          do: socket.assigns.builder.effects,
+          else: socket.assigns.manual_effects
+
+      builder = %{
+        socket.assigns.builder
+        | effects: if(mode == "certificate", do: [], else: manual_effects)
+      }
+
+      {:noreply,
+       socket
+       |> assign(
+         reward_mode: String.to_existing_atom(mode),
+         manual_effects: manual_effects,
+         builder: builder,
+         certificate_code: "",
+         certificate_result: nil,
+         certificate_token: nil,
+         certificate_legacy_unchanged: false,
+         certificate_error: nil
+       )
+       |> refresh(form_action(socket))}
     end
   end
 
@@ -155,10 +227,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     do: update_builder(socket, &RulesBuilder.remove_condition(&1, String.to_integer(index)))
 
   def handle_event("add_effect", %{"type" => type}, socket),
-    do: update_builder(socket, &RulesBuilder.add_effect(&1, type))
+    do: update_effect_builder(socket, &RulesBuilder.add_effect(&1, type))
 
   def handle_event("remove_effect", %{"index" => index}, socket),
-    do: update_builder(socket, &RulesBuilder.remove_effect(&1, String.to_integer(index)))
+    do: update_effect_builder(socket, &RulesBuilder.remove_effect(&1, String.to_integer(index)))
 
   def handle_event("remove_product", %{"index" => index, "slug" => slug} = params, socket),
     do:
@@ -213,45 +285,57 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     socket = assign(socket, params: params)
     certificate = Map.get(all, "certificate", %{})
     certificate = if is_map(certificate), do: certificate, else: %{}
-    provider = Map.get(certificate, "provider", socket.assigns.certificate_provider)
     code = Map.get(certificate, "code", socket.assigns.certificate_code)
-    provider = if is_binary(provider), do: provider, else: ""
-    code = if is_binary(code), do: code, else: ""
+    code = if is_binary(code), do: String.trim(code), else: ""
 
     socket =
       cond do
         socket.assigns.action == :new and params["kind"] in ["personal_code", "automatic"] ->
           assign(socket,
-            certificate_provider: "",
+            reward_mode: :manual,
             certificate_code: "",
             certificate_result: nil,
             certificate_token: nil,
+            certificate_legacy_unchanged: false,
             certificate_error: nil
           )
 
-        {provider, code} ==
-            {socket.assigns.certificate_provider, socket.assigns.certificate_code} ->
+        code == socket.assigns.certificate_code ->
           socket
 
         true ->
           assign(socket,
-            certificate_provider: provider,
             certificate_code: code,
             certificate_result: nil,
             certificate_token: nil,
+            certificate_legacy_unchanged: false,
             certificate_error: nil
           )
       end
 
-    if socket.assigns.mode == :builder,
-      do: assign(socket, builder: RulesBuilder.from_params(Map.get(all, "builder", %{}))),
-      else: socket
+    if socket.assigns.mode == :builder do
+      builder = RulesBuilder.from_params(Map.get(all, "builder", %{}))
+
+      builder =
+        if socket.assigns.reward_mode == :certificate,
+          do: %{builder | effects: socket.assigns.builder.effects},
+          else: builder
+
+      assign(socket, builder: builder)
+    else
+      socket
+    end
   end
 
   defp update_builder(socket, fun) do
     {:noreply,
      socket |> assign(builder: fun.(socket.assigns.builder)) |> refresh(form_action(socket))}
   end
+
+  defp update_effect_builder(%{assigns: %{reward_mode: :certificate}} = socket, _fun),
+    do: {:noreply, socket}
+
+  defp update_effect_builder(socket, fun), do: update_builder(socket, fun)
 
   defp form_action(socket), do: socket.assigns.form.source.action
 
@@ -531,69 +615,6 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
             </p>
           </.step>
 
-          <div
-            :if={to_string(@form[:kind].value) == "public_code"}
-            id="promotion-crm-certificate"
-            class="rounded-box border border-base-300 p-4 space-y-3"
-          >
-            <div>
-              <p class="font-semibold text-sm">Сертификат CRM</p>
-              <p class="text-xs text-base-content/60">
-                Можно связать промокод с уже созданным сертификатом. Проверка выполняется только по кнопке.
-              </p>
-            </div>
-            <div class="grid gap-3 sm:grid-cols-2">
-              <.input
-                type="select"
-                id="promotion-certificate-provider"
-                name="certificate[provider]"
-                label="CRM"
-                value={@certificate_provider}
-                options={[
-                  {"Без сертификата", ""},
-                  {"Frontpad", "frontpad"},
-                  [key: "r_keeper — проверка пока недоступна", value: "rkeeper", disabled: true]
-                ]}
-              />
-              <.input
-                id="promotion-certificate-code"
-                name="certificate[code]"
-                label="Номер сертификата"
-                value={@certificate_code}
-                maxlength="20"
-                autocomplete="off"
-                disabled={@certificate_provider == ""}
-              />
-            </div>
-            <button
-              type="button"
-              class="staff-button staff-button-sm staff-button-outline"
-              phx-click="check_certificate"
-              phx-target={@myself}
-              disabled={@certificate_provider == ""}
-            >
-              Проверить
-            </button>
-            <p :if={@certificate_error} class="text-sm text-error">{@certificate_error}</p>
-            <div
-              :if={@certificate_result && @certificate_provider != ""}
-              id="promotion-certificate-result"
-              class="space-y-1 text-sm"
-            >
-              <p class="text-success font-medium">
-                Сертификат проверен: {certificate_label(@certificate_result)}
-              </p>
-              <p
-                :for={
-                  warning <- CertificateComparison.warnings(@certificate_result, @rules, @branch_id)
-                }
-                class="text-warning"
-              >
-                {warning}
-              </p>
-            </div>
-          </div>
-
           <%= if @mode == :builder do %>
             <p :if={@template} id="promotion-template-hint" class="text-sm text-base-content/70">
               {template_hint(@template)}
@@ -666,7 +687,49 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
               number={3}
               title={gettext("What does the customer get?")}
             >
-              <div id="builder-effects" class="grid gap-2 xl:grid-cols-2">
+              <div
+                :if={
+                  (@certificate_available || @certificate_original) &&
+                    to_string(@form[:kind].value) == "public_code"
+                }
+                id="promotion-reward-mode"
+                class="grid grid-cols-2 gap-2 mb-4"
+              >
+                <button
+                  type="button"
+                  id="promotion-manual-reward"
+                  class={[
+                    "staff-button staff-button-sm",
+                    @reward_mode == :manual && "staff-button-primary",
+                    @reward_mode != :manual && "staff-button-outline"
+                  ]}
+                  phx-click="reward_mode"
+                  phx-value-mode="manual"
+                  phx-target={@myself}
+                >
+                  Награда сайта
+                </button>
+                <button
+                  type="button"
+                  id="promotion-certificate-reward"
+                  class={[
+                    "staff-button staff-button-sm",
+                    @reward_mode == :certificate && "staff-button-primary",
+                    @reward_mode != :certificate && "staff-button-outline"
+                  ]}
+                  phx-click="reward_mode"
+                  phx-value-mode="certificate"
+                  phx-target={@myself}
+                  disabled={!@certificate_available}
+                >
+                  Сертификат Frontpad
+                </button>
+              </div>
+              <div
+                :if={@reward_mode == :manual}
+                id="builder-effects"
+                class="grid gap-2 xl:grid-cols-2"
+              >
                 <.rule_card
                   :for={{row, index} <- Enum.with_index(@builder.effects)}
                   id={"effect-#{index}"}
@@ -683,7 +746,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
               </div>
 
               <p
-                :if={@builder.effects == []}
+                :if={@reward_mode == :manual && @builder.effects == []}
                 id="promotion-reward-error"
                 class={[
                   "rounded-box border border-dashed p-3 text-sm",
@@ -697,6 +760,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
               </p>
 
               <.add_buttons
+                :if={@reward_mode == :manual}
                 types={RulesBuilder.effect_types()}
                 label={&effect_label/1}
                 icon={&effect_icon/1}
@@ -704,6 +768,47 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                 target={@myself}
                 id="add-effect"
               />
+              <div
+                :if={@reward_mode == :certificate}
+                id="promotion-crm-certificate"
+                class="rounded-box border border-base-300 p-4 space-y-3"
+              >
+                <p class="text-xs text-base-content/60">
+                  Укажите номер и нажмите «Проверить». Frontpad сообщит награду. Срок и лимиты использования он не передаёт.
+                </p>
+                <.input
+                  id="promotion-certificate-code"
+                  name="certificate[code]"
+                  label="Номер сертификата"
+                  value={@certificate_code}
+                  minlength="4"
+                  maxlength="20"
+                  autocomplete="off"
+                />
+                <button
+                  type="button"
+                  class="staff-button staff-button-sm staff-button-outline"
+                  phx-click="check_certificate"
+                  phx-target={@myself}
+                  disabled={!@certificate_available}
+                >
+                  Проверить
+                </button>
+                <p :if={@certificate_error} class="text-sm text-error">{@certificate_error}</p>
+                <div
+                  :if={@certificate_result}
+                  id="promotion-certificate-result"
+                  class="text-sm text-success font-medium"
+                >
+                  {certificate_label(@certificate_result)}
+                  <p
+                    :if={@certificate_legacy_unchanged && @certificate_original["reward"] != true}
+                    class="text-warning"
+                  >
+                    Сохранены прежние правила сайта. Повторная проверка заменит награду условиями Frontpad.
+                  </p>
+                </div>
+              </div>
             </.step>
           <% else %>
             <.step number={2} title={gettext("Rules")}>
@@ -786,6 +891,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           >
             <.input field={@form[:priority]} type="number" label={gettext("Priority")} />
             <.input
+              :if={
+                @reward_mode == :manual or
+                  (@certificate_legacy_unchanged and @certificate_original["reward"] != true)
+              }
               field={@form[:combinable]}
               type="checkbox"
               label={gettext("Combines with other combinable promotions")}
@@ -1353,6 +1462,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp certificate_error(:inactive_provider), do: "Выбранная CRM не подключена к заказам сайта"
   defp certificate_error(:feature_disabled), do: "Доступ к интеграции отключён"
   defp certificate_error(:invalid_code), do: "Укажите номер сертификата (не более 20 символов)"
+  defp certificate_error(:product_not_found), do: "Товар сертификата не найден в каталоге филиала"
   defp certificate_error(_), do: "Не удалось проверить сертификат в CRM"
 
   defp certificate_label(%{"type" => "percent", "sale" => sale}), do: "скидка #{sale}%"
@@ -1360,20 +1470,33 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp certificate_label(%{"type" => "amount", "amount" => amount}),
     do: "скидка #{Delivest.Money.format(amount)}"
 
-  defp certificate_label(%{"type" => "product", "name" => name, "price" => price}),
-    do: "#{name}, цена #{Delivest.Money.format(price)}"
+  defp certificate_label(%{
+         "type" => "product",
+         "name" => name,
+         "product_id" => article,
+         "price" => price
+       }),
+       do: "#{name}, артикул #{article}, цена #{Delivest.Money.format(price)}"
 
-  defp certificate_save_token(%{certificate_provider: "", certificate_original: nil}), do: nil
-  defp certificate_save_token(%{certificate_provider: ""}), do: ""
+  defp certificate_save_token(%{reward_mode: :manual, certificate_original: nil}), do: nil
+  defp certificate_save_token(%{reward_mode: :manual}), do: ""
 
   defp certificate_save_token(%{
-         certificate_provider: provider,
+         certificate_legacy_unchanged: true,
          certificate_code: code,
-         certificate_original: %{"provider" => provider, "code" => code},
+         certificate_original: %{"code" => code},
          certificate_token: nil
        }),
        do: nil
 
   defp certificate_save_token(%{certificate_token: token}) when is_binary(token), do: token
   defp certificate_save_token(_assigns), do: :unverified
+
+  defp certificate_available?(branch_id) do
+    settings = Crm.get_branch_settings(branch_id)
+
+    StaffAccess.allowed?(:frontpad) and
+      BranchSettings.provider_for(settings, :app) == :frontpad and
+      Frontpad.configured?(settings.frontpad)
+  end
 end
