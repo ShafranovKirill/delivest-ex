@@ -254,6 +254,7 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
             },
             fulfillment_type: %Schema{type: :string, enum: ["dine_in", "delivery", "pickup"]},
             payment_method: %Schema{type: :string, enum: ["cash", "card_offline", "online"]},
+            cancellation_error_code: %Schema{type: :string, enum: ["promo_certificate_invalid"]},
             payment_retry_available: %Schema{type: :boolean},
             awaiting_payment: %Schema{
               type: :boolean,
@@ -403,6 +404,7 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         },
         fulfillment_type: %Schema{type: :string, enum: ["dine_in", "delivery", "pickup"]},
         payment_method: %Schema{type: :string, enum: ["cash", "card_offline", "online"]},
+        cancellation_error_code: %Schema{type: :string, enum: ["promo_certificate_invalid"]},
         payment_retry_available: %Schema{type: :boolean},
         awaiting_payment: %Schema{
           type: :boolean,

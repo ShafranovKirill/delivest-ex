@@ -417,7 +417,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
           {gettext("Automatic Frontpad retry is not scheduled")}
         </p>
         <form
-          :if={@order.crm.status == "unknown"}
+          :if={@order.crm.status == "unknown" and @order.status not in [:cancelled, :completed]}
           id={"order-crm-exists-#{@order.id}"}
           phx-submit="crm_alert"
           class="flex flex-wrap items-center gap-2"
@@ -438,7 +438,10 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
           </button>
         </form>
         <form
-          :if={@order.crm.status == "unknown"}
+          :if={
+            @order.crm.status == "unknown" and is_nil(@order.crm.external_number) and
+              is_nil(@order.crm.external_id) and @order.status not in [:cancelled, :completed]
+          }
           id={"order-crm-resend-form-#{@order.id}"}
           phx-submit="crm_alert"
           class="space-y-2"

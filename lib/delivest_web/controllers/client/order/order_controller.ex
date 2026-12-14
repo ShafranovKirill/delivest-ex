@@ -395,6 +395,12 @@ defmodule DelivestWeb.Client.Order.OrderController do
   defp client_id(nil), do: nil
   defp client_id(client), do: client.id
 
+  defp render_error(conn, {:throttled, wait_ms}) do
+    conn
+    |> put_resp_header("retry-after", to_string(max(1, ceil(wait_ms / 1000))))
+    |> ApiError.send_error(:too_many_requests, :too_many_requests, "Too many requests")
+  end
+
   defp render_error(conn, %Ecto.Changeset{} = changeset) do
     ApiError.send_error(
       conn,

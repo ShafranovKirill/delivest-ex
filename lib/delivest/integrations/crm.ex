@@ -139,12 +139,81 @@ defmodule Delivest.Integrations.Crm do
     with :ok <- Identity.authorize(staff, "orders.update", branch_id),
          {:ok, uuid} <- Ecto.UUID.cast(order_id),
          %Order{crm: %{}} = order <- Repo.get_by(Order, id: uuid, branch_id: branch_id) do
-      resolve(order, action, number)
+      if action == "exists" do
+        Repo.transact(fn ->
+          current = Repo.one!(from o in Order, where: o.id == ^order.id, lock: "FOR UPDATE")
+          resolve(current, action, number)
+        end)
+      else
+        resolve(order, action, number)
+      end
     else
       {:error, :forbidden} -> {:error, :forbidden}
       _ -> {:error, :order_not_found}
     end
   end
+
+  # A printed number is not a Frontpad ID. Only trust a unique successful
+  # new_order response recorded for this local order and branch.
+  def recorded_delivery(%Order{crm: %{provider: "frontpad"}} = order) do
+    deliveries =
+      for %{
+            provider: "frontpad",
+            direction: :out,
+            status: 200,
+            branch_id: branch_id,
+            url: url,
+            response: body
+          } <- Journal.for_order(order.id),
+          branch_id == order.branch_id,
+          is_binary(body),
+          URI.parse(url).query in ["new_order", "new_order="],
+          {:ok, %{"result" => "success", "order_id" => id} = result} <- [Jason.decode(body)],
+          is_integer(id) or is_binary(id),
+          Regex.match?(~r/^[1-9][0-9]*$/, to_string(id)) do
+        %{
+          external_id: to_string(id),
+          external_number: result["order_number"] && to_string(result["order_number"]),
+          warnings: result["warnings"]
+        }
+      end
+
+    case Enum.uniq(deliveries) do
+      [delivery] -> {:ok, delivery}
+      [] -> :missing
+      _ -> :ambiguous
+    end
+  end
+
+  def recorded_delivery(_order), do: :missing
+
+  defp resolve(%{crm: %{provider: "frontpad", status: "unknown"}} = order, "exists", number)
+       when is_binary(number) do
+    number = String.trim(number)
+
+    cond do
+      number == "" ->
+        {:error, :number_required}
+
+      order.status in [:completed, :cancelled] ->
+        {:error, :not_reconcilable}
+
+      true ->
+        case recorded_delivery(order) do
+          {:ok, %{external_number: ^number} = delivery} ->
+            SyncState.sent(order, delivery, order.crm.attempts)
+
+          _ ->
+            Orders.update_order_crm(order, %{
+              external_number: number,
+              alert: "Номер записан. Проверьте ID, состав заказа и сертификат в Frontpad.",
+              last_error: "frontpad_id_unverified"
+            })
+        end
+    end
+  end
+
+  defp resolve(%{crm: %{provider: "frontpad"}}, "exists", _), do: {:error, :not_reconcilable}
 
   defp resolve(order, "acknowledge", _number), do: SyncState.acknowledge_alert(order)
 
@@ -181,6 +250,11 @@ defmodule Delivest.Integrations.Crm do
            )
 
            current = Repo.one!(from(o in Order, where: o.id == ^order.id, lock: "FOR UPDATE"))
+
+           if current.crm.provider == "frontpad" and
+                (current.status in [:cancelled, :completed] or current.crm.external_number != nil or
+                   current.crm.external_id != nil or recorded_delivery(current) != :missing),
+              do: Repo.rollback(:not_reconcilable)
 
            if current.crm.status not in allowed_statuses or
                 not Availability.crm_allowed?(current.branch_id, current.crm.provider, :orders) or

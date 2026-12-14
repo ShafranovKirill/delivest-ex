@@ -82,6 +82,11 @@ defmodule DelivestWeb.Client.Cart.CartController do
            ) do
       render_cart(conn, cart_view)
     else
+      {:error, {:throttled, wait_ms}} ->
+        conn
+        |> put_resp_header("retry-after", to_string(max(1, ceil(wait_ms / 1000))))
+        |> ApiError.send_error(:too_many_requests, :too_many_requests, "Too many requests")
+
       {:error, {:promo, reason}} ->
         promo_error(conn, reason)
 

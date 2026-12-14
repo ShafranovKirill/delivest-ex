@@ -5,7 +5,9 @@ defmodule Delivest.Promo.CertificateReward do
   alias Delivest.Integrations.Crm.{BranchSettings, Throttle}
   alias Delivest.Net
   alias Delivest.Net.ProductCrmIds
-  alias Delivest.Promo.Dsl
+  import Ecto.Query
+  alias Delivest.Promo.{Catalog, Codes, Dsl, Promotion}
+  alias Delivest.Repo
 
   def effect(%{"type" => "percent", "sale" => sale}, _) when sale in 1..100,
     do: {:ok, {:percent, sale, :cart, nil}}
@@ -44,15 +46,73 @@ defmodule Delivest.Promo.CertificateReward do
     end
   end
 
-  def verify_order(order) do
-    case Enum.find_value(order.promotions, &reward/1) do
-      nil ->
+  def prepare(cart, proof) do
+    promotion = promotion_for(cart.branch_id, cart.promo_code)
+
+    case {promotion, proof} do
+      {%Promotion{crm_certificate: %{"provider" => "frontpad"}, enabled: false}, _} ->
+        {:error, :promo_certificate_invalid}
+
+      {%Promotion{crm_certificate: %{"reward" => true}} = promo, nil} ->
+        {:error, {:check, promo}}
+
+      {%Promotion{id: id, crm_certificate: snapshot}, {id, snapshot, settings}} ->
+        case settings_for(cart.branch_id) do
+          {:ok, ^settings} -> {:ok, :verified}
+          _ -> {:error, :promo_certificate_changed}
+        end
+
+      {_, nil} ->
         {:ok, :none}
 
-      snapshot ->
-        with {:ok, settings} <- check(snapshot, order.branch_id) do
-          verify_export(order, settings, snapshot)
-        end
+      _ ->
+        {:error, :promo_certificate_changed}
+    end
+  end
+
+  defp promotion_for(branch_id, code) do
+    with %{promotion_id: id} <- Codes.find(branch_id, code) do
+      Repo.one(from p in Promotion, where: p.id == ^id, lock: "FOR SHARE")
+    end
+  end
+
+  def check_promotion(promo) do
+    case check(promo.crm_certificate, promo.branch_id) do
+      {:ok, settings} ->
+        {:ok, {promo.id, promo.crm_certificate, settings}}
+
+      {:error, :promo_certificate_invalid} = error ->
+        suspend(promo.id, promo.branch_id, promo.crm_certificate)
+        error
+
+      error ->
+        error
+    end
+  end
+
+  def suspend(id, branch_id, snapshot) do
+    query =
+      from p in Promotion,
+        where:
+          p.id == ^id and p.branch_id == ^branch_id and
+            p.enabled and p.crm_certificate == ^snapshot
+
+    case Repo.update_all(query, set: [enabled: false, updated_at: DateTime.utc_now(:second)]) do
+      {1, _} -> Catalog.invalidate_after_commit(branch_id)
+      _ -> :ok
+    end
+  end
+
+  def verify_order(order, proof) do
+    case {Enum.find_value(order.promotions, &reward/1), proof} do
+      {nil, nil} ->
+        {:ok, :none}
+
+      {snapshot, {_, snapshot, settings}} when is_map(snapshot) ->
+        verify_export(order, settings, snapshot)
+
+      _ ->
+        {:error, :promo_certificate_incompatible}
     end
   end
 
@@ -75,7 +135,14 @@ defmodule Delivest.Promo.CertificateReward do
         :ok
 
       snapshot ->
-        with {:ok, _settings} <- check(snapshot, view.branch_id), do: :ok
+        with %Promotion{enabled: true, crm_certificate: ^snapshot} = promo <-
+               promotion_for(view.branch_id, view.code.code),
+             {:ok, _proof} <- check_promotion(promo) do
+          :ok
+        else
+          {:error, _} = error -> error
+          _ -> {:error, :promo_certificate_invalid}
+        end
     end
   end
 
@@ -94,19 +161,29 @@ defmodule Delivest.Promo.CertificateReward do
 
   def reward(_), do: nil
 
-  defp check(snapshot, branch_id) do
+  defp settings_for(branch_id) do
     with true <- StaffAccess.allowed?(:frontpad),
          %BranchSettings{frontpad: settings} = crm <- Crm.get_branch_settings(branch_id),
          :frontpad <- BranchSettings.provider_for(crm, :app),
-         true <- Frontpad.configured?(settings),
+         true <- Frontpad.configured?(settings) do
+      {:ok, settings}
+    else
+      _ -> {:error, :promo_certificate_unavailable}
+    end
+  end
+
+  defp check(snapshot, branch_id) do
+    with {:ok, settings} <- settings_for(branch_id),
          {:ok, current} <-
-           Throttle.run(Frontpad.rate_limit(settings), fn ->
+           Throttle.run_wait(Frontpad.rate_limit(settings), 2_500, fn ->
              Frontpad.get_certificate(settings, snapshot["code"])
            end) do
       if Frontpad.CertificateExport.current?(%{certificate_snapshot: snapshot}, current),
         do: {:ok, settings},
         else: {:error, :promo_certificate_changed}
     else
+      {:error, {:throttled, _}} = error -> error
+      {:error, {:frontpad, "requests_limit"}} -> {:error, {:throttled, 60_000}}
       {:error, {:frontpad, "invalid_certificate"}} -> {:error, :promo_certificate_invalid}
       _ -> {:error, :promo_certificate_unavailable}
     end

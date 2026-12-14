@@ -8,6 +8,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.Availability
   alias Delivest.Repo
+  alias Delivest.Promo.CertificateReward
   alias Delivest.Oms.{Order, OrderFlow, Orders}
 
   def sent(order, delivery, attempt) do
@@ -20,7 +21,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
       metadata: %{external_id: delivery.external_id, warnings: warnings}
     )
 
-    advance(order, :accepted, %{
+    crm = %{
       status: "sent",
       external_id: delivery.external_id,
       external_number: Map.get(delivery, :external_number),
@@ -29,7 +30,38 @@ defmodule Delivest.Integrations.Crm.SyncState do
       attempts: attempt,
       last_error: nil,
       sent_at: DateTime.utc_now(:second)
-    })
+    }
+
+    if order.crm.provider == "frontpad" && is_map(warnings) &&
+         warnings["invalid_certificate"] not in [nil, false, 0, "0"] do
+      reject_certificate(order, attempt, crm)
+    else
+      advance(order, :accepted, crm)
+    end
+  end
+
+  def reject_certificate(order, attempt, delivery \\ %{}) do
+    crm =
+      Map.merge(delivery, %{
+        status: "unknown",
+        attempts: attempt,
+        last_error: "promo_certificate_invalid",
+        alert: gettext("Frontpad отклонил сертификат. Проверьте заказ в CRM и промокод.")
+      })
+
+    Orders.advance_order(order, :cancelled, :crm,
+      precondition: fn _, locked ->
+        for promo <- locked.promotions || [],
+            is_map(promo.crm_certificate),
+            promo.crm_certificate["provider"] == "frontpad" do
+          CertificateReward.suspend(promo.promotion_id, locked.branch_id, promo.crm_certificate)
+        end
+
+        {:ok, :rejected}
+      end,
+      with: &Order.crm_changeset(&1, crm),
+      attrs: %{cancel_reason: :other, cancel_note: gettext("Frontpad отклонил промокод")}
+    )
   end
 
   def confirming(order, ref, attempt),
@@ -175,6 +207,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
 
   defp advance(order, status, crm) do
     Orders.advance_order(order, status || order.status, :crm,
+      certificate_confirmed: crm[:status] == "sent",
       with: &Order.crm_changeset(&1, crm),
       attrs: %{cancel_reason: :other, cancel_note: gettext("Cancelled in CRM")}
     )

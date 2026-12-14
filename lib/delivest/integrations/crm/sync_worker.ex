@@ -29,8 +29,14 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
 
       %{crm: %{status: "sending"}} = order ->
         if attempt > 1 do
-          SyncState.unknown(order, "Worker stopped after starting CRM delivery", attempt)
-          {:cancel, :unknown_outcome}
+          case Crm.recorded_delivery(order) do
+            {:ok, delivery} ->
+              handle({:ok, delivery}, order, attempt, job.max_attempts)
+
+            _ ->
+              SyncState.unknown(order, "Worker stopped after starting CRM delivery", attempt)
+              {:cancel, :unknown_outcome}
+          end
         else
           {:cancel, :already_sending}
         end
@@ -93,9 +99,11 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
 
   defp handle({:ok, delivery}, order, attempt, _max_attempts) do
     Logger.info("crm order #{order.number} delivered as #{delivery.external_id}")
-    SyncState.sent(order, delivery, attempt)
-    Health.recovered(order.crm.provider, order.branch_id)
-    :ok
+
+    with {:ok, _} <- SyncState.sent(order, delivery, attempt) do
+      Health.recovered(order.crm.provider, order.branch_id)
+      :ok
+    end
   end
 
   defp handle({:pending, ref}, order, attempt, _max_attempts) do
@@ -103,6 +111,22 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
     SyncState.confirming(order, ref, attempt)
     Crm.schedule_confirm_check(order)
     :ok
+  end
+
+  defp handle({:error, reason}, order, attempt, _)
+       when reason in [:promo_certificate_changed, :promo_certificate_incompatible] do
+    with {:ok, _} <-
+           SyncState.failed(
+             order,
+             to_string(reason),
+             attempt,
+             "Состав заказа не совпадает с условиями сертификата. Проверьте заказ до отправки в Frontpad."
+           ),
+         do: {:cancel, reason}
+  end
+
+  defp handle({:error, {:frontpad, "invalid_certificate"} = reason}, order, attempt, _) do
+    with {:ok, _} <- SyncState.reject_certificate(order, attempt), do: {:cancel, reason}
   end
 
   defp handle({:error, reason} = error, order, attempt, max_attempts) do

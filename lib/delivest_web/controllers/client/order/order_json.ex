@@ -61,6 +61,7 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
       can_cancel: Delivest.Oms.Orders.client_cancellable?(order, enabled?),
       items: Enum.map(order.items, &item_data/1)
     }
+    |> with_cancellation_error(order)
     |> with_android_payment(order)
   end
 
@@ -133,8 +134,17 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
       address: serialize_address(order.address),
       items: Enum.map(items, &item_data(&1, products))
     }
+    |> with_cancellation_error(order)
     |> with_android_payment(order)
   end
+
+  defp with_cancellation_error(data, %Order{
+         status: :cancelled,
+         crm: %{last_error: "promo_certificate_invalid"}
+       }),
+       do: Map.put(data, :cancellation_error_code, "promo_certificate_invalid")
+
+  defp with_cancellation_error(data, _order), do: data
 
   defp with_android_payment(data, %Order{checkout_platform: :android} = order) do
     Map.put(data, :payment_retry_available, Delivest.Payments.Online.retry_available?(order))

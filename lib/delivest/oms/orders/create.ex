@@ -21,6 +21,7 @@ defmodule Delivest.Oms.Orders.Create do
   }
 
   alias Delivest.{Loyalty, Payments, Promo, Repo}
+  alias Delivest.Promo.CertificateReward
   alias Ecto.Multi
 
   def run(attrs, opts \\ []) do
@@ -29,6 +30,10 @@ defmodule Delivest.Oms.Orders.Create do
     client_opts = [update_existing: Keyword.get(opts, :update_client, true)]
     pricing = Keyword.get(opts, :pricing, &Pricing.run/3)
 
+    transact(attrs, opts, client_opts, pricing, nil)
+  end
+
+  defp transact(attrs, opts, client_opts, pricing, proof) do
     multi =
       if idempotency = opts[:idempotency] do
         Multi.new()
@@ -38,11 +43,11 @@ defmodule Delivest.Oms.Orders.Create do
         |> Multi.merge(fn %{idempotency: result} ->
           case result do
             {:replay, _order} -> Multi.new()
-            :fresh -> create_multi(attrs, opts, client_opts, pricing)
+            :fresh -> create_multi(attrs, opts, client_opts, pricing, proof)
           end
         end)
       else
-        create_multi(attrs, opts, client_opts, pricing)
+        create_multi(attrs, opts, client_opts, pricing, proof)
       end
 
     multi
@@ -58,12 +63,20 @@ defmodule Delivest.Oms.Orders.Create do
         ])
         |> track(opts)
 
+      # Roll back before waiting for Frontpad. Replay and cart ownership are
+      # checked again when we take the locks for the final write.
+      {:error, :certificate, {:check, promotion}, _} when is_nil(proof) ->
+        case CertificateReward.check_promotion(promotion) do
+          {:ok, verified} -> transact(attrs, opts, client_opts, pricing, verified)
+          {:error, reason} -> {:error, :certificate, reason} |> track(opts)
+        end
+
       {:error, step, reason, _} ->
         {:error, step, reason} |> track(opts)
     end
   end
 
-  defp create_multi(attrs, opts, client_opts, pricing) do
+  defp create_multi(attrs, opts, client_opts, pricing, proof) do
     Multi.new()
     |> Multi.run(:storefront_maintenance, fn repo, _ ->
       if opts[:public_checkout],
@@ -73,6 +86,9 @@ defmodule Delivest.Oms.Orders.Create do
     |> Multi.run(:client_id, fn _, _ -> ClientResolver.resolve(attrs, client_opts) end)
     |> Multi.run(:cart, fn _, _ ->
       CartGuard.acquire(attrs["cart_id"], attrs["branch_id"], nil, opts)
+    end)
+    |> Multi.run(:certificate, fn _, %{cart: cart} ->
+      CertificateReward.prepare(cart, proof)
     end)
     |> Multi.run(:fulfillment, fn _, %{cart: cart} ->
       if opts[:channel] || opts[:crm] do
@@ -144,11 +160,16 @@ defmodule Delivest.Oms.Orders.Create do
       end
     end)
     |> Multi.run(:lines, fn _, %{pricing: pricing} -> Lines.from_pricing(pricing) end)
+    |> Multi.run(:payable, fn _, %{lines: lines, delivery: delivery} ->
+      if opts[:online] && lines.total_amount + delivery.price <= 0,
+        do: {:error, :payment_amount_changed},
+        else: {:ok, :payable}
+    end)
     |> Multi.run(:number, fn repo, %{cart: cart} -> OrderNumber.next(repo, cart.branch_id) end)
     |> Multi.run(:analytics_cutoff, fn _, _ -> {:ok, OrderReceipts.cutoff()} end)
     |> Multi.insert(:order, &build(attrs, &1, opts))
-    |> Multi.run(:certificate, fn _, %{order: order} ->
-      Delivest.Promo.CertificateReward.verify_order(order)
+    |> Multi.run(:certificate_export, fn _, %{order: order} ->
+      CertificateReward.verify_order(order, proof)
     end)
     |> Multi.run(:confirmed_payment_total, fn _, %{order: order} ->
       if is_nil(opts[:confirmed_payment_total]) or
