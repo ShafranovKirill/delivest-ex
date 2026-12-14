@@ -704,7 +704,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
           id={"franchise-section-#{section.id}"}
           navigate={section.path}
           class="staff-button staff-button-outline staff-button-sm"
-        >{gettext("Open")}</.button>
+        >{pgettext("action", "Open")}</.button>
       </:action>
     </.table>
     """

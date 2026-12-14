@@ -1953,6 +1953,12 @@ msgstr "Вкл."
 msgid "Open"
 msgstr "Открыто"
 
+#: lib/delivest_web/live/staff/franchise_live/index.ex:707
+#, elixir-autogen, elixir-format
+msgctxt "action"
+msgid "Open"
+msgstr "Открыть"
+
 #: lib/delivest_web/live/staff/order_live/components/order_card_component.ex:565
 #, elixir-autogen, elixir-format
 msgid "Open client card"
