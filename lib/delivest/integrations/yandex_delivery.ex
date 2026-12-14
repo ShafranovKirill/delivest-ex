@@ -9,6 +9,7 @@ defmodule Delivest.Integrations.YandexDelivery do
   alias Delivest.Couriers.Delivery
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Journal, as: RequestJournal
+  alias Delivest.Integrations.Journal.Mask
   alias Delivest.Integrations.{Error, Poller, StaffAccess}
   alias Delivest.Integrations.YandexDelivery.{Api, Claim, ClaimLookupWorker, Journal, Settings}
   alias Delivest.Oms.{Order, OrderFlow, Orders}
@@ -381,7 +382,10 @@ defmodule Delivest.Integrations.YandexDelivery do
         else: Couriers.report(delivery, state(status), details)
     else
       {:error, reason} = error ->
-        Logger.warning("delivery #{delivery.id}: yandex claim sync failed (#{inspect(reason)})")
+        Logger.warning(
+          "delivery #{delivery.id}: yandex claim sync failed (#{inspect(Mask.reason(reason))})"
+        )
+
         error
     end
   end
@@ -440,7 +444,7 @@ defmodule Delivest.Integrations.YandexDelivery do
 
   defp accept(token, %{"id" => claim_id, "version" => version}) do
     with {:error, reason} <- Api.accept(token, claim_id, version) do
-      Logger.warning("yandex claim #{claim_id}: accept failed (#{inspect(reason)})")
+      Logger.warning("yandex claim #{claim_id}: accept failed (#{inspect(Mask.reason(reason))})")
     end
   end
 

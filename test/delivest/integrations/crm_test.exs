@@ -3,6 +3,7 @@ defmodule Delivest.Integrations.CrmTest do
   use Oban.Testing, repo: Delivest.Repo
 
   import Delivest.Factory
+  import ExUnit.CaptureLog
 
   alias Delivest.Audit.Event
   alias Delivest.Features
@@ -286,10 +287,24 @@ defmodule Delivest.Integrations.CrmTest do
 
   test "a server error is not retried" do
     {:ok, order} = place_order(branch(frontpad(true)))
-    Req.Test.stub(Delivest.HTTP.Client, &Plug.Conn.send_resp(&1, 502, "bad gateway"))
 
-    assert {:cancel, _reason} = sync(order)
-    assert %{status: "unknown"} = Repo.reload!(order).crm
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      conn
+      |> Plug.Conn.put_status(502)
+      |> Req.Test.json(%{"phone" => "79990002183", "address" => "private-address-marker"})
+    end)
+
+    log =
+      capture_log(fn ->
+        assert {:cancel, reason} = sync(order)
+        refute inspect(reason) =~ "private-address-marker"
+      end)
+
+    assert %{status: "unknown", last_error: error} = Repo.reload!(order).crm
+    assert log =~ order.number
+    assert error =~ "502"
+    refute log <> error =~ "79990002183"
+    refute log <> error =~ "private-address-marker"
   end
 
   test "the operator confirms that the order exists after a lost answer" do

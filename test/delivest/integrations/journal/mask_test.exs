@@ -33,7 +33,7 @@ defmodule Delivest.Integrations.Journal.MaskTest do
 
   test "query params and path params are masked" do
     assert Mask.url("https://x.ru/api?public_key=k&phone=79990001122") ==
-             "https://x.ru/api?public_key=%2A%2A%2A&phone=79990001122"
+             "https://x.ru/api?public_key=%2A%2A%2A&phone=%2A%2A%2A"
 
     assert Mask.path("/integrations/crm/frontpad/abc", %{
              "provider" => "frontpad",

@@ -65,20 +65,22 @@ defmodule Delivest.HTTP.Client do
           end
       end
 
-    safe_url = full_url |> journal_url(method, body_or_params) |> Mask.url()
+    provider = Keyword.get(opts, :journal)
+    journal_url = journal_url(full_url, method, body_or_params)
+    safe_url = Mask.url(journal_url, provider)
     Logger.info("HTTP >>> #{String.upcase(to_string(method))} #{safe_url}")
 
     started_at = System.monotonic_time(:millisecond)
     result = Req.request(req_options)
     duration = System.monotonic_time(:millisecond) - started_at
 
-    report_request(Keyword.get(opts, :journal, :unknown), result, duration)
+    report_request(provider || :unknown, result, duration)
 
-    if provider = Keyword.get(opts, :journal) do
+    if provider do
       Journal.outgoing(
         provider,
         method,
-        journal_url(full_url, method, body_or_params),
+        journal_url,
         journal_body(method, body_or_params),
         journal_result(result),
         duration
@@ -96,7 +98,7 @@ defmodule Delivest.HTTP.Client do
 
       {:ok, %{status: status, body: body}} ->
         Logger.warning(
-          "HTTP <<< [#{status}] Error Response from #{safe_url}\nBody: #{Mask.body(body)}"
+          "HTTP <<< [#{status}] Error Response from #{safe_url}\nBody: #{Mask.body(body, provider)}"
         )
 
         {:error, {:http_error, status, body}}
@@ -121,7 +123,7 @@ defmodule Delivest.HTTP.Client do
   # Transport errors have fixed descriptions. Other exceptions can embed the
   # request (including headers and tokens), so do not persist their inspection.
   defp journal_result({:error, exception}),
-    do: {:error, RuntimeError.exception(connection_message(exception))}
+    do: {:error, connection_message(exception)}
 
   defp journal_result(result), do: result
 

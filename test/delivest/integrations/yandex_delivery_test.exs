@@ -4,6 +4,7 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
 
   import Delivest.Factory
   import Delivest.OrderFixtures
+  import ExUnit.CaptureLog
 
   alias Delivest.Couriers
   alias Delivest.Couriers.Delivery
@@ -24,6 +25,27 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
   alias Delivest.Push.NoteWorker
 
   @settings %Settings{token: "y-token", contact_email: "kitchen@example.com"}
+
+  test "a claim sync log records its ID and HTTP status without the provider message" do
+    delivery = %Delivery{id: Ecto.UUID.generate(), external_id: "claim-privacy"}
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      conn
+      |> Plug.Conn.put_status(400)
+      |> Req.Test.json(%{"code" => "diagnostic-street-marker 79990002185"})
+    end)
+
+    log =
+      capture_log(fn ->
+        assert {:error, {:yandex_delivery, 400, _original_code}} =
+                 YandexDelivery.sync(delivery, @settings)
+      end)
+
+    assert log =~ delivery.id
+    assert log =~ "400"
+    refute log =~ "diagnostic-street-marker"
+    refute log =~ "79990002185"
+  end
 
   setup do
     {:ok, yandex} = Agent.start_link(fn -> %{claims: %{}, created: 0} end)

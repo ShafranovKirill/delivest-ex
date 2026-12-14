@@ -195,4 +195,31 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDeliveryTest do
     refute html =~ "/claims/info"
     assert html =~ "/claims/create"
   end
+
+  test "the journal masks personal details on read from pre-existing rows",
+       %{conn: conn, branch: branch} do
+    old =
+      Repo.insert!(%Delivest.Integrations.Journal.Request{
+        provider: "yandex_delivery",
+        branch_id: branch.id,
+        direction: :out,
+        method: "POST",
+        status: 400,
+        url: "/claims/info?claim_id=claim-96&phone=79990002184",
+        request: "contact=private-contact-marker&claim_id=claim-96",
+        response: ~s({"status":"failed","route_points":[{"address":"private-address-marker"}]}),
+        error: "provider error for 79990002184"
+      })
+
+    {:ok, _lv, html} = live(conn, ~p"/staff/b/#{branch}/integrations/yandex-delivery")
+    assert html =~ "journal-#{old.id}"
+    assert html =~ "claim-96"
+    assert html =~ "400"
+    assert html =~ "failed"
+
+    for marker <- ["79990002184", "private-contact-marker", "private-address-marker"],
+        do: refute(html =~ marker)
+
+    assert Repo.reload!(old).url == old.url
+  end
 end

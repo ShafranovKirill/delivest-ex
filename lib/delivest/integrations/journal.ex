@@ -28,24 +28,25 @@ defmodule Delivest.Integrations.Journal do
 
   def record(attrs) do
     attrs = Map.merge(context(), Map.new(attrs))
+    provider = attrs.provider |> to_string() |> String.slice(0, 64)
 
     %Request{
-      provider: attrs.provider |> to_string() |> String.slice(0, 64),
+      provider: provider,
       branch_id: uuid(attrs[:branch_id]),
       order_id: uuid(attrs[:order_id]),
       direction: attrs.direction,
       method: attrs.method |> to_string() |> String.upcase(),
-      url: attrs.url,
+      url: Mask.url(attrs.url, provider),
       status: attrs[:status],
       duration_ms: attrs[:duration_ms],
-      request: Mask.body(attrs[:request]),
-      response: Mask.body(attrs[:response]),
-      error: attrs[:error]
+      request: Mask.body(attrs[:request], provider),
+      response: Mask.body(attrs[:response], provider),
+      error: Mask.diagnostic_error(attrs[:error])
     }
     |> Repo.insert()
   rescue
     error ->
-      Logger.warning("integration journal: #{Exception.message(error)}")
+      Logger.warning("integration journal write failed")
       {:error, error}
   end
 
@@ -53,20 +54,30 @@ defmodule Delivest.Integrations.Journal do
     {status, response, error} =
       case result do
         {:ok, %{status: status, body: body}} -> {status, body, nil}
-        {:error, exception} -> {nil, nil, Exception.message(exception)}
+        {:error, message} -> {nil, nil, message}
       end
 
     record(%{
       provider: provider,
       direction: :out,
       method: method,
-      url: Mask.url(url),
+      url: url,
       status: status,
       duration_ms: duration_ms,
       request: request,
       response: response,
       error: error
     })
+  end
+
+  def for_display(%Request{} = request) do
+    %{
+      request
+      | url: Mask.url(request.url, request.provider),
+        request: Mask.body(request.request, request.provider),
+        response: Mask.body(request.response, request.provider),
+        error: Mask.diagnostic_error(request.error)
+    }
   end
 
   def list(provider, branch_id, opts \\ []) do

@@ -8,6 +8,7 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
 
   alias Delivest.Integrations.{Availability, Crm, Health}
   alias Delivest.Integrations.Crm.{FrontpadStopRefresh, SyncState}
+  alias Delivest.Integrations.Journal.Mask
   alias Delivest.Oms.Orders
 
   @intervals [1, 1, 2, 3, 5, 8, 13]
@@ -129,9 +130,10 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
     with {:ok, _} <- SyncState.reject_certificate(order, attempt), do: {:cancel, reason}
   end
 
-  defp handle({:error, reason} = error, order, attempt, max_attempts) do
+  defp handle({:error, reason}, order, attempt, max_attempts) do
     maybe_refresh_frontpad_stops(order, reason)
-    message = inspect(reason)
+    safe_reason = Mask.reason(reason)
+    message = inspect(safe_reason)
 
     Logger.error(
       "crm order #{order.number} attempt #{attempt}/#{max_attempts} failed: #{message}"
@@ -140,16 +142,16 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
     case Crm.classify_error(order, reason) do
       :permanent ->
         SyncState.failed(order, message, attempt)
-        {:cancel, reason}
+        {:cancel, safe_reason}
 
       :unknown_outcome ->
         SyncState.unknown(order, message, attempt)
-        {:cancel, reason}
+        {:cancel, safe_reason}
 
       :auth ->
         SyncState.failed(order, message, attempt)
-        Health.auth_failed(order.crm.provider, order.branch_id, reason)
-        {:cancel, reason}
+        Health.auth_failed(order.crm.provider, order.branch_id, safe_reason)
+        {:cancel, safe_reason}
 
       {:snooze, seconds} when reason == {:frontpad, "cash_close"} ->
         count = (order.crm.cash_close_attempts || 0) + 1
@@ -160,7 +162,7 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
             alert: nil
           })
 
-          {:cancel, reason}
+          {:cancel, safe_reason}
         else
           SyncState.retrying(order, message, attempt, %{
             alert: nil,
@@ -176,11 +178,11 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
 
       :retry when attempt >= max_attempts ->
         SyncState.failed(order, message, attempt)
-        error
+        {:error, safe_reason}
 
       :retry ->
         SyncState.retrying(order, message, attempt)
-        error
+        {:error, safe_reason}
     end
   end
 

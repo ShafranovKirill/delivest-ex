@@ -7,6 +7,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
   alias Delivest.Audit
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.Availability
+  alias Delivest.Integrations.Journal.DiagnosticFields
   alias Delivest.Repo
   alias Delivest.Promo.CertificateReward
   alias Delivest.Oms.{Order, OrderFlow, Orders}
@@ -14,11 +15,17 @@ defmodule Delivest.Integrations.Crm.SyncState do
   def sent(order, delivery, attempt) do
     warnings = Map.get(delivery, :warnings)
 
-    if warnings,
-      do: Logger.warning("crm order #{order.number} accepted with warnings: #{inspect(warnings)}")
+    diagnostic_warnings =
+      if order.crm.provider == "frontpad", do: DiagnosticFields.frontpad_warnings(warnings)
+
+    if diagnostic_warnings not in [nil, %{}] do
+      Logger.warning(
+        "crm order #{order.number} accepted with warnings: #{inspect(diagnostic_warnings)}"
+      )
+    end
 
     Audit.record(:system, "order.sent_to_crm", order,
-      metadata: %{external_id: delivery.external_id, warnings: warnings}
+      metadata: %{external_id: delivery.external_id, warnings: diagnostic_warnings}
     )
 
     crm = %{
