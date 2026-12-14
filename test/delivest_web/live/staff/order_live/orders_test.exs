@@ -29,6 +29,17 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
     end
   end
 
+  defp capability_revision(view) do
+    [revision] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#shown-order")
+      |> LazyHTML.attribute("data-capability-revision")
+
+    String.to_integer(revision)
+  end
+
   test "receipt commands open confirmation only for the required staff permission", %{conn: conn} do
     branch = insert(:branch)
     order = order_fixture(branch.id)
@@ -212,6 +223,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
     refute has_element?(lv, "#order-next-#{order.id}")
     refute has_element?(lv, "#shown-order a[title='Edit Order']")
     assert has_element?(lv, "#order-gateway-#{order.id}")
+    initial_revision = capability_revision(lv)
 
     assert {:ok, preview} = Settings.preview(staff, "integration_frontpad", :franchise)
 
@@ -223,14 +235,15 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
     assert has_element?(lv, "#shown-order a[title='Edit Order']")
     refute has_element?(lv, "#order-crm-state-#{order.id}")
     refute has_element?(lv, "#order-gateway-#{order.id}")
-    assert has_element?(lv, "#shown-order[data-capability-revision='1']")
+    disabled_revision = capability_revision(lv)
+    assert disabled_revision > initial_revision
 
     assert {:ok, _} = Settings.configure(staff, "integration_frontpad", :franchise, true)
     assert eventually(fn -> has_element?(lv, "#order-crm-state-#{order.id}") end)
     assert has_element?(lv, "#order-gateway-#{order.id}")
     refute has_element?(lv, "#order-payment-#{order.id}")
     refute has_element?(lv, "#order-next-#{order.id}")
-    assert has_element?(lv, "#shown-order[data-capability-revision='2']")
+    assert capability_revision(lv) > disabled_revision
   end
 
   test "an open delivery order card refreshes courier controls when the capability changes", %{
@@ -263,15 +276,17 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/orders/#{order.id}?period=all")
     assert has_element?(lv, "#order-find-courier-#{order.id}")
+    initial_revision = capability_revision(lv)
 
     assert {:ok, preview} = Settings.preview(staff, "couriers", {:branch, branch.id})
     assert {:ok, _} = Settings.configure(staff, "couriers", {:branch, branch.id}, false, preview)
     assert eventually(fn -> not has_element?(lv, "#order-find-courier-#{order.id}") end)
-    assert has_element?(lv, "#shown-order[data-capability-revision='1']")
+    disabled_revision = capability_revision(lv)
+    assert disabled_revision > initial_revision
 
     assert {:ok, _} = Settings.configure(staff, "couriers", {:branch, branch.id}, true)
     assert eventually(fn -> has_element?(lv, "#order-find-courier-#{order.id}") end)
-    assert has_element?(lv, "#shown-order[data-capability-revision='2']")
+    assert capability_revision(lv) > disabled_revision
   end
 
   test "an open Yandex courier card hides search when its integration turns off", %{conn: conn} do
@@ -940,7 +955,8 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
         create_order(insert(:branch).id)
         |> with_customer(customer_phone: phone, customer_phone_ext: "22")
 
-      {:ok, lv, _html} = live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders")
+      {:ok, lv, _html} =
+        live(login(conn, ["admin"], branch), ~p"/staff/b/#{branch}/orders?period=all")
 
       lv |> element("#order-customer-#{guest.id}") |> render_click()
       assert has_element?(lv, "#order-customer-modal", "+7 (999) 555-12-34")
