@@ -45,6 +45,7 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
 
     {:ok, orders, _} = live(conn, ~p"/staff/b/#{branch}/orders")
     assert has_element?(orders, "a[href='/staff/b/#{branch.slug}/kitchen']")
+    initial_revision = sidebar_revision(orders)
 
     {:ok, preview} = Features.disable_preview("kitchen", {:branch, branch.id})
     assert {:ok, _} = Settings.configure(staff, "kitchen", {:branch, branch.id}, false, preview)
@@ -53,9 +54,20 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
     refute inspect(DelivestWeb.StaffNav.entries(staff, branch)) =~
              "/staff/b/#{branch.slug}/kitchen"
 
-    assert has_element?(orders, "#main-sidebar[data-capability-revision='1']")
+    assert sidebar_revision(orders) > initial_revision
     refute has_element?(orders, "#main-sidebar a[href='/staff/b/#{branch.slug}/kitchen']")
     assert has_element?(orders, "#nav-section-main")
+  end
+
+  defp sidebar_revision(view) do
+    [revision] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#main-sidebar")
+      |> LazyHTML.attribute("data-capability-revision")
+
+    String.to_integer(revision)
   end
 
   defp login(conn, permissions) do
