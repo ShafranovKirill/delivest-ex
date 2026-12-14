@@ -5665,7 +5665,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:92",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:95",
       "target_section": "Orders"
     },
     {
@@ -5690,7 +5690,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:82",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:85",
       "target_section": "Orders"
     },
     {
@@ -5714,7 +5714,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:63",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:66",
       "target_section": "Orders"
     },
     {
@@ -5739,7 +5739,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:140",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:143",
       "target_section": "Orders"
     },
     {
@@ -23002,17 +23002,33 @@
     },
     {
       "disposition": "retain; review job-specific gate",
-      "enable_gate": "Delivery must remain :searching without external_id; token read from branch settings, no enabled gate",
+      "enable_gate": "StaffAccess.allowed? and matching branch credentials; pending delivery without external_id",
       "external_call": "Api.search claim by order number",
       "frequency": "event-driven",
       "id": "worker:Delivest.Integrations.YandexDelivery.ClaimLookupWorker",
-      "in_flight_obligation": "Claim may already exist externally; lookup must attach external_id or record give-up before new delivery attempt",
-      "on_disable": "No disable callback; retries until lookup window then Couriers.give_up",
+      "in_flight_obligation": "One matching claim can be attached. A confirmed empty result can close the attempt. Other outcomes require reconciliation before a replacement",
+      "on_disable": "Cancels on disable; the branch poller restores pending lookups on enable",
       "producer_scheduler": [
-        "lib/delivest/integrations/yandex_delivery.ex:142"
+        "lib/delivest/couriers.ex:677",
+        "lib/delivest/integrations/yandex_delivery.ex:145"
       ],
       "source": "lib/delivest/integrations/yandex_delivery/claim_lookup_worker.ex",
       "worker_process": "Delivest.Integrations.YandexDelivery.ClaimLookupWorker"
+    },
+    {
+      "disposition": "retain; review job-specific gate",
+      "enable_gate": "StaffAccess.allowed? and current order eligibility; persist the credentials fingerprint before sending",
+      "external_call": "Sends claims/create for a reserved automatic delivery after the order event commits",
+      "frequency": "event-driven",
+      "id": "worker:Delivest.Integrations.YandexDelivery.ClaimRequestWorker",
+      "in_flight_obligation": "A previous transmission can only be reconciled with ClaimLookupWorker; the original delivery ID fences a replacement",
+      "on_disable": "Snoozes while disabled; a locally closed reservation cannot send a fresh request",
+      "producer_scheduler": [
+        "lib/delivest/couriers.ex:666",
+        "lib/delivest/integrations/yandex_delivery/claim_lookup_worker.ex:78"
+      ],
+      "source": "lib/delivest/integrations/yandex_delivery/claim_request_worker.ex",
+      "worker_process": "Delivest.Integrations.YandexDelivery.ClaimRequestWorker"
     },
     {
       "disposition": "retain; review job-specific gate",
@@ -30839,7 +30855,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "courier_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:112",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex:115",
       "target_section": "Orders / Order / Delivery",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -41485,6 +41501,22 @@
       "owner": "lib/delivest/push/subscription.ex",
       "source": "lib/delivest/push/subscription.ex:12",
       "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "push_lease_token",
+      "id": "schema:lib/delivest/push/subscription.ex:push_lease_token",
+      "owner": "lib/delivest/push/subscription.ex",
+      "source": "lib/delivest/push/subscription.ex:17",
+      "type": ":binary_id"
+    },
+    {
+      "default": "not declared",
+      "field": "push_lease_until",
+      "id": "schema:lib/delivest/push/subscription.ex:push_lease_until",
+      "owner": "lib/delivest/push/subscription.ex",
+      "source": "lib/delivest/push/subscription.ex:18",
+      "type": ":utc_datetime_usec"
     },
     {
       "default": "not declared",

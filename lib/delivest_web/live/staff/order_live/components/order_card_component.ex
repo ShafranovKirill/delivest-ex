@@ -1062,12 +1062,14 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
 
   defp yandex_claim(_order, %{provider: :yandex} = delivery), do: delivery
 
-  defp yandex_claim(%{status: :completed, deliveries: deliveries}, nil)
-       when is_list(deliveries) do
-    case List.last(deliveries) do
-      %{provider: :yandex} = delivery -> delivery
-      _ -> nil
-    end
+  defp yandex_claim(%{status: status, deliveries: deliveries}, nil) when is_list(deliveries) do
+    Enum.find(deliveries, &match?(%{provider: :yandex, details: %{"lookup" => true}}, &1)) ||
+      if status == :completed do
+        case List.last(deliveries) do
+          %{provider: :yandex} = delivery -> delivery
+          _ -> nil
+        end
+      end
   end
 
   defp yandex_claim(_order, _delivery), do: nil

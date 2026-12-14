@@ -12,7 +12,14 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
   alias Delivest.Integrations.YandexDelivery
   alias Delivest.Features.Gate
   alias Delivest.Integrations.Poller.Worker, as: PollWorker
-  alias Delivest.Integrations.YandexDelivery.{ClaimLookupWorker, Journal, Settings}
+
+  alias Delivest.Integrations.YandexDelivery.{
+    ClaimLookupWorker,
+    ClaimRequestWorker,
+    Journal,
+    Settings
+  }
+
   alias Delivest.Oms.{Order, Orders, OrderTransition}
   alias Delivest.Push.NoteWorker
 
@@ -43,18 +50,23 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
       [:timeout | _] -> Req.Test.transport_error(conn, :timeout)
       [:lost | _] -> create_claim(yandex, claim_id, :lost, conn)
       [:error | _] -> Plug.Conn.send_resp(conn, 500, "")
+      [:rejected | _] -> Plug.Conn.send_resp(conn, 400, "")
       _none -> create_claim(yandex, claim_id, :ok, conn)
     end
   end
 
   defp respond(conn, yandex, "/claims/search", _query, %{"external_order_id" => number}) do
-    claims =
-      yandex
-      |> Agent.get(& &1.claims)
-      |> Map.values()
-      |> Enum.filter(&Map.has_key?(&1, "id"))
+    case Agent.get(yandex, & &1[:lookup_response]) do
+      :timeout ->
+        Req.Test.transport_error(conn, :timeout)
 
-    Req.Test.json(conn, %{"claims" => if(number, do: claims, else: [])})
+      nil ->
+        claims = yandex |> Agent.get(& &1.claims) |> Map.values()
+        Req.Test.json(conn, %{"claims" => if(number, do: claims, else: [])})
+
+      response ->
+        Req.Test.json(conn, response)
+    end
   end
 
   defp respond(conn, yandex, "/claims/info", %{"claim_id" => claim_id}, _body),
@@ -93,14 +105,32 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
 
   defp respond(conn, yandex, "/claims/cancel-info", _query, _body) do
     case Agent.get(yandex, & &1[:cancel_state]) do
-      "paid" -> Req.Test.json(conn, %{"cancel_state" => "paid", "price" => "150.00"})
-      _free -> Req.Test.json(conn, %{"cancel_state" => "free"})
+      :timeout ->
+        Req.Test.transport_error(conn, :timeout)
+
+      :inappropriate ->
+        conn |> Plug.Conn.put_status(409) |> Req.Test.json(%{"code" => "inappropriate_status"})
+
+      "paid" ->
+        Req.Test.json(conn, %{"cancel_state" => "paid", "price" => "150.00"})
+
+      _free ->
+        Req.Test.json(conn, %{"cancel_state" => "free"})
     end
   end
 
   defp respond(conn, yandex, "/claims/cancel", %{"claim_id" => claim_id}, _body) do
-    set_status(yandex, claim_id, "cancelled")
-    Req.Test.json(conn, %{"id" => claim_id, "status" => "cancelled"})
+    case Agent.get(yandex, & &1[:cancel_response]) do
+      :timeout ->
+        Req.Test.transport_error(conn, :timeout)
+
+      :inappropriate ->
+        conn |> Plug.Conn.put_status(409) |> Req.Test.json(%{"code" => "inappropriate_status"})
+
+      _response ->
+        set_status(yandex, claim_id, "cancelled")
+        Req.Test.json(conn, %{"id" => claim_id, "status" => "cancelled"})
+    end
   end
 
   defp respond(conn, yandex, "/claims/accept", %{"claim_id" => claim_id}, _body) do
@@ -263,6 +293,24 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
       assert_received {:yandex, "/claims/create", %{"request_id" => ^id}, _body}
     end
 
+    test "recovering an active cash claim switches it to card and enqueues one note", %{
+      yandex: yandex
+    } do
+      fail_creation(yandex, [:lost, :timeout, :timeout])
+      branch = branch()
+      order = order(branch, payment_method: :cash) |> cooking(operator(branch))
+      delivery = Couriers.active(order.id)
+      args = lookup_args(delivery, order)
+      assert Repo.reload!(order).payment_method == :cash
+
+      assert :ok = perform_job(ClaimLookupWorker, args)
+      assert :ok = perform_job(ClaimLookupWorker, args)
+      assert Repo.reload!(order).payment_method == :card_offline
+
+      assert [_] =
+               all_enqueued(worker: NoteWorker, args: %{order_id: order.id, note: "card_only"})
+    end
+
     test "when retries get no answer the claim is looked up by the order number", %{
       yandex: yandex
     } do
@@ -316,9 +364,175 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
       order = order(branch) |> cooking(operator(branch))
       delivery = Couriers.active(order.id)
 
-      assert :ok = perform_job(ClaimLookupWorker, lookup_args(delivery, order))
+      assert {:snooze, _} = perform_job(ClaimLookupWorker, lookup_args(delivery, order))
       assert Repo.reload!(delivery).status == :searching
       assert_enqueued(worker: ClaimLookupWorker, args: %{delivery_id: delivery.id})
+    end
+
+    test "a lookup timeout at the deadline keeps the same request available for reconciliation",
+         %{
+           yandex: yandex
+         } do
+      fail_creation(yandex, [:lost, :timeout, :timeout])
+      Agent.update(yandex, &Map.put(&1, :lookup_response, :timeout))
+      branch = branch()
+      operator = operator(branch)
+      order = order(branch) |> cooking(operator)
+      delivery = Couriers.active(order.id)
+      args = %{lookup_args(delivery, order) | "started_at" => System.os_time(:second) - 301}
+
+      assert {:snooze, _} = perform_job(ClaimLookupWorker, args)
+      assert {:error, :already_searching} = Couriers.find(operator, order)
+      assert Repo.reload!(delivery).details["lookup_review"] == true
+      assert Agent.get(yandex, & &1.created) == 1
+
+      Agent.update(yandex, &Map.delete(&1, :lookup_response))
+      assert :ok = perform_job(ClaimLookupWorker, args)
+      assert %Delivery{external_id: "claim-" <> _, details: details} = Repo.reload!(delivery)
+      refute details["lookup_review"]
+      assert Agent.get(yandex, & &1.created) == 1
+    end
+
+    test "multiple claims for the order number require reconciliation", %{yandex: yandex} do
+      fail_creation(yandex, [:lost, :timeout, :timeout])
+      branch = branch()
+      operator = operator(branch)
+      order = order(branch) |> cooking(operator)
+      delivery = Couriers.active(order.id)
+      args = %{lookup_args(delivery, order) | "started_at" => System.os_time(:second) - 301}
+
+      Agent.update(
+        yandex,
+        &Map.put(&1, :lookup_response, %{
+          "claims" => [%{"id" => "claim-one"}, %{"id" => "claim-two"}]
+        })
+      )
+
+      assert {:snooze, _} = perform_job(ClaimLookupWorker, args)
+      assert %Delivery{external_id: nil, status: :searching} = Repo.reload!(delivery)
+      assert {:error, :already_searching} = Couriers.find(operator, order)
+      assert Agent.get(yandex, & &1.created) == 1
+    end
+
+    test "a rejection of the retry keeps a lost first create under reconciliation", %{
+      yandex: yandex
+    } do
+      fail_creation(yandex, [:lost, :rejected])
+      branch = branch()
+      operator = operator(branch)
+      order = order(branch) |> cooking(operator)
+
+      delivery = Couriers.active(order.id)
+      assert %Delivery{external_id: nil, status: :searching} = delivery
+      assert {:error, :already_searching} = Couriers.find(operator, order)
+      assert :ok = perform_job(ClaimLookupWorker, lookup_args(delivery, order))
+      assert Repo.reload!(delivery).external_id == "claim-" <> delivery.id
+      assert_received {:yandex, "/claims/create", %{"request_id" => id}, _body}
+      assert_received {:yandex, "/claims/create", %{"request_id" => ^id}, _body}
+      refute_received {:yandex, "/claims/create", _query, _body}
+      assert Agent.get(yandex, & &1.created) == 1
+    end
+
+    test "a local cancellation and late response cannot start a second request", %{yandex: yandex} do
+      fail_creation(yandex, [:lost, :timeout, :timeout])
+      branch = branch()
+      operator = operator(branch)
+      order = order(branch, payment_method: :cash) |> cooking(operator)
+      delivery = Couriers.active(order.id)
+
+      assert {:ok, _order} = Couriers.order_moved(%{order | status: :cancelled})
+      assert %Delivery{status: :cancelled, external_id: nil} = Repo.reload!(delivery)
+      assert {:error, :already_searching} = Couriers.find(operator, order)
+      assert :ok = perform_job(ClaimLookupWorker, lookup_args(delivery, order))
+
+      assert %Delivery{external_id: "claim-" <> _, status: :cancelled, details: details} =
+               Repo.reload!(delivery)
+
+      assert details["lookup_review"] == true
+      assert Repo.reload!(order).payment_method == :cash
+      refute_enqueued(worker: NoteWorker, args: %{order_id: order.id, note: "card_only"})
+      assert {:error, :already_searching} = Couriers.find(operator, order)
+      refute_received {:yandex, "/claims/accept", _query, _body}
+      assert Agent.get(yandex, & &1.created) == 1
+    end
+
+    test "a single claim with another destination order number is not attached", %{yandex: yandex} do
+      fail_creation(yandex, [:lost, :timeout, :timeout])
+      branch = branch()
+      operator = operator(branch)
+      order = order(branch) |> cooking(operator)
+      delivery = Couriers.active(order.id)
+      args = %{lookup_args(delivery, order) | "started_at" => System.os_time(:second) - 301}
+
+      claim = %{
+        "id" => "foreign-claim",
+        "route_points" => [%{"type" => "destination", "external_order_id" => "foreign-order"}]
+      }
+
+      Agent.update(yandex, &Map.put(&1, :lookup_response, %{"claims" => [claim]}))
+
+      assert {:snooze, _} = perform_job(ClaimLookupWorker, args)
+
+      assert %Delivery{external_id: nil, details: %{"lookup_review" => true}} =
+               Repo.reload!(delivery)
+
+      assert {:error, :already_searching} = Couriers.find(operator, order)
+    end
+
+    test "the branch poller restores a missing lookup job", %{yandex: yandex} do
+      fail_creation(yandex, [:lost, :timeout, :timeout])
+      branch = branch()
+      order = order(branch) |> cooking(operator(branch))
+      delivery = Couriers.active(order.id)
+      [scheduled] = all_enqueued(worker: ClaimLookupWorker, args: %{delivery_id: delivery.id})
+      Repo.delete!(scheduled)
+
+      delivery
+      |> Ecto.Changeset.change(inserted_at: DateTime.add(DateTime.utc_now(), -301, :second))
+      |> Repo.update!()
+
+      assert :ok = perform_job(PollWorker, %{poller: "yandex_delivery", target: branch.id})
+      assert [_] = all_enqueued(worker: ClaimLookupWorker, args: %{delivery_id: delivery.id})
+    end
+
+    test "reserving an automatic search and scheduling its request commit together" do
+      branch = branch()
+      order = order(branch, status: :preparing)
+      event_id = Ecto.UUID.generate()
+
+      assert {:error, :rollback} =
+               Repo.transaction(fn ->
+                 assert {:ok, _order} = Couriers.order_moved(order, event_id)
+                 assert %Delivery{id: ^event_id, external_id: nil} = Couriers.active(order.id)
+                 assert_enqueued(worker: ClaimRequestWorker, args: %{delivery_id: event_id})
+                 refute_received {:yandex, "/claims/create", _query, _body}
+                 Repo.rollback(:rollback)
+               end)
+
+      refute Couriers.active(order.id)
+      refute_enqueued(worker: ClaimRequestWorker, args: %{delivery_id: event_id})
+      refute_received {:yandex, "/claims/create", _query, _body}
+    end
+
+    test "a restarted request worker reconciles a transmission interrupted after create", %{
+      yandex: yandex
+    } do
+      branch = branch()
+      order = order(branch, status: :preparing)
+      event_id = Ecto.UUID.generate()
+
+      assert {:ok, _} = Repo.transaction(fn -> Couriers.order_moved(order, event_id) end)
+      assert %Delivery{id: ^event_id, external_id: nil} = delivery = Couriers.active(order.id)
+      assert :ok = ClaimLookupWorker.record_attempt(delivery, @settings.token)
+
+      claim_id = "claim-" <> delivery.id
+      Agent.update(yandex, &put_in(&1, [:claims, claim_id], claim(claim_id, "new")))
+
+      assert {:ok, _job} = perform_job(ClaimRequestWorker, %{delivery_id: delivery.id})
+      refute_received {:yandex, "/claims/create", _query, _body}
+      assert_enqueued(worker: ClaimLookupWorker, args: %{delivery_id: delivery.id})
+      assert :ok = perform_job(ClaimLookupWorker, lookup_args(delivery, order))
+      assert Repo.reload!(delivery).external_id == claim_id
     end
 
     defp lookup_args(delivery, order),
@@ -889,6 +1103,9 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
       assert delivery.details["cancel_price"] == 15_000
       assert Couriers.cancel_pending(Repo.preload(order, :deliveries, force: true)) == 15_000
 
+      assert {:ok, _order} = Couriers.order_moved(order)
+      refute_received {:yandex, "/claims/cancel", _query, _body}
+
       assert {:ok, _delivery} = Couriers.confirm_cancel(ctx.operator, order)
       assert_received {:yandex, "/claims/cancel", _query, %{"cancel_state" => "paid"}}
 
@@ -904,6 +1121,109 @@ defmodule Delivest.Integrations.YandexDeliveryTest do
                Repo.reload!(ctx.delivery)
 
       refute_received {:yandex, "/claims/cancel", _query, _body}
+    end
+
+    test "a timeout in either cancel request leaves the original delivery active", ctx do
+      set_status(ctx.yandex, ctx.delivery.external_id, "performer_found")
+      assert :ok = poll(ctx.branch)
+      order = Repo.reload!(ctx.order)
+      assert %Delivery{id: id, status: :assigned} = Couriers.active(order.id)
+      assert id == ctx.delivery.id
+
+      for failure <- [:cancel_state, :cancel_response] do
+        Agent.update(ctx.yandex, &Map.put(&1, failure, :timeout))
+        assert {:error, _reason} = Couriers.unassign(ctx.operator, order)
+        assert %Delivery{id: ^id, status: :assigned} = Couriers.active(order.id)
+        assert {:error, :already_searching} = Couriers.find(ctx.operator, order)
+        assert Agent.get(ctx.yandex, & &1.created) == 1
+        Agent.update(ctx.yandex, &Map.delete(&1, failure))
+      end
+
+      set_status(ctx.yandex, ctx.delivery.external_id, "cancelled")
+      assert {:ok, %Delivery{id: replacement}} = Couriers.unassign(ctx.operator, order)
+      assert replacement != id
+      deliver_events()
+      assert Agent.get(ctx.yandex, & &1.created) == 2
+    end
+
+    test "a paid or unconfirmed cancellation does not allow assigning another courier", ctx do
+      set_status(ctx.yandex, ctx.delivery.external_id, "performer_found")
+      assert :ok = poll(ctx.branch)
+      order = Repo.reload!(ctx.order)
+      branch = ctx.branch
+      {:ok, _} = Delivest.Features.configure("couriers", :franchise, true, actor: "test")
+
+      {:ok, _} =
+        Delivest.Features.configure("couriers", {:branch, branch.id}, true, actor: "test")
+
+      courier =
+        insert(:staff, role: build(:role, permissions: ["orders.deliver"]), branches: [branch])
+
+      Agent.update(ctx.yandex, &Map.put(&1, :cancel_state, "paid"))
+      assert {:error, {:paid_cancel, 15_000}} = Couriers.assign(ctx.operator, order, courier.id)
+      refute_received {:yandex, "/claims/cancel", _query, _body}
+
+      Agent.update(
+        ctx.yandex,
+        &(&1 |> Map.delete(:cancel_state) |> Map.put(:cancel_response, :inappropriate))
+      )
+
+      assert {:error, :courier_cancel_unconfirmed} =
+               Couriers.assign(ctx.operator, order, courier.id)
+
+      assert %Delivery{provider: :yandex, status: :assigned} = Couriers.active(order.id)
+      assert Agent.get(ctx.yandex, & &1.created) == 1
+    end
+
+    test "a provider delivery that already arrived cannot be cancelled for replacement", ctx do
+      set_status(ctx.yandex, ctx.delivery.external_id, "performer_found")
+      assert :ok = poll(ctx.branch)
+      order = Repo.reload!(ctx.order)
+
+      for delivered <- ["delivered", "delivered_finish"] do
+        set_status(ctx.yandex, ctx.delivery.external_id, delivered)
+        assert {:error, :courier_already_delivered} = Couriers.unassign(ctx.operator, order)
+        assert %Delivery{status: :assigned} = Couriers.active(order.id)
+        refute_received {:yandex, "/claims/cancel", _query, _body}
+        assert Agent.get(ctx.yandex, & &1.created) == 1
+      end
+
+      assert {:ok, _order} = Couriers.order_moved(%{order | status: :completed})
+      assert %Delivery{status: :delivered} = Repo.reload!(ctx.delivery)
+    end
+
+    test "cancelling while the courier holds the order does not release the claim", ctx do
+      claim_id = ctx.delivery.external_id
+      set_status(ctx.yandex, claim_id, "performer_found")
+      assert :ok = poll(ctx.branch)
+      order = Repo.reload!(ctx.order)
+      assert %Delivery{id: id, status: :assigned} = Couriers.active(order.id)
+
+      set_status(ctx.yandex, claim_id, "cancelled_with_items_on_hands")
+      assert {:error, :courier_cancel_unconfirmed} = Couriers.unassign(ctx.operator, order)
+      assert %Delivery{id: ^id, status: :assigned} = Couriers.active(order.id)
+
+      set_status(ctx.yandex, claim_id, "pickuped")
+      assert :ok = poll(ctx.branch)
+      assert %Delivery{id: ^id, status: :picked_up} = Couriers.active(order.id)
+
+      set_status(ctx.yandex, claim_id, "cancelled_with_items_on_hands")
+      assert :ok = poll(ctx.branch)
+
+      assert %Delivery{
+               id: ^id,
+               status: :picked_up,
+               details: %{"status" => "cancelled_with_items_on_hands"}
+             } = active = Couriers.active(order.id)
+
+      assert {:error, :courier_cancel_unconfirmed} = YandexDelivery.cancel(active)
+      assert {:error, :already_searching} = Couriers.find(ctx.operator, order)
+      refute_received {:yandex, "/claims/cancel", _query, _body}
+      assert Agent.get(ctx.yandex, & &1.created) == 1
+
+      set_status(ctx.yandex, claim_id, "returned_finish")
+      assert :ok = poll(ctx.branch)
+      assert Couriers.active(order.id) == nil
     end
 
     test "a returning courier is flagged", ctx do

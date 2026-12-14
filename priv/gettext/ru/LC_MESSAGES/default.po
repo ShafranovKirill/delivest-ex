@@ -6665,6 +6665,11 @@ msgstr "Эл. почта"
 msgid "Express, up to 20 kg"
 msgstr "Экспресс, до 20 кг"
 
+#: lib/delivest_web/live/staff/order_live/components/order_delivery.ex:214
+#, elixir-autogen, elixir-format
+msgid "Check the request in Yandex Delivery"
+msgstr "Проверьте заявку в Яндекс Доставке"
+
 #: lib/delivest_web/live/staff/order_live/components/order_card_component.ex:979
 #, elixir-autogen, elixir-format
 msgid "Looking for a Yandex courier"

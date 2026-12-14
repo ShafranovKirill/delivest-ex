@@ -94,9 +94,14 @@
      "Sent order remains externally active; poll outcome must reconcile even after setting changes"},
   "worker:Delivest.Integrations.YandexDelivery.ClaimLookupWorker" =>
     {"Api.search claim by order number",
-     "Delivery must remain :searching without external_id; token read from branch settings, no enabled gate",
-     "No disable callback; retries until lookup window then Couriers.give_up",
-     "Claim may already exist externally; lookup must attach external_id or record give-up before new delivery attempt"},
+     "StaffAccess.allowed? and matching branch credentials; pending delivery without external_id",
+     "Cancels on disable; the branch poller restores pending lookups on enable",
+     "One matching claim can be attached. A confirmed empty result can close the attempt. Other outcomes require reconciliation before a replacement"},
+  "worker:Delivest.Integrations.YandexDelivery.ClaimRequestWorker" =>
+    {"Sends claims/create for a reserved automatic delivery after the order event commits",
+     "StaffAccess.allowed? and current order eligibility; persist the credentials fingerprint before sending",
+     "Snoozes while disabled; a locally closed reservation cannot send a fresh request",
+     "A previous transmission can only be reconciled with ClaimLookupWorker; the original delivery ID fences a replacement"},
   "worker:Delivest.Integrations.YandexEda.AcceptDeadlineWorker" =>
     {"No provider HTTP call; checks unaccepted order deadline and notifies",
      "Order state/deadline check; no feature gate", "No disable callback",
