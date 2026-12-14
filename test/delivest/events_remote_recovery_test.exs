@@ -12,7 +12,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.AtolOnline
   alias Delivest.Integrations.Yookassa
-  alias Delivest.Integrations.YandexDelivery.Settings
+  alias Delivest.Integrations.YandexDelivery.{ClaimLookupWorker, ClaimRequestWorker, Settings}
   alias Delivest.Oms.Order
   alias Delivest.Payments
   alias Delivest.Payments.{CaptureAttempt, Online, Payment}
@@ -88,14 +88,24 @@ defmodule Delivest.EventsRemoteRecoveryTest do
     calls = start_supervised!({Agent, fn -> [] end})
 
     Req.Test.stub(Delivest.HTTP.Client, fn conn ->
-      conn = Plug.Conn.fetch_query_params(conn)
+      cond do
+        String.ends_with?(conn.request_path, "/claims/create") ->
+          request_id = Plug.Conn.fetch_query_params(conn).query_params["request_id"]
+          claim = %{"id" => "claim-#{request_id}", "status" => "new", "version" => 1}
+          Agent.update(calls, &[{:create, request_id, claim} | &1])
+          Req.Test.json(conn, claim)
 
-      if String.ends_with?(conn.request_path, "/claims/create") do
-        request_id = conn.query_params["request_id"]
-        Agent.update(calls, &[request_id | &1])
-        Req.Test.json(conn, %{"id" => "claim-#{request_id}", "status" => "new", "version" => 1})
-      else
-        Req.Test.json(conn, %{})
+        String.ends_with?(conn.request_path, "/claims/search") ->
+          {:ok, body, conn} = Plug.Conn.read_body(conn)
+          %{"external_order_id" => number} = Jason.decode!(body)
+
+          claims =
+            Agent.get_and_update(calls, fn history ->
+              claims = for {:create, _request_id, claim} <- history, do: claim
+              {claims, [{:search, number} | history]}
+            end)
+
+          Req.Test.json(conn, %{"claims" => claims})
       end
     end)
 
@@ -107,7 +117,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
           Process.put(:s3_barrier, true)
 
           receive do
-            :go -> DeliverWorker.perform(%{job | attempt: 1})
+            {:go, request_job} -> ClaimRequestWorker.perform(%{request_job | attempt: 1})
           end
         end)
       end)
@@ -120,7 +130,8 @@ defmodule Delivest.EventsRemoteRecoveryTest do
         [:delivest, :repo, :query],
         fn _, _, metadata, _ ->
           if Process.get(:s3_barrier) == true and
-               String.contains?(metadata.query || "", "UPDATE \"event_deliveries\"") do
+               String.contains?(metadata.query || "", "UPDATE \"deliveries\"") and
+               String.contains?(metadata.query || "", "\"external_id\" =") do
             send(parent, {:before_commit, self()})
 
             receive do
@@ -133,22 +144,36 @@ defmodule Delivest.EventsRemoteRecoveryTest do
 
     try do
       :ok = Req.Test.allow(Delivest.HTTP.Client, self(), pid)
-      send(pid, :go)
+      assert :ok = DeliverWorker.perform(%{job | attempt: 1})
+      assert %CourierDelivery{external_id: nil} = Repo.get!(CourierDelivery, event.id)
+      assert [] = Agent.get(calls, & &1)
+
+      assert [request_job] =
+               all_enqueued(worker: ClaimRequestWorker, args: %{delivery_id: event.id})
+
+      send(pid, {:go, request_job})
       assert_receive {:before_commit, ^pid}, 5_000
+      assert [{:create, request_id, _claim}] = Agent.get(calls, & &1)
+      assert request_id == event.id
       Process.exit(pid, :kill)
       assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, 5_000
       :telemetry.detach(handler)
 
-      assert Repo.get_by(CourierDelivery, order_id: order.id) == nil
-      await_delivery_lock(job)
-      assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+      assert %CourierDelivery{external_id: nil} = Repo.get!(CourierDelivery, event.id)
+      assert {:ok, _job} = ClaimRequestWorker.perform(%{request_job | attempt: 2})
+
+      assert [lookup_job] =
+               all_enqueued(worker: ClaimLookupWorker, args: %{delivery_id: event.id})
+
+      assert :ok = ClaimLookupWorker.perform(lookup_job)
 
       assert %CourierDelivery{id: id, external_id: external_id} =
                Repo.get_by(CourierDelivery, order_id: order.id)
 
       assert id == event.id
       assert external_id == "claim-#{event.id}"
-      assert Agent.get(calls, &Enum.reverse/1) == [event.id, event.id]
+      assert [{:search, number}, {:create, ^request_id, _claim}] = Agent.get(calls, & &1)
+      assert number == order.number
     after
       Process.exit(pid, :kill)
       :telemetry.detach(handler)

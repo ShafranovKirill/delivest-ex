@@ -18,7 +18,7 @@ defmodule Delivest.Integrations.Journal.DiagnosticFields do
   @statuses ~w(
     accepted cancelled canceled cancelled_with_payment cancelled_by_taxi cancelled_with_items_on_hands
     created delivered delivered_finish delivering delivery_arrived done draft error estimating
-    estimating_failed failed inprogress new ok paid pay_waiting pending performer_draft performer_found
+    estimating_failed failed ignored inprogress new ok paid pay_waiting pending performer_draft performer_found
     performer_lookup performer_not_found pickup_arrived pickuped preparing processing ready
     ready_for_approval ready_for_delivery_confirmation ready_for_pickup_confirmation
     ready_for_return_confirmation rejected return_arrived returned returned_finish returning

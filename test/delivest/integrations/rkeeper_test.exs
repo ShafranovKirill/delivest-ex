@@ -330,14 +330,13 @@ defmodule Delivest.Integrations.RkeeperTest do
                      }, _}
   end
 
-  test "a gateway error is permanent", %{order: order} do
+  test "a gateway error is permanent and provider details are redacted", %{order: order} do
     stub(%{
       "IsMainSystemAvailable" => %{"taskResponse" => %{}},
       "CreateOrder" => %{"error" => %{"wsError" => %{"desc" => "Dish not found"}}}
     })
 
-    assert {:cancel, _reason} = sync(order)
-    assert %Order{crm: %{status: "failed", last_error: error}} = Orders.get_order(order.id)
-    assert error =~ "Dish not found"
+    assert {:cancel, :rkeeper} = sync(order)
+    assert %Order{crm: %{status: "failed", last_error: ":rkeeper"}} = Orders.get_order(order.id)
   end
 end
