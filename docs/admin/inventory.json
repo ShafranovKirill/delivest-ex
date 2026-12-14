@@ -5275,7 +5275,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:994",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:997",
       "target_section": "Orders"
     },
     {
@@ -5301,7 +5301,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1033",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1036",
       "target_section": "Orders"
     },
     {
@@ -5366,7 +5366,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1010",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1013",
       "target_section": "Orders"
     },
     {
@@ -5397,7 +5397,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:833",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:836",
       "target_section": "Orders"
     },
     {
@@ -5413,8 +5413,8 @@
         "event:lib/delivest_web/hooks/new_orders.ex:crm_alert:f672a5b682879fe3:1",
         "event:lib/delivest_web/hooks/new_orders.ex:crm_alert:a3fad8169cd78fa3:1"
       ],
-      "id": "control:lib/delivest_web/live/staff/order_live/components/order_card_component.ex:crm_alert:signature:5c3a4f85d9a6c677:1",
-      "label": "The order is in the CRM",
+      "id": "control:lib/delivest_web/live/staff/order_live/components/order_card_component.ex:crm_alert:signature:4f12a85173cb38dd:1",
+      "label": "Send again",
       "operation": [
         "Map.delete",
         "Map.put"
@@ -5430,7 +5430,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:419",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:440",
       "target_section": "Orders"
     },
     {
@@ -5465,7 +5465,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:479",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:482",
       "target_section": "Orders"
     },
     {
@@ -5498,7 +5498,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:466",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:469",
       "target_section": "Orders"
     },
     {
@@ -5514,8 +5514,8 @@
         "event:lib/delivest_web/hooks/new_orders.ex:crm_alert:f672a5b682879fe3:1",
         "event:lib/delivest_web/hooks/new_orders.ex:crm_alert:a3fad8169cd78fa3:1"
       ],
-      "id": "control:lib/delivest_web/live/staff/order_live/components/order_card_component.ex:crm_alert:signature:cf72f42830eede7d:1",
-      "label": "Send again",
+      "id": "control:lib/delivest_web/live/staff/order_live/components/order_card_component.ex:crm_alert:signature:cf562b220becfb76:1",
+      "label": "The order is in the CRM",
       "operation": [
         "Map.delete",
         "Map.put"
@@ -5531,7 +5531,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:440",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:419",
       "target_section": "Orders"
     },
     {
@@ -5561,7 +5561,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:560",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:563",
       "target_section": "Orders"
     },
     {
@@ -5590,7 +5590,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1043",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1046",
       "target_section": "Orders"
     },
     {
@@ -22794,7 +22794,7 @@
       "in_flight_obligation": "Issued receipt needs terminal fiscal status even if editor configuration later changes",
       "on_disable": "No global feature disable callback",
       "producer_scheduler": [
-        "lib/delivest/fiscal.ex:553"
+        "lib/delivest/fiscal.ex:590"
       ],
       "source": "lib/delivest/fiscal/poll_worker.ex",
       "worker_process": "Delivest.Fiscal.PollWorker"
@@ -22808,7 +22808,7 @@
       "in_flight_obligation": "Retry until the sale receipt exists and the refund receipt reaches a terminal outcome",
       "on_disable": "No feature disable cancellation; the refund task remains durable",
       "producer_scheduler": [
-        "lib/delivest/fiscal.ex:224"
+        "lib/delivest/fiscal.ex:223"
       ],
       "source": "lib/delivest/fiscal/refund_worker.ex",
       "worker_process": "Delivest.Fiscal.RefundWorker"
@@ -22822,8 +22822,7 @@
       "in_flight_obligation": "Submitted receipt can be externally accepted before local result; snooze/retry or terminal error must reconcile",
       "on_disable": "No global feature disable callback",
       "producer_scheduler": [
-        "lib/delivest/fiscal.ex:519",
-        "lib/delivest/fiscal.ex:580"
+        "lib/delivest/fiscal.ex:617"
       ],
       "source": "lib/delivest/fiscal/register_worker.ex",
       "worker_process": "Delivest.Fiscal.RegisterWorker"
@@ -22852,7 +22851,7 @@
       "in_flight_obligation": "Unconfirmed sent order remains retryable/visible until confirmation or failure",
       "on_disable": "No disable callback in worker",
       "producer_scheduler": [
-        "lib/delivest/integrations/crm.ex:564"
+        "lib/delivest/integrations/crm.ex:638"
       ],
       "source": "lib/delivest/integrations/crm/confirm_worker.ex",
       "worker_process": "Delivest.Integrations.Crm.ConfirmWorker"
@@ -22880,7 +22879,7 @@
       "in_flight_obligation": "Started request is not automatically replayed; unresolved external outcome becomes visible unknown",
       "on_disable": "Settings changes cancel stale queued jobs and expose an explicit unsent retry",
       "producer_scheduler": [
-        "lib/delivest/integrations/crm.ex:780"
+        "lib/delivest/integrations/crm.ex:854"
       ],
       "source": "lib/delivest/integrations/crm/sync_worker.ex",
       "worker_process": "Delivest.Integrations.Crm.SyncWorker"
@@ -30651,7 +30650,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "code",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:840",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:843",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30672,7 +30671,7 @@
       "required": "HTML required attribute; server validation must be checked",
       "resolved_field": "confirmed",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:449",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:452",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30693,7 +30692,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "delivery_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1016",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1019",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30735,7 +30734,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "order-id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:839",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:842",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30777,7 +30776,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "payment_method",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:520",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:523",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30798,7 +30797,7 @@
       "required": "HTML required attribute; server validation must be checked",
       "resolved_field": "reason",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1020",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1023",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30819,7 +30818,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "to",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1017",
+      "source": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex:1020",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -40961,10 +40960,26 @@
     },
     {
       "default": "not declared",
+      "field": "provider_attempted_at",
+      "id": "schema:lib/delivest/payments/refund.ex:provider_attempted_at",
+      "owner": "lib/delivest/payments/refund.ex",
+      "source": "lib/delivest/payments/refund.ex:25",
+      "type": ":utc_datetime"
+    },
+    {
+      "default": "not declared",
       "field": "reason",
       "id": "schema:lib/delivest/payments/refund.ex:reason",
       "owner": "lib/delivest/payments/refund.ex",
       "source": "lib/delivest/payments/refund.ex:19",
+      "type": ":string"
+    },
+    {
+      "default": "not declared",
+      "field": "reconciliation_error",
+      "id": "schema:lib/delivest/payments/refund.ex:reconciliation_error",
+      "owner": "lib/delivest/payments/refund.ex",
+      "source": "lib/delivest/payments/refund.ex:26",
       "type": ":string"
     },
     {

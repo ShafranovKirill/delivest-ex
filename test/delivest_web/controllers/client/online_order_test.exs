@@ -146,6 +146,25 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
     assert Repo.get!(Order, order.id).id == first["id"]
   end
 
+  test "a full discount leaves one payable ruble and one payment on replay", ctx do
+    insert_promotion(ctx.branch.id, rules: "then discount 100%")
+    stub_yookassa(self())
+    payload = params(ctx.branch, ctx.cart_id)
+    conn = put_req_header(ctx.conn, "idempotency-key", ctx.cart_id)
+
+    for _ <- 1..2 do
+      body = conn |> post(~p"/client/orders", payload) |> json_response(200)
+
+      assert %{"total_amount" => 100, "discount_amount" => 200, "awaiting_payment" => true} =
+               body["data"]
+    end
+
+    assert_received {:yookassa, "/v3/payments", _, %{"amount" => %{"value" => "1.00"}}}
+    refute_received {:yookassa, _, _, _}
+    assert [order] = Repo.all(Order)
+    assert [%{amount: 100, status: :pending}] = Payments.list(order.id)
+  end
+
   test "an online order waits for the hold and returns the payment page", %{
     conn: conn,
     branch: branch,
@@ -180,7 +199,7 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
            )
   end
 
-  test "keyed payment failure keeps the same order and payment for retry", %{
+  test "keyed payment timeout reconciles the original order and payment without another POST", %{
     conn: conn,
     branch: branch,
     cart_id: cart_id
@@ -194,7 +213,24 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
 
     assert [%Order{status: :created, awaiting_payment: true} = order] = Repo.all(Order)
     assert [payment] = Payments.list(order.id)
-    stub_yookassa(self())
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      assert conn.method == "GET"
+      assert conn.request_path == "/v3/payments"
+      send(self(), :payment_lookup)
+
+      Req.Test.json(conn, %{
+        "items" => [
+          %{
+            "id" => "original",
+            "metadata" => %{"payment_id" => payment.id, "order_id" => order.id},
+            "amount" => %{"value" => "3.00", "currency" => "RUB"},
+            "status" => "pending",
+            "confirmation" => %{"confirmation_url" => "https://yoomoney.ru/checkout/original"}
+          }
+        ]
+      })
+    end)
 
     response =
       conn
@@ -205,8 +241,7 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
 
     assert response["data"]["id"] == order.id
     assert response["data"]["payment"]["confirmation_url"] =~ "https://yoomoney.ru/checkout"
-    assert_received {:yookassa, _path, headers, _request}
-    assert {"idempotence-key", payment.id} in headers
+    assert_received :payment_lookup
 
     conn
     |> recycle_with_headers()
@@ -214,7 +249,7 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
     |> post(~p"/client/orders", payload)
     |> json_response(200)
 
-    refute_received {:yookassa, _path, _headers, _request}
+    refute_received :payment_lookup
     assert Repo.aggregate(Order, :count) == 1
     assert [%{id: payment_id}] = Payments.list(order.id)
     assert payment_id == payment.id
@@ -222,6 +257,27 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
     refute Repo.exists?(
              from(e in Event, where: e.type == "order.created" and e.aggregate_id == ^order.id)
            )
+  end
+
+  test "a definite rejection of a keyed payment does not trigger an endless lookup", ctx do
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      assert conn.method == "POST"
+      conn |> Plug.Conn.put_status(400) |> Req.Test.json(%{"type" => "error"})
+    end)
+
+    conn = put_req_header(ctx.conn, "idempotency-key", ctx.cart_id)
+    payload = params(ctx.branch, ctx.cart_id)
+
+    assert %{"error" => "payment_unavailable"} =
+             conn |> post(~p"/client/orders", payload) |> contract_json_response(502)
+
+    [order] = Repo.all(Order)
+    [payment] = Payments.list(order.id)
+    refute payment.details["provider_attempted_at"]
+    later = DateTime.add(DateTime.utc_now(), 16, :minute)
+    assert [] = Delivest.Payments.Online.PollWorker.poll(later)
+    assert [{_, {:ok, _}}] = Delivest.Payments.Online.PollWorker.abandon(later)
+    assert Repo.reload!(order).status == :cancelled
   end
 
   test "the customer gets the payment page again for an unpaid order", %{
@@ -287,7 +343,7 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
     assert [%{status: :cancelled}] = Payments.list(id)
   end
 
-  test "a failed payment request cancels the order and asks for another method", %{
+  test "a provider error leaves the payment available for reconciliation", %{
     conn: conn,
     branch: branch,
     cart_id: cart_id
@@ -301,7 +357,12 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
              |> post(~p"/client/orders", params(branch, cart_id))
              |> contract_json_response(502)
 
-    assert [%Order{status: :cancelled, cancel_reason: :not_paid}] = Repo.all(Order)
+    assert [%Order{status: :created, awaiting_payment: true}] = Repo.all(Order)
+
+    assert [] =
+             Delivest.Payments.Online.PollWorker.abandon(
+               DateTime.add(DateTime.utc_now(), 16, :minute)
+             )
   end
 
   describe "yookassa webhook" do
@@ -697,7 +758,7 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
       assert {:ok, _} = Payments.refund(ctx.payment, 100)
     end
 
-    test "a timed-out refund POST retries with the same key after loading from DB", ctx do
+    test "a timed-out refund POST resumes with GET after loading from DB", ctx do
       assert {:ok, refund} = Payments.refund(ctx.payment, 300)
       Req.Test.stub(Delivest.HTTP.Client, &Req.Test.transport_error(&1, :timeout))
 
@@ -707,12 +768,24 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
                  |> Repo.preload(:payment)
                )
 
-      remote_api(self(), ctx.id, "succeeded")
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        assert conn.method == "GET"
+
+        Req.Test.json(conn, %{
+          "items" => [
+            %{
+              "id" => "refund-1",
+              "metadata" => %{"refund_id" => refund.id},
+              "payment_id" => ctx.id,
+              "amount" => %{"value" => "3.00", "currency" => "RUB"},
+              "status" => "pending"
+            }
+          ]
+        })
+      end)
+
       reloaded = Repo.get!(Delivest.Payments.Refund, refund.id) |> Repo.preload(:payment)
       assert :ok = Delivest.Payments.Online.send_refund(reloaded)
-      assert_received {:remote, "POST", path, headers, _raw}
-      assert String.ends_with?(path, "/refunds")
-      assert {"idempotence-key", refund.id} in headers
 
       assert %{external_id: "refund-1", status: :pending} =
                Repo.get!(Delivest.Payments.Refund, refund.id)
@@ -786,6 +859,75 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
       assert %{external_id: "refund-1"} = Repo.get!(Delivest.Payments.Refund, refund.id)
       assert_received {:remote, "GET", "/v3/refunds"}
       refute_received {:remote, "POST", _}
+    end
+
+    test "an unbound refund needs a complete, unambiguous listing under the original shop", ctx do
+      {:ok, refund} = Payments.refund(ctx.payment, 300)
+      refund = Repo.preload(refund, :payment)
+
+      item = %{
+        "id" => "r1",
+        "metadata" => %{"refund_id" => refund.id},
+        "payment_id" => ctx.id,
+        "amount" => %{"value" => "3.00", "currency" => "RUB"},
+        "status" => "succeeded"
+      }
+
+      for {second, reason} <- [
+            {%{"items" => [%{item | "id" => "r2"}]}, :ambiguous},
+            {%{"items" => [], "next_cursor" => "again"}, :scan_incomplete}
+          ] do
+        Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+          assert conn.method == "GET"
+
+          page =
+            if conn.query_string =~ "cursor=again",
+              do: second,
+              else: %{"items" => [item], "next_cursor" => "again"}
+
+          Req.Test.json(conn, page)
+        end)
+
+        assert {:error, ^reason} = Delivest.Payments.Online.reconcile_refund(refund)
+
+        assert %{status: :pending, external_id: nil, reconciliation_error: error} =
+                 Repo.reload!(refund)
+
+        assert error == Atom.to_string(reason)
+      end
+
+      settings = Yookassa.get_settings()
+      settings |> Ecto.Changeset.change(shop_id: "999999") |> Repo.update!()
+      Req.Test.stub(Delivest.HTTP.Client, fn _ -> flunk("wrong shop") end)
+      assert {:error, :shop_mismatch} = Delivest.Payments.Online.reconcile_refund(refund)
+    end
+
+    test "an authenticated late refund webhook can identify an unbound refund", ctx do
+      {:ok, refund} = Payments.refund(ctx.payment, 300)
+
+      item = %{
+        "id" => "late",
+        "metadata" => %{"refund_id" => refund.id},
+        "payment_id" => ctx.id,
+        "amount" => %{"value" => "3.00", "currency" => "RUB"},
+        "status" => "succeeded"
+      }
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        assert conn.method == "GET"
+
+        Req.Test.json(
+          conn,
+          if(conn.request_path == "/v3/refunds", do: %{"items" => [item]}, else: item)
+        )
+      end)
+
+      assert :ok =
+               Yookassa.Webhook.handle_inbox(%{
+                 payload: %{"event" => "refund.succeeded", "object" => %{"id" => "late"}}
+               })
+
+      assert %{status: :succeeded, external_id: "late"} = Repo.reload!(refund)
     end
 
     test "a refund response for another payment is rejected", ctx do

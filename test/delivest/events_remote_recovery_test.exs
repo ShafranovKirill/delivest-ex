@@ -180,7 +180,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
     Repo.delete!(branch)
   end
 
-  test "ATOL success before a killed receipt worker is found by the stable external id on retry" do
+  test "ATOL success before a killed worker is confirmed by callback without another POST" do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn -> fiscal_recovery_case() end)
   end
 
@@ -313,7 +313,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
       assert external_id == receipt.id
       Process.exit(pid, :kill)
       assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, 5_000
-      assert %Receipt{status: :pending} = Repo.get!(Receipt, receipt.id)
+      assert %Receipt{status: :wait} = Repo.get!(Receipt, receipt.id)
 
       assert :ok =
                RegisterWorker.perform(%Oban.Job{
@@ -322,9 +322,15 @@ defmodule Delivest.EventsRemoteRecoveryTest do
                  max_attempts: 8
                })
 
-      assert %Receipt{status: :wait, uuid: uuid} = Repo.get!(Receipt, receipt.id)
+      assert {:ok, %Receipt{status: :done, uuid: uuid}} =
+               Delivest.Fiscal.handle_callback(:atol, "cb-token", %{
+                 "uuid" => "u-#{suffix}",
+                 "status" => "done",
+                 "external_id" => receipt.id
+               })
+
       assert uuid == "u-#{suffix}"
-      assert Agent.get(calls, &Enum.reverse/1) == [receipt.id, receipt.id]
+      assert Agent.get(calls, &Enum.reverse/1) == [receipt.id]
 
       assert [%Receipt{}] =
                Repo.all(Ecto.Query.from(r in Receipt, where: r.order_id == ^order.id))
@@ -437,7 +443,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
     end
   end
 
-  test "YooKassa capture uses the same payment key after remote success and local worker kill" do
+  test "YooKassa capture verifies remote success after a local worker kill" do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn -> payment_recovery_case() end)
   end
 
@@ -451,7 +457,8 @@ defmodule Delivest.EventsRemoteRecoveryTest do
           {:capture_http, conn.method, Plug.Conn.get_req_header(conn, "idempotence-key")}
         )
 
-        Req.Test.json(conn, capture_response(payment, "succeeded"))
+        status = if conn.method == "GET", do: "waiting_for_capture", else: "succeeded"
+        Req.Test.json(conn, capture_response(payment, status))
       end)
 
       stop_capture_before_http(job)
@@ -464,6 +471,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
       assert event_id == event.id and is_binary(token)
       expire_capture_claim(payment)
       assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+      assert_received {:capture_http, "GET", []}
       assert_received {:capture_http, "POST", [key]}
       assert key == "#{payment.id}:capture"
       assert %Payment{status: :paid} = Repo.reload!(payment)
@@ -506,6 +514,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
       accepted = created |> Ecto.Changeset.change(status: :accepted) |> Repo.update!()
       reaccept_event = capture_event(accepted, "accepted")
       assert :ok = reaccept_event |> capture_job() |> DeliverWorker.perform()
+      assert_received {:capture_http, "GET", []}
       assert_received {:capture_http, "POST", [key]}
       assert key == original.idempotency_key
       assert %Payment{status: :paid} = Repo.reload!(payment)
@@ -556,12 +565,12 @@ defmodule Delivest.EventsRemoteRecoveryTest do
 
       try do
         send(first_pid, :go)
-        assert_receive {:capture_http, ^first_pid, [key]}, 5_000
+        assert_receive {:capture_http, ^first_pid, [_key]}, 5_000
         first_claim = Repo.get!(CaptureAttempt, payment.id)
         expire_capture_claim(payment)
 
         send(next_pid, :go)
-        assert_receive {:capture_http, ^next_pid, [^key]}, 5_000
+        assert_receive {:capture_http, ^next_pid, []}, 5_000
         next_claim = Repo.get!(CaptureAttempt, payment.id)
         assert first_claim.claim_token != next_claim.claim_token
 
@@ -795,7 +804,7 @@ defmodule Delivest.EventsRemoteRecoveryTest do
     parent = self()
 
     Req.Test.stub(Delivest.HTTP.Client, fn conn ->
-      assert [key] = Plug.Conn.get_req_header(conn, "idempotence-key")
+      key = List.first(Plug.Conn.get_req_header(conn, "idempotence-key"))
 
       if self() != parent do
         send(parent, {:capture_started, self(), Repo.checked_out?()})
@@ -816,9 +825,14 @@ defmodule Delivest.EventsRemoteRecoveryTest do
         send(parent, {:capture_provider_delay, delay_us, checked_out?})
       end
 
-      Agent.update(gateway, fn state ->
-        %{keys: [key | state.keys], captured: MapSet.put(state.captured, key)}
-      end)
+      if conn.method == "POST" do
+        Agent.update(gateway, fn state ->
+          %{keys: [key | state.keys], captured: MapSet.put(state.captured, key)}
+        end)
+      else
+        assert conn.method == "GET"
+        send(parent, :capture_lookup)
+      end
 
       Req.Test.json(conn, capture_response(payment, "succeeded"))
     end)
@@ -893,7 +907,8 @@ defmodule Delivest.EventsRemoteRecoveryTest do
       assert %Delivery{status: "delivered"} = next_delivery = payment_delivery(fixture.next_event)
       assert DateTime.before?(delivery.delivered_at, next_delivery.delivered_at)
       key = "#{payment.id}:capture"
-      assert %{keys: [^key, ^key], captured: captured} = Agent.get(gateway, & &1)
+      assert_received :capture_lookup
+      assert %{keys: [^key], captured: captured} = Agent.get(gateway, & &1)
       assert captured == MapSet.new([key])
     after
       Process.exit(pid, :kill)

@@ -43,14 +43,32 @@ defmodule Delivest.Payments.CaptureAttempt do
     Repo.one(from(a in __MODULE__, where: a.event_id == ^event_id and is_nil(a.finished_at)))
   end
 
-  def claim(%Event{} = event, %Payment{id: payment_id}) do
+  def claim(%Event{} = event, %Payment{id: id}), do: claim_current(event, id, :new)
+  def claim(%Event{} = event, %__MODULE__{payment_id: id}), do: claim_current(event, id, :pending)
+
+  defp claim_current(event, payment_id, source) do
     {order, payment} = lock_current(event.aggregate_id, payment_id)
+    settings = Yookassa.get_settings()
 
-    if eligible?(order, payment) do
-      settings = Yookassa.get_settings()
+    attempt =
+      Repo.one(from(a in __MODULE__, where: a.payment_id == ^payment_id, lock: "FOR UPDATE"))
 
-      attempt =
-        Repo.get(__MODULE__, payment.id) ||
+    cond do
+      source == :new and not eligible?(order, payment) ->
+        :continue
+
+      source == :pending and
+          (is_nil(attempt) or attempt.event_id != event.id or not is_nil(attempt.finished_at)) ->
+        :continue
+
+      attempt != nil ->
+        case take_claim(attempt, event, order, payment, settings) do
+          {:capture, claimed, settings, :capture} -> {:capture, claimed, settings, :reconcile}
+          result -> result
+        end
+
+      true ->
+        attempt =
           Repo.insert!(%__MODULE__{
             payment_id: payment.id,
             event_id: event.id,
@@ -60,15 +78,8 @@ defmodule Delivest.Payments.CaptureAttempt do
             idempotency_key: Online.capture_key(payment)
           })
 
-      take_claim(attempt, event, order, payment, settings)
-    else
-      :continue
+        take_claim(attempt, event, order, payment, settings)
     end
-  end
-
-  def claim(%Event{} = event, %__MODULE__{} = attempt) do
-    {order, payment} = lock_current(event.aggregate_id, attempt.payment_id)
-    take_claim(attempt, event, order, payment, Yookassa.get_settings())
   end
 
   defp take_claim(%__MODULE__{finished_at: %DateTime{}}, _event, _order, _payment, _settings),
@@ -107,10 +118,14 @@ defmodule Delivest.Payments.CaptureAttempt do
     Online.request_capture(settings, attempt.idempotency_key, attempt.external_id, attempt.amount)
   end
 
-  def request(attempt, settings, mode) when mode in [:verify, :verify_changed] do
+  def request(attempt, settings, mode) when mode in [:verify, :verify_changed, :reconcile] do
     case Api.get_payment(settings, attempt.external_id) do
       {:ok, %{"status" => "succeeded"}} = result ->
         result
+
+      {:ok, %{"id" => id, "status" => "waiting_for_capture"}}
+      when mode == :reconcile and id == attempt.external_id ->
+        request(attempt, settings, :capture)
 
       {:ok, %{"id" => id, "status" => "waiting_for_capture"}}
       when mode == :verify and id == attempt.external_id ->
@@ -132,8 +147,11 @@ defmodule Delivest.Payments.CaptureAttempt do
   def request(_attempt, _settings, :conflict), do: {:error, :capture_request_conflict}
 
   def finish(%Event{} = event, attempt, result) do
+    # Match the order -> payment -> attempt lock order used by claim_current.
+    current = lock_current(event.aggregate_id, attempt.payment_id)
+
     case Repo.update_all(owned_claim(attempt), set: [claim_token: nil, lease_until: nil]) do
-      {1, _} -> apply_result(event, attempt, result)
+      {1, _} -> apply_result(current, attempt, result)
       {0, _} -> :busy
     end
   end
@@ -142,11 +160,9 @@ defmodule Delivest.Payments.CaptureAttempt do
     Repo.update_all(owned_claim(attempt), set: [claim_token: nil, lease_until: nil])
   end
 
-  defp apply_result(_event, _attempt, {:error, reason}), do: {:retry, reason}
+  defp apply_result(_current, _attempt, {:error, reason}), do: {:retry, reason}
 
-  defp apply_result(event, attempt, result) do
-    {order, payment} = lock_current(event.aggregate_id, attempt.payment_id)
-
+  defp apply_result({order, payment}, attempt, result) do
     if same_payment?(attempt, payment) do
       with :ok <- confirm(order, attempt, result) do
         Repo.update_all(

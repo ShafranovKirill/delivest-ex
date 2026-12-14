@@ -22,6 +22,8 @@ defmodule Delivest.Payments.Refund do
     field :external_id, :string
     belongs_to :refunded_by, Staff
     field :refunded_at, :utc_datetime
+    field :provider_attempted_at, :utc_datetime
+    field :reconciliation_error, :string
 
     timestamps(type: :utc_datetime)
   end
