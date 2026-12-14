@@ -4,6 +4,7 @@ defmodule Delivest.Identity.Branch.BranchInfo do
 
   alias Delivest.Identity.Branch.{
     CourierSettings,
+    FulfillmentSettings,
     IntakeSettings,
     KitchenSettings,
     LoyaltySettings,
@@ -53,7 +54,7 @@ defmodule Delivest.Identity.Branch.BranchInfo do
     embeds_one :kitchen, KitchenSettings, on_replace: :update, defaults_to_struct: true
     embeds_one :timing, TimingSettings, on_replace: :update, defaults_to_struct: true
 
-    embeds_one :fulfillment, Delivest.Identity.Branch.FulfillmentSettings,
+    embeds_one :fulfillment, FulfillmentSettings,
       on_replace: :update,
       defaults_to_struct: true
 
@@ -112,7 +113,7 @@ defmodule Delivest.Identity.Branch.BranchInfo do
     |> cast_embed(:vk_ads, with: &VkAdsSettings.changeset/2)
     |> cast_embed(:kitchen, with: &KitchenSettings.changeset/2)
     |> cast_embed(:timing, with: &TimingSettings.changeset/2)
-    |> cast_embed(:fulfillment, with: &Delivest.Identity.Branch.FulfillmentSettings.changeset/2)
+    |> cast_embed(:fulfillment, with: &FulfillmentSettings.changeset/2)
     |> cast_embed(:intake, with: &IntakeSettings.changeset/2)
     |> cast_embed(:loyalty, with: &LoyaltySettings.changeset/2)
     |> cast_embed(:couriers, with: &CourierSettings.changeset/2)

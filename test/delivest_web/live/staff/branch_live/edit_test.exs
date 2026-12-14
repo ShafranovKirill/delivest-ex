@@ -20,7 +20,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     assert has_element?(lv, "#branch-delivery-card[href='/staff/b/split/delivery']")
 
     for section <-
-          ~w(general status rating cancellation fulfillment location hours kitchen board links) do
+          ~w(general status rating cancellation fulfillment location hours preorders kitchen board links) do
       assert has_element?(
                lv,
                ~s(#branch-section-#{section}[href="/staff/branches/split/edit/#{section}"])
@@ -82,6 +82,48 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
              |> render_submit()
 
     assert Repo.reload!(branch).name == "New name"
+  end
+
+  test "preorder settings preserve hours and other fulfillment fields", %{conn: conn} do
+    branch = insert(:branch, slug: "preorder-hours")
+    hours = %{"monday" => %{"enabled" => true, "open" => "10:00", "close" => "22:00"}}
+    Repo.insert!(%Branch.BranchInfo{branch_id: branch.id, working_hours: hours})
+    path = ~p"/staff/branches/#{branch.slug}/edit/preorders"
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#branch-preorders input[type=number][value='2']")
+
+    for days <- ["-1", "31"] do
+      view
+      |> form("#branch-form", branch_form: %{fulfillment: %{preorder_days: days}})
+      |> render_submit()
+
+      assert Repo.get_by!(Branch.BranchInfo, branch_id: branch.id).fulfillment.preorder_days == 2
+    end
+
+    assert {:error, {:live_redirect, _}} =
+             render_submit(element(view, "#branch-form"), %{
+               "branch_form" => %{
+                 "fulfillment" => %{
+                   "preorder_days" => "0",
+                   "preorder_when_closed" => "false",
+                   "delivery" => "false"
+                 }
+               }
+             })
+
+    info = Repo.get_by!(Branch.BranchInfo, branch_id: branch.id)
+    assert info.working_hours == hours
+    assert info.fulfillment.delivery
+    assert info.fulfillment.preorder_days == 0
+    refute info.fulfillment.preorder_when_closed
+    {:ok, view, _} = live(conn, path)
+
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> form("#branch-form", branch_form: %{fulfillment: %{preorder_enabled: "false"}})
+             |> render_submit()
+
+    refute Repo.get_by!(Branch.BranchInfo, branch_id: branch.id).fulfillment.preorder_enabled
   end
 
   test "working day can be turned off and back on without losing its hours", %{conn: conn} do

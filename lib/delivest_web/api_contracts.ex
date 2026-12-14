@@ -343,7 +343,7 @@ defmodule DelivestWeb.ApiContracts do
     info = DelivestWeb.Schemas.BranchSchemas.BranchInfoResponse.schema()
 
     fields =
-      ~w(address city phone_number manual_rating latitude longitude timezone working_hours special_hours intake maintenance fulfillment_methods)a
+      ~w(address city phone_number manual_rating latitude longitude timezone working_hours special_hours intake maintenance fulfillment_methods preorder_enabled preorder_when_closed preorder_days)a
 
     compact_info = obj(Map.take(info.properties, fields), [], nullable: true)
 

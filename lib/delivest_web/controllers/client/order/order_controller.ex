@@ -453,6 +453,15 @@ defmodule DelivestWeb.Client.Order.OrderController do
         "Choose a time in the future"
       )
 
+  defp render_error(conn, :preorder_unavailable),
+    do:
+      ApiError.send_error(
+        conn,
+        :unprocessable_entity,
+        :preorder_unavailable,
+        "Preorders are unavailable for this time"
+      )
+
   defp render_error(conn, :cook_by_outside_hours),
     do:
       ApiError.send_error(

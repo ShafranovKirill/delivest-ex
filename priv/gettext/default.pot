@@ -15809,3 +15809,24 @@ msgstr ""
 
 msgid "Choose a promo code"
 msgstr ""
+
+msgid "Preorders"
+msgstr ""
+
+msgid "Allow preorders"
+msgstr ""
+
+msgid "When disabled, customers can only order as soon as possible."
+msgstr ""
+
+msgid "Allow preorders outside order intake hours"
+msgstr ""
+
+msgid "Maximum days in advance"
+msgstr ""
+
+msgid "Enter 0 for today only, or 2 for today, tomorrow and the day after. Maximum 30 days."
+msgstr ""
+
+msgid "A manual pause blocks all new orders, including preorders."
+msgstr ""

@@ -134,9 +134,13 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
       )
 
   defp section_params(params, %{assigns: %{section: %{id: key}}})
-       when key in [:fulfillment, :cancellation] do
+       when key in [:fulfillment, :cancellation, :preorders] do
     fields =
-      if key == :cancellation, do: ~w(client_cancellation), else: ~w(delivery pickup dine_in)
+      case key do
+        :cancellation -> ~w(client_cancellation)
+        :preorders -> ~w(preorder_enabled preorder_when_closed preorder_days)
+        :fulfillment -> ~w(delivery pickup dine_in)
+      end
 
     case params["fulfillment"] do
       values when is_map(values) -> %{"fulfillment" => Map.take(values, fields)}
@@ -375,6 +379,44 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
                 {gettext(
                   "When all methods are off, customers cannot place orders. Existing orders are kept."
                 )}
+              </p>
+            </div>
+          </.inputs_for>
+
+          <.inputs_for :let={settings} :if={@section.id == :preorders} field={@form[:fulfillment]}>
+            <div class="space-y-4" id="branch-preorders">
+              <.input
+                field={settings[:preorder_enabled]}
+                type="checkbox"
+                role="switch"
+                label={gettext("Allow preorders")}
+              />
+              <p class="text-sm text-base-content/70">
+                {gettext("When disabled, customers can only order as soon as possible.")}
+              </p>
+              <div :if={settings[:preorder_enabled].value in [true, "true"]} class="space-y-4">
+                <.input
+                  field={settings[:preorder_when_closed]}
+                  type="checkbox"
+                  role="switch"
+                  label={gettext("Allow preorders outside order intake hours")}
+                />
+                <.input
+                  field={settings[:preorder_days]}
+                  type="number"
+                  min="0"
+                  max="30"
+                  required
+                  label={gettext("Maximum days in advance")}
+                />
+                <p class="text-sm text-base-content/70">
+                  {gettext(
+                    "Enter 0 for today only, or 2 for today, tomorrow and the day after. Maximum 30 days."
+                  )}
+                </p>
+              </div>
+              <p class="text-sm text-base-content/70">
+                {gettext("A manual pause blocks all new orders, including preorders.")}
               </p>
             </div>
           </.inputs_for>

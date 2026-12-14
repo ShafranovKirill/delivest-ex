@@ -3,7 +3,7 @@ defmodule Delivest.Storefront.BranchProjection do
 
   alias Delivest.{Delivery, Features, Gateway, LocalTime, Loyalty}
   alias Delivest.Franchise.SettingsStore
-  alias Delivest.Identity.Branch.{LoyaltySettings, PaymentSettings}
+  alias Delivest.Identity.Branch.{FulfillmentSettings, LoyaltySettings, PaymentSettings}
   alias Delivest.Integrations.{StaffAccess, Yookassa}
 
   @features [
@@ -115,8 +115,9 @@ defmodule Delivest.Storefront.BranchProjection do
   end
 
   def compact(branch) do
-    info_fields = ~w(address city phone_number manual_rating latitude longitude timezone
-                     working_hours special_hours intake maintenance fulfillment_methods)a
+    info_fields =
+      ~w(address city phone_number manual_rating latitude longitude timezone
+                     working_hours special_hours intake maintenance fulfillment_methods preorder_enabled preorder_when_closed preorder_days)a
 
     branch
     |> Map.take([:id, :slug, :name, :branch_info])
@@ -240,6 +241,8 @@ defmodule Delivest.Storefront.BranchProjection do
          {delivery, payment_ready, loyalty_policy, timezones, franchise_maintenance, optional,
           own_loyalty, yandex_delivery_enabled}
        ) do
+    fulfillment = info.fulfillment || %FulfillmentSettings{}
+
     %{
       id: info.id,
       address: info.address,
@@ -258,7 +261,10 @@ defmodule Delivest.Storefront.BranchProjection do
       intake: intake(info),
       maintenance:
         Delivest.Storefront.Maintenance.status_of(franchise_maintenance, info.maintenance_enabled),
-      fulfillment_methods: Delivest.Identity.Branch.FulfillmentSettings.enabled(info.fulfillment),
+      fulfillment_methods: FulfillmentSettings.enabled(fulfillment),
+      preorder_enabled: fulfillment.preorder_enabled,
+      preorder_when_closed: fulfillment.preorder_when_closed,
+      preorder_days: fulfillment.preorder_days,
       delivery: delivery_settings(branch.id, delivery),
       payment_methods: payment_methods(info, payment_ready),
       loyalty:

@@ -53,6 +53,7 @@ defmodule DelivestWeb.Schemas.ErrorSchemas do
             "branch_closed",
             "cook_by_in_past",
             "cook_by_outside_hours",
+            "preorder_unavailable",
             "fulfillment_unavailable",
             "delivery_no_coordinates",
             "incomplete_delivery_address",

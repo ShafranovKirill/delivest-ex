@@ -8,7 +8,7 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
   """
 
   alias Delivest.{Identity, Intake, LocalTime}
-  alias Delivest.Identity.Branch.BranchInfo
+  alias Delivest.Identity.Branch.{BranchInfo, FulfillmentSettings}
 
   @days ~w(monday tuesday wednesday thursday friday saturday sunday)
 
@@ -50,8 +50,11 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
   defp check_time(info, branch_id, cook_by) do
     case LocalTime.parse(cook_by, branch_id) do
       %DateTime{} = at ->
+        now = DateTime.utc_now()
+
         cond do
-          DateTime.compare(at, DateTime.utc_now()) != :gt -> {:error, :cook_by_in_past}
+          DateTime.compare(at, now) != :gt -> {:error, :cook_by_in_past}
+          not preorder_allowed?(info, branch_id, now, at) -> {:error, :preorder_unavailable}
           open_at?(info, at, branch_id) -> :ok
           true -> {:error, :cook_by_outside_hours}
         end
@@ -59,6 +62,17 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
       _ ->
         {:error, :cook_by_in_past}
     end
+  end
+
+  defp preorder_allowed?(info, branch_id, now, at) do
+    settings = (info && info.fulfillment) || %FulfillmentSettings{}
+    zone = LocalTime.timezone(branch_id)
+    today = now |> DateTime.shift_zone!(zone) |> DateTime.to_date()
+    requested = at |> DateTime.shift_zone!(zone) |> DateTime.to_date()
+
+    settings.preorder_enabled and
+      Date.diff(requested, today) <= settings.preorder_days and
+      (settings.preorder_when_closed or open_at?(info, now, branch_id))
   end
 
   defp open_at?(nil, _at, _branch_id), do: true

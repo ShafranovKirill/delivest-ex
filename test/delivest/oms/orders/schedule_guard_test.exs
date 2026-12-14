@@ -77,6 +77,60 @@ defmodule Delivest.Oms.Orders.ScheduleGuardTest do
     assert {:error, :cook_by_outside_hours} = ScheduleGuard.check(branch.id, cutoff)
   end
 
+  test "branches saved before preorder settings retain the existing schedule" do
+    branch = branch_with(zone: "Europe/Moscow", hours: %{})
+
+    Ecto.Adapters.SQL.query!(
+      Repo,
+      """
+      UPDATE branch_info SET fulfillment = fulfillment - 'preorder_enabled' - 'preorder_days' - 'preorder_when_closed'
+      WHERE branch_id::text = $1
+      """,
+      [branch.id]
+    )
+
+    assert :ok = ScheduleGuard.check(branch.id, tomorrow_at("12:00", "Europe/Moscow"))
+
+    assert %{preorder_enabled: true, preorder_when_closed: true, preorder_days: 2} =
+             Repo.get_by!(BranchInfo, branch_id: branch.id).fulfillment
+  end
+
+  test "disabling preorders does not block immediate orders or staff" do
+    branch = branch_with(zone: "Europe/Moscow", hours: %{})
+    update_info(branch, %{fulfillment: %{preorder_enabled: false}})
+    at = tomorrow_at("12:00", "Europe/Moscow")
+    assert :ok = ScheduleGuard.check(branch.id, nil)
+    assert {:error, :preorder_unavailable} = ScheduleGuard.check(branch.id, at)
+    assert :ok = ScheduleGuard.check(branch.id, at, source: "staff")
+  end
+
+  test "a closed branch may opt out of taking future orders until intake opens" do
+    zone = "Asia/Yekaterinburg"
+    today = Date.to_iso8601(LocalTime.today(zone))
+    branch = branch_with(zone: zone, hours: %{}, special_hours: %{today => %{"enabled" => false}})
+    at = tomorrow_at("12:00", zone)
+    assert :ok = ScheduleGuard.check(branch.id, at)
+    update_info(branch, %{fulfillment: %{preorder_when_closed: false}})
+    assert {:error, :preorder_unavailable} = ScheduleGuard.check(branch.id, at)
+    assert {:error, :branch_closed} = ScheduleGuard.check(branch.id, nil)
+  end
+
+  test "the horizon includes the entire last branch-local day and defaults to two days ahead" do
+    zone = "Asia/Yekaterinburg"
+    branch = branch_with(zone: zone, hours: %{})
+    tomorrow = tomorrow_at("00:00", zone)
+    third_day = DateTime.add(tomorrow, 2, :day)
+    assert :ok = ScheduleGuard.check(branch.id, DateTime.add(third_day, -1, :minute))
+    assert {:error, :preorder_unavailable} = ScheduleGuard.check(branch.id, third_day)
+    update_info(branch, %{fulfillment: %{preorder_days: 0}})
+    assert {:error, :preorder_unavailable} = ScheduleGuard.check(branch.id, tomorrow)
+    update_info(branch, %{fulfillment: %{preorder_days: 30}})
+    assert :ok = ScheduleGuard.check(branch.id, DateTime.add(tomorrow, 29, :day))
+
+    assert {:error, :preorder_unavailable} =
+             ScheduleGuard.check(branch.id, DateTime.add(tomorrow, 30, :day))
+  end
+
   test "a manual pause rejects an otherwise valid future slot" do
     branch = branch_with(zone: "Europe/Moscow", hours: full_week())
     at = tomorrow_at("12:00", "Europe/Moscow")

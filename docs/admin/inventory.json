@@ -217,7 +217,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:312",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:316",
       "target_section": "Settings / Branches"
     },
     {
@@ -251,7 +251,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:260",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:264",
       "target_section": "Settings / Branches"
     },
     {
@@ -279,7 +279,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:267",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:271",
       "target_section": "Settings / Branches"
     },
     {
@@ -4782,26 +4782,23 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:87",
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:92",
       "target_section": "Orders"
     },
     {
-      "availability": "conditional :if in source",
+      "availability": "no inline :if",
       "confirmation": "no inline confirmation marker",
       "disposition": "retain control in Orders",
       "error_state": [
         "explicit :error branch/reference"
       ],
-      "event": "apply_promo",
+      "event": "choose_gifts",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/order_live/order_form.ex:apply_promo:4663f7258506a665:1"
+        "event:lib/delivest_web/live/staff/order_live/order_form.ex:choose_gifts:27cdc06205887d1f:1"
       ],
-      "id": "control:lib/delivest_web/live/staff/order_live/components/cart_component.ex:apply_promo:signature:709b896a298eef81:1",
+      "id": "control:lib/delivest_web/live/staff/order_live/components/cart_component.ex:choose_gifts:signature:eacc895d06f06fe0:1",
       "label": "Apply",
-      "operation": [
-        "Oms.apply_promo_code",
-        "ReasonText.rejected"
-      ],
+      "operation": [],
       "result": [
         "put_flash"
       ],
@@ -4809,7 +4806,29 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:125",
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:246",
+      "target_section": "Orders"
+    },
+    {
+      "availability": "conditional :if in source",
+      "confirmation": "no inline confirmation marker",
+      "disposition": "retain control in Orders",
+      "error_state": [
+        "no explicit :error in clause"
+      ],
+      "event": "clear_gifts",
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/order_live/order_form.ex:clear_gifts:ae7605f59098e41f:1"
+      ],
+      "id": "control:lib/delivest_web/live/staff/order_live/components/cart_component.ex:clear_gifts:signature:9fa4afd32c8a939b:1",
+      "label": "Remove gift",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "inline": [],
+        "module_references": []
+      },
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:294",
       "target_section": "Orders"
     },
     {
@@ -4823,8 +4842,8 @@
       "handler_clauses": [
         "event:lib/delivest_web/live/staff/order_live/order_form.ex:delete_item:c6c3ab153ef3ad96:1"
       ],
-      "id": "control:lib/delivest_web/live/staff/order_live/components/cart_component.ex:delete_item:signature:153e76d1e57cee80:1",
-      "label": "\" \" <> item.name} class=\"staff-button staff-button-xs staff-icon-button staff-button-ghost text-error\" >",
+      "id": "control:lib/delivest_web/live/staff/order_live/components/cart_component.ex:delete_item:signature:a6fbd5c4decccf8e:1",
+      "label": "\" \" <> item.name} class=\"staff-button staff-button-xs staff-icon-button staff-button-ghost text-base-content/50 hover:te",
       "operation": [
         "Oms.remove_item"
       ],
@@ -4833,7 +4852,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:103",
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:111",
       "target_section": "Orders"
     },
     {
@@ -4847,7 +4866,7 @@
       "handler_clauses": [
         "event:lib/delivest_web/live/staff/order_live/order_form.ex:detach_cart:3e6230d136c098fc:1"
       ],
-      "id": "control:lib/delivest_web/live/staff/order_live/components/cart_component.ex:detach_cart:signature:1bd41ab990558721:1",
+      "id": "control:lib/delivest_web/live/staff/order_live/components/cart_component.ex:detach_cart:signature:78972b6a52a569de:1",
       "label": "Clear Cart",
       "operation": [
         "Oms.clear_cart"
@@ -4859,7 +4878,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:28",
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:30",
       "target_section": "Orders"
     },
     {
@@ -4887,7 +4906,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:64",
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:66",
       "target_section": "Orders"
     },
     {
@@ -4911,7 +4930,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:79",
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:84",
       "target_section": "Orders"
     },
     {
@@ -4925,7 +4944,7 @@
       "handler_clauses": [
         "event:lib/delivest_web/live/staff/order_live/order_form.ex:remove_promo:a3a861959d12ad6e:1"
       ],
-      "id": "control:lib/delivest_web/live/staff/order_live/components/cart_component.ex:remove_promo:signature:d3523455bb5c44cd:1",
+      "id": "control:lib/delivest_web/live/staff/order_live/components/cart_component.ex:remove_promo:signature:3f6ada7c594b5ed3:1",
       "label": "unlabelled/icon control at source anchor",
       "operation": [
         "Oms.remove_promo_code"
@@ -4935,7 +4954,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:165",
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:164",
       "target_section": "Orders"
     },
     {
@@ -4958,7 +4977,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:204",
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:316",
       "target_section": "Orders"
     },
     {
@@ -5146,7 +5165,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:52",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:47",
       "target_section": "Orders"
     },
     {
@@ -5169,7 +5188,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/order_live/components/footer_component.ex:24",
+      "source": "lib/delivest_web/live/staff/order_live/components/footer_component.ex:31",
       "target_section": "Orders"
     },
     {
@@ -5945,7 +5964,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:531",
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:564",
       "target_section": "Orders"
     },
     {
@@ -5982,7 +6001,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:474",
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:507",
       "target_section": "Orders"
     },
     {
@@ -7935,7 +7954,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:722",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:827",
       "target_section": "Marketing"
     },
     {
@@ -7947,19 +7966,23 @@
       ],
       "event": "check_certificate",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:check_certificate:90ecdf7a89b705ae:1"
+        "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:check_certificate:cbae3995242aed6e:1"
       ],
-      "id": "control:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:check_certificate:signature:030eba88e398182a:1",
+      "id": "control:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:check_certificate:signature:81c8eb40415ff73b:1",
       "label": "Проверить",
       "operation": [
-        "Certificates.verify"
+        "CertificateReward.effect",
+        "Certificates.verify",
+        "RulesBuilder.effect_row",
+        "String.length",
+        "String.trim"
       ],
       "result": [],
       "rights": {
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:568",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:788",
       "target_section": "Marketing"
     },
     {
@@ -7984,7 +8007,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1147",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1256",
       "target_section": "Marketing"
     },
     {
@@ -8009,7 +8032,55 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1240",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1349",
+      "target_section": "Marketing"
+    },
+    {
+      "availability": "no inline :if",
+      "confirmation": "no inline confirmation marker",
+      "disposition": "retain control in Marketing",
+      "error_state": [
+        "no explicit :error in clause"
+      ],
+      "event": "reward_mode",
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:reward_mode:44d095e27717ca41:1"
+      ],
+      "id": "control:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:reward_mode:dom:promotion-certificate-reward:1",
+      "label": "Сертификат Frontpad",
+      "operation": [
+        "String.to_existing_atom"
+      ],
+      "result": [],
+      "rights": {
+        "inline": [],
+        "module_references": []
+      },
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:712",
+      "target_section": "Marketing"
+    },
+    {
+      "availability": "no inline :if",
+      "confirmation": "no inline confirmation marker",
+      "disposition": "retain control in Marketing",
+      "error_state": [
+        "no explicit :error in clause"
+      ],
+      "event": "reward_mode",
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:reward_mode:44d095e27717ca41:1"
+      ],
+      "id": "control:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:reward_mode:dom:promotion-manual-reward:1",
+      "label": "Награда сайта",
+      "operation": [
+        "String.to_existing_atom"
+      ],
+      "result": [],
+      "rights": {
+        "inline": [],
+        "module_references": []
+      },
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:698",
       "target_section": "Marketing"
     },
     {
@@ -8035,7 +8106,7 @@
         "inline": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:456",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:540",
       "target_section": "Marketing"
     },
     {
@@ -16219,12 +16290,32 @@
       "target_section": "Orders"
     },
     {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Orders",
+      "error_state": "no explicit :error in clause",
+      "event": "apply_promo",
+      "id": "event:lib/delivest_web/live/staff/order_live/order_form.ex:apply_promo:12a75ce32e235435:1",
+      "label": "event: apply_promo",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.create",
+          "orders.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:229",
+      "target_section": "Orders"
+    },
+    {
       "availability": "conditional branch in handler clause",
       "confirmation": "no confirmation marker found in module",
       "disposition": "retain operation; move control with Orders",
       "error_state": "explicit :error branch/reference",
       "event": "apply_promo",
-      "id": "event:lib/delivest_web/live/staff/order_live/order_form.ex:apply_promo:4663f7258506a665:1",
+      "id": "event:lib/delivest_web/live/staff/order_live/order_form.ex:apply_promo:992e0e9455b19d30:1",
       "label": "event: apply_promo",
       "operation": [
         "Oms.apply_promo_code",
@@ -16241,6 +16332,48 @@
         ]
       },
       "source": "lib/delivest_web/live/staff/order_live/order_form.ex:215",
+      "target_section": "Orders"
+    },
+    {
+      "availability": "conditional branch in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Orders",
+      "error_state": "explicit :error branch/reference",
+      "event": "choose_gifts",
+      "id": "event:lib/delivest_web/live/staff/order_live/order_form.ex:choose_gifts:27cdc06205887d1f:1",
+      "label": "event: choose_gifts",
+      "operation": [],
+      "result": [
+        "put_flash"
+      ],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.create",
+          "orders.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:231",
+      "target_section": "Orders"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Orders",
+      "error_state": "no explicit :error in clause",
+      "event": "clear_gifts",
+      "id": "event:lib/delivest_web/live/staff/order_live/order_form.ex:clear_gifts:ae7605f59098e41f:1",
+      "label": "event: clear_gifts",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.create",
+          "orders.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:238",
       "target_section": "Orders"
     },
     {
@@ -16426,7 +16559,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:228",
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:241",
       "target_section": "Orders"
     },
     {
@@ -16449,7 +16582,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:249",
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:262",
       "target_section": "Orders"
     },
     {
@@ -16573,7 +16706,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:238",
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:251",
       "target_section": "Orders"
     },
     {
@@ -16593,7 +16726,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:235",
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:248",
       "target_section": "Orders"
     },
     {
@@ -19991,7 +20124,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:148",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:220",
       "target_section": "Marketing"
     },
     {
@@ -20000,7 +20133,7 @@
       "disposition": "retain operation; move control with Marketing",
       "error_state": "no explicit :error in clause",
       "event": "add_effect",
-      "id": "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:add_effect:97a04b4e610c76ce:1",
+      "id": "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:add_effect:fa75e85a0f83e4c6:1",
       "label": "event: add_effect",
       "operation": [
         "RulesBuilder.add_effect"
@@ -20010,7 +20143,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:157",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:229",
       "target_section": "Marketing"
     },
     {
@@ -20030,7 +20163,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:194",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:266",
       "target_section": "Marketing"
     },
     {
@@ -20039,17 +20172,21 @@
       "disposition": "retain operation; move control with Marketing",
       "error_state": "explicit :error branch/reference",
       "event": "check_certificate",
-      "id": "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:check_certificate:90ecdf7a89b705ae:1",
+      "id": "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:check_certificate:cbae3995242aed6e:1",
       "label": "Проверить",
       "operation": [
-        "Certificates.verify"
+        "CertificateReward.effect",
+        "Certificates.verify",
+        "RulesBuilder.effect_row",
+        "String.length",
+        "String.trim"
       ],
       "result": [],
       "rights": {
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:122",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:129",
       "target_section": "Marketing"
     },
     {
@@ -20071,7 +20208,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:170",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:242",
       "target_section": "Marketing"
     },
     {
@@ -20091,7 +20228,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:154",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:226",
       "target_section": "Marketing"
     },
     {
@@ -20100,7 +20237,7 @@
       "disposition": "retain operation; move control with Marketing",
       "error_state": "no explicit :error in clause",
       "event": "remove_effect",
-      "id": "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:remove_effect:d83f40c532893d58:1",
+      "id": "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:remove_effect:9da99a2d0dfa5a87:1",
       "label": "event: remove_effect",
       "operation": [
         "RulesBuilder.remove_effect",
@@ -20111,7 +20248,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:160",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:232",
       "target_section": "Marketing"
     },
     {
@@ -20131,7 +20268,26 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:163",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:235",
+      "target_section": "Marketing"
+    },
+    {
+      "availability": "conditional branch in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Marketing",
+      "error_state": "no explicit :error in clause",
+      "event": "reward_mode",
+      "id": "event:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:reward_mode:44d095e27717ca41:1",
+      "label": "Награда сайта / Сертификат Frontpad",
+      "operation": [
+        "String.to_existing_atom"
+      ],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": []
+      },
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:188",
       "target_section": "Marketing"
     },
     {
@@ -20152,7 +20308,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:86",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:93",
       "target_section": "Marketing"
     },
     {
@@ -20171,7 +20327,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:151",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:223",
       "target_section": "Marketing"
     },
     {
@@ -20188,7 +20344,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:209",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:281",
       "target_section": "Marketing"
     },
     {
@@ -20205,7 +20361,7 @@
         "clause": [],
         "module_references": []
       },
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:82",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:89",
       "target_section": "Marketing"
     },
     {
@@ -23905,7 +24061,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "code",
       "schema_field": "schema:lib/delivest/identity/branch.ex:code",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:287",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:291",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -23930,7 +24086,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "fulfillment",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:352",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:356",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -23951,7 +24107,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "instagram_url",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:instagram_url",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:450",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:492",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -23972,7 +24128,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "is_active",
       "schema_field": "schema:lib/delivest/identity/branch.ex:is_active",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:323",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:327",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -23993,7 +24149,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "kitchen",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:419",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:461",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24014,7 +24170,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "maintenance_enabled",
       "schema_field": "schema:lib/delivest_web/live/staff/branch_live/branch_form.ex:maintenance_enabled",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:331",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:335",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24035,7 +24191,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "manual_rating",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:manual_rating",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:305",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:309",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24058,7 +24214,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "name",
       "schema_field": "schema:lib/delivest/identity/branch.ex:name",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:284",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:288",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24083,7 +24239,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "phone_number",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:phone_number",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:294",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:298",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24106,7 +24262,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "slug",
       "schema_field": "schema:lib/delivest/identity/branch.ex:slug",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:285",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:289",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24131,7 +24287,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "timezone",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:timezone",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:296",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:300",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24152,7 +24308,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "vk_url",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:vk_url",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:448",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:490",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24173,7 +24329,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "whatsapp_url",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:whatsapp_url",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:449",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:491",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24194,7 +24350,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "working_hours",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:working_hours",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:412",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:454",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24217,7 +24373,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "field-expression:row.field",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:366",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:370",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24238,7 +24394,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "enabled",
       "schema_field": "schema:lib/delivest/identity/branch/kitchen_settings.ex:enabled",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:427",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:469",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24259,7 +24415,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "lead_minutes",
       "schema_field": "schema:lib/delivest/identity/branch/kitchen_settings.ex:lead_minutes",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:435",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:477",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24280,15 +24436,13 @@
       "id": "form:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:method:client_cancellation",
       "name_template": null,
       "owner": "lib/delivest/identity/branch/fulfillment_settings.ex",
-      "required": "declared validate_required call; may be conditional",
+      "required": "no literal validate_required call for field",
       "resolved_field": "client_cancellation",
       "schema_field": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:client_cancellation",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:385",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:427",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
-      "validation": [
-        "validate_required"
-      ]
+      "validation": []
     },
     {
       "binding": "method",
@@ -24303,15 +24457,13 @@
       "id": "form:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:method:delivery",
       "name_template": null,
       "owner": "lib/delivest/identity/branch/fulfillment_settings.ex",
-      "required": "declared validate_required call; may be conditional",
+      "required": "no literal validate_required call for field",
       "resolved_field": "delivery",
       "schema_field": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:delivery",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:358",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:362",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
-      "validation": [
-        "validate_required"
-      ]
+      "validation": []
     },
     {
       "binding": "method",
@@ -24326,15 +24478,13 @@
       "id": "form:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:method:dine_in",
       "name_template": null,
       "owner": "lib/delivest/identity/branch/fulfillment_settings.ex",
-      "required": "declared validate_required call; may be conditional",
+      "required": "no literal validate_required call for field",
       "resolved_field": "dine_in",
       "schema_field": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:dine_in",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:360",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:364",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
-      "validation": [
-        "validate_required"
-      ]
+      "validation": []
     },
     {
       "binding": "method",
@@ -24349,15 +24499,76 @@
       "id": "form:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:method:pickup",
       "name_template": null,
       "owner": "lib/delivest/identity/branch/fulfillment_settings.ex",
-      "required": "declared validate_required call; may be conditional",
+      "required": "no literal validate_required call for field",
       "resolved_field": "pickup",
       "schema_field": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:pickup",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:359",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:363",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
-      "validation": [
-        "validate_required"
-      ]
+      "validation": []
+    },
+    {
+      "binding": "settings",
+      "canonical_form": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/branch_live/branch_form_component.ex"
+      ],
+      "default": "not declared in control/owner schema",
+      "disposition": "retain canonical editor in Settings / Branch operations",
+      "expression": null,
+      "field": "preorder_days",
+      "id": "form:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:settings:preorder_days",
+      "name_template": null,
+      "owner": "lib/delivest_web/live/staff/branch_live/branch_form.ex",
+      "required": "not declared in control/owner schema",
+      "resolved_field": "preorder_days",
+      "schema_field": null,
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:405",
+      "target_section": "Settings / Branch operations",
+      "type": "literal staff form control",
+      "validation": "form operation; no direct schema field"
+    },
+    {
+      "binding": "settings",
+      "canonical_form": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/branch_live/branch_form_component.ex"
+      ],
+      "default": "not declared in control/owner schema",
+      "disposition": "retain canonical editor in Settings / Branch operations",
+      "expression": null,
+      "field": "preorder_enabled",
+      "id": "form:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:settings:preorder_enabled",
+      "name_template": null,
+      "owner": "lib/delivest_web/live/staff/branch_live/branch_form.ex",
+      "required": "not declared in control/owner schema",
+      "resolved_field": "preorder_enabled",
+      "schema_field": null,
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:389",
+      "target_section": "Settings / Branch operations",
+      "type": "literal staff form control",
+      "validation": "form operation; no direct schema field"
+    },
+    {
+      "binding": "settings",
+      "canonical_form": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/branch_live/branch_form_component.ex"
+      ],
+      "default": "not declared in control/owner schema",
+      "disposition": "retain canonical editor in Settings / Branch operations",
+      "expression": null,
+      "field": "preorder_when_closed",
+      "id": "form:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:settings:preorder_when_closed",
+      "name_template": null,
+      "owner": "lib/delivest_web/live/staff/branch_live/branch_form.ex",
+      "required": "not declared in control/owner schema",
+      "resolved_field": "preorder_when_closed",
+      "schema_field": null,
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:399",
+      "target_section": "Settings / Branch operations",
+      "type": "literal staff form control",
+      "validation": "form operation; no direct schema field"
     },
     {
       "binding": "@delete_form",
@@ -29955,6 +30166,27 @@
       "validation": "form operation; no direct schema field"
     },
     {
+      "binding": "name:products[]",
+      "canonical_form": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/order_live/components/cart_component.ex"
+      ],
+      "default": "not declared in control/owner schema",
+      "disposition": "retain canonical editor in Orders / Order",
+      "expression": null,
+      "field": "products[]",
+      "id": "form:lib/delivest_web/live/staff/order_live/components/cart_component.ex:name:products[]:products[]",
+      "name_template": null,
+      "owner": "order promo code application parameter",
+      "required": "HTML required attribute; server validation must be checked",
+      "resolved_field": "products[]",
+      "schema_field": null,
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:261",
+      "target_section": "Orders / Order",
+      "type": "literal staff form control",
+      "validation": "form operation; no direct schema field"
+    },
+    {
       "binding": "name:promo[code]",
       "canonical_form": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
       "current_forms": [
@@ -29970,7 +30202,28 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "promo[code]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:133",
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:218",
+      "target_section": "Orders / Order",
+      "type": "literal staff form control",
+      "validation": "form operation; no direct schema field"
+    },
+    {
+      "binding": "name:promotion_id",
+      "canonical_form": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/order_live/components/cart_component.ex"
+      ],
+      "default": "not declared in control/owner schema",
+      "disposition": "retain canonical editor in Orders / Order",
+      "expression": null,
+      "field": "promotion_id",
+      "id": "form:lib/delivest_web/live/staff/order_live/components/cart_component.ex:name:promotion_id:promotion_id",
+      "name_template": null,
+      "owner": "order promo code application parameter",
+      "required": "not declared in control/owner schema",
+      "resolved_field": "promotion_id",
+      "schema_field": null,
+      "source": "lib/delivest_web/live/staff/order_live/components/cart_component.ex:251",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30054,7 +30307,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "address",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:64",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:59",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30075,7 +30328,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "comment",
       "schema_field": "schema:lib/delivest/oms/order.ex:comment",
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:169",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:164",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": [
@@ -30098,7 +30351,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "cook_by",
       "schema_field": "schema:lib/delivest/oms/order.ex:cook_by",
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:147",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:142",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": []
@@ -30119,7 +30372,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "fulfillment_type",
       "schema_field": "schema:lib/delivest/oms/order.ex:fulfillment_type",
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:41",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:36",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": [
@@ -30143,7 +30396,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "payment_method",
       "schema_field": "schema:lib/delivest/oms/order.ex:payment_method",
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:158",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:153",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": [
@@ -30167,7 +30420,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "apartment",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:124",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:119",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30188,7 +30441,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "block",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:92",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:87",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30209,7 +30462,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "building",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:100",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:95",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30230,7 +30483,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "city",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:68",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:63",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30251,7 +30504,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "entrance",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:108",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:103",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30272,7 +30525,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "floor",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:116",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:111",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30293,7 +30546,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "house",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:84",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:79",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30314,7 +30567,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "street",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:76",
+      "source": "lib/delivest_web/live/staff/order_live/components/details_component.ex:71",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -30860,7 +31113,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"modifiers[#{group.id}][]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:498",
+      "source": "lib/delivest_web/live/staff/order_live/order_form.ex:531",
       "target_section": "Orders / Order",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32354,7 +32607,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "code",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:code",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:506",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:590",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -32378,7 +32631,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "combinable",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:combinable",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:789",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:898",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": []
@@ -32399,7 +32652,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "description",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:description",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:517",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:601",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -32422,7 +32675,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "enabled",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:enabled",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:793",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:902",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": []
@@ -32443,7 +32696,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "ends_at",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:ends_at",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:758",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:863",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": []
@@ -32464,7 +32717,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "kind",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:kind",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:476",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:560",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -32487,7 +32740,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "name",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:name",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:503",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:587",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -32511,7 +32764,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "per_client_limit",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:per_client_limit",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:771",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:876",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -32534,7 +32787,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "priority",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:priority",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:787",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:892",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -32557,7 +32810,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "rules",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:rules",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:711",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:816",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -32581,7 +32834,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "starts_at",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:starts_at",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:752",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:857",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": []
@@ -32602,7 +32855,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "usage_limit",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:usage_limit",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:765",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:870",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -32625,7 +32878,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"#{@prefix}[count]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1297",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1406",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32646,7 +32899,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"#{@prefix}[product]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1286",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1395",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32667,7 +32920,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{@index}][from]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1042",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1151",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32688,7 +32941,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{@index}][op]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:945",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1054",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32709,7 +32962,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{@index}][to]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1052",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1161",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32730,7 +32983,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{@index}][value]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:954",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1063",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32751,7 +33004,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[conditions][#{index}][type]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:646",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:667",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32772,7 +33025,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][cap]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1120",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1229",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32793,7 +33046,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][price]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1206",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1315",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32814,7 +33067,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][product]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1196",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1305",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32835,7 +33088,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][products][]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1145",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1254",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32856,7 +33109,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][target]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1102",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1211",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32877,7 +33130,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{@index}][value]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1071",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1180",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32898,7 +33151,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"builder[effects][#{index}][type]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:680",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:743",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32919,7 +33172,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "kind",
       "schema_field": "schema:lib/delivest/promo/promotion.ex:kind",
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:484",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:568",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": [
@@ -32942,7 +33195,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:@name",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1319",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1428",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32963,7 +33216,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:@prefix <> \"[count]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1262",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1371",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -32984,7 +33237,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:@prefix <> \"[products][]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1238",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:1347",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -33005,7 +33258,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "builder[match]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:610",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:631",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -33026,28 +33279,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "certificate[code]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:558",
-      "target_section": "Marketing / Promotions",
-      "type": "literal staff form control",
-      "validation": "form operation; no direct schema field"
-    },
-    {
-      "binding": "name:certificate[provider]",
-      "canonical_form": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
-      "current_forms": [
-        "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex"
-      ],
-      "default": "not declared in control/owner schema",
-      "disposition": "retain canonical editor in Marketing / Promotions",
-      "expression": null,
-      "field": "certificate[provider]",
-      "id": "form:lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:name:certificate[provider]:certificate[provider]",
-      "name_template": null,
-      "owner": "lib/delivest/promo/promotion.ex",
-      "required": "not declared in control/owner schema",
-      "resolved_field": "certificate[provider]",
-      "schema_field": null,
-      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:546",
+      "source": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex:779",
       "target_section": "Marketing / Promotions",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -35652,7 +35884,7 @@
       "field": "address",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:address",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:28",
+      "source": "lib/delivest/identity/branch/branch_info.ex:29",
       "type": ":string"
     },
     {
@@ -35660,7 +35892,7 @@
       "field": "board_token",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:board_token",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:40",
+      "source": "lib/delivest/identity/branch/branch_info.ex:41",
       "type": ":string"
     },
     {
@@ -35668,7 +35900,7 @@
       "field": "city",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:city",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:29",
+      "source": "lib/delivest/identity/branch/branch_info.ex:30",
       "type": ":string"
     },
     {
@@ -35676,7 +35908,7 @@
       "field": "delivery_time",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:delivery_time",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:33",
+      "source": "lib/delivest/identity/branch/branch_info.ex:34",
       "type": ":integer"
     },
     {
@@ -35684,7 +35916,7 @@
       "field": "instagram_url",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:instagram_url",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:39",
+      "source": "lib/delivest/identity/branch/branch_info.ex:40",
       "type": ":string"
     },
     {
@@ -35692,7 +35924,7 @@
       "field": "latitude",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:latitude",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:30",
+      "source": "lib/delivest/identity/branch/branch_info.ex:31",
       "type": ":float"
     },
     {
@@ -35700,7 +35932,7 @@
       "field": "longitude",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:longitude",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:31",
+      "source": "lib/delivest/identity/branch/branch_info.ex:32",
       "type": ":float"
     },
     {
@@ -35708,7 +35940,7 @@
       "field": "maintenance_enabled",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:maintenance_enabled",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:42",
+      "source": "lib/delivest/identity/branch/branch_info.ex:43",
       "type": ":boolean"
     },
     {
@@ -35716,7 +35948,7 @@
       "field": "manual_rating",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:manual_rating",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:34",
+      "source": "lib/delivest/identity/branch/branch_info.ex:35",
       "type": ":float"
     },
     {
@@ -35724,7 +35956,7 @@
       "field": "phone_number",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:phone_number",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:32",
+      "source": "lib/delivest/identity/branch/branch_info.ex:33",
       "type": ":string"
     },
     {
@@ -35732,7 +35964,7 @@
       "field": "special_hours",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:special_hours",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:36",
+      "source": "lib/delivest/identity/branch/branch_info.ex:37",
       "type": ":map"
     },
     {
@@ -35740,7 +35972,7 @@
       "field": "timezone",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:timezone",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:41",
+      "source": "lib/delivest/identity/branch/branch_info.ex:42",
       "type": ":string"
     },
     {
@@ -35748,7 +35980,7 @@
       "field": "vk_url",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:vk_url",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:37",
+      "source": "lib/delivest/identity/branch/branch_info.ex:38",
       "type": ":string"
     },
     {
@@ -35756,7 +35988,7 @@
       "field": "whatsapp_url",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:whatsapp_url",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:38",
+      "source": "lib/delivest/identity/branch/branch_info.ex:39",
       "type": ":string"
     },
     {
@@ -35764,7 +35996,7 @@
       "field": "working_hours",
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:working_hours",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
-      "source": "lib/delivest/identity/branch/branch_info.ex:35",
+      "source": "lib/delivest/identity/branch/branch_info.ex:36",
       "type": ":map"
     },
     {
@@ -35813,6 +36045,30 @@
       "id": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:pickup",
       "owner": "lib/delivest/identity/branch/fulfillment_settings.ex",
       "source": "lib/delivest/identity/branch/fulfillment_settings.ex:7",
+      "type": ":boolean"
+    },
+    {
+      "default": "2",
+      "field": "preorder_days",
+      "id": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:preorder_days",
+      "owner": "lib/delivest/identity/branch/fulfillment_settings.ex",
+      "source": "lib/delivest/identity/branch/fulfillment_settings.ex:12",
+      "type": ":integer"
+    },
+    {
+      "default": "true",
+      "field": "preorder_enabled",
+      "id": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:preorder_enabled",
+      "owner": "lib/delivest/identity/branch/fulfillment_settings.ex",
+      "source": "lib/delivest/identity/branch/fulfillment_settings.ex:10",
+      "type": ":boolean"
+    },
+    {
+      "default": "true",
+      "field": "preorder_when_closed",
+      "id": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:preorder_when_closed",
+      "owner": "lib/delivest/identity/branch/fulfillment_settings.ex",
+      "source": "lib/delivest/identity/branch/fulfillment_settings.ex:11",
       "type": ":boolean"
     },
     {

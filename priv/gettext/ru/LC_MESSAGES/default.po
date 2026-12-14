@@ -14915,3 +14915,24 @@ msgstr "Подарок"
 
 msgid "Choose a promo code"
 msgstr "Выберите промокод"
+
+msgid "Preorders"
+msgstr "Предзаказы"
+
+msgid "Allow preorders"
+msgstr "Разрешить предзаказы"
+
+msgid "When disabled, customers can only order as soon as possible."
+msgstr "Если выключить, клиенты смогут заказать только на ближайшее время."
+
+msgid "Allow preorders outside order intake hours"
+msgstr "Разрешить предзаказы вне часов приёма заказов"
+
+msgid "Maximum days in advance"
+msgstr "На сколько дней вперёд можно заказать"
+
+msgid "Enter 0 for today only, or 2 for today, tomorrow and the day after. Maximum 30 days."
+msgstr "0 — только сегодня, 2 — сегодня, завтра и послезавтра. Максимум 30 дней."
+
+msgid "A manual pause blocks all new orders, including preorders."
+msgstr "Ручная пауза блокирует все новые заказы, включая предзаказы."
