@@ -147,6 +147,9 @@ defmodule Delivest.Oms.Orders.Create do
     |> Multi.run(:number, fn repo, %{cart: cart} -> OrderNumber.next(repo, cart.branch_id) end)
     |> Multi.run(:analytics_cutoff, fn _, _ -> {:ok, OrderReceipts.cutoff()} end)
     |> Multi.insert(:order, &build(attrs, &1, opts))
+    |> Multi.run(:certificate, fn _, %{order: order} ->
+      Delivest.Promo.CertificateReward.verify_order(order)
+    end)
     |> Multi.run(:confirmed_payment_total, fn _, %{order: order} ->
       if is_nil(opts[:confirmed_payment_total]) or
            opts[:confirmed_payment_total] == order.total_amount or

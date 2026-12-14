@@ -179,6 +179,25 @@ defmodule Delivest.Integrations.Frontpad.OrderPayloadTest do
       refute Enum.any?(params, fn {key, _} -> key == "sale_amount" end)
     end
 
+    test "manual rewards keep multiple free products and a discounted price", ctx do
+      second = %OrderItem{product_id: "p4", price: 0, quantity: 2, base_price: 4000, gift: true}
+      order = %{ctx.order | items: ctx.order.items ++ [second]}
+      products = Map.put(ctx.products, "p4", %{external_id: "a4"})
+
+      assert {:ok, view} =
+               OrderPayload.build(
+                 order,
+                 %Settings{api_key: "secret", price_override: true},
+                 products
+               )
+
+      params = OrderPayload.to_form_params(view)
+      assert {"product_price[0]", "79.5"} in params
+      assert {"product_price[2]", "0"} in params
+      assert {"product_price[3]", "0"} in params
+      refute Enum.any?(params, fn {key, _} -> key in ["certificate", "sale_amount"] end)
+    end
+
     test "sends the whole discount as sale_amount otherwise", ctx do
       assert {:ok, view} =
                OrderPayload.build(ctx.order, %Settings{api_key: "secret"}, ctx.products)
@@ -250,6 +269,39 @@ defmodule Delivest.Integrations.Frontpad.OrderPayloadTest do
       assert {"certificate", "CERT20"} in params
       assert {"product_price[0]", "100"} in params
       refute {"product_price[0]", "80"} in params
+    end
+
+    test "paid certificate article is added once by Frontpad, preserving delivery" do
+      cert = %{
+        "reward" => true,
+        "provider" => "frontpad",
+        "code" => "CERT20",
+        "type" => "product",
+        "product_id" => "a1",
+        "price" => 8000
+      }
+
+      base = order(cert, "single_price")
+
+      other = %OrderItem{
+        product_id: "p2",
+        quantity: 1,
+        price: 3000,
+        base_price: 3000,
+        modifiers: []
+      }
+
+      checked = %{base | items: base.items ++ [other], total_amount: 12000, delivery_amount: 1000}
+
+      {payload, _} =
+        form(checked, %Settings{api_key: "secret", delivery_article: "ship"}, %{
+          "p1" => %{external_id: "a1"},
+          "p2" => %{external_id: "a2"}
+        })
+
+      assert payload.certificate == "CERT20"
+      assert Enum.map(payload.products, & &1.external_id) == ["a2", "ship"]
+      assert is_nil(payload.sale_amount)
     end
 
     test "keeps website discount for percent, mismatch, points and a second promotion" do

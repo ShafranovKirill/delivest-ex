@@ -49,6 +49,12 @@ defmodule Delivest.Integrations.Frontpad.CertificateExport do
       ),
       do: true
 
+  def current?(%{certificate_snapshot: %{"type" => "percent", "sale" => sale}}, %{
+        type: :percent,
+        sale: sale
+      }),
+      do: true
+
   def current?(_payload, _current), do: false
 
   defp linked_certificate(%{promotions: promotions}) when is_list(promotions) do
@@ -62,11 +68,42 @@ defmodule Delivest.Integrations.Frontpad.CertificateExport do
 
   defp linked_certificate(_order), do: nil
 
+  # Delivery is outside the site discount base. A percentage certificate must
+  # never discount an extra delivery article in Frontpad.
+  defp export(
+         %{delivery_amount: delivery} = order,
+         settings,
+         products,
+         promotion,
+         %{"reward" => true} = certificate
+       )
+       when is_integer(delivery) and delivery > 0 do
+    {items, shipping} = Enum.split(products, length(order.items))
+
+    if shipping != [] and certificate["type"] == "percent" do
+      {:fallback, :unmatched_certificate}
+    else
+      goods = %{order | delivery_amount: 0, total_amount: order.total_amount - delivery}
+
+      with {:ok, lines, sale} <- export(goods, settings, items, promotion, certificate) do
+        {:ok, lines ++ shipping, sale}
+      end
+    end
+  end
+
   defp export(order, settings, products, promotion, certificate) do
     with true <- single_promotion?(order, promotion),
          true <- clean_order?(order),
          true <- valid_code?(certificate["code"]) do
       case {certificate, Map.get(promotion, :certificate_export_mode)} do
+        {%{"reward" => true, "type" => "percent", "sale" => sale}, "cart_percent"} ->
+          base = Enum.sum_by(order.items, &(&1.base_price * &1.quantity))
+          amount(order, settings, products, promotion, Money.percent(base, sale))
+
+        {%{"reward" => true, "type" => "product", "product_id" => id, "price" => price},
+         "single_price"} ->
+          priced_product(order, products, promotion, id, price)
+
         {%{"type" => "amount", "amount" => amount}, "cart_amount"}
         when is_integer(amount) and amount > 0 ->
           amount(order, settings, products, promotion, amount)
@@ -138,6 +175,25 @@ defmodule Delivest.Integrations.Frontpad.CertificateExport do
         end
 
       {:ok, products, nil}
+    else
+      _ -> {:fallback, :unmatched_certificate}
+    end
+  end
+
+  defp priced_product(order, products, promotion, id, price) do
+    pairs = Enum.zip(order.items, products)
+
+    with true <- length(products) == length(order.items) and length(products) > 1,
+         [{%{price: ^price, quantity: 1, base_price: base}, _}] <-
+           Enum.filter(pairs, fn {_, product} -> product.external_id == id end),
+         true <-
+           base > price and base - price == promotion.discount and
+             promotion.discount == order.discount_amount,
+         true <-
+           Enum.all?(pairs, fn {item, product} ->
+             not item.gift and (product.external_id == id or item.base_price == item.price)
+           end) do
+      {:ok, Enum.reject(products, &(&1.external_id == id)), nil}
     else
       _ -> {:fallback, :unmatched_certificate}
     end

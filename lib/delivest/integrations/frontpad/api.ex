@@ -82,12 +82,18 @@ defmodule Delivest.Integrations.Frontpad.Api do
     |> certificate()
   end
 
+  defp certificate({:ok, %{"result" => "success"} = body})
+       when (is_map_key(body, "sale") and is_map_key(body, "amount")) or
+              (is_map_key(body, "product_id") and
+                 (is_map_key(body, "sale") or is_map_key(body, "amount"))),
+       do: {:error, :invalid_certificate_response}
+
   defp certificate(
          {:ok, %{"result" => "success", "product_id" => id, "name" => name, "price" => price}}
        )
        when (is_binary(id) or is_integer(id)) and is_binary(name) do
     case certificate_price(price) do
-      {:ok, value} when byte_size(name) > 0 ->
+      {:ok, value} when byte_size(name) > 0 and id != "" ->
         {:ok, %{type: :product, product_id: to_string(id), name: name, price: value}}
 
       _ ->
@@ -101,8 +107,8 @@ defmodule Delivest.Integrations.Frontpad.Api do
 
   defp certificate({:ok, %{"result" => "success", "amount" => amount}}) do
     case certificate_price(amount) do
-      {:ok, value} -> {:ok, %{type: :amount, amount: value}}
-      :error -> {:error, :invalid_certificate_response}
+      {:ok, value} when value > 0 -> {:ok, %{type: :amount, amount: value}}
+      _ -> {:error, :invalid_certificate_response}
     end
   end
 

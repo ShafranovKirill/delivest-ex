@@ -82,8 +82,20 @@ defmodule DelivestWeb.Client.Cart.CartController do
            ) do
       render_cart(conn, cart_view)
     else
-      {:error, {:promo, reason}} -> promo_error(conn, reason)
-      _ -> cart_not_found(conn)
+      {:error, {:promo, reason}} ->
+        promo_error(conn, reason)
+
+      {:error, reason}
+      when reason in [
+             :promo_certificate_invalid,
+             :promo_certificate_changed,
+             :promo_certificate_unavailable,
+             :promo_certificate_incompatible
+           ] ->
+        ApiError.send_error(conn, :unprocessable_entity, reason, Phoenix.Naming.humanize(reason))
+
+      _ ->
+        cart_not_found(conn)
     end
   end
 

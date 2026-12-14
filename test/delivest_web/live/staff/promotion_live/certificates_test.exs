@@ -10,7 +10,7 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
   alias Delivest.Promo.Promotion
   alias Delivest.Repo
 
-  test "a public promo code requires manual check before saving a Frontpad binding", %{conn: conn} do
+  test "a Frontpad certificate supplies the reward after a manual check", %{conn: conn} do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     branch = insert(:branch)
 
@@ -25,10 +25,13 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
 
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/promotions/new/full")
-    assert has_element?(lv, "#promotion-crm-certificate select[name='certificate[provider]']")
-    assert has_element?(lv, "label[for='promotion-certificate-provider']", "CRM")
-    assert has_element?(lv, "#promotion-certificate-provider option[value='rkeeper'][disabled]")
-    assert has_element?(lv, "#promotion-certificate-code[disabled]")
+    assert has_element?(lv, "#promotion-certificate-reward")
+    assert has_element?(lv, "#add-effect")
+    refute has_element?(lv, "#promotion-crm-certificate")
+
+    lv |> element("#promotion-certificate-reward") |> render_click()
+    assert has_element?(lv, "#promotion-certificate-code")
+    refute has_element?(lv, "#add-effect")
 
     form = %{
       promotion: %{
@@ -36,27 +39,16 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
         kind: "public_code",
         code: "CERT10"
       },
-      certificate: %{provider: "frontpad", code: "CERT10"}
+      certificate: %{code: "CERT10"}
     }
 
     lv
     |> form("#promotion-form",
-      promotion: %{kind: "public_code"},
-      certificate: %{provider: "frontpad"}
-    )
-    |> render_change()
-
-    assert has_element?(lv, "#promotion-certificate-provider option[value='frontpad'][selected]")
-    assert has_element?(lv, "#promotion-certificate-code:not([disabled])")
-
-    lv
-    |> form("#promotion-form",
       promotion: %{name: "", code: ""},
-      certificate: %{provider: "frontpad", code: "CERT10"}
+      certificate: %{code: "CERT10"}
     )
     |> render_submit()
 
-    assert has_element?(lv, "#promotion-reward-error.text-error")
     assert has_element?(lv, "#promotion_name")
     assert has_element?(lv, "#promotion_code")
     assert has_element?(lv, "#promotion-crm-certificate .text-error", "Сначала проверьте")
@@ -75,19 +67,26 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
     |> render_click()
 
     assert has_element?(lv, "#promotion-certificate-result", "10%")
-    assert has_element?(lv, "#promotion-certificate-result", "Добавьте награду")
+    lv |> form("#promotion-form", certificate: %{code: "OTHER10"}) |> render_change()
+    refute has_element?(lv, "#promotion-certificate-result")
+    lv |> form("#promotion-form", promotion: %{name: "Скидка", code: "CERT10"}) |> render_submit()
+    refute Repo.get_by(Promotion, name: "Скидка")
 
-    lv |> element("#add-effect button[phx-value-type=percent]") |> render_click()
+    lv |> form("#promotion-form", form) |> render_change()
 
     lv
-    |> form("#promotion-form", Map.put(form, :builder, %{effects: %{"0" => %{value: "10"}}}))
-    |> render_submit()
+    |> element("#promotion-crm-certificate button[phx-click=check_certificate]")
+    |> render_click()
+
+    assert has_element?(lv, "#promotion-certificate-result", "10%")
+    lv |> form("#promotion-form", form) |> render_submit()
 
     assert Repo.get_by!(Promotion, name: "Скидка").crm_certificate == %{
              "provider" => "frontpad",
              "code" => "CERT10",
              "type" => "percent",
-             "sale" => 10
+             "sale" => 10,
+             "reward" => true
            }
   end
 
@@ -110,17 +109,12 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
 
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/promotions/new/full")
-    lv |> element("#add-effect button[phx-value-type=percent]") |> render_click()
-
-    lv
-    |> form("#promotion-form", certificate: %{provider: "frontpad"})
-    |> render_change()
+    lv |> element("#promotion-certificate-reward") |> render_click()
 
     lv
     |> form("#promotion-form",
       promotion: %{name: "Personal", code: "CERT10"},
-      certificate: %{provider: "frontpad", code: "CERT10"},
-      builder: %{effects: %{"0" => %{value: "10"}}}
+      certificate: %{code: "CERT10"}
     )
     |> render_change()
 
@@ -131,6 +125,7 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
     assert has_element?(lv, "#promotion-certificate-result")
     lv |> form("#promotion-form", promotion: %{kind: "personal_code"}) |> render_change()
     refute has_element?(lv, "#promotion-crm-certificate")
+    lv |> element("#add-effect button[phx-value-type=percent]") |> render_click()
 
     lv
     |> form("#promotion-form",
@@ -161,14 +156,12 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
 
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/promotions/new/full")
-    lv |> element("#add-effect button[phx-value-type=percent]") |> render_click()
-    lv |> form("#promotion-form", certificate: %{provider: "frontpad"}) |> render_change()
+    lv |> element("#promotion-certificate-reward") |> render_click()
 
     lv
     |> form("#promotion-form",
       promotion: %{name: "Automatic", code: "CERT10"},
-      certificate: %{provider: "frontpad", code: "CERT10"},
-      builder: %{effects: %{"0" => %{value: "10"}}}
+      certificate: %{code: "CERT10"}
     )
     |> render_change()
 
@@ -179,9 +172,13 @@ defmodule DelivestWeb.Staff.PromotionLive.CertificatesTest do
     assert has_element?(lv, "#promotion-certificate-result")
     lv |> form("#promotion-form", promotion: %{kind: "automatic"}) |> render_change()
     refute has_element?(lv, "#promotion-crm-certificate")
+    lv |> element("#add-effect button[phx-value-type=percent]") |> render_click()
 
     lv
-    |> form("#promotion-form", promotion: %{name: "Automatic", kind: "automatic"})
+    |> form("#promotion-form",
+      promotion: %{name: "Automatic", kind: "automatic"},
+      builder: %{effects: %{"0" => %{value: "10"}}}
+    )
     |> render_submit()
 
     assert %Promotion{kind: :automatic, crm_certificate: nil, rules: "then discount 10%"} =

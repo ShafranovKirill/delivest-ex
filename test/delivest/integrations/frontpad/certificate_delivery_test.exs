@@ -66,6 +66,62 @@ defmodule Delivest.Integrations.Frontpad.CertificateDeliveryTest do
     end)
   end
 
+  test "strict percent rewards send only the certificate with full prices" do
+    order = order()
+    [promo] = order.promotions
+
+    cert = %{
+      "reward" => true,
+      "provider" => "frontpad",
+      "type" => "percent",
+      "sale" => 20,
+      "code" => "CERT20"
+    }
+
+    promo = %{promo | crm_certificate: cert, certificate_export_mode: "cart_percent"}
+    stub(%{"result" => "success", "sale" => "20"})
+
+    assert {:ok, _} =
+             Frontpad.deliver_order(%{order | promotions: [promo]}, %Frontpad.Settings{
+               api_key: "secret",
+               price_override: true
+             })
+
+    assert_receive {"new_order", params}
+    assert params["certificate"] == "CERT20"
+    assert params["product_price[0]"] == "100"
+    refute Map.has_key?(params, "sale_amount")
+  end
+
+  test "strict rewards never fall back to a site discount if the last check fails" do
+    order = order()
+    [promo] = order.promotions
+    promo = %{promo | crm_certificate: Map.put(promo.crm_certificate, "reward", true)}
+    stub(%{"result" => "error", "error" => "invalid_certificate"})
+
+    assert {:error, {:frontpad, "invalid_certificate"}} =
+             Frontpad.deliver_order(%{order | promotions: [promo]}, %Frontpad.Settings{
+               api_key: "secret"
+             })
+
+    refute_received {"new_order", _}
+  end
+
+  test "a transport failure before new_order is safe to retry for a strict reward" do
+    order = order()
+    [promo] = order.promotions
+    promo = %{promo | crm_certificate: Map.put(promo.crm_certificate, "reward", true)}
+    stub(:unavailable)
+
+    assert {:error, reason} =
+             Frontpad.deliver_order(%{order | promotions: [promo]}, %Frontpad.Settings{
+               api_key: "secret"
+             })
+
+    assert Frontpad.classify_error(reason) == :retry
+    refute_received {"new_order", _}
+  end
+
   test "rechecks an unchanged certificate before sending it without a second discount" do
     stub(%{"result" => "success", "amount" => "20"})
 
