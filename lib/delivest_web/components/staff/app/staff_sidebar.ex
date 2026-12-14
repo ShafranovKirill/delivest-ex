@@ -14,17 +14,19 @@ defmodule DelivestWeb.StaffSidebar do
   attr :new_orders_count, :integer, default: 0
   attr :page_navigation, :any, default: nil
   attr :capability_revision, :integer, default: 0
+  attr :prepared_entries, :any, default: nil
 
   def staff_sidebar(assigns) do
     navigation_branch = assigns.navigation_branch || assigns.current_branch
     navigation_branch = navigation_branch && Delivest.Repo.preload(navigation_branch, :info)
 
     entries =
-      DelivestWeb.StaffNav.entries(
-        assigns.current_staff,
-        navigation_branch,
-        assigns.current_branch
-      )
+      assigns.prepared_entries ||
+        DelivestWeb.StaffNav.entries(
+          assigns.current_staff,
+          navigation_branch,
+          assigns.current_branch
+        )
 
     entries =
       if assigns.scope_branch do

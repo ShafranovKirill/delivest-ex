@@ -4,7 +4,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
   alias Delivest.Identity.DashboardLayout
   alias Delivest.Oms.{OrderAttention, Orders}
 
-  alias Delivest.{Analytics, Couriers, Features, Gateway, Identity, LocalTime}
+  alias Delivest.{Analytics, Features, Gateway, Identity, LocalTime}
   alias Delivest.Oms.Kitchen
   alias DelivestWeb.Staff.DashboardLive.DayLabel
   alias DelivestWeb.Staff.DashboardLive.Editor
@@ -197,8 +197,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
     visible_hourly? = Enum.any?(assigns.dashboard_layout.widgets, &(&1.id == "hourly"))
 
     stats_allowed? =
-      "statistics" in allowed_action_ids(assigns) and
-        "statistics" in assigns.dashboard_layout.actions
+      statistics_action_allowed?(assigns) and "statistics" in assigns.dashboard_layout.actions
 
     if stats_allowed? and not visible_hourly?, do: action_href("statistics", assigns)
   end
@@ -532,7 +531,9 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
            ],
       do: {:noreply, socket}
 
-  defp allowed_widget_ids(assigns) do
+  defp allowed_widget_ids(assigns), do: allowed_widget_ids(assigns, allowed_action_ids(assigns))
+
+  defp allowed_widget_ids(assigns, actions) do
     Enum.filter(DashboardLayout.widget_ids(), fn id ->
       cond do
         id in ["revenue", "orders", "avg_check", "hourly", "cumulative_revenue", "top_products"] ->
@@ -547,7 +548,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
 
         id == "quick_actions" ->
           assigns.current_branch != nil and
-            Enum.any?(allowed_action_ids(assigns), &(&1 != "statistics"))
+            Enum.any?(actions, &(&1 != "statistics"))
 
         true ->
           false
@@ -556,11 +557,20 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
   end
 
   defp allowed_action_ids(assigns) do
+    features =
+      if assigns.current_branch do
+        Features.snapshots(~w(kitchen couriers), {:branch, assigns.current_branch.id})
+      else
+        %{}
+      end
+
+    kitchen? = match?({:ok, _}, features["kitchen"])
+    couriers? = match?({:ok, _}, features["couriers"])
+
     Enum.filter(DashboardLayout.action_ids(), fn id ->
       cond do
         is_nil(assigns.current_branch) ->
-          id == "statistics" and assigns.can_stats and
-            Identity.can?(assigns.current_staff, "statistics.network")
+          id == "statistics" and statistics_action_allowed?(assigns)
 
         id == "new_order" ->
           assigns.can_create_order
@@ -569,21 +579,14 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
           assigns.can_orders
 
         id == "statistics" ->
-          assigns.can_stats
+          statistics_action_allowed?(assigns)
 
         id == "kitchen" ->
-          assigns.can_kitchen and
-            Features.enabled?("kitchen", {:branch, assigns.current_branch.id}) and
-            Kitchen.working?(assigns.current_branch)
+          assigns.can_kitchen and Kitchen.working?(assigns.current_branch, kitchen?)
 
         id == "deliveries" ->
-          Features.enabled?("couriers", {:branch, assigns.current_branch.id}) and
-            Identity.can?(assigns.current_staff, "orders.deliver") and
-            Gateway.own?(assigns.current_branch, :couriers) and
-            (Couriers.own_enabled?(assigns.current_branch.id) or
-               Identity.can?(assigns.current_staff, "admin") or
-               Couriers.active_for_staff?(assigns.current_staff, assigns.current_branch.id) or
-               Couriers.unsettled_for_staff?(assigns.current_staff, assigns.current_branch.id))
+          couriers? and Identity.can?(assigns.current_staff, "orders.deliver") and
+            Gateway.own?(assigns.current_branch, :couriers)
 
         id == "stop_list" ->
           assigns.can_products
@@ -593,6 +596,11 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
       end
     end)
   end
+
+  defp statistics_action_allowed?(%{current_branch: nil} = assigns),
+    do: assigns.can_stats and Identity.can?(assigns.current_staff, "statistics.network")
+
+  defp statistics_action_allowed?(assigns), do: assigns.can_stats
 
   defp action_href("statistics", %{current_branch: nil}), do: ~p"/staff/statistics"
   defp action_href("new_order", assigns), do: ~p"/staff/b/#{assigns.current_branch}/orders/new"
@@ -621,7 +629,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
     end
   end
 
-  defp widget_data(assigns) do
+  defp widget_data(assigns, available_actions) do
     hourly = assigns[:hourly] || []
     yesterday_hourly = assigns[:yesterday_hourly] || []
     hourly_rows = hourly_rows(hourly, yesterday_hourly, assigns[:current_hour] || -1)
@@ -635,7 +643,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
 
     actions =
       assigns.dashboard_layout.actions
-      |> Enum.filter(&(&1 in allowed_action_ids(assigns)))
+      |> Enum.filter(&(&1 in available_actions))
       |> Enum.map(fn id ->
         {title, icon} = Map.fetch!(@action_titles, id)
 
@@ -781,11 +789,13 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
 
   @impl true
   def render(assigns) do
+    available_actions = allowed_action_ids(assigns)
+
     assigns =
       assigns
-      |> assign(:allowed_widgets, allowed_widget_ids(assigns))
-      |> assign(:allowed_actions, allowed_action_ids(assigns))
-      |> assign(:widget_data, widget_data(assigns))
+      |> assign(:allowed_widgets, allowed_widget_ids(assigns, available_actions))
+      |> assign(:allowed_actions, available_actions)
+      |> assign(:widget_data, widget_data(assigns, available_actions))
       |> assign(:widget_titles, @widget_titles)
       |> assign(:action_titles, @action_titles)
       |> assign(

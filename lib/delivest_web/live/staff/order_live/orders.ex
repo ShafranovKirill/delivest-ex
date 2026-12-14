@@ -34,7 +34,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
       Identity.authorize(socket.assigns.current_staff, "orders.update", branch_id) == :ok
 
     if connected?(socket) do
-      if manage_intake?, do: Intake.subscribe(branch_id)
       Orders.subscribe(branch_id)
       Couriers.subscribe(branch_id)
       CourierPresence.subscribe(branch_id)
@@ -49,12 +48,6 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
      socket
      |> assign(
        current_branch: branch,
-       can_manage_intake: manage_intake?,
-       yandex_channel_path:
-         if(manage_intake?,
-           do: IntakeControls.yandex_channel_path(socket.assigns.current_staff, branch)
-         ),
-       intake: if(manage_intake?, do: Intake.status(branch.id)),
        order_to_delete: nil,
        action_error: nil,
        paid_cancel: nil,
@@ -84,6 +77,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
        printing: Delivest.Printing.settings(branch_id),
        positions: CourierPresence.positions(branch_id, couriers)
      )
+     |> assign_intake_access(manage_intake?)
      |> stream(:orders, [])}
   end
 
@@ -530,8 +524,13 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
     do: {:noreply, assign(socket, order_to_delete: nil, action_error: nil)}
 
   @impl true
-  def handle_info({:intake_changed, branch_id}, socket),
-    do: {:noreply, assign(socket, :intake, Intake.status(branch_id))}
+  def handle_info(
+        {:intake_changed, branch_id},
+        %{assigns: %{can_manage_intake: true, current_branch: %{id: branch_id}}} = socket
+      ),
+      do: {:noreply, assign(socket, :intake, Intake.status(branch_id))}
+
+  def handle_info({:intake_changed, _branch_id}, socket), do: {:noreply, socket}
 
   def handle_info(:features_changed, socket) do
     branch_id = socket.assigns.current_branch.id
@@ -543,6 +542,19 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
       estimable: estimable
     )
     |> load()
+  end
+
+  def handle_info(event, socket) when event in [:staff_updated, :role_updated] do
+    %{current_staff: staff, current_branch: branch} = socket.assigns
+
+    if Identity.has_branch_access?(staff, branch.id) do
+      {:noreply,
+       socket
+       |> assign(staff_branches: Identity.list_branch_for_staff(staff))
+       |> assign_intake_access(Identity.can?(staff, "orders.update"))}
+    else
+      {:noreply, redirect(socket, to: ~p"/staff/branches/select")}
+    end
   end
 
   def handle_info({Orders, [:order, _event], _order}, socket), do: load(socket)
@@ -570,6 +582,21 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
      socket
      |> assign(positions: positions)
      |> push_event("courier_positions", %{positions: positions})}
+  end
+
+  defp assign_intake_access(socket, allowed?) do
+    %{current_staff: staff, current_branch: branch} = socket.assigns
+    previous = socket.assigns[:can_manage_intake] || false
+
+    if connected?(socket) && allowed? != previous do
+      if allowed?, do: Intake.subscribe(branch.id), else: Intake.unsubscribe(branch.id)
+    end
+
+    assign(socket,
+      can_manage_intake: allowed?,
+      yandex_channel_path: if(allowed?, do: IntakeControls.yandex_channel_path(staff, branch)),
+      intake: if(allowed?, do: socket.assigns[:intake] || Intake.status(branch.id))
+    )
   end
 
   defp schedule_orders_refresh do

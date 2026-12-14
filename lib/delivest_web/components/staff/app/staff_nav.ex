@@ -4,6 +4,8 @@ defmodule DelivestWeb.StaffNav do
   import Delivest.Identity.Acl
 
   alias Delivest.{Couriers, Features, Gateway, Identity, Segments}
+  alias Delivest.Features.Registry
+  alias Delivest.Oms.Kitchen
 
   def pages(staff, branch) do
     staff
@@ -181,9 +183,11 @@ defmodule DelivestWeb.StaffNav do
   defp integration_label(provider), do: provider |> Atom.to_string() |> String.replace("_", " ")
 
   def catalog(staff, branch) do
+    features = navigation_features(branch)
+
     legacy =
       staff
-      |> legacy_entries(branch)
+      |> legacy_entries(branch, branch, features)
       |> Enum.flat_map(& &1.entries)
       |> Enum.flat_map(fn
         %{kind: :group, items: items} -> items
@@ -208,7 +212,7 @@ defmodule DelivestWeb.StaffNav do
       end
 
     (settings_entries(staff, branch) ++ frontpad ++ menu_items(staff, branch) ++ legacy)
-    |> Enum.filter(&visible_capability?(&1, branch))
+    |> Enum.filter(&visible_capability?(&1, features))
     |> Enum.uniq_by(& &1.id)
   end
 
@@ -310,9 +314,10 @@ defmodule DelivestWeb.StaffNav do
       if is_nil(assigns.items_override) do
         current_page = assigns.current_page
 
+        entries = assigns[:prepared_entries] || entries(assigns.staff, navigation_branch)
+
         group =
-          assigns.staff
-          |> entries(navigation_branch, navigation_branch)
+          entries
           |> Enum.flat_map(& &1.entries)
           |> Enum.find(fn
             %{kind: :group, id: :marketing} when current_page == :marketing -> true
@@ -401,7 +406,9 @@ defmodule DelivestWeb.StaffNav do
 
   defp active_local?(item, page, _path), do: page in item.pages
 
-  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source)
+  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source, prepared \\ nil)
+
+  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source, prepared)
       when is_binary(path) do
     ancestors =
       if active_setting(path) do
@@ -417,8 +424,7 @@ defmodule DelivestWeb.StaffNav do
 
         parents ++ breadcrumb_prefixes(settings, path)
       else
-        staff
-        |> entries(branch)
+        (prepared || entries(staff, branch))
         |> Enum.flat_map(& &1.entries)
         |> Enum.flat_map(fn
           %{kind: :group, items: items} -> items
@@ -443,7 +449,8 @@ defmodule DelivestWeb.StaffNav do
     end)
   end
 
-  def breadcrumb_ancestors(_staff, _branch, _path, _scope_branch, _return_source), do: []
+  def breadcrumb_ancestors(_staff, _branch, _path, _scope_branch, _return_source, _prepared),
+    do: []
 
   defp setting_parents(:branches, nil), do: [:settings, :branches]
   defp setting_parents(:branches, _), do: [:settings, :branches, :branch_settings]
@@ -464,7 +471,8 @@ defmodule DelivestWeb.StaffNav do
   end
 
   def entries(staff, branch, marketing_branch) do
-    raw = legacy_entries(staff, branch, marketing_branch)
+    features = navigation_features(branch)
+    raw = legacy_entries(staff, branch, marketing_branch, features)
 
     items =
       raw
@@ -473,7 +481,7 @@ defmodule DelivestWeb.StaffNav do
         %{kind: :group, items: children} -> children
         item -> [item]
       end)
-      |> Enum.filter(&visible_capability?(&1, branch))
+      |> Enum.filter(&visible_capability?(&1, features))
 
     find = fn id -> Enum.find(items, &(&1.id == id)) end
 
@@ -544,18 +552,18 @@ defmodule DelivestWeb.StaffNav do
     |> Enum.reject(&(&1.entries == []))
   end
 
-  defp legacy_entries(staff, branch), do: legacy_entries(staff, branch, branch)
-
   defp primary_label(nil, _label), do: nil
   defp primary_label(item, label), do: %{item | label: label}
 
-  defp legacy_entries(staff, branch, marketing_branch) do
+  defp legacy_entries(staff, branch, marketing_branch, features) do
+    marketing_features = if branch && branch == marketing_branch, do: features
+
     [
-      section(:branch, branch && branch.name, branch_entries(staff, branch)),
+      section(:branch, branch && branch.name, branch_entries(staff, branch, features)),
       section(
         :network,
         gettext("Network"),
-        common_entries(staff, marketing_branch) ++ network_entries(staff)
+        common_entries(staff, marketing_branch, marketing_features) ++ network_entries(staff)
       )
     ]
     |> Enum.reject(&(&1.entries == []))
@@ -785,7 +793,7 @@ defmodule DelivestWeb.StaffNav do
     end
   end
 
-  defp branch_entries(staff, branch) do
+  defp branch_entries(staff, branch, features) do
     [
       item(
         :dashboard,
@@ -824,7 +832,7 @@ defmodule DelivestWeb.StaffNav do
         )
         |> allowed(staff, "orders.cook")
         |> with_feature("kitchen")
-        |> operating(branch),
+        |> operating(branch, feature_enabled?(features, "kitchen")),
         item(
           :deliveries,
           branch && ~p"/staff/b/#{branch}/deliveries",
@@ -834,7 +842,7 @@ defmodule DelivestWeb.StaffNav do
         |> allowed(staff, "orders.deliver")
         |> with_feature("couriers")
         |> owned(branch, :couriers)
-        |> courier_available(staff, branch, :own),
+        |> courier_available(staff, branch, :own, feature_enabled?(features, "couriers")),
         item(
           :couriers,
           branch && ~p"/staff/b/#{branch}/couriers",
@@ -844,7 +852,7 @@ defmodule DelivestWeb.StaffNav do
         |> allowed(staff, "orders.update")
         |> with_feature("couriers")
         |> owned(branch, :couriers)
-        |> courier_available(staff, branch, :dispatch)
+        |> courier_available(staff, branch, :dispatch, feature_enabled?(features, "couriers"))
       ]),
       group(:finance, "hero-banknotes", gettext("Finance"), [
         item(
@@ -883,7 +891,7 @@ defmodule DelivestWeb.StaffNav do
     |> compact_all()
   end
 
-  defp common_entries(staff, branch) do
+  defp common_entries(staff, branch, features) do
     [
       item(
         :statistics,
@@ -895,7 +903,12 @@ defmodule DelivestWeb.StaffNav do
       |> allowed(staff, "statistics.read")
       |> with_feature("analytics_basic")
       |> then(fn entry -> if branch || can?(staff, "statistics.network"), do: entry end),
-      group(:marketing, "hero-megaphone", gettext("Marketing"), marketing_entries(staff, branch))
+      group(
+        :marketing,
+        "hero-megaphone",
+        gettext("Marketing"),
+        marketing_entries(staff, branch, features)
+      )
     ]
     |> compact_all()
   end
@@ -948,7 +961,7 @@ defmodule DelivestWeb.StaffNav do
     end
   end
 
-  defp marketing_entries(staff, branch) do
+  defp marketing_entries(staff, branch, features \\ nil) do
     available_branches =
       if(branch, do: [branch], else: Identity.list_branch_for_staff(staff))
       |> Delivest.Repo.preload(:info)
@@ -997,7 +1010,11 @@ defmodule DelivestWeb.StaffNav do
       )
       |> allowed(staff, "statistics.read")
       |> with_feature("analytics_links")
-      |> available_in(available_branches, &Features.enabled?("analytics_links", {:branch, &1.id}))
+      |> available_in(available_branches, fn branch ->
+        if features,
+          do: feature_enabled?(features, "analytics_links"),
+          else: Features.enabled?("analytics_links", {:branch, branch.id})
+      end)
     ]
     |> Enum.reject(&is_nil/1)
   end
@@ -1112,12 +1129,12 @@ defmodule DelivestWeb.StaffNav do
   defp owned(item, branch, area),
     do: if(Gateway.own?(branch, area), do: %{item | feature: {:gateway, area}})
 
-  defp courier_available(nil, _staff, _branch, _kind), do: nil
-  defp courier_available(item, _staff, nil, _kind), do: item
+  defp courier_available(nil, _staff, _branch, _kind, _enabled?), do: nil
+  defp courier_available(item, _staff, nil, _kind, _enabled?), do: item
 
-  defp courier_available(item, staff, branch, kind) do
+  defp courier_available(item, staff, branch, kind, enabled?) do
     available? =
-      Couriers.own_enabled?(branch.id) or can?(staff, "admin") or
+      enabled? or can?(staff, "admin") or
         case kind do
           :own ->
             Couriers.active_for_staff?(staff, branch.id) or
@@ -1131,9 +1148,9 @@ defmodule DelivestWeb.StaffNav do
     if available?, do: item
   end
 
-  defp operating(nil, _branch), do: nil
-  defp operating(item, nil), do: item
-  defp operating(item, branch), do: if(Delivest.Oms.Kitchen.working?(branch), do: item)
+  defp operating(nil, _branch, _enabled?), do: nil
+  defp operating(item, nil, _enabled?), do: item
+  defp operating(item, branch, enabled?), do: if(Kitchen.working?(branch, enabled?), do: item)
 
   defp allowed(nil, _staff, _permission), do: nil
 
@@ -1143,14 +1160,20 @@ defmodule DelivestWeb.StaffNav do
   defp with_feature(nil, _feature), do: nil
   defp with_feature(item, feature), do: %{item | feature: feature}
 
-  defp visible_capability?(%{feature: feature}, branch) when is_binary(feature) do
-    Features.enabled?(feature, if(branch, do: {:branch, branch.id}, else: :franchise))
+  defp navigation_features(branch) do
+    scope = if branch, do: {:branch, branch.id}, else: :franchise
+    Features.snapshots(Registry.features(), scope)
   end
 
-  defp visible_capability?(%{id: :frontpad}, _branch),
+  defp feature_enabled?(features, key), do: match?({:ok, _}, Map.get(features, key))
+
+  defp visible_capability?(%{feature: feature}, features) when is_binary(feature),
+    do: feature_enabled?(features, feature)
+
+  defp visible_capability?(%{id: :frontpad}, _features),
     do: Delivest.Integrations.StaffAccess.allowed?(:frontpad)
 
-  defp visible_capability?(_, _), do: true
+  defp visible_capability?(_, _features), do: true
 
   defp route_for(path, nil) do
     case DelivestWeb.StaffBranchPath.transition(path, :network) do

@@ -8,6 +8,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.Crm.BranchSettings
   alias Delivest.Repo
+  alias DelivestWeb.StaffNav
 
   defp login(conn, permissions, branches, active_branch_id \\ nil) do
     staff = insert(:staff, role: insert(:role, permissions: permissions))
@@ -429,6 +430,43 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     {:ok, remaining, _} = live(conn, ~p"/staff/marketing")
     assert has_element?(remaining, "#marketing-hub")
+  end
+
+  test "marketing policies stay available in navigation and search for enabled scopes" do
+    enabled = insert(:branch)
+    disabled = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["marketing.read"]))
+
+    for branch <- [enabled, disabled] do
+      insert(:staff_branch, staff: staff, branch: branch)
+    end
+
+    staff = Repo.preload(staff, [:role, :branches])
+
+    for scope <- [:franchise, {:branch, enabled.id}] do
+      assert {:ok, _} = Features.configure("marketing_policies", scope, true, actor: "test")
+
+      for dependency <- ~w(segments notifications) do
+        assert Features.enabled?(dependency, scope)
+      end
+    end
+
+    for {branch, path} <- [
+          {enabled, "/staff/marketing/policies?branch=#{enabled.slug}"},
+          {nil, "/staff/marketing/policies"}
+        ] do
+      assert %{path: ^path} =
+               Enum.find(StaffNav.catalog(staff, branch), &(&1.id == :marketing_policies))
+
+      navigation = StaffNav.entries(staff, branch) |> Enum.flat_map(& &1.entries)
+
+      assert Enum.any?(navigation, fn item ->
+               Enum.any?(Map.get(item, :items, [item]), &(&1.path == path))
+             end)
+    end
+
+    refute Enum.any?(StaffNav.catalog(staff, disabled), &(&1.id == :marketing_policies))
+    refute inspect(StaffNav.entries(staff, disabled)) =~ "/staff/marketing/policies"
   end
 
   test "network marketing keeps permitted branch areas and segments live under clients", %{

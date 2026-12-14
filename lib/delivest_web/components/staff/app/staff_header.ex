@@ -120,7 +120,9 @@ defmodule DelivestWeb.StaffHeader do
     """
   end
 
-  def breadcrumbs_for(%{socket: %{view: view}} = assigns, branch, scope_branch) do
+  def breadcrumbs_for(assigns, branch, scope_branch, prepared \\ nil)
+
+  def breadcrumbs_for(%{socket: %{view: view}} = assigns, branch, scope_branch, prepared) do
     custom =
       if function_exported?(view, :staff_breadcrumbs, 1), do: view.staff_breadcrumbs(assigns)
 
@@ -130,11 +132,12 @@ defmodule DelivestWeb.StaffHeader do
         branch,
         assigns[:current_path],
         scope_branch,
-        assigns[:current_uri]
+        assigns[:current_uri],
+        prepared
       )
   end
 
-  def breadcrumbs_for(_assigns, _branch, _scope_branch), do: []
+  def breadcrumbs_for(_assigns, _branch, _scope_branch, _prepared), do: []
 
   def page_header(%{socket: %{view: view}} = assigns) do
     if function_exported?(view, :staff_page_header, 1), do: view.staff_page_header(assigns)

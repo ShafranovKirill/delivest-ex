@@ -12,6 +12,13 @@
 <% section_branch =
   if chooser_path, do: assigns[:chooser_navigation_branch], else: navigation_branch %>
 <% section_scope = if chooser_path, do: nil, else: actual_scope_branch %>
+<% shared_entries =
+  if navigation_branch && navigation_branch == assigns[:current_branch],
+    do:
+      DelivestWeb.StaffNav.entries(
+        @current_staff,
+        Delivest.Repo.preload(navigation_branch, :info)
+      ) %>
 <% section_return =
   if chooser_path, do: assigns[:return_to], else: assigns[:current_uri] || assigns[:current_path] %>
 <div
@@ -106,6 +113,7 @@
   } />
 
   <DelivestWeb.StaffSidebar.staff_sidebar
+    prepared_entries={shared_entries}
     capability_revision={assigns[:capability_revision] || 0}
     current_staff={@current_staff}
     current_branch={assigns[:current_branch]}
@@ -139,6 +147,11 @@
         navigation_branch={section_branch}
         current_page={section_page}
         current_path={section_path}
+        prepared_entries={
+          if section_branch == navigation_branch &&
+               !DelivestWeb.StaffNav.network_analytics_path?(section_path),
+             do: shared_entries
+        }
         scope_branch={section_scope}
         return_source={section_return}
       />
@@ -178,7 +191,8 @@
                 DelivestWeb.StaffHeader.breadcrumbs_for(
                   assigns,
                   navigation_branch,
-                  actual_scope_branch
+                  actual_scope_branch,
+                  shared_entries
                 )
               }
               current={assigns[:page_title]}
