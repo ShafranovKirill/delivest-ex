@@ -9,7 +9,7 @@ defmodule Delivest.Push.CourierPushTest do
   alias Delivest.Couriers.Delivery
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Oms.Orders
-  alias Delivest.Push.Worker
+  alias Delivest.Push.{Subscription, Worker}
   alias DelivestWeb.Client.Order.OrderJSON
 
   setup do
@@ -132,6 +132,72 @@ defmodule Delivest.Push.CourierPushTest do
 
     assert %{courier: nil} = OrderJSON.active_order_data(order)
     assert pushed(ctx) == ["Order #{order.daily_number} is being prepared"]
+  end
+
+  test "the retry only sends the courier message if status was already accepted", ctx do
+    order = advance(ctx.order, [:accepted, :preparing], ctx.operator)
+    delivery = Couriers.active(order.id)
+    {:ok, _delivery} = Couriers.take(ctx.courier, ctx.branch.id, delivery.id)
+    test_pid = self()
+    statuses = :atomics.new(1, [])
+
+    Req.Test.stub(Delivest.Push.Sender, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      status = if :atomics.add_get(statuses, 1, 1) == 2, do: 503, else: 201
+      send(test_pid, {:push, body})
+      Plug.Conn.send_resp(conn, status, "")
+    end)
+
+    assert {:error, :push_failed} = perform_job(Worker, %{"order_id" => order.id})
+    courier = "Courier Иван is heading to pick up order #{order.daily_number}"
+    assert_receive {:push, status_body}
+    assert_receive {:push, failed_body}
+    status = PushClient.decrypt(ctx.client, status_body)
+    failed = PushClient.decrypt(ctx.client, failed_body)
+    assert status["body"] == "Order #{order.daily_number} is being prepared"
+    assert failed["body"] == courier
+    assert status["id"] != failed["id"]
+
+    assert :ok = perform_job(Worker, %{"order_id" => order.id})
+    assert_receive {:push, retry_body}
+    assert PushClient.decrypt(ctx.client, retry_body) == failed
+    refute_received {:push, _other}
+    assert pushed(ctx) == []
+  end
+
+  test "an active lease defers a competing job and an expired lease can be replaced", ctx do
+    order = advance(ctx.order, [:accepted, :preparing], ctx.operator)
+    test_pid = self()
+    subscription = Repo.get_by!(Subscription, order_id: order.id)
+    former_token = Ecto.UUID.generate()
+
+    subscription
+    |> Ecto.Changeset.change(
+      push_lease_token: former_token,
+      push_lease_until: DateTime.add(DateTime.utc_now(), -1, :second)
+    )
+    |> Repo.update!()
+
+    Req.Test.stub(Delivest.Push.Sender, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      assert Repo.reload!(subscription).push_lease_token != former_token
+      assert {:snooze, _} = perform_job(Worker, %{"order_id" => order.id})
+
+      case PushClient.decrypt(ctx.client, body)["body"] do
+        "Order " <> _ = text ->
+          if String.ends_with?(text, "is being prepared") do
+            order |> Repo.reload!() |> Ecto.Changeset.change(status: :ready) |> Repo.update!()
+          end
+      end
+
+      send(test_pid, {:push, body})
+      Plug.Conn.send_resp(conn, 201, "")
+    end)
+
+    assert pushed(ctx) == ["Order #{order.daily_number} is being prepared"]
+    assert Repo.reload!(subscription).push_lease_token == nil
+    assert pushed(ctx) == ["Order #{order.daily_number} is ready and will be on its way soon"]
+    assert pushed(ctx) == []
   end
 
   test "the client is told the Yandex courier takes only a card", ctx do
