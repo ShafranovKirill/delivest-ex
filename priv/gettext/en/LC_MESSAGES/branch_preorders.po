@@ -1,0 +1,68 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:43
+#, elixir-autogen, elixir-format
+msgid "Available preorder dates"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:128
+#, elixir-autogen, elixir-format
+msgid "Correct the preorder settings to preview dates."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:138
+#, elixir-autogen, elixir-format
+msgid "Delivery"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:140
+#, elixir-autogen, elixir-format
+msgid "Dine-in"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:50
+#, elixir-autogen, elixir-format
+msgid "First available times in %{zone} using branch defaults."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:53
+#, elixir-autogen, elixir-format
+msgid "Items and delivery zone may change these times."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:136
+#, elixir-autogen, elixir-format
+msgid "No dates match the current settings."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:131
+#, elixir-autogen, elixir-format
+msgid "Order intake is paused. No preorder dates are available."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:139
+#, elixir-autogen, elixir-format
+msgid "Pickup"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:133
+#, elixir-autogen, elixir-format
+msgid "Preorders are disabled."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:59
+#, elixir-autogen, elixir-format
+msgid "Show remaining dates (%{count})"
+msgstr ""

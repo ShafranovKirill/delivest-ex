@@ -4,7 +4,7 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   import DelivestWeb.Staff.SettingsComponents
   import DelivestWeb.Staff.FoundationComponents, only: [confirm_dialog: 1, status_badge: 1]
 
-  alias Delivest.{Identity, Intake}
+  alias Delivest.{Identity, Intake, LocalTime}
   alias Delivest.Identity.Branch
   alias Delivest.SiteSnapshot
   alias DelivestWeb.Staff.BranchLive.{BranchFormComponent, Sections, TimingComponent}
@@ -77,6 +77,18 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
             yandex_channel_path:
               IntakeControls.yandex_channel_path(socket.assigns.current_staff, branch)
           )
+        else
+          socket
+        end
+
+      socket =
+        if match?(%{id: :preorders}, section) do
+          if connected?(socket) do
+            Intake.subscribe(branch.id)
+            schedule_preorder_preview_refresh(branch)
+          end
+
+          refresh_preorder_preview(socket)
         else
           socket
         end
@@ -155,6 +167,18 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
 
   defp subtitle(%Branch{id: nil}), do: gettext("Branches")
   defp subtitle(branch), do: branch.name
+
+  defp branch_address(%Branch{info: %{address: address, city: city}})
+       when is_binary(address) and address != "" do
+    if city in [nil, ""] or
+         String.contains?(String.downcase(address), String.downcase(city)) do
+      address
+    else
+      city <> ", " <> address
+    end
+  end
+
+  defp branch_address(_branch), do: gettext("Address not specified")
 
   defp can_manage_intake?(staff, branch_id),
     do: Identity.authorize(staff, "orders.update", branch_id) == :ok
@@ -349,6 +373,11 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
     {:noreply, assign(socket, :intake, Intake.status(branch_id))}
   end
 
+  def handle_info(:refresh_preorder_preview, socket) do
+    schedule_preorder_preview_refresh(socket.assigns.branch)
+    {:noreply, refresh_preorder_preview(socket)}
+  end
+
   def handle_info({:snapshot_result, result}, socket) do
     message =
       case result do
@@ -421,31 +450,6 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
     """
   end
 
-  def staff_page_header(%{section: %{id: :snapshot}} = assigns) do
-    ~H"""
-    <.page_header
-      navigation_label={gettext("Settings")}
-      title={@page_title}
-      subtitle={subtitle(@branch)}
-      back={back(@branch, @section)}
-    >
-    </.page_header>
-    """
-  end
-
-  def staff_page_header(%{section: %{id: id}} = assigns)
-      when id in [:board, :analytics, :timing] do
-    ~H"""
-    <.page_header
-      navigation_label={gettext("Settings")}
-      title={@page_title}
-      subtitle={subtitle(@branch)}
-      back={back(@branch, @section)}
-    >
-    </.page_header>
-    """
-  end
-
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
@@ -454,17 +458,15 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
       subtitle={subtitle(@branch)}
       back={back(@branch, @section)}
     >
-      <:actions>
+      <:actions :if={is_nil(@branch.id)}>
         <button
           id="branch-save"
           type="submit"
           form="branch-form"
-          data-staff-save={if @branch.id, do: "edit", else: "create"}
+          data-staff-save="create"
           class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >
-          {gettext("Save")}
-        </button>
+        >{gettext("Save")}</button>
       </:actions>
     </.page_header>
     """
@@ -563,8 +565,12 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
             {snapshot_upload_error(error)}
           </p>
         </.form>
-        <p id="snapshot-target" class="text-sm text-base-content/70">
+        <p
+          id="snapshot-target"
+          class="branch-confirmation-identity whitespace-pre-line text-sm text-base-content/70"
+        >
           {gettext("Import target: %{branch}", branch: @branch.name)}
+          {"\n" <> branch_address(@branch)}
         </p>
         <button
           :if={@snapshot_ready}
@@ -574,14 +580,17 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           disabled={@snapshot_busy}
           class="staff-button staff-button-danger"
         >
-          {gettext("Import into %{branch}", branch: @branch.name)}
+          {gettext("Import")}
         </button>
       </section>
       <.confirm_dialog
         :if={@snapshot_confirm_open}
         id="branch-snapshot-dialog"
         title={gettext("Load site snapshot")}
-        message={gettext("Replace storefront data in %{branch}?", branch: @branch.name)}
+        message={
+          gettext("Replace storefront data in %{branch}?", branch: @branch.name) <>
+            "\n\n" <> branch_address(@branch)
+        }
         action={gettext("Import")}
         stay_event="cancel_snapshot_import"
         action_event="confirm_snapshot_import"
@@ -642,7 +651,10 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
         :if={@board_reset_open}
         id="board-reset-dialog"
         title={gettext("New link")}
-        message={gettext("The old link stops working. Continue?")}
+        message={
+          gettext("The old link stops working. Continue?") <>
+            "\n\n" <> @branch.name <> "\n" <> branch_address(@branch)
+        }
         action={gettext("New link")}
         stay_event="cancel_board_reset"
         action_event="reset_board_token"
@@ -671,6 +683,8 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
         action={@live_action}
         branch={@branch}
         section={@section}
+        intake={assigns[:intake]}
+        preorder_preview_at={assigns[:preorder_preview_at]}
         current_staff={@current_staff}
       />
 
@@ -705,8 +719,9 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           <p class="text-sm text-base-content/70">
             {gettext("Deleting the branch removes it from staff access and hides it from the app.")}
           </p>
-          <p class="text-sm">
+          <p class="branch-confirmation-identity whitespace-pre-line text-sm">
             {gettext("Enter the exact branch name to confirm deletion: %{name}", name: @branch.name)}
+            {"\n" <> branch_address(@branch)}
           </p>
           <.input
             field={@delete_form[:name]}
@@ -732,5 +747,36 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
       </section>
     </div>
     """
+  end
+
+  defp schedule_preorder_preview_refresh(branch) do
+    now_ms = System.os_time(:millisecond)
+    ms_into_minute = Integer.mod(now_ms, 60_000)
+    after_boundary = 60_000 - Integer.mod(ms_into_minute - 1_000, 60_000)
+    next_boundary = 60_000 - ms_into_minute
+    zone = LocalTime.timezone(branch.info)
+
+    # The first second after the minute boundary advances the earliest slot when
+    # preparation is counted from now. The date range changes right at local midnight.
+    delay =
+      if next_boundary < after_boundary and
+           local_date(now_ms, zone) != local_date(now_ms + next_boundary, zone),
+         do: next_boundary,
+         else: after_boundary
+
+    Process.send_after(self(), :refresh_preorder_preview, delay)
+  end
+
+  defp local_date(ms, zone),
+    do:
+      ms |> DateTime.from_unix!(:millisecond) |> DateTime.shift_zone!(zone) |> DateTime.to_date()
+
+  defp refresh_preorder_preview(socket) do
+    now = DateTime.utc_now(:second)
+
+    assign(socket,
+      intake: Intake.status(socket.assigns.branch.id, now),
+      preorder_preview_at: now
+    )
   end
 end

@@ -217,7 +217,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:316",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:383",
       "target_section": "Settings / Branches"
     },
     {
@@ -229,13 +229,11 @@
       ],
       "event": "reload",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:reload:3f846b6ce2f31818:1"
+        "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:reload:1cca15ba8e553c61:1"
       ],
       "id": "control:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:reload:signature:eab1d8647f13e888:1",
       "label": "Reload settings",
       "operation": [
-        "BranchForm.changeset",
-        "BranchForm.for_branch",
         "Delivest.Repo.get",
         "Delivest.Repo.preload",
         "Identity.authorize",
@@ -251,7 +249,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:264",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:329",
       "target_section": "Settings / Branches"
     },
     {
@@ -263,7 +261,7 @@
       ],
       "event": "save",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:save:b3f4dd10ba8e8191:1"
+        "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:save:fa879beb70e9177c:1"
       ],
       "id": "control:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:save:dom:branch-form:1",
       "label": "unlabelled/icon control at source anchor",
@@ -279,7 +277,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:271",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:336",
       "target_section": "Settings / Branches"
     },
     {
@@ -309,7 +307,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:719",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:734",
       "target_section": "Settings / Branches"
     },
     {
@@ -346,7 +344,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:696",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:710",
       "target_section": "Settings / Branches"
     },
     {
@@ -362,7 +360,7 @@
         "event:lib/delivest_web/live/staff/branch_live/edit.ex:request_snapshot_import:46af0dd4fe5541c7:1"
       ],
       "id": "control:lib/delivest_web/live/staff/branch_live/edit.ex:request_snapshot_import:dom:snapshot-import-confirm:1",
-      "label": "{gettext(\"Import into %{branch}\", branch: @branch.name)}",
+      "label": "Import",
       "operation": [],
       "result": [],
       "rights": {
@@ -377,7 +375,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:569",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:575",
       "target_section": "Settings / Branches"
     },
     {
@@ -504,6 +502,29 @@
       "confirmation": "no inline confirmation marker",
       "disposition": "retain control in Settings / Branches",
       "error_state": [
+        "no explicit :error in clause"
+      ],
+      "event": "discard",
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:discard:789a14f519c53a1d:1",
+        "event:lib/delivest_web/live/staff/branch_live/timing_component.ex:discard:4479c5626144bdc3:1"
+      ],
+      "id": "control:lib/delivest_web/live/staff/branch_live/settings_actions.ex:discard:signature:814bd55889869fb5:1",
+      "label": "Discard edits",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "inline": [],
+        "module_references": []
+      },
+      "source": "lib/delivest_web/live/staff/branch_live/settings_actions.ex:20",
+      "target_section": "Settings / Branches"
+    },
+    {
+      "availability": "no inline :if",
+      "confirmation": "no inline confirmation marker",
+      "disposition": "retain control in Settings / Branches",
+      "error_state": [
         "explicit :error branch/reference"
       ],
       "event": "add",
@@ -571,7 +592,7 @@
           "delivery.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:377",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:442",
       "target_section": "Settings / Branches"
     },
     {
@@ -599,7 +620,7 @@
           "delivery.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:349",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:414",
       "target_section": "Settings / Branches"
     },
     {
@@ -611,10 +632,10 @@
       ],
       "event": "save",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/branch_live/timing_component.ex:save:6f47fd5c4ec10ff6:1"
+        "event:lib/delivest_web/live/staff/branch_live/timing_component.ex:save:18bebd27bf8e4f54:1"
       ],
       "id": "control:lib/delivest_web/live/staff/branch_live/timing_component.ex:save:dom:branch-timing-form:1",
-      "label": "Save",
+      "label": "unlabelled/icon control at source anchor",
       "operation": [
         "Enum.map",
         "Identity.fresh_staff",
@@ -636,7 +657,7 @@
           "delivery.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:165",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:218",
       "target_section": "Settings / Branches"
     },
     {
@@ -660,7 +681,7 @@
           "delivery.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:391",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:456",
       "target_section": "Settings / Branches"
     },
     {
@@ -9617,7 +9638,27 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:82",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:86",
+      "target_section": "Settings / Branches"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Settings / Branches",
+      "error_state": "no explicit :error in clause",
+      "event": "discard",
+      "id": "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:discard:789a14f519c53a1d:1",
+      "label": "event: discard",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "admin",
+          "branches.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:100",
       "target_section": "Settings / Branches"
     },
     {
@@ -9639,7 +9680,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:78",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:82",
       "target_section": "Settings / Branches"
     },
     {
@@ -9663,7 +9704,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:62",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:66",
       "target_section": "Settings / Branches"
     },
     {
@@ -9672,11 +9713,9 @@
       "disposition": "retain operation; move control with Settings / Branches",
       "error_state": "explicit :error branch/reference",
       "event": "reload",
-      "id": "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:reload:3f846b6ce2f31818:1",
+      "id": "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:reload:1cca15ba8e553c61:1",
       "label": "{gettext(\"Reload settings\")}",
       "operation": [
-        "BranchForm.changeset",
-        "BranchForm.for_branch",
         "Delivest.Repo.get",
         "Delivest.Repo.preload",
         "Identity.authorize",
@@ -9694,7 +9733,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:94",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:104",
       "target_section": "Settings / Branches"
     },
     {
@@ -9703,7 +9742,7 @@
       "disposition": "retain operation; move control with Settings / Branches",
       "error_state": "no explicit :error in clause",
       "event": "save",
-      "id": "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:save:b3f4dd10ba8e8191:1",
+      "id": "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:save:fa879beb70e9177c:1",
       "label": "event: save",
       "operation": [
         "BranchForm.changeset",
@@ -9717,7 +9756,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:87",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:91",
       "target_section": "Settings / Branches"
     },
     {
@@ -9739,7 +9778,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:48",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:50",
       "target_section": "Settings / Branches"
     },
     {
@@ -9748,7 +9787,7 @@
       "disposition": "retain operation; move control with Settings / Branches",
       "error_state": "no explicit :error in clause",
       "event": "validate",
-      "id": "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:validate:8447789444a9479b:1",
+      "id": "event:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:validate:21f406b5f8477962:1",
       "label": "event: validate",
       "operation": [
         "BranchForm.changeset",
@@ -9763,7 +9802,7 @@
           "branches.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:52",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:54",
       "target_section": "Settings / Branches"
     },
     {
@@ -9788,7 +9827,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:195",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:219",
       "target_section": "Settings / Branches"
     },
     {
@@ -9813,7 +9852,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:238",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:262",
       "target_section": "Settings / Branches"
     },
     {
@@ -9838,7 +9877,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:288",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:312",
       "target_section": "Settings / Branches"
     },
     {
@@ -9865,7 +9904,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:273",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:297",
       "target_section": "Settings / Branches"
     },
     {
@@ -9896,7 +9935,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:241",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:265",
       "target_section": "Settings / Branches"
     },
     {
@@ -9921,7 +9960,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:341",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:365",
       "target_section": "Settings / Branches"
     },
     {
@@ -9957,7 +9996,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:291",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:315",
       "target_section": "Settings / Branches"
     },
     {
@@ -9986,7 +10025,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:179",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:203",
       "target_section": "Settings / Branches"
     },
     {
@@ -10015,7 +10054,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:179",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:203",
       "target_section": "Settings / Branches"
     },
     {
@@ -10044,7 +10083,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:179",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:203",
       "target_section": "Settings / Branches"
     },
     {
@@ -10071,7 +10110,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:218",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:242",
       "target_section": "Settings / Branches"
     },
     {
@@ -10096,7 +10135,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:186",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:210",
       "target_section": "Settings / Branches"
     },
     {
@@ -10121,7 +10160,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:193",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:217",
       "target_section": "Settings / Branches"
     },
     {
@@ -10131,7 +10170,7 @@
       "error_state": "no explicit :error in clause",
       "event": "request_snapshot_import",
       "id": "event:lib/delivest_web/live/staff/branch_live/edit.ex:request_snapshot_import:46af0dd4fe5541c7:1",
-      "label": "{gettext(\"Import into %{branch}\", branch: @branch.name)}",
+      "label": "{gettext(\"Import\")}",
       "operation": [],
       "result": [],
       "rights": {
@@ -10146,7 +10185,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:286",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:310",
       "target_section": "Settings / Branches"
     },
     {
@@ -10156,7 +10195,7 @@
       "error_state": "no explicit :error in clause",
       "event": "request_snapshot_import",
       "id": "event:lib/delivest_web/live/staff/branch_live/edit.ex:request_snapshot_import:959df44dc095dbc8:1",
-      "label": "{gettext(\"Import into %{branch}\", branch: @branch.name)}",
+      "label": "{gettext(\"Import\")}",
       "operation": [],
       "result": [],
       "rights": {
@@ -10171,7 +10210,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:279",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:303",
       "target_section": "Settings / Branches"
     },
     {
@@ -10201,7 +10240,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:198",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:222",
       "target_section": "Settings / Branches"
     },
     {
@@ -10226,7 +10265,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:277",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:301",
       "target_section": "Settings / Branches"
     },
     {
@@ -10253,7 +10292,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:235",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:259",
       "target_section": "Settings / Branches"
     },
     {
@@ -10280,7 +10319,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:226",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:250",
       "target_section": "Settings / Branches"
     },
     {
@@ -10340,7 +10379,7 @@
           "delivery.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:59",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:63",
       "target_section": "Settings / Branches"
     },
     {
@@ -10349,7 +10388,7 @@
       "disposition": "retain operation; move control with Settings / Branches",
       "error_state": "no explicit :error in clause",
       "event": "change",
-      "id": "event:lib/delivest_web/live/staff/branch_live/timing_component.ex:change:f15f3fceff677f35:1",
+      "id": "event:lib/delivest_web/live/staff/branch_live/timing_component.ex:change:7916e874519627b4:1",
       "label": "event: change",
       "operation": [],
       "result": [],
@@ -10359,7 +10398,26 @@
           "delivery.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:51",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:55",
+      "target_section": "Settings / Branches"
+    },
+    {
+      "availability": "no inline conditional in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Settings / Branches",
+      "error_state": "no explicit :error in clause",
+      "event": "discard",
+      "id": "event:lib/delivest_web/live/staff/branch_live/timing_component.ex:discard:4479c5626144bdc3:1",
+      "label": "event: discard",
+      "operation": [],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "delivery.read"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:81",
       "target_section": "Settings / Branches"
     },
     {
@@ -10382,7 +10440,7 @@
           "delivery.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:70",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:74",
       "target_section": "Settings / Branches"
     },
     {
@@ -10391,7 +10449,7 @@
       "disposition": "retain operation; move control with Settings / Branches",
       "error_state": "explicit :error branch/reference",
       "event": "save",
-      "id": "event:lib/delivest_web/live/staff/branch_live/timing_component.ex:save:6f47fd5c4ec10ff6:1",
+      "id": "event:lib/delivest_web/live/staff/branch_live/timing_component.ex:save:18bebd27bf8e4f54:1",
       "label": "event: save",
       "operation": [
         "Enum.map",
@@ -10414,7 +10472,7 @@
           "delivery.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:77",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:89",
       "target_section": "Settings / Branches"
     },
     {
@@ -10433,7 +10491,7 @@
           "delivery.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:55",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:59",
       "target_section": "Settings / Branches"
     },
     {
@@ -24114,7 +24172,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "code",
       "schema_field": "schema:lib/delivest/identity/branch.ex:code",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:291",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:358",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24139,7 +24197,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "fulfillment",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:356",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:423",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24160,7 +24218,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "instagram_url",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:instagram_url",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:492",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:573",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24181,7 +24239,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "is_active",
       "schema_field": "schema:lib/delivest/identity/branch.ex:is_active",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:327",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:394",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24202,7 +24260,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "kitchen",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:461",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:542",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24223,7 +24281,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "maintenance_enabled",
       "schema_field": "schema:lib/delivest_web/live/staff/branch_live/branch_form.ex:maintenance_enabled",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:335",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:402",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24244,7 +24302,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "manual_rating",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:manual_rating",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:309",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:376",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24267,7 +24325,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "name",
       "schema_field": "schema:lib/delivest/identity/branch.ex:name",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:288",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:355",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24292,7 +24350,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "phone_number",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:phone_number",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:298",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:365",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24315,7 +24373,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "slug",
       "schema_field": "schema:lib/delivest/identity/branch.ex:slug",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:289",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:356",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24340,7 +24398,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "timezone",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:timezone",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:300",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:367",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24361,7 +24419,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "vk_url",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:vk_url",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:490",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:571",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24382,7 +24440,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "whatsapp_url",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:whatsapp_url",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:491",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:572",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24403,7 +24461,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "working_hours",
       "schema_field": "schema:lib/delivest/identity/branch/branch_info.ex:working_hours",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:454",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:535",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24426,7 +24484,28 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "field-expression:row.field",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:370",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:437",
+      "target_section": "Settings / Branch operations",
+      "type": "literal staff form control",
+      "validation": "form operation; no direct schema field"
+    },
+    {
+      "binding": "dynamic-name",
+      "canonical_form": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/branch_live/branch_form_component.ex"
+      ],
+      "default": "not declared in control/owner schema",
+      "disposition": "retain canonical editor in Settings / Branch operations",
+      "expression": "\"preorder_draft[#{name}]\"",
+      "field": "name-expression:\"preorder_draft[#{name}]\"",
+      "id": "form:lib/delivest_web/live/staff/branch_live/branch_form_component.ex:dynamic-name:name-expression:\"preorder_draft[#{name}]\"",
+      "name_template": "preorder_draft[<dynamic>]",
+      "owner": "lib/delivest_web/live/staff/branch_live/branch_form.ex",
+      "required": "not declared in control/owner schema",
+      "resolved_field": "name-expression:\"preorder_draft[#{name}]\"",
+      "schema_field": null,
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:486",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24447,7 +24526,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "enabled",
       "schema_field": "schema:lib/delivest/identity/branch/kitchen_settings.ex:enabled",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:469",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:550",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24468,7 +24547,7 @@
       "required": "declared validate_required call; may be conditional",
       "resolved_field": "lead_minutes",
       "schema_field": "schema:lib/delivest/identity/branch/kitchen_settings.ex:lead_minutes",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:477",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:558",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": [
@@ -24492,7 +24571,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "client_cancellation",
       "schema_field": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:client_cancellation",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:427",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:508",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24513,7 +24592,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "delivery",
       "schema_field": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:delivery",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:362",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:429",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24534,7 +24613,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "dine_in",
       "schema_field": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:dine_in",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:364",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:431",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24555,7 +24634,7 @@
       "required": "no literal validate_required call for field",
       "resolved_field": "pickup",
       "schema_field": "schema:lib/delivest/identity/branch/fulfillment_settings.ex:pickup",
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:363",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:430",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": []
@@ -24576,7 +24655,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "preorder_days",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:405",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:472",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24597,7 +24676,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "preorder_enabled",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:389",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:456",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24618,7 +24697,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "preorder_when_closed",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:399",
+      "source": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex:466",
       "target_section": "Settings / Branch operations",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24639,7 +24718,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:712",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:727",
       "target_section": "Settings / Branches",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -24660,7 +24739,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "board-url",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:607",
+      "source": "lib/delivest_web/live/staff/branch_live/edit.ex:616",
       "target_section": "Settings / Branches",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -25086,7 +25165,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "fixed_delivery_minutes",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:219",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:274",
       "target_section": "Settings / Branch / Order timing",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -25107,7 +25186,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "packing_minutes",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:400",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:465",
       "target_section": "Settings / Branch / Order timing",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -25128,7 +25207,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "travel_minutes",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:228",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:286",
       "target_section": "Settings / Branch / Order timing",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -25149,7 +25228,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"timing[category_minutes][#{category.id}]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:296",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:359",
       "target_section": "Settings / Branch / Order timing",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -25170,7 +25249,70 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "name-expression:\"timing[product_minutes][#{id}]\"",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:335",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:399",
+      "target_section": "Settings / Branch / Order timing",
+      "type": "literal staff form control",
+      "validation": "form operation; no direct schema field"
+    },
+    {
+      "binding": "dynamic-name",
+      "canonical_form": "lib/delivest_web/live/staff/branch_live/timing_component.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/branch_live/timing_component.ex"
+      ],
+      "default": "not declared in control/owner schema",
+      "disposition": "retain canonical editor in Settings / Branch / Order timing",
+      "expression": "@form[:fixed_delivery_minutes].name",
+      "field": "name-expression:@form[:fixed_delivery_minutes].name",
+      "id": "form:lib/delivest_web/live/staff/branch_live/timing_component.ex:dynamic-name:name-expression:@form[:fixed_delivery_minutes].name",
+      "name_template": null,
+      "owner": "Delivest.Oms.OrderTiming settings and branch delivery-time operation",
+      "required": "not declared in control/owner schema",
+      "resolved_field": "fixed_delivery_minutes",
+      "schema_field": null,
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:272",
+      "target_section": "Settings / Branch / Order timing",
+      "type": "literal staff form control",
+      "validation": "form operation; no direct schema field"
+    },
+    {
+      "binding": "dynamic-name",
+      "canonical_form": "lib/delivest_web/live/staff/branch_live/timing_component.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/branch_live/timing_component.ex"
+      ],
+      "default": "not declared in control/owner schema",
+      "disposition": "retain canonical editor in Settings / Branch / Order timing",
+      "expression": "@form[:packing_minutes].name",
+      "field": "name-expression:@form[:packing_minutes].name",
+      "id": "form:lib/delivest_web/live/staff/branch_live/timing_component.ex:dynamic-name:name-expression:@form[:packing_minutes].name",
+      "name_template": null,
+      "owner": "Delivest.Oms.OrderTiming settings and branch delivery-time operation",
+      "required": "not declared in control/owner schema",
+      "resolved_field": "packing_minutes",
+      "schema_field": null,
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:464",
+      "target_section": "Settings / Branch / Order timing",
+      "type": "literal staff form control",
+      "validation": "form operation; no direct schema field"
+    },
+    {
+      "binding": "dynamic-name",
+      "canonical_form": "lib/delivest_web/live/staff/branch_live/timing_component.ex",
+      "current_forms": [
+        "lib/delivest_web/live/staff/branch_live/timing_component.ex"
+      ],
+      "default": "not declared in control/owner schema",
+      "disposition": "retain canonical editor in Settings / Branch / Order timing",
+      "expression": "@form[:travel_minutes].name",
+      "field": "name-expression:@form[:travel_minutes].name",
+      "id": "form:lib/delivest_web/live/staff/branch_live/timing_component.ex:dynamic-name:name-expression:@form[:travel_minutes].name",
+      "name_template": null,
+      "owner": "Delivest.Oms.OrderTiming settings and branch delivery-time operation",
+      "required": "not declared in control/owner schema",
+      "resolved_field": "travel_minutes",
+      "schema_field": null,
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:283",
       "target_section": "Settings / Branch / Order timing",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -25191,7 +25333,7 @@
       "required": "HTML required attribute; server validation must be checked",
       "resolved_field": "timing[kitchen_minutes]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:277",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:339",
       "target_section": "Settings / Branch / Order timing",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -25212,7 +25354,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "timing[mode]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:184",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:239",
       "target_section": "Settings / Branch / Order timing",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -25233,7 +25375,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "timing[new_product_id]",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:361",
+      "source": "lib/delivest_web/live/staff/branch_live/timing_component.ex:426",
       "target_section": "Settings / Branch / Order timing",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"

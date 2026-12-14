@@ -14949,3 +14949,12 @@ msgstr "0 — только сегодня, 2 — сегодня, завтра и
 
 msgid "A manual pause blocks all new orders, including preorders."
 msgstr "Ручная пауза блокирует все новые заказы, включая предзаказы."
+
+msgid "Changed fields"
+msgstr "Изменённые поля"
+
+msgid "Discard edits"
+msgstr "Отменить правки"
+
+msgid "Address not specified"
+msgstr "Адрес не указан"

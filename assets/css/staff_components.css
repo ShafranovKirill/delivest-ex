@@ -431,3 +431,35 @@
 :root:has(.staff-dialog-open, dialog.staff-dialog[open], .staff-sheet-side [data-open="true"]) {
   overflow: hidden;
 }
+.branch-settings-bar {
+  position: sticky;
+  z-index: 15;
+  bottom: max(env(safe-area-inset-bottom, 0px), var(--staff-settings-viewport-inset, 0px));
+  padding: .75rem;
+  border: 1px solid var(--staff-border);
+  border-radius: var(--staff-radius);
+  background: var(--staff-popover);
+  box-shadow: 0 -.25rem 1rem rgb(5 12 24 / 8%);
+}
+
+.branch-confirmation-identity,
+:is(#branch-snapshot-dialog, #board-reset-dialog) p {
+  overflow-wrap: anywhere;
+}
+
+:is(#branch-snapshot-dialog, #board-reset-dialog)[data-danger="true"]
+  [data-confirm-root] [data-slot="alert-dialog-action"] {
+  background-color: var(--staff-destructive);
+  color: var(--staff-card);
+}
+
+:is(#branch-snapshot-dialog, #board-reset-dialog)[data-danger="true"]
+  [data-confirm-root] [data-slot="alert-dialog-action"]:hover {
+  background-color: color-mix(in oklch, var(--staff-destructive) 90%, var(--staff-card));
+}
+
+:is(#branch-snapshot-dialog, #board-reset-dialog)[data-danger="true"]
+  [data-confirm-root] [data-slot="alert-dialog-action"]:focus-visible {
+  outline: 2px solid var(--staff-ring);
+  outline-offset: 2px;
+}

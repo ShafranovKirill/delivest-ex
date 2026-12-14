@@ -15843,3 +15843,12 @@ msgstr ""
 
 msgid "A manual pause blocks all new orders, including preorders."
 msgstr ""
+
+msgid "Changed fields"
+msgstr ""
+
+msgid "Discard edits"
+msgstr ""
+
+msgid "Address not specified"
+msgstr ""

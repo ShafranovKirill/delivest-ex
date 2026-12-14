@@ -1,0 +1,67 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:43
+#, elixir-autogen, elixir-format
+msgid "Available preorder dates"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:128
+#, elixir-autogen, elixir-format
+msgid "Correct the preorder settings to preview dates."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:138
+#, elixir-autogen, elixir-format
+msgid "Delivery"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:140
+#, elixir-autogen, elixir-format
+msgid "Dine-in"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:50
+#, elixir-autogen, elixir-format
+msgid "First available times in %{zone} using branch defaults."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:53
+#, elixir-autogen, elixir-format
+msgid "Items and delivery zone may change these times."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:136
+#, elixir-autogen, elixir-format
+msgid "No dates match the current settings."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:131
+#, elixir-autogen, elixir-format
+msgid "Order intake is paused. No preorder dates are available."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:139
+#, elixir-autogen, elixir-format
+msgid "Pickup"
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:133
+#, elixir-autogen, elixir-format
+msgid "Preorders are disabled."
+msgstr ""
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:59
+#, elixir-autogen, elixir-format
+msgid "Show remaining dates (%{count})"
+msgstr ""
