@@ -1173,7 +1173,6 @@
       "rights": {
         "inline": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -1184,7 +1183,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:290",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:289",
       "target_section": "Overview"
     },
     {
@@ -1205,7 +1204,6 @@
       "rights": {
         "inline": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -1216,7 +1214,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:276",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:275",
       "target_section": "Overview"
     },
     {
@@ -1240,7 +1238,6 @@
       "rights": {
         "inline": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -1251,7 +1248,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:297",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:296",
       "target_section": "Overview"
     },
     {
@@ -1278,7 +1275,6 @@
       "rights": {
         "inline": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -1289,7 +1285,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:283",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:282",
       "target_section": "Overview"
     },
     {
@@ -2547,7 +2543,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:235",
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:347",
       "target_section": "Settings / Integrations"
     },
     {
@@ -2559,11 +2555,15 @@
       ],
       "event": "choose",
       "handler_clauses": [
-        "event:lib/delivest_web/live/staff/integration_live/recovery.ex:choose:577c3c9b7b94595b:1"
+        "event:lib/delivest_web/live/staff/integration_live/recovery.ex:choose:5b942d04c93550f3:1"
       ],
       "id": "control:lib/delivest_web/live/staff/integration_live/recovery.ex:choose:signature:2247191e122775d2:1",
       "label": "{label}",
-      "operation": [],
+      "operation": [
+        "Crm.command_review_allowed?",
+        "Identity.authorize",
+        "Identity.fresh_staff"
+      ],
       "result": [],
       "rights": {
         "inline": [],
@@ -2572,7 +2572,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:260",
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:403",
       "target_section": "Settings / Integrations"
     },
     {
@@ -2586,14 +2586,15 @@
       "event": "confirm",
       "handler_clauses": [
         "event:lib/delivest_web/live/staff/integration_live/recovery.ex:confirm:f8ae307f95ed2c8c:1",
-        "event:lib/delivest_web/live/staff/integration_live/recovery.ex:confirm:b4a1e43625baed0a:1"
+        "event:lib/delivest_web/live/staff/integration_live/recovery.ex:confirm:f27d9db591c2c930:1"
       ],
       "id": "control:lib/delivest_web/live/staff/integration_live/recovery.ex:confirm:dom:recovery-confirm-button:1",
       "label": "Confirm execution",
       "operation": [
         "Crm.resolve_command",
         "Events.resolve_delivery",
-        "Integer.parse"
+        "Integer.parse",
+        "Map.values"
       ],
       "result": [
         "put_flash"
@@ -2605,7 +2606,34 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:225",
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:337",
+      "target_section": "Settings / Integrations"
+    },
+    {
+      "availability": "conditional :if in source",
+      "confirmation": "no inline confirmation marker",
+      "disposition": "retain control in Settings / Integrations",
+      "error_state": [
+        "no explicit :error in clause"
+      ],
+      "event": "recovery-page",
+      "handler_clauses": [
+        "event:lib/delivest_web/live/staff/integration_live/recovery.ex:recovery-page:e9db32b9a2ac891b:1"
+      ],
+      "id": "control:lib/delivest_web/live/staff/integration_live/recovery.ex:recovery-page:signature:dc5d3c849841de6e:1",
+      "label": "Next",
+      "operation": [
+        "Map.fetch"
+      ],
+      "result": [],
+      "rights": {
+        "inline": [],
+        "module_references": [
+          "orders.read",
+          "orders.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:382",
       "target_section": "Settings / Integrations"
     },
     {
@@ -2630,7 +2658,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:111",
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:216",
       "target_section": "Settings / Integrations"
     },
     {
@@ -6027,7 +6055,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:816",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:843",
       "target_section": "Orders"
     },
     {
@@ -8972,7 +9000,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1161",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1172",
       "target_section": "Analytics"
     },
     {
@@ -8998,7 +9026,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1207",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1218",
       "target_section": "Analytics"
     },
     {
@@ -9026,7 +9054,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1237",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1248",
       "target_section": "Analytics"
     },
     {
@@ -9052,7 +9080,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1106",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1115",
       "target_section": "Analytics"
     },
     {
@@ -9078,7 +9106,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1274",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1285",
       "target_section": "Analytics"
     },
     {
@@ -9104,7 +9132,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1535",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1546",
       "target_section": "Analytics"
     },
     {
@@ -11258,7 +11286,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11269,7 +11296,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:521",
       "target_section": "Overview"
     },
     {
@@ -11288,7 +11315,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11299,7 +11325,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:450",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:449",
       "target_section": "Overview"
     },
     {
@@ -11315,7 +11341,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11326,7 +11351,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:521",
       "target_section": "Overview"
     },
     {
@@ -11347,7 +11372,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11358,7 +11382,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:409",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:408",
       "target_section": "Overview"
     },
     {
@@ -11374,7 +11398,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11385,7 +11408,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:521",
       "target_section": "Overview"
     },
     {
@@ -11401,7 +11424,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11412,7 +11434,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:354",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:353",
       "target_section": "Overview"
     },
     {
@@ -11428,7 +11450,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11439,7 +11460,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:349",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:348",
       "target_section": "Overview"
     },
     {
@@ -11457,7 +11478,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11468,7 +11488,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:333",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:332",
       "target_section": "Overview"
     },
     {
@@ -11484,7 +11504,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11495,7 +11514,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:346",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:345",
       "target_section": "Overview"
     },
     {
@@ -11511,7 +11530,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11522,7 +11540,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:521",
       "target_section": "Overview"
     },
     {
@@ -11548,7 +11566,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11559,7 +11576,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:359",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:358",
       "target_section": "Overview"
     },
     {
@@ -11580,7 +11597,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11591,7 +11607,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:470",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:469",
       "target_section": "Overview"
     },
     {
@@ -11607,7 +11623,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11618,7 +11633,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:521",
       "target_section": "Overview"
     },
     {
@@ -11634,7 +11649,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11645,7 +11659,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:521",
       "target_section": "Overview"
     },
     {
@@ -11663,7 +11677,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11674,7 +11687,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:435",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:434",
       "target_section": "Overview"
     },
     {
@@ -11690,7 +11703,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11701,7 +11713,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:521",
       "target_section": "Overview"
     },
     {
@@ -11719,7 +11731,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11730,7 +11741,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:518",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:517",
       "target_section": "Overview"
     },
     {
@@ -11746,7 +11757,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11757,7 +11767,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:522",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:521",
       "target_section": "Overview"
     },
     {
@@ -11777,7 +11787,6 @@
       "rights": {
         "clause": [],
         "module_references": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -11788,7 +11797,7 @@
           "statistics.read"
         ]
       },
-      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:499",
+      "source": "lib/delivest_web/live/staff/dashboard_live/index.ex:498",
       "target_section": "Overview"
     },
     {
@@ -13436,7 +13445,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:76",
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:110",
       "target_section": "Settings / Integrations"
     },
     {
@@ -13445,18 +13454,24 @@
       "disposition": "retain operation; move control with Settings / Integrations",
       "error_state": "no explicit :error in clause",
       "event": "choose",
-      "id": "event:lib/delivest_web/live/staff/integration_live/recovery.ex:choose:577c3c9b7b94595b:1",
+      "id": "event:lib/delivest_web/live/staff/integration_live/recovery.ex:choose:5b942d04c93550f3:1",
       "label": "{label}",
-      "operation": [],
+      "operation": [
+        "Crm.command_review_allowed?",
+        "Identity.authorize",
+        "Identity.fresh_staff"
+      ],
       "result": [],
       "rights": {
-        "clause": [],
+        "clause": [
+          "orders.update"
+        ],
         "module_references": [
           "orders.read",
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:25",
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:48",
       "target_section": "Settings / Integrations"
     },
     {
@@ -13465,12 +13480,13 @@
       "disposition": "retain operation; move control with Settings / Integrations",
       "error_state": "explicit :error branch/reference",
       "event": "confirm",
-      "id": "event:lib/delivest_web/live/staff/integration_live/recovery.ex:confirm:b4a1e43625baed0a:1",
+      "id": "event:lib/delivest_web/live/staff/integration_live/recovery.ex:confirm:f27d9db591c2c930:1",
       "label": "{if @pending.action == \"done\",\n              do: gettext(\"Confirm execution\"),\n              else: gettext(\"Confirm retr",
       "operation": [
         "Crm.resolve_command",
         "Events.resolve_delivery",
-        "Integer.parse"
+        "Integer.parse",
+        "Map.values"
       ],
       "result": [
         "put_flash"
@@ -13482,7 +13498,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:41",
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:72",
       "target_section": "Settings / Integrations"
     },
     {
@@ -13502,7 +13518,29 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:39",
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:70",
+      "target_section": "Settings / Integrations"
+    },
+    {
+      "availability": "conditional branch in handler clause",
+      "confirmation": "no confirmation marker found in module",
+      "disposition": "retain operation; move control with Settings / Integrations",
+      "error_state": "no explicit :error in clause",
+      "event": "recovery-page",
+      "id": "event:lib/delivest_web/live/staff/integration_live/recovery.ex:recovery-page:e9db32b9a2ac891b:1",
+      "label": "{gettext(\"Next\")}",
+      "operation": [
+        "Map.fetch"
+      ],
+      "result": [],
+      "rights": {
+        "clause": [],
+        "module_references": [
+          "orders.read",
+          "orders.update"
+        ]
+      },
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:34",
       "target_section": "Settings / Integrations"
     },
     {
@@ -13522,7 +13560,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:23",
+      "source": "lib/delivest_web/live/staff/integration_live/recovery.ex:32",
       "target_section": "Settings / Integrations"
     },
     {
@@ -16750,7 +16788,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:234",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:228",
       "target_section": "Orders"
     },
     {
@@ -16774,7 +16812,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:350",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:344",
       "target_section": "Orders"
     },
     {
@@ -16795,7 +16833,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:370",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:364",
       "target_section": "Orders"
     },
     {
@@ -16816,7 +16854,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:529",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:523",
       "target_section": "Orders"
     },
     {
@@ -16840,7 +16878,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:377",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:371",
       "target_section": "Orders"
     },
     {
@@ -16861,7 +16899,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:527",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:521",
       "target_section": "Orders"
     },
     {
@@ -16887,7 +16925,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:509",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:503",
       "target_section": "Orders"
     },
     {
@@ -16915,7 +16953,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:264",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:258",
       "target_section": "Orders"
     },
     {
@@ -16940,7 +16978,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:244",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:238",
       "target_section": "Orders"
     },
     {
@@ -16961,7 +16999,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:346",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:340",
       "target_section": "Orders"
     },
     {
@@ -16987,7 +17025,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:323",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:317",
       "target_section": "Orders"
     },
     {
@@ -17008,7 +17046,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:476",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:470",
       "target_section": "Orders"
     },
     {
@@ -17031,7 +17069,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:458",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:452",
       "target_section": "Orders"
     },
     {
@@ -17052,7 +17090,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:418",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:412",
       "target_section": "Orders"
     },
     {
@@ -17077,7 +17115,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:405",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:399",
       "target_section": "Orders"
     },
     {
@@ -17098,7 +17136,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:441",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:435",
       "target_section": "Orders"
     },
     {
@@ -17124,7 +17162,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:479",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:473",
       "target_section": "Orders"
     },
     {
@@ -17147,7 +17185,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:502",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:496",
       "target_section": "Orders"
     },
     {
@@ -17168,7 +17206,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:388",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:382",
       "target_section": "Orders"
     },
     {
@@ -17189,7 +17227,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:346",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:340",
       "target_section": "Orders"
     },
     {
@@ -17210,7 +17248,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:476",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:470",
       "target_section": "Orders"
     },
     {
@@ -17231,7 +17269,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:420",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:414",
       "target_section": "Orders"
     },
     {
@@ -17257,7 +17295,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:299",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:293",
       "target_section": "Orders"
     },
     {
@@ -17282,7 +17320,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:198",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:192",
       "target_section": "Orders"
     },
     {
@@ -17306,7 +17344,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:289",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:283",
       "target_section": "Orders"
     },
     {
@@ -17327,7 +17365,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:231",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:225",
       "target_section": "Orders"
     },
     {
@@ -17350,7 +17388,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:193",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:187",
       "target_section": "Orders"
     },
     {
@@ -17373,7 +17411,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:193",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:187",
       "target_section": "Orders"
     },
     {
@@ -17396,7 +17434,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:193",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:187",
       "target_section": "Orders"
     },
     {
@@ -17417,7 +17455,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:441",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:435",
       "target_section": "Orders"
     },
     {
@@ -17440,7 +17478,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:309",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:303",
       "target_section": "Orders"
     },
     {
@@ -17461,7 +17499,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:205",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:199",
       "target_section": "Orders"
     },
     {
@@ -17482,7 +17520,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:438",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:432",
       "target_section": "Orders"
     },
     {
@@ -17506,7 +17544,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:391",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:385",
       "target_section": "Orders"
     },
     {
@@ -17535,7 +17573,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:214",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:208",
       "target_section": "Orders"
     },
     {
@@ -17559,7 +17597,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:360",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:354",
       "target_section": "Orders"
     },
     {
@@ -17583,7 +17621,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:207",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:201",
       "target_section": "Orders"
     },
     {
@@ -17608,7 +17646,7 @@
           "orders.update"
         ]
       },
-      "source": "lib/delivest_web/live/staff/order_live/orders.ex:423",
+      "source": "lib/delivest_web/live/staff/order_live/orders.ex:417",
       "target_section": "Orders"
     },
     {
@@ -22778,7 +22816,7 @@
       "in_flight_obligation": "Pending/retryable event delivery must reach delivered, failed or explicit cancellation; unknown external outcome is retried",
       "on_disable": "No feature disable callback; delivery persists until subscriber-specific result",
       "producer_scheduler": [
-        "lib/delivest/events.ex:149",
+        "lib/delivest/events.ex:188",
         "lib/delivest/events.ex:54",
         "lib/delivest/events/recovery.ex:80"
       ],
@@ -22836,7 +22874,7 @@
       "in_flight_obligation": "Unknown external outcome is recorded as unknown; never blindly replay a successful command",
       "on_disable": "Provider change marks command failed; no broad queue purge",
       "producer_scheduler": [
-        "lib/delivest/integrations/crm/commands.ex:185",
+        "lib/delivest/integrations/crm/commands.ex:192",
         "lib/delivest/integrations/crm/commands.ex:41"
       ],
       "source": "lib/delivest/integrations/crm/command_worker.ex",
@@ -22879,7 +22917,7 @@
       "in_flight_obligation": "Started request is not automatically replayed; unresolved external outcome becomes visible unknown",
       "on_disable": "Settings changes cancel stale queued jobs and expose an explicit unsent retry",
       "producer_scheduler": [
-        "lib/delivest/integrations/crm.ex:854"
+        "lib/delivest/integrations/crm.ex:897"
       ],
       "source": "lib/delivest/integrations/crm/sync_worker.ex",
       "worker_process": "Delivest.Integrations.Crm.SyncWorker"
@@ -23249,7 +23287,7 @@
       "in_flight_obligation": "Ready transition is business state; cancel only when order state makes it obsolete",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "lib/delivest/oms/kitchen.ex:268"
+        "lib/delivest/oms/kitchen.ex:276"
       ],
       "source": "lib/delivest/oms/kitchen/ready_worker.ex",
       "worker_process": "Delivest.Oms.Kitchen.ReadyWorker"
@@ -23277,7 +23315,7 @@
       "in_flight_obligation": "Sent order must not be duplicated on retry; order state is authority",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "lib/delivest/oms/kitchen.ex:352"
+        "lib/delivest/oms/kitchen.ex:360"
       ],
       "source": "lib/delivest/oms/kitchen/send_worker.ex",
       "worker_process": "Delivest.Oms.Kitchen.SendWorker"
@@ -34051,7 +34089,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "channel",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1055",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1064",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -34072,7 +34110,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "link_id",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1070",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1079",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -34093,7 +34131,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "link_search",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1063",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1072",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -34114,7 +34152,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "compare",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1168",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1179",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -34135,7 +34173,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "compare_from",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1180",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1191",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -34156,7 +34194,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "compare_to",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1189",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1200",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -34177,7 +34215,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "from",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1035",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1044",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -34198,7 +34236,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "granularity",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1088",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1097",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -34219,7 +34257,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "period",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1023",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1032",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -34240,7 +34278,7 @@
       "required": "not declared in control/owner schema",
       "resolved_field": "to",
       "schema_field": null,
-      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1043",
+      "source": "lib/delivest_web/live/staff/statistics_live/index.ex:1052",
       "target_section": "Analytics",
       "type": "literal staff form control",
       "validation": "form operation; no direct schema field"
@@ -35924,6 +35962,14 @@
       "id": "schema:lib/delivest/identity/branch/branch_info.ex:delivery_time",
       "owner": "lib/delivest/identity/branch/branch_info.ex",
       "source": "lib/delivest/identity/branch/branch_info.ex:34",
+      "type": ":integer"
+    },
+    {
+      "default": "not declared",
+      "field": "frontpad_stop_request_id",
+      "id": "schema:lib/delivest/identity/branch/branch_info.ex:frontpad_stop_request_id",
+      "owner": "lib/delivest/identity/branch/branch_info.ex",
+      "source": "lib/delivest/identity/branch/branch_info.ex:44",
       "type": ":integer"
     },
     {
@@ -42135,7 +42181,6 @@
       "page_type": "list",
       "rights": {
         "handler_permissions": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
@@ -44257,7 +44302,6 @@
       "page_type": "list",
       "rights": {
         "handler_permissions": [
-          "admin",
           "clients.read",
           "orders.cook",
           "orders.create",
