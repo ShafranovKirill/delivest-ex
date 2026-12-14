@@ -161,6 +161,36 @@ defmodule Delivest.Promo.EngineTest do
            } = price(branch, [item(%{pizza | price: 50}, 2), item(%{cola | price: 52}, 1)])
   end
 
+  test "caps combined product and cart discounts at a ruble left", %{branch: branch, pizza: pizza} do
+    insert_promotion(branch.id, rules: ~s(then discount 1 rub on "pizza", discount 1 rub))
+
+    for remainder <- [0, 1, 99, 100, 101] do
+      subtotal = 200 + remainder
+      result = price(branch, [item(%{pizza | price: subtotal}, 1)])
+      assert result.total == max(remainder, 100)
+      assert result.discount == subtotal - result.total
+      assert [%{discount: discount}] = result.applied
+      assert discount == result.discount
+      assert Enum.sum_by(result.lines, & &1.total) == result.total
+    end
+  end
+
+  test "100 percent product discounts preserve cheap prices and reserve only once per basket",
+       %{branch: branch, pizza: pizza, cola: cola} do
+    insert_promotion(branch.id, rules: ~s(then discount 100% on "pizza", discount 100% on "cola"))
+
+    for price <- [0, 1, 99, 100] do
+      assert %{total: ^price, discount: 0, applied: []} =
+               price(branch, [item(%{pizza | price: price}, 1)])
+    end
+
+    result = price(branch, [item(pizza, 2), item(cola, 1)])
+    assert result.total == 100
+    assert result.discount == 108_900
+    assert Enum.sum_by(result.lines, & &1.total) == 100
+    assert [%{discount: 108_900}] = result.applied
+  end
+
   test "spreads a fixed discount across lines", %{branch: branch, pizza: pizza, cola: cola} do
     insert_promotion(branch.id, rules: "then discount 100 rub")
 

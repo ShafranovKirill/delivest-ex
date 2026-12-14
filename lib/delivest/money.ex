@@ -64,6 +64,10 @@ defmodule Delivest.Money do
     end
   end
 
+  @doc "Maximum combined discount leaving one ruble payable, without raising a lower price."
+  @spec discountable(non_neg_integer()) :: non_neg_integer()
+  def discountable(total), do: max(total - 100, 0)
+
   @spec distribute(non_neg_integer(), [non_neg_integer()]) :: [non_neg_integer()]
   def distribute(amount, weights) do
     case Enum.sum(weights) do

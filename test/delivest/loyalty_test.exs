@@ -336,14 +336,58 @@ defmodule Delivest.LoyaltyTest do
       assert {:error, _step, :points_unavailable} = place(ctx, 10)
     end
 
-    test "can pay the whole order when the share is 100", ctx do
+    test "limits stars after a promo code, spends once on replay and refunds once", ctx do
       update_info(ctx.branch, %{"loyalty" => %{"max_percent" => 100}})
-      assert {:ok, order} = place(ctx, 100, 10_000)
-      assert order.total_amount == 0
+      promo = insert_promotion(ctx.branch.id, kind: :public_code, rules: "then discount 50%")
+      insert_code(promo, code: "HALF")
+      product = insert_branch_product(ctx.branch.id, price: 20_000)
 
-      order = finish(order, ctx.manager, :completed)
-      assert order.status == :completed
-      assert Delivest.Fiscal.list(order.id) == []
+      {:ok, cart} =
+        Delivest.Oms.Carts.create_cart(%{
+          session_id: Ecto.UUID.generate(),
+          branch_id: ctx.branch.id
+        })
+
+      {:ok, _, _} = Delivest.Oms.Carts.add_item(cart.id, product.id, 1)
+      {:ok, _} = Delivest.Oms.apply_promo_code(cart.id, "HALF")
+
+      attrs = %{
+        "cart_id" => cart.id,
+        "branch_id" => ctx.branch.id,
+        "customer_phone" => ctx.client.phone,
+        "fulfillment_type" => "pickup",
+        "payment_method" => "cash",
+        "spend_points" => 100
+      }
+
+      opts = [idempotency: %{owner: "client:#{ctx.client.id}", key: cart.id, fingerprint: "same"}]
+      assert {:ok, order} = Orders.create_order(attrs, opts)
+      assert order.total_amount == 100
+      assert order.points_spent == 99
+      assert order.discount_amount == 19_900
+      assert {:ok, replay, :replay} = Orders.create_order(attrs, opts)
+      assert replay.id == order.id
+      assert Loyalty.balance(ctx.client.id) == 1
+
+      {:ok, order} =
+        Orders.cancel_order(order, {:staff, ctx.manager}, %{"cancel_reason" => "client"})
+
+      deliver_events()
+      assert {:ok, nil} = Loyalty.refund(order)
+      assert Loyalty.balance(ctx.client.id) == 100
+    end
+
+    test "reapplying stars never takes a fractional star or the last ruble" do
+      for {amount, spent} <- [{0, 0}, {1, 0}, {99, 0}, {100, 0}, {199, 0}, {200, 1}, {299, 1}] do
+        result = %Delivest.Promo.Result{
+          total: amount,
+          lines: [%Delivest.Promo.Line{total: amount}]
+        }
+
+        assert {:ok, priced} = Loyalty.Redeem.reapply(result, 10)
+        assert priced.points == spent
+        assert priced.total == amount - spent * 100
+      end
     end
 
     test "cancelling gives the stars back once", ctx do

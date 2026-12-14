@@ -10,14 +10,18 @@ defmodule Delivest.Loyalty.Redeem do
   end
 
   def reapply(%Result{} = result, stars) when is_integer(stars) and stars > 0,
-    do: {:ok, reduce(result, min(stars * 100, result.total))}
+    do: {:ok, reduce(result, min(stars, payable_stars(result)) * 100)}
 
   def reapply(%Result{} = result, _stars), do: {:ok, result}
 
   def max_stars(%Result{} = result, settings, balance) do
-    cap = div(result.total * (settings.max_percent || 50), 100)
-    min(div(cap, 100), balance)
+    min(min(percentage_limit(result, settings), payable_stars(result)), balance)
   end
+
+  defp payable_stars(result), do: div(Money.discountable(result.total), 100)
+
+  defp percentage_limit(result, settings),
+    do: div(result.total * (settings.max_percent || 50), 10_000)
 
   defp validate(result, stars, client_id, branch_id) do
     settings = Loyalty.settings(branch_id)
@@ -29,11 +33,11 @@ defmodule Delivest.Loyalty.Redeem do
       stars > Loyalty.balance(client_id) ->
         {:error, :insufficient_points}
 
-      stars > max_stars(result, settings, stars) ->
+      stars > percentage_limit(result, settings) ->
         {:error, :points_over_limit}
 
       true ->
-        {:ok, reduce(result, stars * 100)}
+        {:ok, reduce(result, max_stars(result, settings, stars) * 100)}
     end
   end
 

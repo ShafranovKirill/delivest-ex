@@ -4,11 +4,12 @@ defmodule Delivest.Promo.Effects.ProductPrices do
 
   def apply(%Basket{} = basket, selected) do
     offers = offers_by_product(selected)
-    {lines, credits} = Enum.map_reduce(basket.lines, [], &price_line(&1, &2, offers))
+    limit = Money.discountable(Basket.total(basket))
 
-    Enum.reduce(credits, %{basket | lines: lines}, fn {promotion_id, amount}, acc ->
-      Basket.credit(acc, promotion_id, amount)
-    end)
+    {lines, {priced, _remaining}} =
+      Enum.map_reduce(basket.lines, {basket, limit}, &price_line(&1, &2, offers))
+
+    %{priced | lines: lines}
   end
 
   def offers_by_product(selected),
@@ -21,18 +22,21 @@ defmodule Delivest.Promo.Effects.ProductPrices do
     |> Enum.min_by(&elem(&1, 0), fn -> nil end)
   end
 
-  defp price_line(%Line{gift: true} = line, credits, _offers), do: {line, credits}
+  defp price_line(%Line{gift: true} = line, acc, _offers), do: {line, acc}
+  defp price_line(line, {_, 0} = acc, _offers), do: {line, acc}
 
-  defp price_line(%Line{} = line, credits, offers) do
+  defp price_line(%Line{} = line, {basket, remaining} = acc, offers) do
     extra = Line.extra(line)
 
     case best(Map.get(offers, line.product_id, []), line.base_price - extra) do
       nil ->
-        {line, credits}
+        {line, acc}
 
       {unit, promotion_id} ->
-        amount = (line.base_price - extra - unit) * line.quantity
-        {Line.reduce(line, amount, promotion_id), [{promotion_id, amount} | credits]}
+        amount = min((line.base_price - extra - unit) * line.quantity, remaining)
+
+        {Line.reduce(line, amount, promotion_id),
+         {Basket.credit(basket, promotion_id, amount), remaining - amount}}
     end
   end
 
