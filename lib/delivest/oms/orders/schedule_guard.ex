@@ -26,6 +26,20 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
     end
   end
 
+  @doc "First selectable local minute per date and fulfillment method, using the given lead times."
+  @spec preorder_dates(BranchInfo.t() | nil, DateTime.t(), keyword(non_neg_integer())) ::
+          [{Date.t(), keyword(DateTime.t())}]
+  def preorder_dates(info, now, leads) do
+    settings = fulfillment(info)
+
+    if leads != [] and settings.preorder_days in 0..30 and
+         preorders_can_be_placed?(settings, info, now) do
+      available_dates(info, now, settings.preorder_days, leads)
+    else
+      []
+    end
+  end
+
   defp guarded?(opts) do
     Keyword.get(opts, :source, "app") == "app" and
       is_nil(Keyword.get(opts, :channel)) and is_nil(Keyword.get(opts, :crm))
@@ -47,7 +61,7 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
   end
 
   defp check_time(info, cook_by, now, lead_minutes) when cook_by in [nil, ""] do
-    minute = %{DateTime.truncate(now, :second) | second: 0}
+    minute = minute_start(now)
 
     start =
       if lead_minutes > 0 and DateTime.after?(now, minute),
@@ -86,8 +100,7 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
         {:error, :cook_by_outside_hours}
 
       {opens_at, _closes_at, _explicit_cutoff} ->
-        start = if DateTime.compare(now, opens_at) == :lt, do: opens_at, else: now
-        earliest = DateTime.add(start, lead_minutes, :minute)
+        earliest = earliest_slot(opens_at, now, lead_minutes)
 
         if DateTime.compare(at, earliest) == :lt,
           do: {:error, :preorder_unavailable},
@@ -96,13 +109,81 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
   end
 
   defp preorder_allowed?(info, now, at) do
-    settings = (info && info.fulfillment) || %FulfillmentSettings{}
+    settings = fulfillment(info)
     zone = LocalTime.timezone(info)
 
+    Date.diff(local_date(at, zone), local_date(now, zone)) <= settings.preorder_days and
+      preorders_can_be_placed?(settings, info, now)
+  end
+
+  defp fulfillment(info), do: (info && info.fulfillment) || %FulfillmentSettings{}
+
+  defp preorders_can_be_placed?(settings, info, now) do
     settings.preorder_enabled and
-      Date.diff(local_date(at, zone), local_date(now, zone)) <= settings.preorder_days and
       (settings.preorder_when_closed or Enum.any?(windows(info, now, now), &in_window?(&1, now)))
   end
+
+  defp earliest_slot(opens_at, now, lead_minutes) do
+    opens_at
+    |> later(now)
+    |> DateTime.add(lead_minutes, :minute)
+  end
+
+  defp available_dates(info, now, days, leads) do
+    zone = LocalTime.timezone(info)
+    today = local_date(now, zone)
+    last = Date.add(today, days)
+    intervals = info |> windows(now, boundary(last, 0, zone)) |> continuous() |> Enum.reverse()
+
+    for day <- Date.range(today, last),
+        day_start = boundary(day, 0, zone),
+        next_day = boundary(day, 24 * 60, zone),
+        slots = available_slots(intervals, day_start, next_day, now, leads, zone),
+        slots != [],
+        do: {day, slots}
+  end
+
+  defp available_slots(intervals, day_start, next_day, now, leads, zone) do
+    intervals =
+      Enum.filter(intervals, fn {opens_at, closes_at, _cutoff} ->
+        DateTime.before?(opens_at, next_day) and DateTime.after?(closes_at, day_start)
+      end)
+
+    next_minute = DateTime.add(minute_start(now), 1, :minute)
+    day_earliest = later(day_start, next_minute)
+
+    for {method, minutes} <- leads,
+        first =
+          Enum.find_value(intervals, fn {opens_at, closes_at, _cutoff} ->
+            first =
+              opens_at |> earliest_slot(now, minutes) |> later(day_earliest) |> ceil_minute()
+
+            limit = if DateTime.before?(closes_at, next_day), do: closes_at, else: next_day
+            first_local_minute(first, limit, zone)
+          end),
+        not is_nil(first),
+        do: {method, first}
+  end
+
+  defp first_local_minute(at, limit, zone) do
+    if DateTime.before?(at, limit) do
+      local = DateTime.shift_zone!(at, zone)
+      selected = local |> DateTime.to_naive() |> LocalTime.naive_to_utc(zone)
+
+      # The storefront sends local minutes without offsets. The second occurrence is not selectable.
+      if DateTime.compare(selected, at) == :eq,
+        do: local,
+        else: first_local_minute(DateTime.add(at, 1, :minute), limit, zone)
+    end
+  end
+
+  defp ceil_minute(at) do
+    minute = minute_start(at)
+    if DateTime.after?(at, minute), do: DateTime.add(minute, 1, :minute), else: minute
+  end
+
+  defp minute_start(at), do: %{DateTime.truncate(at, :second) | second: 0}
+  defp later(a, b), do: if(DateTime.after?(a, b), do: a, else: b)
 
   defp windows(info, from, to) do
     zone = LocalTime.timezone(info)
