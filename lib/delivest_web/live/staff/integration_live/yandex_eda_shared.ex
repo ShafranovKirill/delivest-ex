@@ -99,6 +99,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaShared do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={~p"/staff/integrations"}
       title={gettext("Yandex Eda")}
       subtitle={gettext("Access settings shared by every branch.")}

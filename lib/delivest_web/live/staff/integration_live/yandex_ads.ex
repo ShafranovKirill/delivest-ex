@@ -236,7 +236,11 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAds do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header back={~p"/staff/integrations"} title={gettext("Yandex Direct and Metrika")}>
+    <.page_header
+      compact={assigns[:compact_settings_header] || false}
+      back={~p"/staff/integrations"}
+      title={gettext("Yandex Direct and Metrika")}
+    >
       <:actions>
         <button
           type="submit"

@@ -100,6 +100,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={gettext("Customer address selection")}
       back={~p"/staff/b/#{@current_branch}/delivery"}
     />

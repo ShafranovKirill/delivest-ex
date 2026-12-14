@@ -208,6 +208,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Recovery do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={~p"/staff/b/#{@current_branch}/integrations"}
       title={gettext("Delivery recovery")}
       subtitle={gettext("Compare the provider record before confirming or retrying a delivery.")}

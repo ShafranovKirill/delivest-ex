@@ -687,10 +687,8 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     assert has_element?(delivery, "#settings-nav-branches[aria-current='page']")
     refute has_element?(delivery, "#settings-nav-delivery_settings")
 
-    assert has_element?(
-             delivery,
-             "#staff-page-header a[href='/staff/branches/#{branch.slug}/edit']"
-           )
+    assert has_element?(delivery, "#staff-header h1", "Delivery")
+    refute has_element?(delivery, "#staff-page-header")
 
     {:ok, integrations, _} = live(conn, ~p"/staff/integrations")
 
@@ -698,6 +696,45 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
              integrations,
              "#sidebar-group-settings[open] #sidebar-settings-nav-branches"
            )
+  end
+
+  test "settings show one heading in the fixed header and keep page actions", %{conn: conn} do
+    branch = insert(:branch, name: "Central branch")
+    conn = login(conn, ["admin"], [branch], branch.id)
+
+    for {path, title} <- [
+          {~p"/staff/settings", "Settings"},
+          {~p"/staff/settings/system", "System"},
+          {~p"/staff/settings/features", "Capabilities"},
+          {~p"/staff/settings/data-transfer", "Data transfer"},
+          {~p"/staff/branches", "Settings for branches"},
+          {~p"/staff/branches/new", "Create branch"},
+          {~p"/staff/branches/#{branch}/edit", "Branch settings"},
+          {~p"/staff/branches/#{branch}/edit/preorders", "Preorders"},
+          {~p"/staff/franchise/printing", "Print templates"}
+        ] do
+      {:ok, view, html} = live(conn, path)
+
+      assert has_element?(view, "#staff-header h1", title)
+      assert html |> LazyHTML.from_fragment() |> LazyHTML.query("h1") |> Enum.count() == 1
+      refute has_element?(view, "#staff-main [data-slot='breadcrumb']")
+      refute has_element?(view, "#staff-main a[aria-label='Back']")
+      assert has_element?(view, "#settings-navigation")
+    end
+
+    {:ok, list, _html} = live(conn, ~p"/staff/branches")
+    assert has_element?(list, "#branches-toolbar #create-branch[href='/staff/branches/new']")
+
+    {:ok, new, _html} = live(conn, ~p"/staff/branches/new")
+    assert has_element?(new, "#staff-page-header #branch-save[form='branch-form']")
+  end
+
+  test "branch list without create permission has no empty toolbar", %{conn: conn} do
+    branch = insert(:branch)
+    {:ok, list, _html} = live(login(conn, ["branches.read"], [branch]), ~p"/staff/branches")
+
+    assert has_element?(list, "#staff-header h1", "Settings for branches")
+    refute has_element?(list, "#branches-toolbar")
   end
 
   test "employees follow finance and respect staff and roles permissions", %{conn: conn} do

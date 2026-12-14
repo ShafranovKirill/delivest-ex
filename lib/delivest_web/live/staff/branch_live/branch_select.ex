@@ -60,6 +60,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={gettext("Select a branch")}
       back={@return_to}
     />

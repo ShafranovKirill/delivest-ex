@@ -81,6 +81,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Couriers do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={gettext("Branch couriers")}
       subtitle={
         gettext(

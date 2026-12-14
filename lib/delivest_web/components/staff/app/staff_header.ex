@@ -51,7 +51,10 @@ defmodule DelivestWeb.StaffHeader do
         aria-hidden="true"
         class="h-6 w-px shrink-0 bg-base-300"
       />
-      <div class="flex w-fit max-w-[40vw] min-w-0 items-center">
+      <div class={[
+        "flex w-fit max-w-[40vw] min-w-0 items-center",
+        @page_title && "min-w-[7.5rem] shrink-0 max-sm:w-[7.5rem]"
+      ]}>
         <DelivestWeb.BranchSwitcher.branch_switcher
           current_branch={@scope_branch}
           branches={@staff_branches}
@@ -69,6 +72,14 @@ defmodule DelivestWeb.StaffHeader do
           aggregate_label={if(@current_path == "/staff/dashboard", do: gettext("All branches"))}
         />
       </div>
+      <h1
+        :if={@page_title}
+        id="staff-header-page-title"
+        title={@page_title}
+        class="min-w-0 font-semibold text-base-content max-sm:line-clamp-2 max-sm:wrap-anywhere max-sm:text-[0.8125rem]/[0.9375rem] sm:truncate sm:text-base"
+      >
+        {@page_title}
+      </h1>
       <div class="ml-auto flex shrink-0 items-center gap-2">
         <DelivestWeb.KitchenControl.kitchen_late_alert
           :if={orders_route?(@current_path)}

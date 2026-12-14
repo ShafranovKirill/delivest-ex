@@ -158,15 +158,12 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   end
 
   defp title(%Branch{id: nil}, _section), do: gettext("Create branch")
-  defp title(branch, nil), do: branch.name
+  defp title(_branch, nil), do: gettext("Branch settings")
   defp title(_branch, section), do: section.title
 
   defp back(%Branch{id: nil}, _section), do: ~p"/staff/branches"
   defp back(_branch, nil), do: ~p"/staff/branches"
   defp back(branch, _section), do: ~p"/staff/branches/#{branch.slug}/edit"
-
-  defp subtitle(%Branch{id: nil}), do: gettext("Branches")
-  defp subtitle(branch), do: branch.name
 
   defp branch_address(%Branch{info: %{address: address, city: city}})
        when is_binary(address) and address != "" do
@@ -438,9 +435,9 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   def staff_page_header(%{section: nil} = assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       navigation_label={gettext("Settings")}
       title={@page_title}
-      subtitle={gettext("Branches")}
       back={back(@branch, nil)}
     >
       <:actions :if={@can_edit_identity and !@branch.is_active}>
@@ -453,9 +450,9 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       navigation_label={gettext("Settings")}
       title={@page_title}
-      subtitle={subtitle(@branch)}
       back={back(@branch, @section)}
     >
       <:actions :if={is_nil(@branch.id)}>

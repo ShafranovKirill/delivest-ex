@@ -464,6 +464,7 @@ defmodule DelivestWeb.CoreComponents do
   attr :title, :string, required: true
   attr :subtitle, :string, default: nil
   attr :back, :string, default: nil
+  attr :compact, :boolean, default: false
   attr :title_in_header, :boolean, default: true
   attr :navigation_label, :string, default: nil
   slot :navigation
@@ -471,10 +472,17 @@ defmodule DelivestWeb.CoreComponents do
 
   def page_header(assigns) do
     ~H"""
-    <div id="staff-page-header" class="w-full min-w-0">
-      <div class="staff-page-header-two-rows flex h-full w-full min-w-0 items-center gap-1.5">
+    <div
+      :if={!@compact || @navigation != [] || @actions != [] || @subtitle}
+      id="staff-page-header"
+      class={["w-full min-w-0", @compact && "staff-settings-page-header"]}
+    >
+      <div
+        :if={!@compact || @navigation != []}
+        class="staff-page-header-two-rows flex h-full w-full min-w-0 items-center gap-1.5"
+      >
         <.link
-          :if={@back}
+          :if={@back && !@compact}
           navigate={@back}
           class="staff-button staff-button-ghost staff-button-xs staff-icon-button shrink-0"
           title={gettext("Back")}
@@ -483,6 +491,7 @@ defmodule DelivestWeb.CoreComponents do
           <.icon name="hero-arrow-left" class="size-4" />
         </.link>
         <h1
+          :if={!@compact}
           title={@title}
           class="staff-page-header-title min-w-0 text-2xl font-semibold text-base-content"
         >
@@ -507,7 +516,7 @@ defmodule DelivestWeb.CoreComponents do
           </div>
         </div>
       </div>
-      <p :if={@subtitle} class="mt-1 text-sm text-base-content/70">{@subtitle}</p>
+      <p :if={@subtitle} class={["text-sm text-base-content/70", !@compact && "mt-1"]}>{@subtitle}</p>
     </div>
     """
   end
@@ -546,21 +555,29 @@ defmodule DelivestWeb.CoreComponents do
   attr :show_title, :boolean, default: false
   attr :more_id, :string, default: nil
   attr :back, :string, default: nil
+  attr :compact, :boolean, default: false
   slot :filters
   slot :primary_action
   slot :more_actions
 
   def page_toolbar(assigns) do
     ~H"""
-    <div id={@id} class="staff-page-toolbar flex min-w-0 flex-wrap items-center gap-2">
+    <div
+      :if={!@compact || @filters != [] || @more_actions != [] || @primary_action != []}
+      id={@id}
+      class="staff-page-toolbar flex min-w-0 flex-wrap items-center gap-2"
+    >
       <.link
-        :if={@back}
+        :if={@back && !@compact}
         navigate={@back}
         class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
         aria-label={gettext("Back")}
         title={gettext("Back")}
       ><.icon name="hero-arrow-left" class="size-4" /></.link>
-      <h1 class={if(@show_title, do: "min-w-0 flex-1 text-base font-semibold", else: "sr-only")}>
+      <h1
+        :if={!@compact}
+        class={if(@show_title, do: "min-w-0 flex-1 text-base font-semibold", else: "sr-only")}
+      >
         {@title}
       </h1>
       <div :if={@filters != []} class="staff-page-toolbar-filters min-w-0 flex-1">

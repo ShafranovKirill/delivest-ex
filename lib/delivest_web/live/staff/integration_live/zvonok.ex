@@ -66,6 +66,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={
         if(assigns[:current_branch] && String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
           do: ~p"/staff/b/#{@current_branch}/integrations",

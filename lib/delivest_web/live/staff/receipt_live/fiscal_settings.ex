@@ -57,7 +57,11 @@ defmodule DelivestWeb.Staff.ReceiptLive.FiscalSettings do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header title={@page_title} subtitle={gettext("All branches")} back={~p"/staff/franchise"} />
+    <.page_header
+      compact={assigns[:compact_settings_header] || false}
+      title={@page_title}
+      back={~p"/staff/franchise"}
+    />
     """
   end
 

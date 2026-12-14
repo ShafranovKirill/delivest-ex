@@ -11,7 +11,11 @@ defmodule DelivestWeb.Staff.DeliveryLive.Index do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header title={gettext("Delivery")} back={back(@current_branch)} />
+    <.page_header
+      compact={assigns[:compact_settings_header] || false}
+      title={gettext("Delivery")}
+      back={back(@current_branch)}
+    />
     """
   end
 

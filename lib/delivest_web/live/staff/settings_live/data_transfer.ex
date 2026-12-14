@@ -74,7 +74,10 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header title={gettext("Data transfer")} />
+    <.page_header
+      compact={assigns[:compact_settings_header] || false}
+      title={gettext("Data transfer")}
+    />
     """
   end
 

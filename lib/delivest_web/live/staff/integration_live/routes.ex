@@ -78,6 +78,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Routes do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={~p"/staff/b/#{@current_branch}/integrations"}
       title={gettext("Order routes")}
       subtitle={gettext("Where orders come from and which of them go further to the CRM.")}

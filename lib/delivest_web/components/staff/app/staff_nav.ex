@@ -47,7 +47,7 @@ defmodule DelivestWeb.StaffNav do
       String.contains?(path, "/branches/") and String.contains?(path, "/edit") ->
         :branches
 
-      path == "/staff/branches" ->
+      path in ["/staff/branches", "/staff/branches/new"] ->
         :branches
 
       path == "/staff/franchise/snapshot" ->

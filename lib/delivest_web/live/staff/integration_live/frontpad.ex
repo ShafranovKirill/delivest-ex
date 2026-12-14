@@ -533,6 +533,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={~p"/staff/b/#{@current_branch}/integrations"}
       title="Frontpad"
       subtitle={gettext("Products in Frontpad and their match with the app menu.")}

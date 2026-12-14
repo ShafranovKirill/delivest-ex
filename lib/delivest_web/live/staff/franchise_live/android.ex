@@ -67,6 +67,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Android do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={@page_title}
       subtitle="Регистрация для всех филиалов франшизы"
       back={~p"/staff/franchise"}

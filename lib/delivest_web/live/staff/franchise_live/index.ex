@@ -358,6 +358,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
   def staff_page_header(%{section: nil} = assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={gettext("Franchise settings")}
       subtitle={gettext("Settings that apply across all branches.")}
     >
@@ -368,6 +369,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
   def staff_page_header(%{section: %{id: :snapshot}} = assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={@section.title}
       subtitle={@section.description}
       back={~p"/staff/settings/data-transfer"}
@@ -379,6 +381,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={@section.title}
       subtitle={@section.description}
       back={~p"/staff/franchise"}

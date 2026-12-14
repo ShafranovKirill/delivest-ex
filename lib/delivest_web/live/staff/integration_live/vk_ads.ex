@@ -72,8 +72,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.VkAds do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={gettext("VK Реклама / Top.Mail.Ru")}
-      subtitle={@current_branch.name}
       back={~p"/staff/b/#{@current_branch}/integrations"}
     >
       <:actions :if={@can_edit}>
