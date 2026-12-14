@@ -9,10 +9,11 @@ import Ecto.Query
 
 password = "E2ePassword123!"
 
+# Equal endpoints mean a full day, so delivery estimates can cross midnight.
 hours =
   Map.new(
     ~w(monday tuesday wednesday thursday friday saturday sunday),
-    &{&1, %{"open" => "00:00", "close" => "23:59", "enabled" => true}}
+    &{&1, %{"open" => "00:00", "close" => "00:00", "enabled" => true}}
   )
 
 RolePresets.seed()
