@@ -41,6 +41,7 @@ defmodule Delivest.Identity.Branch.BranchInfo do
     field :board_token, :string
     field :timezone, :string
     field :maintenance_enabled, :boolean, default: false
+    field :frontpad_stop_request_id, :integer
     embeds_one :crm, BranchSettings, on_replace: :update
     embeds_one :fiscal, Delivest.Fiscal.BranchSettings, on_replace: :update
 

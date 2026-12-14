@@ -144,12 +144,34 @@ defmodule Delivest.Integrations.Frontpad.Api do
     |> stops()
   end
 
-  defp stops({:ok, %{"result" => "success", "error" => "no_stops"}}), do: {:ok, []}
+  defp stops({:ok, %{"result" => "success", "error" => "no_stops"} = body}) do
+    if Map.get(body, "product_id", []) in [[], %{}],
+      do: {:ok, []},
+      else: invalid_stop_list()
+  end
 
-  defp stops({:ok, %{"result" => "success"} = body}),
-    do: {:ok, body["product_id"] |> indexed() |> Enum.map(fn {_index, id} -> to_string(id) end)}
+  defp stops({:ok, %{"result" => "success", "product_id" => ids}})
+       when is_list(ids) or is_map(ids) do
+    ids = indexed(ids)
 
+    if Enum.all?(ids, fn {index, id} -> index =~ ~r/\A[0-9]+\z/ and stop_id?(id) end),
+      do: {:ok, Enum.map(ids, fn {_index, id} -> to_string(id) end)},
+      else: invalid_stop_list()
+  end
+
+  defp stops({:ok, %{"result" => "success"}}), do: invalid_stop_list()
   defp stops(response), do: result(response)
+
+  defp stop_id?(id) when is_integer(id), do: id >= 0
+
+  defp stop_id?(id) when is_binary(id),
+    do:
+      id != "" and String.trim(id) == id and String.printable?(id) and
+        not String.match?(id, ~r/\p{Cc}/u)
+
+  defp stop_id?(_), do: false
+
+  defp invalid_stop_list, do: {:error, {:unexpected_response, :invalid_stop_list}}
 
   defp products({:ok, %{"result" => "success", "product_id" => ids} = body})
        when is_list(ids) or is_map(ids) do
