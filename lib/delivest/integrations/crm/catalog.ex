@@ -4,6 +4,7 @@ defmodule Delivest.Integrations.Crm.Catalog do
   alias Delivest.Identity
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.{Availability, Crm}
+  alias Delivest.Integrations.Crm.Catalog.Provider
   alias Delivest.Integrations.Crm.{BranchSettings, CatalogCheck, CatalogSnapshot}
   alias Delivest.Integrations.Journal
   alias Delivest.{Net, Repo}
@@ -27,7 +28,7 @@ defmodule Delivest.Integrations.Crm.Catalog do
     with :ok <- ensure_refresh_available(snapshot, to_string(provider)),
          {:ok, module, settings} <- source(branch_id, provider),
          {:ok, catalog} <-
-           Journal.scope([branch_id: branch_id], fn -> module.fetch_catalog(settings) end) do
+           Journal.scope([branch_id: branch_id], fn -> Provider.fetch(module, settings) end) do
       {:ok, save(snapshot, branch_id, provider, catalog)}
     end
   end
@@ -40,7 +41,7 @@ defmodule Delivest.Integrations.Crm.Catalog do
          {:ok, module, settings} <- source(branch_id, provider),
          true <- Availability.crm_allowed?(branch_id, provider, :catalog, generation),
          {:ok, catalog} <-
-           Journal.scope([branch_id: branch_id], fn -> module.fetch_catalog(settings) end),
+           Journal.scope([branch_id: branch_id], fn -> Provider.fetch(module, settings) end),
          true <- Availability.crm_allowed?(branch_id, provider, :catalog, generation) do
       publish(snapshot, branch_id, provider, catalog, generation)
     else
@@ -57,7 +58,7 @@ defmodule Delivest.Integrations.Crm.Catalog do
   @doc "Fetches the current provider catalog without changing the saved snapshot."
   def fetch_current(branch_id, provider) do
     with {:ok, module, settings} <- source(branch_id, provider) do
-      Journal.scope([branch_id: branch_id], fn -> module.fetch_catalog(settings) end)
+      Journal.scope([branch_id: branch_id], fn -> Provider.fetch(module, settings) end)
     end
   end
 

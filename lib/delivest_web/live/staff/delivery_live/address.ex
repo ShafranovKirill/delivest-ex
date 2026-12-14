@@ -1,9 +1,12 @@
 defmodule DelivestWeb.Staff.DeliveryLive.Address do
   use DelivestWeb, :live_view
-  import DelivestWeb.Staff.FoundationComponents, only: [error_summary: 1, changeset_errors: 1]
+
+  import DelivestWeb.Staff.FoundationComponents,
+    only: [error_summary: 1, changeset_errors: 1, form_section: 1]
 
   alias Delivest.{Delivery, Identity}
   alias Delivest.Integrations.Dadata
+  alias Delivest.Integrations.StaffAccess
 
   on_mount {DelivestWeb.Hooks.Permission, "delivery.read"}
 
@@ -38,7 +41,9 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
 
     if map_mode and not Dadata.active?() do
       {:noreply,
-       put_flash(socket, :error, gettext("Configure DaData before enabling map selection."))}
+       socket
+       |> put_flash(:error, gettext("Configure DaData before enabling map selection."))
+       |> push_event("staff:form-failed", %{id: "address-settings"})}
     else
       attrs =
         params
@@ -55,13 +60,19 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
            socket
            |> assign_settings(settings)
            |> put_flash(:info, gettext("Settings saved"))
-           |> push_event("staff:form-saved", %{})}
+           |> push_event("staff:form-saved", %{id: "address-settings"})}
 
         {:error, %Ecto.Changeset{} = changeset} ->
-          {:noreply, assign(socket, form: to_form(changeset, as: "address"))}
+          {:noreply,
+           socket
+           |> assign(form: to_form(changeset, as: "address"))
+           |> push_event("staff:form-failed", %{id: "address-settings"})}
 
         {:error, :forbidden} ->
-          {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
+          {:noreply,
+           socket
+           |> put_flash(:error, gettext("Permission denied"))
+           |> push_event("staff:form-failed", %{id: "address-settings"})}
       end
     end
   end
@@ -80,9 +91,16 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
     )
   end
 
+  defp integration_path(branch) do
+    if StaffAccess.allowed?(:dadata),
+      do: ~p"/staff/integrations/dadata?#{%{return_branch: branch.slug}}",
+      else: ~p"/staff/settings/features?#{%{feature: "integration_dadata"}}"
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={gettext("Customer address selection")}
       back={~p"/staff/b/#{@current_branch}/delivery"}
     />
@@ -92,94 +110,106 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="flex min-h-[calc(100dvh-var(--staff-header-height)-2rem)] flex-col justify-center sm:min-h-[calc(100dvh-var(--staff-header-height)-3rem)]">
+    <div class="max-w-2xl">
       <.form
         for={@form}
         id="address-settings"
         phx-change="change"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
-        class="mx-auto w-full max-w-xl space-y-5 rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:space-y-6 sm:p-8"
+        class="space-y-5 rounded-lg border border-base-300 bg-base-100 p-4 sm:p-6"
       >
         <.error_summary
           id="address-settings-errors"
           errors={changeset_errors(@form.source)}
           form_name="address"
         />
-        <fieldset class="grid gap-2 sm:grid-cols-2 sm:gap-3">
-          <legend class="mb-4 w-full text-center text-lg font-semibold sm:text-xl">
-            {gettext("How customers choose a delivery address")}
-          </legend>
-          <label class="flex min-h-14 cursor-pointer items-center gap-3 rounded-box border border-base-300 px-4 py-3 text-sm font-medium has-checked:border-primary has-checked:bg-primary/5">
-            <input
-              type="radio"
-              class="radio radio-primary radio-sm shrink-0"
-              name="address[map_address]"
-              value="true"
-              checked={@map_mode}
-              disabled={not @can_edit}
-            />
-            {gettext("On the map")}
-          </label>
-          <label class="flex min-h-14 cursor-pointer items-center gap-3 rounded-box border border-base-300 px-4 py-3 text-sm font-medium has-checked:border-primary has-checked:bg-primary/5">
-            <input
-              type="radio"
-              class="radio radio-primary radio-sm shrink-0"
-              name="address[map_address]"
-              value="false"
-              checked={not @map_mode}
-              disabled={not @can_edit}
-            />
-            {gettext("Manually in the order form")}
-          </label>
-        </fieldset>
-
-        <div :if={@map_mode} class="space-y-2 rounded-box bg-base-200/60 p-4 text-sm">
-          <p>{gettext("Customers confirm their address on the map before checkout.")}</p>
-          <p :if={not @dadata_active} class="text-warning">
-            {gettext("Configure DaData before enabling map selection.")}
-          </p>
-          <.link
-            navigate={~p"/staff/b/#{@current_branch}/integrations/dadata"}
-            class="link link-primary"
-          >
-            {gettext("DaData integration settings")}
-          </.link>
-        </div>
-
-        <div
-          :if={not @map_mode}
-          class="space-y-3 rounded-box bg-base-200/60 p-4 [&_.checkbox]:shrink-0 [&_.label-text]:whitespace-normal"
+        <.form_section
+          id="address-method-section"
+          title={gettext("How customers choose a delivery address")}
         >
-          <.input
-            field={@form[:show_city]}
-            type="checkbox"
-            label={gettext("Show city in the order form")}
-            disabled={not @can_edit}
-          />
-          <.input
-            field={@form[:operator_address]}
-            type="checkbox"
-            label={gettext("Allow customers to tell the address to an operator")}
-            disabled={not @can_edit}
-          />
-          <p class="text-sm text-base-content/70">
-            <span :if={@zone_mode}>
-              {gettext(
-                "Manual addresses use the branch's flat delivery price. Your delivery zones stay saved for map mode."
-              )}
-            </span>
-            <.link navigate={~p"/staff/b/#{@current_branch}/delivery/zones"} class="link link-primary">
-              {gettext("Edit delivery prices")}
+          <fieldset data-slot="radio-group" class="grid gap-2 sm:grid-cols-2 sm:gap-3">
+            <legend class="sr-only">{gettext("How customers choose a delivery address")}</legend>
+            <label class="flex min-h-14 cursor-pointer items-center gap-3 rounded-box border border-base-300 px-4 py-3 text-sm font-medium has-checked:border-primary has-checked:bg-primary/5">
+              <input
+                type="radio"
+                data-slot="radio-group-item"
+                class="size-4 shrink-0 accent-primary"
+                name="address[map_address]"
+                value="true"
+                checked={@map_mode}
+                disabled={not @can_edit}
+              />
+              {gettext("On the map")}
+            </label>
+            <label class="flex min-h-14 cursor-pointer items-center gap-3 rounded-box border border-base-300 px-4 py-3 text-sm font-medium has-checked:border-primary has-checked:bg-primary/5">
+              <input
+                type="radio"
+                data-slot="radio-group-item"
+                class="size-4 shrink-0 accent-primary"
+                name="address[map_address]"
+                value="false"
+                checked={not @map_mode}
+                disabled={not @can_edit}
+              />
+              {gettext("Manually in the order form")}
+            </label>
+          </fieldset>
+
+          <div :if={@map_mode} class="space-y-2 rounded-box bg-base-200/60 p-4 text-sm">
+            <p>{gettext("Customers confirm their address on the map before checkout.")}</p>
+            <p :if={not @dadata_active} role="alert" class="text-warning">
+              {if Identity.can?(@current_staff, "admin"),
+                do: gettext("Configure DaData before enabling map selection."),
+                else: gettext("Ask a network administrator to connect address suggestions.")}
+            </p>
+            <.link
+              :if={Identity.can?(@current_staff, "admin")}
+              navigate={integration_path(@current_branch)}
+              class="staff-link staff-link-primary"
+            >
+              {gettext("DaData integration settings")}
             </.link>
-          </p>
-        </div>
+          </div>
+
+          <div
+            :if={not @map_mode}
+            class="space-y-3 rounded-box bg-base-200/60 p-4 [&_.staff-checkbox]:shrink-0 [&_.staff-label-text]:whitespace-normal"
+          >
+            <.input
+              field={@form[:show_city]}
+              type="checkbox"
+              label={gettext("Show city in the order form")}
+              disabled={not @can_edit}
+            />
+            <.input
+              field={@form[:operator_address]}
+              type="checkbox"
+              label={gettext("Allow customers to tell the address to an operator")}
+              disabled={not @can_edit}
+            />
+            <p class="text-sm text-base-content/70">
+              <span :if={@zone_mode}>
+                {gettext(
+                  "Manual addresses use the branch's flat delivery price. Your delivery zones stay saved for map mode."
+                )}
+              </span>
+              <.link
+                navigate={~p"/staff/b/#{@current_branch}/delivery/zones"}
+                class="staff-link staff-link-primary"
+              >
+                {gettext("Edit delivery prices")}
+              </.link>
+            </p>
+          </div>
+        </.form_section>
 
         <div :if={@can_edit} class="flex justify-end border-t border-base-300 pt-4">
           <button
             type="submit"
             data-staff-save="edit"
-            class="btn btn-primary min-h-12 w-full sm:w-auto sm:min-w-32"
+            class="staff-button staff-button-primary min-h-12 w-full sm:w-auto sm:min-w-32"
+            phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
           </button>

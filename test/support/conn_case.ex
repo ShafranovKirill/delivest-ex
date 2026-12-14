@@ -36,4 +36,13 @@ defmodule DelivestWeb.ConnCase do
     Delivest.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
+
+  def contract_json_response(conn, status) do
+    body = Phoenix.ConnTest.json_response(conn, status)
+    controller = Phoenix.Controller.controller_module(conn)
+    action = Phoenix.Controller.action_name(conn)
+
+    OpenApiSpex.TestAssertions.assert_operation_response(conn, "#{inspect(controller)}.#{action}")
+    body
+  end
 end

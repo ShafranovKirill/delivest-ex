@@ -9,10 +9,11 @@ import Ecto.Query
 
 password = "E2ePassword123!"
 
+# Equal endpoints mean a full day, so delivery estimates can cross midnight.
 hours =
   Map.new(
     ~w(monday tuesday wednesday thursday friday saturday sunday),
-    &{&1, %{"open" => "00:00", "close" => "23:59", "enabled" => true}}
+    &{&1, %{"open" => "00:00", "close" => "00:00", "enabled" => true}}
   )
 
 RolePresets.seed()
@@ -47,6 +48,9 @@ for feature <- [
   {:ok, _} = Features.configure(feature, scope, true, actor: "e2e-seed")
 end
 
+{:ok, _} = Features.configure("couriers", :franchise, true, actor: "e2e-seed")
+{:ok, _} = Features.configure("couriers", {:branch, branch.id}, true, actor: "e2e-seed")
+
 Repo.get_by(BranchInfo, branch_id: branch.id) ||
   %BranchInfo{
     board_token: "e2e-board",
@@ -78,6 +82,9 @@ Repo.get_by(BranchInfo, branch_id: branch.id) ||
     couriers: %{source: :staff, search: :preparing}
   })
   |> Repo.insert!()
+
+# POS scenarios need fiscal receipts even when the global gate defaults to off.
+{:ok, _} = Delivest.Franchise.SettingsStore.save(%{fiscal_enabled: true})
 
 role = fn name -> Repo.one!(from r in Role, where: r.name == ^name) end
 
@@ -127,6 +134,42 @@ unless Repo.exists?(from c in Category, where: c.id in ^category_ids) do
       {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id, %{})
     end
   end)
+end
+
+# Opt-in isolated media fixture for the report-only storefront performance workflow.
+# The workflow copies deterministic images into priv/static/images and serves them
+# through Phoenix Plug.Static; no S3 service or external image host is involved.
+if System.get_env("MENU_PERFORMANCE_PHOTO_FIXTURE") == "1" do
+  alias Delivest.Media.File, as: MediaFile
+
+  product = Repo.get_by!(Product, slug: "e2e-1")
+
+  variants =
+    for width <- [192, 384, 800], into: %{} do
+      {Integer.to_string(width), %{"key" => "menu-performance-#{width}.webp", "width" => width}}
+    end
+
+  media =
+    Repo.get_by(MediaFile, bucket: "images", key: "menu-performance.png") ||
+      %MediaFile{
+        bucket: "images",
+        key: "menu-performance.png",
+        original_name: "menu-performance.png",
+        mime_type: "image/png",
+        size: 13_708,
+        is_private: false,
+        context: :product,
+        owner_id: product.id
+      }
+      |> Repo.insert!()
+
+  media
+  |> Ecto.Changeset.change(thumb_key: "menu-performance-800.webp", variant_keys: variants)
+  |> Repo.update!()
+
+  product
+  |> Ecto.Changeset.change(media_id: media.id)
+  |> Repo.update!()
 end
 
 # A separate, inactive branch with enough orders to exercise the pickup board paging.
@@ -307,3 +350,5 @@ unless Relations.related?("Branch", other_pagination_branch.id, "Product", other
 end
 
 IO.puts("E2E data is ready")
+
+Code.require_file("e2e_analytics_seeds.exs", __DIR__)

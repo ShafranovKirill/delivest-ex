@@ -5,7 +5,7 @@ defmodule Delivest.Notifications do
   alias Delivest.{Features, Repo}
   alias Delivest.Notifications.{Intent, Notification, SourceRegistry}
 
-  @channels [:in_app, :push, :sms]
+  @channels [:in_app, :push, :native_push, :sms]
 
   @doc "Shared customer push transport. Core transactional and account jobs retain their existing lifecycle."
   def deliver_push(subscription, payload, purpose, options \\ [])
@@ -269,6 +269,8 @@ defmodule Delivest.Notifications do
   defp initial_status(:push, client_id) do
     if consent?(client_id, :push), do: {"pending", nil}, else: {"skipped", "no_consent"}
   end
+
+  defp initial_status(:native_push, _client_id), do: {"pending", nil}
 
   def consent?(client_id, kind) when kind in [:sms, :push] do
     {:ok, consents} = consents_without_gate(client_id)

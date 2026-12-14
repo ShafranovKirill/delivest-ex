@@ -1,5 +1,7 @@
 defmodule Delivest.Marketing.Preview do
   @moduledoc "Bounded audience previews through the shared Background runner."
+  @behaviour Delivest.Background.Handler
+
   import Ecto.Query
   alias Delivest.{Background, Marketing, Repo, Segments}
   alias Delivest.Marketing.Policy
@@ -8,6 +10,7 @@ defmodule Delivest.Marketing.Preview do
   @page 50
   @zero "00000000-0000-0000-0000-000000000000"
 
+  @impl Delivest.Background.Handler
   def perform(:franchise, context) do
     with :ok <- Background.checkpoint(context) do
       case next_preview() do

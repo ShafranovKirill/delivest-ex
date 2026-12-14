@@ -1,5 +1,7 @@
 defmodule Delivest.Marketing.Evaluate do
   @moduledoc "Fair, durable daily evaluation through the common Background scheduler."
+  @behaviour Delivest.Background.Handler
+
   import Ecto.Query
 
   alias Delivest.{Background, Marketing, Repo, Segments}
@@ -9,6 +11,7 @@ defmodule Delivest.Marketing.Evaluate do
   @zero "00000000-0000-0000-0000-000000000000"
   @page 25
 
+  @impl Delivest.Background.Handler
   def perform(:franchise, context) do
     with :ok <- Background.checkpoint(context) do
       case Background.publish(context, &next_policy/0) do

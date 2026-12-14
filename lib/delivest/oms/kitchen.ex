@@ -3,7 +3,7 @@ defmodule Delivest.Oms.Kitchen do
 
   require Logger
 
-  alias Delivest.{Identity, Push, Repo}
+  alias Delivest.{Features, Identity, Push, Repo}
   alias Delivest.Identity.{Branch, Staff}
   alias Delivest.Identity.Branch.{BranchInfo, KitchenSettings}
   alias Delivest.Gateway
@@ -56,19 +56,18 @@ defmodule Delivest.Oms.Kitchen do
   def working?(%Branch{} = branch), do: working(branch) != nil
   def working?(branch_id), do: working(branch_id) != nil
 
+  @doc "Check the kitchen for display using a feature value already read for this branch."
+  def working?(%Branch{} = branch, enabled?),
+    do: is_nil(unavailable_reason(branch, fn -> enabled? end))
+
   @doc """
   Why the branch kitchen cannot be used in the app, or `nil` when it can.
 
   `:disabled` — the kitchen is off in the branch settings.
   `:crm` — the kitchen belongs to the CRM and is not available in the app.
   """
-  def unavailable_reason(
-        %Branch{info: %BranchInfo{kitchen: %KitchenSettings{enabled: true}}} = branch
-      ) do
-    if Gateway.own?(branch, :kitchen), do: nil, else: :crm
-  end
-
-  def unavailable_reason(%Branch{}), do: :disabled
+  def unavailable_reason(%Branch{} = branch),
+    do: unavailable_reason(branch, fn -> Features.enabled?("kitchen", {:branch, branch.id}) end)
 
   def unavailable_reason(branch_id) do
     case Identity.get_branch(branch_id, preload: :info) do
@@ -76,6 +75,19 @@ defmodule Delivest.Oms.Kitchen do
       _error -> :disabled
     end
   end
+
+  defp unavailable_reason(
+         %Branch{info: %BranchInfo{kitchen: %KitchenSettings{enabled: true}}} = branch,
+         enabled?
+       ) do
+    cond do
+      not enabled?.() -> :disabled
+      not Gateway.own?(branch, :kitchen) -> :crm
+      true -> nil
+    end
+  end
+
+  defp unavailable_reason(%Branch{}, _enabled?), do: :disabled
 
   @doc """
   The single access rule for the kitchen screen and its commands.

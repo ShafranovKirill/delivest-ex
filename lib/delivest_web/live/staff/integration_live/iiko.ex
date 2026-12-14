@@ -49,7 +49,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
          |> assign_settings(crm)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "iiko-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(Map.put(changeset, :action, :update), as: "crm"))}
@@ -139,12 +139,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={~p"/staff/b/#{@current_branch}/integrations"}
       title="iiko"
       subtitle={gettext("Orders go to the restaurant POS, statuses and the stop list come back.")}
     >
       <:actions :if={@can_edit and @tab == :settings}>
-        <button type="submit" form="iiko-settings" class="btn btn-primary">{gettext("Save")}</button>
+        <button type="submit" form="iiko-settings" class="staff-button staff-button-primary">{gettext(
+          "Save"
+        )}</button>
       </:actions>
     </.page_header>
     """
@@ -154,32 +157,11 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
-      <div role="tablist" class="tabs tabs-boxed w-fit">
-        <button
-          type="button"
-          phx-click="tab"
-          phx-value-tab="settings"
-          class={["tab", @tab == :settings && "tab-active font-bold"]}
-        >
-          {gettext("Settings")}
-        </button>
-        <button
-          type="button"
-          phx-click="tab"
-          phx-value-tab="menu"
-          class={["tab", @tab == :menu && "tab-active font-bold"]}
-        >
-          {gettext("Menu")}
-        </button>
-        <button
-          type="button"
-          phx-click="tab"
-          phx-value-tab="journal"
-          class={["tab", @tab == :journal && "tab-active font-bold"]}
-        >
-          {gettext("Request journal")}
-        </button>
-      </div>
+      <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
+        <:tab value={:settings}>{gettext("Settings")}</:tab>
+        <:tab value={:menu}>{gettext("Menu")}</:tab>
+        <:tab value={:journal}>{gettext("Request journal")}</:tab>
+      </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
 
       <.live_component
         :if={@tab == :settings}
@@ -196,12 +178,18 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
         for={@form}
         id="iiko-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
         <fieldset disabled={!@can_edit} class="space-y-4">
-          <.input field={@form[:enabled]} type="checkbox" label={gettext("Send orders to iiko")} />
+          <.input
+            field={@form[:enabled]}
+            type="checkbox"
+            role="switch"
+            class="staff-switch"
+            label={gettext("Send orders to iiko")}
+          />
           <p
             :if={@active_provider && @active_provider != :iiko}
             id="iiko-provider-switch"
@@ -224,7 +212,9 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
             <.input
               field={iiko[:api_key]}
               type="password"
-              value={iiko[:api_key].value}
+              value=""
+              autocomplete="new-password"
+              placeholder={if api_key?(@crm), do: gettext("Saved, enter a new one to replace it")}
               label={gettext("iiko API key")}
             />
             <p class="-mt-2 text-xs text-base-content/60">
@@ -237,7 +227,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
               type="button"
               phx-click="load"
               phx-disable-with={gettext("Loading...")}
-              class="btn btn-sm"
+              class="staff-button staff-button-sm"
             >
               <.icon name="hero-arrow-path" class="size-4" /> {gettext("Load from iiko")}
             </button>
@@ -297,7 +287,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
               id="iiko-webhooks"
               type="button"
               phx-click="webhooks"
-              class="btn"
+              class="staff-button"
             >
               {gettext("Connect iiko updates")}
             </button>
@@ -305,7 +295,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
               :if={ready?(@crm) and @crm.iiko.sync_stops}
               type="button"
               phx-click="sync_stops"
-              class="btn"
+              class="staff-button"
             >
               {gettext("Update the stop list")}
             </button>

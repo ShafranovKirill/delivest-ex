@@ -1,27 +1,26 @@
 defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
   use DelivestWeb, :live_component
 
-  alias Delivest.{Gateway, Identity, Media, Money, Net, Repo}
-  alias Delivest.Identity.Branch
-  alias Delivest.Identity.Staff
+  alias Delivest.{Media, Money, Net}
   alias Delivest.Integrations.Crm
-  alias Delivest.Net.{Product, ProductCrmIds}
-  alias Delivest.Net.SharedOwnership
+  alias Delivest.Net.{Combos, Modifiers, ProductEditor}
 
-  import Ecto.Changeset
-  import Ecto.Query
+  import Ecto.Changeset, only: [add_error: 3]
 
   import DelivestWeb.Staff.FoundationComponents,
     only: [form_section: 1, error_summary: 1, changeset_errors: 1]
 
   import DelivestWeb.Staff.ProductLive.ProductTags, only: [tag_checkboxes: 1]
 
-  alias DelivestWeb.Staff.ProductLive.ProductTags
+  alias DelivestWeb.Staff.ProductLive.ProductPicker
 
-  @editable_fields ~w(name old_price price description quantity weight measure_unit calories proteins fats carbohydrates excise is_active category_id media_id slug tags stars_price stars_reward suggested)a
   @advanced_fields ~w(quantity weight measure_unit calories proteins fats carbohydrates excise tags suggested stars_price stars_reward crm_ids slug)a
 
   @impl true
+  def update(%{combo_picker_result: result}, socket) do
+    {:ok, apply_combo_picker_result(socket, result)}
+  end
+
   def update(assigns, socket) do
     previous_product_id = socket.assigns[:product] && socket.assigns[:product].id
     previous_action = socket.assigns[:action]
@@ -52,8 +51,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
         current_staff = assigns.current_staff
         branch_id = assigns.branch_id
 
-        form_data = if product && product.id, do: product, else: %Product{is_active: false}
-        changeset = Product.changeset(form_data, %{})
+        snapshot = if product && product.id, do: ProductEditor.snapshot(product, branch_id)
+        changeset = ProductEditor.change(snapshot, %{})
 
         category_options =
           case Net.Categories.list_staff_categories_for_branch(current_staff, branch_id) do
@@ -80,18 +79,21 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
         socket =
           socket
           |> assign(:form, to_form(changeset))
+          |> assign(:snapshot, snapshot)
+          |> assign(:combo_picker, nil)
           |> assign(:category_options, category_options)
           |> assign(:crm_owner, Crm.menu_owner(branch_id, product && product.id))
           |> assign(:product_tags, Net.list_product_tags())
-          |> assign(:modifier_groups, Delivest.Net.Modifiers.list_groups())
+          |> assign(:combo_groups, if(snapshot, do: snapshot.combo_groups, else: []))
           |> assign(
-            :modifier_group_ids,
-            if(product && product.id, do: Delivest.Net.Modifiers.group_ids(product.id), else: [])
+            :combo_options,
+            if(product && product.is_combo,
+              do: Combos.candidates(branch_id, product.id),
+              else: []
+            )
           )
-          |> assign(
-            :original_modifier_group_ids,
-            if(product && product.id, do: Delivest.Net.Modifiers.group_ids(product.id), else: [])
-          )
+          |> assign(:modifier_groups, Modifiers.list_groups())
+          |> assign(:modifier_group_ids, if(snapshot, do: snapshot.modifier_group_ids, else: []))
           |> assign(:active_crm_providers, active_providers)
           |> assign(:unused_crm_providers, unused_providers)
           |> assign(:current_media, current_media)
@@ -108,18 +110,11 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
   end
 
   @impl true
-  def handle_event("validate", %{"product" => params}, socket) do
-    base_form =
-      if socket.assigns.product.id,
-        do: socket.assigns.product,
-        else: %Product{is_active: false}
+  def handle_event("validate", %{"product" => params} = event, socket) do
+    socket = assign(socket, :combo_groups, combo_params(event, socket))
+    socket = maybe_load_combo_options(socket, params)
 
-    normalized_params = normalize_params(params)
-
-    changeset =
-      base_form
-      |> Product.changeset(normalized_params)
-      |> Map.put(:action, :validate)
+    changeset = %{ProductEditor.change(socket.assigns.snapshot, params) | action: :validate}
 
     advanced_errors? = Enum.any?(changeset.errors, fn {field, _} -> field in @advanced_fields end)
 
@@ -134,6 +129,82 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
 
   def handle_event("toggle_advanced", _, socket) do
     {:noreply, assign(socket, advanced_open: not socket.assigns.advanced_open)}
+  end
+
+  def handle_event("add_combo_group", _, socket) do
+    {:noreply,
+     Phoenix.Component.update(
+       socket,
+       :combo_groups,
+       &(&1 ++ [%{name: "", required: true, options: [%{component_product_id: "", price: "0"}]}])
+     )}
+  end
+
+  def handle_event("remove_combo_group", %{"index" => index}, socket) do
+    {:noreply,
+     Phoenix.Component.update(
+       socket,
+       :combo_groups,
+       fn groups ->
+         case parse_index(index) do
+           {:ok, value} -> List.delete_at(groups, value)
+           :error -> groups
+         end
+       end
+     )}
+  end
+
+  def handle_event("add_combo_option", %{"index" => index}, socket) do
+    {:noreply,
+     Phoenix.Component.update(
+       socket,
+       :combo_groups,
+       fn groups ->
+         case parse_index(index) do
+           {:ok, value} ->
+             List.update_at(groups, value, fn group ->
+               put_options(
+                 group,
+                 group_options(group) ++ [%{component_product_id: "", price: "0"}]
+               )
+             end)
+
+           :error ->
+             groups
+         end
+       end
+     )}
+  end
+
+  def handle_event("remove_combo_option", %{"group" => group, "index" => index}, socket) do
+    {:noreply,
+     Phoenix.Component.update(
+       socket,
+       :combo_groups,
+       fn groups ->
+         with {:ok, group_index} <- parse_index(group),
+              {:ok, option_index} <- parse_index(index) do
+           List.update_at(groups, group_index, fn entry ->
+             put_options(entry, List.delete_at(group_options(entry), option_index))
+           end)
+         else
+           :error -> groups
+         end
+       end
+     )}
+  end
+
+  def handle_event("pick_combo_option", %{"group" => group, "index" => index}, socket) do
+    with false <- socket.assigns.readonly,
+         {:ok, group_index} <- parse_index(group),
+         {:ok, option_index} <- parse_index(index),
+         entry when is_map(entry) <- Enum.at(socket.assigns.combo_groups, group_index),
+         option when is_map(option) <- Enum.at(group_options(entry), option_index) do
+      selected = option["component_product_id"] || option[:component_product_id]
+      {:noreply, assign(socket, combo_picker: {group_index, option_index, selected})}
+    else
+      _ -> {:noreply, socket}
+    end
   end
 
   def handle_event("open_upload_modal", _, socket) do
@@ -156,6 +227,9 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
   end
 
   defp save_event(params, event, socket) do
+    socket = assign(socket, :combo_groups, combo_params(event, socket))
+    socket = maybe_load_combo_options(socket, params)
+
     socket =
       if Map.has_key?(event, "modifier_group_ids") do
         assign(
@@ -167,145 +241,112 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
         socket
       end
 
-    params =
-      params
-      |> normalize_params()
+    %{current_staff: staff, branch_id: branch_id, snapshot: snapshot} = socket.assigns
 
-    save_product_with_params(socket, socket.assigns.action, params)
-  end
-
-  defp normalize_params(params) do
-    params = ProductTags.without_blank(params)
-
-    case params["category_id"] do
-      "" -> Map.put(params, "category_id", nil)
-      _ -> params
-    end
-  end
-
-  defp save_product_with_params(socket, :edit, normalized_params) do
-    socket.assigns.product
-    |> Product.changeset(normalized_params)
-    |> Map.put(:action, :update)
-    |> do_save_product(socket, :edit)
-  end
-
-  defp save_product_with_params(socket, :new, normalized_params) do
-    %Product{is_active: false}
-    |> Product.changeset(normalized_params)
-    |> Map.put(:action, :insert)
-    |> do_save_product(socket, :new)
-  end
-
-  defp do_save_product(%Ecto.Changeset{valid?: true} = changeset, socket, :edit) do
-    params = changeset |> changed_params() |> Map.put("branch_id", socket.assigns.branch_id)
-    result = update_current_product(socket, params)
-
-    case result do
+    case ProductEditor.save(staff, branch_id, snapshot, %{
+           attrs: params,
+           modifier_group_ids: socket.assigns.modifier_group_ids,
+           combo_groups: socket.assigns.combo_groups
+         }) do
       {:ok, product} ->
         notify_parent({:saved, product})
         {:noreply, push_event(socket, "staff:form-saved", %{id: "product-form"})}
 
-      {:error, %Ecto.Changeset{} = error_changeset} ->
-        {:noreply, assign_error_form(socket, error_changeset)}
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:noreply, assign_error_form(socket, changeset)}
 
-      {:error, :forbidden} ->
-        message = gettext("You don't have permission to perform this action.")
-        form = changeset |> add_error(:name, message) |> to_form()
-        {:noreply, socket |> assign(form: form, save_error: message)}
-
-      {:error, :conflict} ->
-        {:noreply,
-         assign(socket,
-           form: to_form(changeset),
-           conflict?: true,
-           save_error:
-             gettext(
-               "This product changed after you opened it. Review the latest version before saving again."
-             )
-         )}
-
-      {:error, :crm_owned} ->
-        {:noreply,
-         assign(socket,
-           form: to_form(changeset),
-           save_error: gettext("Name, price and weight are managed by the connected CRM.")
-         )}
-
-      {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to save product"))}
+      {:error, reason} ->
+        changeset = ProductEditor.change(snapshot, params)
+        {:noreply, assign_save_error(socket, changeset, reason)}
     end
   end
 
-  defp do_save_product(%Ecto.Changeset{valid?: true} = changeset, socket, :new) do
-    params = to_params(changeset)
-    branch_id = socket.assigns.branch_id
+  defp combo_params(%{"combo" => %{"groups" => groups}}, _socket) do
+    groups
+    |> indexed_values()
+    |> Enum.map(fn group ->
+      %{
+        "name" => Map.get(group, "name", ""),
+        "required" => Map.get(group, "required", "false"),
+        "options" =>
+          group
+          |> Map.get("options", %{})
+          |> indexed_values()
+      }
+    end)
+  end
 
-    result =
-      Repo.transaction(fn ->
-        actor = Identity.fresh_staff(socket.assigns.current_staff)
+  defp combo_params(_event, socket), do: socket.assigns.combo_groups
 
-        branch =
-          case Repo.get(Branch, branch_id) do
-            nil -> nil
-            found -> Repo.preload(found, :info)
-          end
-
-        with %Staff{} <- actor,
-             %Branch{} <- branch,
-             false <- Gateway.crm?(branch, :menu),
-             {:ok, product} <- Net.create_product(actor, branch_id, params),
-             {:ok, _} <-
-               maybe_attach_groups(
-                 actor,
-                 product.id,
-                 socket.assigns.modifier_group_ids,
-                 []
-               ) do
-          product
-        else
-          true -> Repo.rollback(:forbidden)
-          nil -> Repo.rollback(:forbidden)
-          {:error, reason} -> Repo.rollback(reason)
+  defp indexed_values(values) when is_map(values) do
+    values
+    |> Enum.flat_map(fn
+      {index, value} when is_binary(index) and is_map(value) ->
+        case parse_index(index) do
+          {:ok, number} -> [{number, value}]
+          :error -> []
         end
-      end)
 
-    case result do
-      {:ok, product} ->
-        notify_parent({:saved, product})
-        {:noreply, push_event(socket, "staff:form-saved", %{id: "product-form"})}
+      _ ->
+        []
+    end)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map(&elem(&1, 1))
+  end
 
-      {:error, changeset_or_reason} ->
-        {changeset, error_message} =
-          case changeset_or_reason do
-            %Ecto.Changeset{} = cs ->
-              {cs, gettext("Please check the fields below.")}
+  defp indexed_values(_values), do: []
 
-            :forbidden ->
-              cs =
-                Product.changeset(socket.assigns.product || %Product{is_active: false}, params)
-                |> Map.put(:action, :insert)
-
-              {cs, gettext("You don't have permission to perform this action.")}
-
-            _other_error ->
-              cs =
-                Product.changeset(socket.assigns.product || %Product{is_active: false}, params)
-                |> Map.put(:action, :insert)
-
-              {cs, gettext("Failed to save product")}
-          end
-
-        {:noreply,
-         socket
-         |> put_flash(:error, error_message)
-         |> assign_error_form(changeset)}
+  defp parse_index(index) when is_binary(index) do
+    case Integer.parse(index) do
+      {number, ""} when number >= 0 -> {:ok, number}
+      _ -> :error
     end
   end
 
-  defp do_save_product(%Ecto.Changeset{valid?: false} = changeset, socket, _action) do
-    {:noreply, assign_error_form(socket, changeset)}
+  defp parse_index(_index), do: :error
+
+  defp maybe_load_combo_options(socket, %{"is_combo" => value}) when value in [true, "true"] do
+    if socket.assigns.combo_options == [] do
+      assign(
+        socket,
+        :combo_options,
+        Combos.candidates(socket.assigns.branch_id, socket.assigns.product.id)
+      )
+    else
+      socket
+    end
   end
+
+  defp maybe_load_combo_options(socket, _params), do: socket
+
+  defp apply_combo_picker_result(
+         %{assigns: %{combo_picker: {group, index, _}}} = socket,
+         {:saved, ids}
+       ) do
+    id = List.first(ids) || ""
+
+    socket
+    |> Phoenix.Component.update(:combo_groups, fn groups ->
+      List.update_at(groups, group, fn entry ->
+        options =
+          List.update_at(group_options(entry), index, fn option ->
+            option
+            |> Map.delete(:component_product_id)
+            |> Map.put("component_product_id", id)
+          end)
+
+        put_options(entry, options)
+      end)
+    end)
+    |> assign(:combo_picker, nil)
+  end
+
+  defp apply_combo_picker_result(socket, _), do: assign(socket, :combo_picker, nil)
+
+  defp group_options(group), do: Map.get(group, "options", Map.get(group, :options, []))
+
+  defp put_options(group, options),
+    do: Map.put(group, if(Map.has_key?(group, "options"), do: "options", else: :options), options)
 
   defp assign_error_form(socket, changeset) do
     advanced_errors? = Enum.any?(changeset.errors, fn {field, _} -> field in @advanced_fields end)
@@ -316,106 +357,36 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
     )
   end
 
-  defp update_current_product(socket, params) do
-    baseline = socket.assigns.product
-    branch_id = socket.assigns.branch_id
-    selected_groups = socket.assigns.modifier_group_ids
-    original_groups = socket.assigns.original_modifier_group_ids
+  defp assign_save_error(socket, changeset, :forbidden) do
+    message = gettext("You don't have permission to perform this action.")
 
-    Repo.transaction(fn ->
-      staff = Identity.fresh_staff(socket.assigns.current_staff)
-
-      current =
-        Product
-        |> where([p], p.id == ^baseline.id and is_nil(p.deleted_at))
-        |> lock("FOR UPDATE")
-        |> preload(:external_ids)
-        |> Repo.one()
-
-      current_groups = if current, do: Delivest.Net.Modifiers.group_ids(current.id), else: []
-
-      with %Staff{} <- staff,
-           %Product{} <- current,
-           {:ok, _} <- Net.get_branch_product(branch_id, current.id),
-           true <- same_baseline?(baseline, current, branch_id),
-           true <- MapSet.new(current_groups) == MapSet.new(original_groups),
-           :ok <- crm_edit_permission(current, branch_id, params),
-           :ok <- group_permission(staff, current.id, selected_groups, current_groups),
-           {:ok, saved} <- Net.update_product(staff, current, params),
-           {:ok, _} <- maybe_attach_groups(staff, saved.id, selected_groups, current_groups) do
-        saved
-      else
-        false -> Repo.rollback(:conflict)
-        nil -> Repo.rollback(:conflict)
-        {:error, :not_found} -> Repo.rollback(:conflict)
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
-  end
-
-  defp same_baseline?(baseline, current, branch_id) do
-    Map.take(baseline, @editable_fields) == Map.take(current, @editable_fields) and
-      baseline.crm_ids == ProductCrmIds.load(current, branch_id).crm_ids
-  end
-
-  defp crm_edit_permission(current, branch_id, params) do
-    if Crm.menu_owner(branch_id, current.id) &&
-         Enum.any?(~w(name price weight), fn field ->
-           Map.has_key?(params, field) &&
-             Map.get(params, field) != Map.get(current, String.to_existing_atom(field))
-         end) do
-      {:error, :crm_owned}
+    if socket.assigns.action == :new do
+      socket |> put_flash(:error, message) |> assign_error_form(changeset)
     else
-      :ok
+      assign(socket, form: to_form(add_error(changeset, :name, message)), save_error: message)
     end
   end
 
-  defp group_permission(_staff, _id, selected, current) when selected == current, do: :ok
-
-  defp group_permission(staff, id, _selected, _current),
-    do: SharedOwnership.authorize(staff, "products.update", "Product", id)
-
-  defp maybe_attach_groups(_staff, _id, selected, current) when selected == current,
-    do: {:ok, :unchanged}
-
-  defp maybe_attach_groups(staff, id, selected, _current),
-    do: Delivest.Net.Modifiers.attach(staff, id, selected)
-
-  defp to_params(changeset) do
-    data = apply_changes(changeset)
-
-    data
-    |> Map.take([
-      :name,
-      :old_price,
-      :price,
-      :description,
-      :quantity,
-      :weight,
-      :measure_unit,
-      :calories,
-      :proteins,
-      :fats,
-      :carbohydrates,
-      :excise,
-      :is_active,
-      :crm_ids,
-      :category_id,
-      :media_id,
-      :slug,
-      :tags,
-      :stars_price,
-      :stars_reward,
-      :suggested
-    ])
-    |> Map.new(fn {k, v} -> {Atom.to_string(k), v} end)
+  defp assign_save_error(socket, changeset, :conflict) do
+    assign(socket,
+      form: to_form(changeset),
+      conflict?: true,
+      save_error:
+        gettext(
+          "This product changed after you opened it. Review the latest version before saving again."
+        )
+    )
   end
 
-  defp changed_params(changeset) do
-    changeset.changes
-    |> Map.take(@editable_fields ++ [:crm_ids])
-    |> Map.new(fn {key, value} -> {Atom.to_string(key), value} end)
+  defp assign_save_error(socket, changeset, :crm_owned) do
+    assign(socket,
+      form: to_form(changeset),
+      save_error: gettext("Name, price and weight are managed by the connected CRM.")
+    )
   end
+
+  defp assign_save_error(socket, _changeset, _reason),
+    do: put_flash(socket, :error, gettext("Failed to save product"))
 
   defp notify_parent(msg), do: send(self(), {__MODULE__, msg})
 
@@ -437,7 +408,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
         type="button"
         phx-click="reload_latest"
         phx-target={@myself}
-        class="btn btn-outline mx-4"
+        class="staff-button staff-button-outline mx-4"
       >{gettext("Load latest version")}</button>
       <.form
         for={@form}
@@ -456,45 +427,6 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
             form_name={@form.name}
           />
           <.form_section id="product-main-section" title={gettext("Basics")}>
-            <input type="hidden" name={@form[:media_id].name} value={@form[:media_id].value} />
-
-            <div class="form-control w-full">
-              <label class="label">
-                <span class="label-text font-bold">{gettext("Product Image")}</span>
-              </label>
-
-              <div class="flex items-center gap-4">
-                <div class="avatar">
-                  <div class="w-24 h-24 rounded-box bg-base-200 border border-base-300 flex items-center justify-center overflow-hidden">
-                    <%= if url = Media.get_url(@current_media && @current_media.id) do %>
-                      <img
-                        src={url}
-                        alt={gettext("Product Image")}
-                        class="w-full h-full object-cover"
-                      />
-                    <% else %>
-                      <span class="text-xs text-base-content/40">{gettext("No image")}</span>
-                    <% end %>
-                  </div>
-                </div>
-
-                <div :if={not @readonly} class="flex-1">
-                  <button
-                    type="button"
-                    phx-click="open_upload_modal"
-                    phx-target={@myself}
-                    class="btn btn-outline btn-sm"
-                  >
-                    <.icon name="hero-photo" class="size-4 mr-1" />
-                    {if @current_media, do: gettext("Change Image"), else: gettext("Upload Image")}
-                  </button>
-                  <p class="text-xs text-base-content/60 mt-1">
-                    {gettext("PNG, JPG, WEBP up to 5MB")}
-                  </p>
-                </div>
-              </div>
-            </div>
-
             <p :if={@crm_owner} id="product-crm-owner" class="text-sm text-base-content/60">
               {gettext("Name, price and weight come from %{crm}", crm: @crm_owner)}
             </p>
@@ -507,6 +439,149 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
               disabled={@crm_owner != nil}
             />
 
+            <.input
+              field={@form[:category_id]}
+              type="select"
+              label={gettext("Category")}
+              options={@category_options}
+              prompt={gettext("Select a category...")}
+            />
+
+            <.input
+              field={@form[:is_combo]}
+              type="select"
+              label={gettext("Product type")}
+              options={[{gettext("Dish"), "false"}, {gettext("Combo"), "true"}]}
+            />
+            <div
+              :if={@form[:is_combo].value in [true, "true"]}
+              id="product-combo-editor"
+              class="space-y-4 rounded-box border border-base-300 p-4"
+            >
+              <h3 class="font-semibold">{gettext("Combo components")}</h3>
+              <p class="text-sm text-base-content/60">
+                {gettext("Choose one dish from each required group. Optional groups can be skipped.")}
+              </p>
+              <div
+                :for={{group, group_index} <- Enum.with_index(@combo_groups)}
+                class="space-y-3 rounded-box border border-base-200 p-3"
+              >
+                <div class="flex items-end gap-2">
+                  <label class="flex-1">
+                    <span class="staff-label-text">{gettext("Group name")}</span>
+                    <input
+                      class="staff-input w-full"
+                      name={"combo[groups][#{group_index}][name]"}
+                      value={Map.get(group, "name", Map.get(group, :name))}
+                    />
+                  </label>
+                  <label class="flex items-center gap-2">
+                    <input
+                      type="hidden"
+                      name={"combo[groups][#{group_index}][required]"}
+                      value="false"
+                    />
+                    <input
+                      type="checkbox"
+                      name={"combo[groups][#{group_index}][required]"}
+                      value="true"
+                      checked={
+                        Map.get(group, "required", Map.get(group, :required)) in [true, "true"]
+                      }
+                    />
+                    {gettext("Required")}
+                  </label>
+                  <button
+                    type="button"
+                    class="staff-button staff-button-ghost"
+                    phx-click="remove_combo_group"
+                    phx-value-index={group_index}
+                    phx-target={@myself}
+                  >{gettext("Remove group")}</button>
+                </div>
+                <div class="overflow-x-auto" data-slot="table-container">
+                  <table class="staff-table" data-slot="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{gettext("Dish")}</th>
+                        <th scope="col">{gettext("Surcharge")}</th>
+                        <th scope="col"><span class="sr-only">{gettext("Actions")}</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr :for={{option, option_index} <- Enum.with_index(group_options(group))}>
+                        <% component_id =
+                          option["component_product_id"] || option[:component_product_id] %>
+                        <% dish = Enum.find(@combo_options, &(&1.id == component_id)) %>
+                        <td>
+                          <input
+                            type="hidden"
+                            name={"combo[groups][#{group_index}][options][#{option_index}][component_product_id]"}
+                            value={component_id}
+                          />
+                          <button
+                            type="button"
+                            class="staff-button staff-button-outline staff-button-sm"
+                            phx-click={
+                              JS.push_focus() |> JS.push("pick_combo_option", target: @myself)
+                            }
+                            phx-value-group={group_index}
+                            phx-value-index={option_index}
+                          >{if dish, do: dish.name, else: gettext("Select a dish")}</button>
+                        </td>
+                        <td>
+                          <input
+                            class="staff-input w-24"
+                            name={"combo[groups][#{group_index}][options][#{option_index}][price]"}
+                            value={Map.get(option, "price", Map.get(option, :price, "0"))}
+                            aria-label={gettext("Surcharge")}
+                            inputmode="decimal"
+                          />
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            class="staff-button staff-button-ghost"
+                            phx-click="remove_combo_option"
+                            phx-value-group={group_index}
+                            phx-value-index={option_index}
+                            phx-target={@myself}
+                          >{gettext("Remove option")}</button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <button
+                  type="button"
+                  class="staff-button staff-button-outline staff-button-sm"
+                  phx-click="add_combo_option"
+                  phx-value-index={group_index}
+                  phx-target={@myself}
+                >{gettext("Add option")}</button>
+              </div>
+              <button
+                type="button"
+                class="staff-button staff-button-outline"
+                phx-click="add_combo_group"
+                phx-target={@myself}
+              >{gettext("Add group")}</button>
+            </div>
+
+            <.input
+              field={@form[:description]}
+              type="textarea"
+              label={gettext("Description")}
+              placeholder={gettext("Enter product description...")}
+            />
+
+            <.input field={@form[:is_active]} type="checkbox" label={gettext("Show in menu")} />
+            <p class="text-xs text-base-content/60">
+              {gettext("Unpublished products do not appear in the customer menu.")}
+            </p>
+          </.form_section>
+
+          <.form_section id="product-price-section" title={gettext("Price")}>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <.input
                 field={@form[:price]}
@@ -522,26 +597,18 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
                 {gettext("Discounts are set in «Discounts & promo codes» by the product URL slug.")}
               </p>
             </div>
+          </.form_section>
 
-            <.input
-              field={@form[:category_id]}
-              type="select"
-              label={gettext("Category")}
-              options={@category_options}
-              prompt={gettext("Select a category...")}
+          <.form_section id="product-media-section" title={gettext("Media")}>
+            <input type="hidden" name={@form[:media_id].name} value={@form[:media_id].value} />
+
+            <DelivestWeb.Staff.MediaComponents.image_field
+              label={gettext("Product Image")}
+              media={@current_media}
+              url={Media.get_url(@current_media && @current_media.id)}
+              target={@myself}
+              readonly={@readonly}
             />
-
-            <.input
-              field={@form[:description]}
-              type="textarea"
-              label={gettext("Description")}
-              placeholder={gettext("Enter product description...")}
-            />
-
-            <.input field={@form[:is_active]} type="checkbox" label={gettext("Show in menu")} />
-            <p class="text-xs text-base-content/60">
-              {gettext("Unpublished products do not appear in the customer menu.")}
-            </p>
           </.form_section>
 
           <details id="product-advanced-fields" open={@advanced_open}>
@@ -573,7 +640,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
               </div>
 
               <div>
-                <span class="label-text font-bold">{gettext("Nutrition per 100 g")}</span>
+                <span class="staff-label-text font-bold">{gettext("Nutrition per 100 g")}</span>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <.input
                     field={@form[:calories]}
@@ -615,8 +682,11 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
             >
               <.tag_checkboxes field={@form[:tags]} tags={@product_tags} branch={@current_branch} />
 
-              <fieldset :if={@modifier_groups != []} class="space-y-2">
-                <legend class="label-text font-bold">{gettext("Modifiers")}</legend>
+              <fieldset
+                :if={@modifier_groups != [] and @form[:is_combo].value not in [true, "true"]}
+                class="space-y-2"
+              >
+                <legend class="staff-label-text font-bold">{gettext("Modifiers")}</legend>
                 <input type="hidden" name="modifier_group_ids[]" value="" />
                 <div class="flex flex-wrap gap-2">
                   <label
@@ -628,7 +698,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
                       name="modifier_group_ids[]"
                       value={group.id}
                       checked={group.id in @modifier_group_ids}
-                      class="checkbox checkbox-xs checkbox-primary"
+                      class="staff-checkbox staff-checkbox-xs"
                     />
                     <span class="text-sm">{group.name}</span>
                   </label>
@@ -702,22 +772,27 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
           </details>
         </fieldset>
 
-        <div class="shrink-0 p-6 border-t border-base-200 bg-base-100 flex justify-end gap-3">
-          <.link :if={@action == :new} patch={@patch} class="btn btn-ghost">{gettext("Cancel")}</.link>
-          <.link :if={@action != :new} navigate={@patch} class="btn btn-ghost">{if @readonly,
-            do: gettext("Back to products"),
-            else: gettext("Cancel")}</.link>
-          <button
-            :if={not @readonly}
-            type="submit"
-            class="btn btn-primary"
-            data-staff-save={if @action == :new, do: "create", else: "edit"}
-            phx-disable-with={gettext("Saving...")}
-          >
-            {if @action == :new, do: gettext("Create Product"), else: gettext("Save")}
-          </button>
-        </div>
+        <DelivestWeb.Staff.FoundationComponents.editor_actions
+          id="product-form-actions"
+          patch={if @action == :new, do: @patch}
+          navigate={if @action != :new, do: @patch}
+          save_action={if @action == :new, do: "create", else: "edit"}
+          save_label={if @action == :new, do: gettext("Create Product")}
+          cancel_label={if @readonly, do: gettext("Back to products")}
+          readonly={@readonly}
+        />
       </.form>
+      <.live_component
+        :if={@combo_picker}
+        module={ProductPicker}
+        id="combo-product-picker"
+        mode={:single}
+        title={gettext("Select a dish")}
+        products={@combo_options}
+        selected_ids={List.wrap(elem(@combo_picker, 2))}
+        on_save={fn ids -> send_update(__MODULE__, id: @id, combo_picker_result: {:saved, ids}) end}
+        on_cancel={fn -> send_update(__MODULE__, id: @id, combo_picker_result: :cancelled) end}
+      />
     </div>
     """
   end

@@ -16,6 +16,7 @@ defmodule Delivest.SiteSnapshot.Apply do
   alias Delivest.Media.File, as: MediaFile
 
   alias Delivest.Net.{
+    Catalogs,
     Category,
     Modifier,
     ModifierGroup,
@@ -28,6 +29,8 @@ defmodule Delivest.SiteSnapshot.Apply do
   alias Delivest.SiteSnapshot.{Branches, Fields, MediaTransfer}
 
   def apply(plan, uploaded) do
+    if :catalog in plan.sections, do: Catalogs.lock_tag_membership(:edit)
+
     apply_branches(plan)
     if :storefront in plan.sections, do: apply_storefront(plan)
     if :catalog in plan.sections, do: apply_catalog(plan, uploaded)
@@ -52,7 +55,7 @@ defmodule Delivest.SiteSnapshot.Apply do
 
     affected_branch_ids =
       if global_catalog?,
-        do: Repo.all(from b in Branch, select: b.id),
+        do: Repo.all(from(b in Branch, select: b.id)),
         else: branch_ids
 
     case plan.scope do
@@ -197,7 +200,10 @@ defmodule Delivest.SiteSnapshot.Apply do
 
     changes =
       if old && old.key != key,
-        do: Ecto.Changeset.put_change(changes, :thumb_key, nil),
+        do:
+          changes
+          |> Ecto.Changeset.put_change(:thumb_key, nil)
+          |> Ecto.Changeset.put_change(:variant_keys, %{}),
         else: changes
 
     save!(changes)

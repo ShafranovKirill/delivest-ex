@@ -7,20 +7,28 @@ defmodule Delivest.Integrations.Crm.SyncState do
   alias Delivest.Audit
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.Availability
+  alias Delivest.Integrations.Journal.DiagnosticFields
   alias Delivest.Repo
+  alias Delivest.Promo.CertificateReward
   alias Delivest.Oms.{Order, OrderFlow, Orders}
 
   def sent(order, delivery, attempt) do
     warnings = Map.get(delivery, :warnings)
 
-    if warnings,
-      do: Logger.warning("crm order #{order.number} accepted with warnings: #{inspect(warnings)}")
+    diagnostic_warnings =
+      if order.crm.provider == "frontpad", do: DiagnosticFields.frontpad_warnings(warnings)
+
+    if diagnostic_warnings not in [nil, %{}] do
+      Logger.warning(
+        "crm order #{order.number} accepted with warnings: #{inspect(diagnostic_warnings)}"
+      )
+    end
 
     Audit.record(:system, "order.sent_to_crm", order,
-      metadata: %{external_id: delivery.external_id, warnings: warnings}
+      metadata: %{external_id: delivery.external_id, warnings: diagnostic_warnings}
     )
 
-    advance(order, :accepted, %{
+    crm = %{
       status: "sent",
       external_id: delivery.external_id,
       external_number: Map.get(delivery, :external_number),
@@ -29,7 +37,38 @@ defmodule Delivest.Integrations.Crm.SyncState do
       attempts: attempt,
       last_error: nil,
       sent_at: DateTime.utc_now(:second)
-    })
+    }
+
+    if order.crm.provider == "frontpad" && is_map(warnings) &&
+         warnings["invalid_certificate"] not in [nil, false, 0, "0"] do
+      reject_certificate(order, attempt, crm)
+    else
+      advance(order, :accepted, crm)
+    end
+  end
+
+  def reject_certificate(order, attempt, delivery \\ %{}) do
+    crm =
+      Map.merge(delivery, %{
+        status: "unknown",
+        attempts: attempt,
+        last_error: "promo_certificate_invalid",
+        alert: gettext("Frontpad отклонил сертификат. Проверьте заказ в CRM и промокод.")
+      })
+
+    Orders.advance_order(order, :cancelled, :crm,
+      precondition: fn _, locked ->
+        for promo <- locked.promotions || [],
+            is_map(promo.crm_certificate),
+            promo.crm_certificate["provider"] == "frontpad" do
+          CertificateReward.suspend(promo.promotion_id, locked.branch_id, promo.crm_certificate)
+        end
+
+        {:ok, :rejected}
+      end,
+      with: &Order.crm_changeset(&1, crm),
+      attrs: %{cancel_reason: :other, cancel_note: gettext("Frontpad отклонил промокод")}
+    )
   end
 
   def confirming(order, ref, attempt),
@@ -50,6 +89,10 @@ defmodule Delivest.Integrations.Crm.SyncState do
            order = Repo.one(from(o in Order, where: o.id == ^initial.id, lock: "FOR UPDATE"))
 
            case order do
+             %{status: status, cancel_reason: reason}
+             when status == :completed or (status == :cancelled and reason == :not_confirmed) ->
+               Repo.rollback(:order_finished)
+
              %{crm: %{status: "pending"}} ->
                if Availability.crm_allowed?(
                     order.branch_id,
@@ -171,6 +214,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
 
   defp advance(order, status, crm) do
     Orders.advance_order(order, status || order.status, :crm,
+      certificate_confirmed: crm[:status] == "sent",
       with: &Order.crm_changeset(&1, crm),
       attrs: %{cancel_reason: :other, cancel_note: gettext("Cancelled in CRM")}
     )

@@ -1,13 +1,13 @@
 defmodule DelivestWeb.BranchSwitcher do
   use DelivestWeb, :html
 
-  @searchable 7
-
   attr :current_branch, :map, default: nil
   attr :branches, :list, default: []
   attr :section, :string, default: nil
   attr :from, :string, default: nil
   attr :aggregate, :boolean, default: false
+  attr :aggregate_label, :string, default: nil
+  attr :network_allowed, :boolean, default: true
 
   def branch_switcher(assigns) do
     source = assigns.from || "/staff/dashboard"
@@ -19,35 +19,63 @@ defmodule DelivestWeb.BranchSwitcher do
         {branch, switch_path(branch.id, source, transition), switch_label(transition)}
       end)
 
+    network_label = gettext("All branches")
+
+    options =
+      Enum.map(branch_links, fn {branch, _, _} ->
+        %{id: "header-branch-#{branch.id}", label: branch.name}
+      end)
+
+    options =
+      if assigns.network_allowed,
+        do: [%{id: "header-branch-all", label: network_label} | options],
+        else: options
+
     assigns =
       assign(assigns,
         branch_links: branch_links,
+        options: Jason.encode!(options),
         network_path: network_path(source, network),
-        network_choice: match?({:choice, _}, network),
-        network_label: network_label(network),
+        network_label: network_label,
         scope_label:
           if(assigns.current_branch,
             do: assigns.current_branch.name,
             else:
               if(assigns.aggregate,
-                do: gettext("All accessible branches"),
+                do: assigns.aggregate_label || gettext("All accessible branches"),
                 else: gettext("Network")
               )
           ),
-        searchable: length(assigns.branches) > @searchable
+        searchable: assigns.branches != []
       )
 
     ~H"""
-    <details id="header-branch" class="group/branch relative w-full min-w-0">
+    <div
+      :if={length(@branches) == 1 and not @network_allowed}
+      id="header-branch-static"
+      class="staff-branch-static"
+    >
+      <.icon name="hero-building-storefront" class="size-4 text-base-content/70" />
+      <span class="truncate">{hd(@branches).name}</span>
+    </div>
+    <details
+      :if={length(@branches) != 1 or @network_allowed}
+      id="header-branch"
+      phx-mounted={JS.ignore_attributes(["open"])}
+      class="staff-branch-switcher"
+    >
       <summary
         aria-label={@scope_label}
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        phx-mounted={JS.ignore_attributes(["aria-expanded"])}
         aria-controls="header-branch-menu"
         title={@scope_label}
-        class="staff-branch-trigger flex w-full min-w-0 cursor-pointer list-none items-center gap-2 rounded-field border border-base-300 px-2.5 py-2 hover:bg-base-200 [&::-webkit-details-marker]:hidden"
+        class="staff-branch-trigger"
       >
-        <.icon name="hero-building-storefront" class="size-4 text-base-content/70 shrink-0" />
+        <.icon name="hero-building-storefront" class="size-4 shrink-0 staff-muted" />
         <span
-          class="staff-sidebar-label truncate text-sm font-medium text-base-content"
+          class="staff-branch-label truncate text-sm font-medium text-base-content"
           title={@scope_label}
         >
           <%= if @current_branch do %>
@@ -57,48 +85,65 @@ defmodule DelivestWeb.BranchSwitcher do
           <% end %>
         </span>
         <.icon
-          name="hero-chevron-down"
-          class="staff-sidebar-label size-4 shrink-0 text-base-content/50 group-open/branch:rotate-180"
+          name="hero-chevron-up-down"
+          class="ml-auto size-4 shrink-0 staff-muted"
         />
       </summary>
 
       <div
         id="header-branch-menu"
+        data-slot="popover-content"
         phx-hook=".BranchFilter"
-        class="staff-branch-menu absolute left-0 top-full z-[70] mt-2 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
+        data-module="/assets/js/staff_menus.js"
+        role="dialog"
+        aria-label={gettext("Choose a branch")}
+        class="staff-branch-menu max-[719px]:left-2"
       >
-        <label :if={@searchable} class="input input-sm mb-2 w-full">
-          <.icon name="hero-magnifying-glass" class="size-4 text-base-content/50" />
-          <input
-            type="search"
-            data-filter
-            placeholder={gettext("Find a branch")}
-            autocomplete="off"
-            class="grow"
-          />
-        </label>
+        <div class="staff-menu-section">{gettext("Branches")}</div>
+        <div
+          :if={@searchable}
+          id="header-branch-picker"
+          phx-hook="StaffBranchCombobox"
+          phx-update="ignore"
+          data-module={~p"/assets/js/shadcn_combobox.js"}
+          data-label={gettext("Find a branch")}
+          data-options={@options}
+          data-empty={gettext("Nothing found")}
+        >
+        </div>
 
-        <ul class="menu w-full max-h-80 flex-nowrap overflow-y-auto p-0">
-          <li data-name={String.downcase(gettext("All branches"))}>
+        <ul class="staff-branch-options">
+          <li :if={@network_allowed}>
             <.link
               id="header-branch-all"
+              data-branch-option={@network_label}
               href={@network_path}
-              class={[is_nil(@current_branch) && "menu-active"]}
+              aria-current={is_nil(@current_branch) && "true"}
+              class={["staff-dropdown-item", is_nil(@current_branch) && "staff-menu-active"]}
             >
-              {@network_label}
+              <.icon name="hero-building-office-2" class="size-4 shrink-0 staff-muted" />
+              <span class="min-w-0 flex-1 truncate">{@network_label}</span>
+              <.icon
+                :if={is_nil(@current_branch)}
+                name="hero-check"
+                class="size-4 shrink-0"
+              />
             </.link>
           </li>
-          <li :if={@network_choice}>
-            <.link href={@from || "/staff/dashboard"}>{gettext("Stay in this branch")}</.link>
-          </li>
-          <li :for={{branch, path, label} <- @branch_links} data-name={String.downcase(branch.name)}>
+          <li :for={{branch, path, label} <- @branch_links}>
             <.link
               id={"header-branch-#{branch.id}"}
+              data-branch-option={branch.name}
               href={path}
-              class={[@current_branch && @current_branch.id == branch.id && "menu-active"]}
+              aria-current={@current_branch && @current_branch.id == branch.id && "true"}
+              class={[
+                "staff-dropdown-item",
+                @current_branch && @current_branch.id == branch.id && "staff-menu-active"
+              ]}
             >
-              <span class="truncate">{branch.name}</span>
-              <span :if={label} class="text-xs text-base-content/60">· {label}</span>
+              <.icon name="hero-building-storefront" class="size-4 shrink-0 staff-muted" />
+              <span class="min-w-0 flex-1 truncate">{branch.name}</span>
+              <span :if={label} class="staff-branch-fallback">· {label}</span>
               <.icon
                 :if={@current_branch && @current_branch.id == branch.id}
                 name="hero-check"
@@ -117,30 +162,55 @@ defmodule DelivestWeb.BranchSwitcher do
       export default {
         mounted() {
           this.details = this.el.closest("details")
-          this.onInput = (event) => {
-            if (!event.target.matches("[data-filter]")) return
-            const query = event.target.value.trim().toLowerCase()
-            this.el.querySelectorAll("li[data-name]").forEach((item) => {
-              item.hidden = query !== "" && !item.dataset.name.includes(query)
-            })
+          this.trigger = this.details.querySelector("summary")
+          this.onToggle = async () => {
+            this.trigger.setAttribute("aria-expanded", String(this.details.open))
+            this.stopPositioning?.()
+            this.stopPositioning = null
+            if (!this.details.open) return
+            try {
+              const { positionStaffMenu } = await import(this.el.dataset.module)
+              if (this.el.isConnected && this.details.open && !this.stopPositioning) {
+                this.stopPositioning = positionStaffMenu(this.trigger, this.el, "branch")
+              }
+            } catch { /* Native details and authorized branch links remain usable. */ }
           }
           this.onKeyDown = (event) => {
+            if (event.defaultPrevented) return
+            if (event.target === this.trigger && (event.key === " " || event.key === "Enter")) {
+              event.preventDefault()
+              if (!event.repeat) this.details.open = !this.details.open
+              return
+            }
+            if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) &&
+                !event.target.matches('input, [role="combobox"]')) {
+              this.details.open = true
+              const items = [...this.el.querySelectorAll('a[href]')].filter(el => el.getClientRects().length)
+              const index = items.indexOf(document.activeElement)
+              const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : index < 0 ? (event.key === 'ArrowUp' ? items.length - 1 : 0) : (index + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length
+              items[next]?.focus()
+              event.preventDefault()
+              return
+            }
             if (event.key !== "Escape" || !this.details.open) return
             this.details.open = false
             this.details.querySelector("summary").focus()
             event.preventDefault()
           }
           this.onOutsideClick = (event) => {
-            if (this.details.open && !this.details.contains(event.target)) this.details.open = false
+            if (this.details.open && !this.details.contains(event.target) &&
+                !event.target.closest('[data-slot="combobox-content"]')) this.details.open = false
           }
-          this.el.addEventListener("input", this.onInput)
           this.details.addEventListener("keydown", this.onKeyDown)
           document.addEventListener("click", this.onOutsideClick)
+          this.details.addEventListener("toggle", this.onToggle)
+          this.onToggle()
         },
         destroyed() {
-          this.el.removeEventListener("input", this.onInput)
           this.details.removeEventListener("keydown", this.onKeyDown)
           document.removeEventListener("click", this.onOutsideClick)
+          this.details.removeEventListener("toggle", this.onToggle)
+          this.stopPositioning?.()
         }
       }
     </script>
@@ -165,9 +235,4 @@ defmodule DelivestWeb.BranchSwitcher do
   defp switch_label({:fallback, %{label: label}}), do: label
   defp switch_label({:ok, _}), do: nil
   defp switch_label(_), do: gettext("Overview of the branch")
-
-  defp network_label({:choice, _}), do: gettext("Overview of the network")
-  defp network_label({:ok, %{path: "/staff/dashboard"}}), do: gettext("All accessible branches")
-  defp network_label({:ok, _}), do: gettext("Network")
-  defp network_label(_), do: gettext("Overview of the network")
 end

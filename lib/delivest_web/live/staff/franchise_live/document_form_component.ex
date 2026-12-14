@@ -62,7 +62,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.DocumentFormComponent do
         <textarea
           name="document[body]"
           id="document-body"
-          class="textarea w-full flex-1 min-h-96 font-mono text-sm"
+          class="staff-textarea w-full flex-1 min-h-96 font-mono text-sm"
           phx-debounce="300"
         >{@body}</textarea>
         <p :if={@error} class="text-sm text-error">{@error}</p>
@@ -71,7 +71,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.DocumentFormComponent do
           <button
             :if={@document.custom}
             type="button"
-            class="btn btn-ghost text-warning"
+            class="staff-button staff-button-ghost text-warning"
             phx-click="reset"
             phx-target={@myself}
             data-confirm={gettext("Replace the text with the default template?")}
@@ -79,8 +79,12 @@ defmodule DelivestWeb.Staff.FranchiseLive.DocumentFormComponent do
             {gettext("Restore template")}
           </button>
           <span class="flex-1"></span>
-          <.link patch={@patch} class="btn btn-ghost">{gettext("Cancel")}</.link>
-          <button type="submit" class="btn btn-primary" phx-disable-with={gettext("Saving...")}>
+          <.link patch={@patch} class="staff-button staff-button-ghost">{gettext("Cancel")}</.link>
+          <button
+            type="submit"
+            class="staff-button staff-button-primary"
+            phx-disable-with={gettext("Saving...")}
+          >
             {gettext("Save")}
           </button>
         </div>

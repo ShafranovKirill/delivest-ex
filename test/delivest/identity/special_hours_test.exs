@@ -39,12 +39,23 @@ defmodule Delivest.Identity.SpecialHoursTest do
                "close" => "18:00"
              })
 
-    {:ok, _} =
-      Identity.set_special_day(staff, branch, soon, %{
-        "enabled" => true,
-        "open" => "10:00",
-        "close" => "18:00"
-      })
+    assert {:error, :invalid_time} =
+             Identity.set_special_day(staff, branch, soon, %{
+               "enabled" => true,
+               "open" => "10:00",
+               "close" => "18:00",
+               "order_until" => "22:99"
+             })
+
+    assert {:ok, %{info: %{special_hours: saved_hours}}} =
+             Identity.set_special_day(staff, branch, soon, %{
+               "enabled" => true,
+               "open" => "10:00",
+               "close" => "18:00",
+               "order_until" => "19:00"
+             })
+
+    assert saved_hours[Date.to_iso8601(soon)]["order_until"] == "19:00"
 
     assert {:ok, %{info: %{special_hours: hours}}} =
              Identity.remove_special_day(staff, branch, soon)

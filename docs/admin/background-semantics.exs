@@ -39,6 +39,11 @@
      "Receipt exists and Fiscal polling path checks provider state; no feature gate in worker",
      "No global feature disable callback",
      "Issued receipt needs terminal fiscal status even if editor configuration later changes"},
+  "worker:Delivest.Fiscal.RefundWorker" =>
+    {"Fiscal.issue_online_refund submits a persistent refund receipt task",
+     "Refund and sale receipt state; pending sale receipt or disabled fiscalization snoozes",
+     "No feature disable cancellation; the refund task remains durable",
+     "Retry until the sale receipt exists and the refund receipt reaches a terminal outcome"},
   "worker:Delivest.Fiscal.RegisterWorker" =>
     {"Fiscal.register_receipt submits fiscal receipt to provider",
      "Receipt state and Fiscal provider checks; no feature gate in worker",
@@ -63,6 +68,16 @@
      "CRM availability generation and atomic pending-to-sending claim are checked before delivery",
      "Settings changes cancel stale queued jobs and expose an explicit unsent retry",
      "Started request is not automatically replayed; unresolved external outcome becomes visible unknown"},
+  "worker:Delivest.Integrations.Frontpad.ReconciliationScheduler" =>
+    {"Enqueues due Frontpad status checks without contacting the provider",
+     "Branch status reconciliation, Frontpad order availability, order deadline and branch closing time",
+     "Disabled branches stop scheduling; queued checks revalidate settings",
+     "Open orders are checked once per stage; closing takes priority when the shift has ended"},
+  "worker:Delivest.Integrations.Frontpad.ReconciliationWorker" =>
+    {"Reads an individual order status through Frontpad get_status",
+     "Rechecks enabled branch, due stage, open order, and recorded checks; uses the shared Frontpad throttle",
+     "Rechecks settings and the order before applying a result",
+     "A failed or ambiguous result is logged for operator review; a known result may advance the order"},
   "worker:Delivest.Integrations.Inbox.Worker" =>
     {"Calls provider inbox handler for received webhook/message",
      "Message and handler lookup; no global feature gate in worker",
@@ -79,9 +94,14 @@
      "Sent order remains externally active; poll outcome must reconcile even after setting changes"},
   "worker:Delivest.Integrations.YandexDelivery.ClaimLookupWorker" =>
     {"Api.search claim by order number",
-     "Delivery must remain :searching without external_id; token read from branch settings, no enabled gate",
-     "No disable callback; retries until lookup window then Couriers.give_up",
-     "Claim may already exist externally; lookup must attach external_id or record give-up before new delivery attempt"},
+     "StaffAccess.allowed? and matching branch credentials; pending delivery without external_id",
+     "Cancels on disable; the branch poller restores pending lookups on enable",
+     "One matching claim can be attached. A confirmed empty result can close the attempt. Other outcomes require reconciliation before a replacement"},
+  "worker:Delivest.Integrations.YandexDelivery.ClaimRequestWorker" =>
+    {"Sends claims/create for a reserved automatic delivery after the order event commits",
+     "StaffAccess.allowed? and current order eligibility; persist the credentials fingerprint before sending",
+     "Snoozes while disabled; a locally closed reservation cannot send a fresh request",
+     "A previous transmission can only be reconciled with ClaimLookupWorker; the original delivery ID fences a replacement"},
   "worker:Delivest.Integrations.YandexEda.AcceptDeadlineWorker" =>
     {"No provider HTTP call; checks unaccepted order deadline and notifies",
      "Order state/deadline check; no feature gate", "No disable callback",
@@ -130,6 +150,16 @@
      "Features.with_enabled_many and generation/current_source/consent checks",
      "Disabled/source-inactive intent marked canceled; no external send after gate loss",
      "In-flight send reserves intent; external success must be recorded without claiming canceled delivery"},
+  "worker:Delivest.Mobile.OrderPush" =>
+    {"RuStore data-only push for a status event on the checkout device",
+     "Checks active app and current device session, ownership, permissions and server-side provider configuration",
+     "Unavailable device or service token skips delivery while order reads continue",
+     "One durable row per event. Unknown outcomes are retained, rate-limit retries are bounded"},
+  "worker:Delivest.Notifications.NativeDeliveryWorker" =>
+    {"RuStore data-only marketing push to one registered device",
+     "Checks current source and notification generation, device binding, and the shared marketing limit",
+     "Dispatch cancels queued deliveries on feature disable",
+     "Provider acceptance and unknown are separate outcomes, and opening is recorded on an authenticated route"},
   "worker:Delivest.Notifications.PushDeliveryWorker" =>
     {"Web push delivery for notification",
      "Features.with_enabled_many, generation and current source checks",
@@ -158,9 +188,10 @@
      "No feature disable callback",
      "Deletion is irreversible; active checkout must be excluded by query and transaction"},
   "worker:Delivest.Oms.Workers.StaleOrderWorker" =>
-    {"No direct provider call; advances stale orders",
-     "Past-day/order status query, no feature gate", "No feature disable callback",
-     "Completion/cancellation triggers order lifecycle effects; no silent loss of in-flight orders"},
+    {"No direct provider call; cancels expired, unaccepted and unpaid local orders",
+     "Checks branch closing time and rechecks order and payment state under lock",
+     "No feature disable callback",
+     "Preorders, active payment attempts and centrally managed orders retain their lifecycle"},
   "worker:Delivest.Payments.Online.PollWorker" =>
     {"Yookassa payment status query through Online", "Yookassa.configured? before polling",
      "Unconfigured path skips new poll, no cancellation callback",

@@ -3,7 +3,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
 
   use Gettext, backend: DelivestWeb.Gettext
 
-  alias Delivest.{Identity, Net.Catalogs}
+  alias Delivest.{Identity, Net.Catalogs, Net.Modifiers}
   alias Delivest.Oms
   alias Delivest.Oms.Order
 
@@ -118,32 +118,64 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
 
   def handle_event("add_item", %{"product-id" => key}, socket) do
     {product_id, modifier_key} = Oms.Carts.parse_item_key(key)
-    groups = Map.get(Delivest.Net.Modifiers.for_products([product_id]), product_id, [])
+    groups = Map.get(Modifiers.for_products([product_id]), product_id, [])
 
     cond do
       modifier_key != "" ->
         add(socket, product_id, selection(socket.assigns.cart, key))
 
       groups != [] ->
-        {:noreply, assign(socket, picker: %{product_id: product_id, groups: groups})}
+        {:noreply,
+         assign(socket,
+           picker: %{product_id: product_id, groups: groups, chosen: nil, errors: %{}, error: nil}
+         )}
 
       true ->
         add(socket, product_id, nil)
     end
   end
 
-  def handle_event("pick_modifiers", params, socket) do
-    %{product_id: product_id} = socket.assigns.picker
-
+  def handle_event(
+        "pick_modifiers",
+        %{"modifiers" => params},
+        %{assigns: %{picker: picker}} = socket
+      )
+      when is_map(params) and not is_nil(picker) do
     chosen =
       params
-      |> Map.get("modifiers", %{})
       |> Map.values()
-      |> List.flatten()
-      |> Enum.reject(&(&1 == ""))
+      |> Enum.flat_map(&List.wrap/1)
+      |> Enum.filter(&(is_binary(&1) and &1 != ""))
 
-    socket |> assign(picker: nil) |> add(product_id, chosen)
+    case Oms.Carts.add_item(socket.assigns.cart.id, picker.product_id, 1, chosen) do
+      {:ok, _item, cart} ->
+        {:noreply, assign(socket, cart: cart, picker: nil)}
+
+      {:error, reason} ->
+        stopped = Modifiers.stopped_ids(socket.assigns.branch_id)
+
+        errors =
+          Map.new(picker.groups, fn group ->
+            group_ids = MapSet.new(group.modifiers, & &1.id)
+            selection = Enum.filter(chosen, &MapSet.member?(group_ids, &1))
+
+            error =
+              case Modifiers.resolve([group], selection, stopped) do
+                {:ok, _choices} -> nil
+                {:error, error} -> modifier_error(error)
+              end
+
+            {group.id, error}
+          end)
+
+        {:noreply,
+         assign(socket,
+           picker: %{picker | chosen: chosen, errors: errors, error: modifier_error(reason)}
+         )}
+    end
   end
+
+  def handle_event("pick_modifiers", _params, socket), do: {:noreply, socket}
 
   def handle_event("close_picker", _params, socket), do: {:noreply, assign(socket, picker: nil)}
 
@@ -180,7 +212,8 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
     end
   end
 
-  def handle_event("apply_promo", %{"promo" => %{"code" => code}}, socket) do
+  def handle_event("apply_promo", %{"promo" => %{"code" => code}}, socket)
+      when is_binary(code) and code != "" do
     case Oms.apply_promo_code(socket.assigns.cart.id, code) do
       {:ok, cart} ->
         {:noreply, assign(socket, cart: cart)}
@@ -192,6 +225,18 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
         {:noreply, put_flash(socket, :error, gettext("Promo code cannot be applied"))}
     end
   end
+
+  def handle_event("apply_promo", _params, socket), do: {:noreply, socket}
+
+  def handle_event("choose_gifts", %{"promotion_id" => id} = params, socket) do
+    case params["products"] do
+      [_ | _] = ids -> update_gifts(socket, id, ids)
+      _ -> {:noreply, put_flash(socket, :error, gettext("Check the number of selected gifts"))}
+    end
+  end
+
+  def handle_event("clear_gifts", %{"promotion_id" => id}, socket),
+    do: update_gifts(socket, id, [])
 
   def handle_event("remove_promo", _params, socket) do
     case Oms.remove_promo_code(socket.assigns.cart.id) do
@@ -222,6 +267,26 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
     |> Map.put("cart_id", socket.assigns.cart.id)
     |> save(socket)
     |> handle_saved(socket)
+  end
+
+  defp update_gifts(socket, id, ids) do
+    cart_id = socket.assigns.cart.id
+
+    case Oms.choose_promotion_gifts(cart_id, id, ids) do
+      {:ok, cart} ->
+        {:noreply, assign(socket, cart: cart)}
+
+      {:error, reason} ->
+        message =
+          if reason == {:promo, :gift_invalid},
+            do: gettext("Check the number of selected gifts"),
+            else: SaveErrors.message(:promo_gift_not_available)
+
+        {:noreply,
+         socket
+         |> assign(cart: Oms.get_cart_by_id(cart_id, force: true) || socket.assigns.cart)
+         |> put_flash(:error, message)}
+    end
   end
 
   defp validate(socket, params) do
@@ -280,6 +345,11 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
         {:noreply, put_flash(socket, :error, gettext("Failed to add product to cart."))}
     end
   end
+
+  defp modifier_error(:modifiers_required), do: "Выберите необходимое количество вариантов"
+  defp modifier_error(:modifiers_limit), do: "Выбрано слишком много вариантов"
+  defp modifier_error(:modifier_unavailable), do: "Один из вариантов недоступен"
+  defp modifier_error(_reason), do: gettext("Failed to add product to cart.")
 
   defp selection(cart, key) do
     case Enum.find(cart.items, &(Map.get(&1, :key) == key)) do
@@ -353,38 +423,50 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
     do: ~p"/staff/b/#{socket.assigns.current_branch}/orders?#{socket.assigns.list_query}"
 
   def staff_page_header(assigns) do
-    ~H"""
-    <.page_header title={@page_title} subtitle={@current_branch.name}>
-      <:actions>
-        <.link
-          navigate={~p"/staff/b/#{@current_branch}/orders?#{@list_query}"}
-          class="btn btn-outline"
-        >
-          {gettext("Back to orders")}
-        </.link>
-      </:actions>
-    </.page_header>
-    """
+    ~H""
   end
 
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="w-full min-h-screen lg:min-h-0 lg:h-[calc(100vh-4rem)] flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden gap-3 bg-base-200 pb-20 lg:pb-0">
-      <div class="lg:hidden shrink-0 bg-base-100 p-2 rounded-box border border-base-300 shadow-sm sticky top-0 z-20">
+    <div
+      id="order-workspace"
+      class="flex h-full min-h-0 w-full flex-col gap-2 overflow-clip bg-base-200 lg:flex-row lg:gap-3"
+    >
+      <div class="lg:hidden shrink-0 bg-base-100 p-2 rounded-box border border-base-300 shadow-sm">
+        <div class="mb-2 flex items-center gap-2">
+          <.link
+            navigate={~p"/staff/b/#{@current_branch}/orders?#{@list_query}"}
+            class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+            aria-label={gettext("Back")}
+          >
+            <.icon name="hero-arrow-left" class="size-4" />
+          </.link>
+          <h1 class="text-base font-semibold">{@page_title}</h1>
+        </div>
         <TabsComponent.render_tabs
           active_tab={@active_tab}
           quantity={@cart.total_quantity}
-          cart_label={gettext("1. Menu & Cart")}
-          details_label={gettext("2. Checkout")}
+          cart_label="Меню и корзина"
+          details_label="Оформление"
           compact
         />
       </div>
 
       <div class={[
-        "w-full lg:w-7/12 xl:w-8/12 flex flex-col bg-base-100 rounded-box border border-base-300 lg:overflow-hidden shadow-sm",
+        "flex min-h-0 w-full flex-1 flex-col overflow-clip rounded-box border border-base-300 bg-base-100 shadow-sm lg:min-w-0 lg:flex-1",
         @active_tab != :cart && "hidden lg:flex"
       ]}>
+        <div class="hidden items-center gap-2 border-b border-base-300 px-3 py-2 lg:flex">
+          <.link
+            navigate={~p"/staff/b/#{@current_branch}/orders?#{@list_query}"}
+            class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+            aria-label={gettext("Back")}
+          >
+            <.icon name="hero-arrow-left" class="size-4" />
+          </.link>
+          <h1 class="text-base font-semibold">{@page_title}</h1>
+        </div>
         <CatalogComponent.render_catalog
           categories={@categories}
           selected_category_id={@selected_category_id}
@@ -396,25 +478,50 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
       </div>
 
       <div class={[
-        "w-full lg:w-5/12 xl:w-4/12 flex flex-col bg-base-100 rounded-box border border-base-300 lg:overflow-hidden shadow-sm",
+        "flex min-h-0 w-full flex-1 flex-col overflow-clip rounded-box border border-base-300 bg-base-100 shadow-sm lg:w-[clamp(25rem,36%,34rem)] lg:flex-none",
         @active_tab != :details && "hidden lg:flex"
       ]}>
-        <div class="flex-1 lg:overflow-y-auto p-3 lg:p-4">
-          <div class="hidden lg:block">
+        <div
+          id="order-checkout-scroll"
+          class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-base-200/60 p-2.5 sm:p-3 space-y-3"
+        >
+          <div class="hidden rounded-xl border border-base-300 bg-base-100 p-3.5 lg:block">
             <CartComponent.render_items cart={@cart} out_of_stock={@is_edit} />
           </div>
           <CartComponent.render_summary cart={@cart} />
           <CartComponent.render_promo id="cart-promo" cart={@cart} />
-          <div class="divider my-2"></div>
           <DetailsComponent.render_form form={@form} known_client={@known_client} timing={@timing} />
         </div>
 
         <FooterComponent.render_footer cart={@cart} is_edit={@is_edit} />
       </div>
 
-      <div :if={@picker} id="modifier-picker" class="modal modal-open">
-        <form phx-submit="pick_modifiers" class="modal-box space-y-4">
-          <fieldset :for={group <- @picker.groups} class="space-y-1">
+      <dialog
+        :if={@picker}
+        id="modifier-picker"
+        class="staff-dialog"
+        phx-hook="FoundationDialog"
+        phx-mounted={JS.ignore_attributes("open")}
+        aria-labelledby="modifier-picker-title"
+      >
+        <form
+          id="order-modifier-form"
+          phx-submit="pick_modifiers"
+          class="staff-dialog-content space-y-4"
+        >
+          <h2 id="modifier-picker-title" class="text-lg font-semibold">{gettext("Modifiers")}</h2>
+          <p
+            :if={@picker.error && !Enum.any?(@picker.errors, fn {_group, error} -> error != nil end)}
+            role="alert"
+            class="text-sm text-error"
+          >
+            {@picker.error}
+          </p>
+          <fieldset
+            :for={group <- @picker.groups}
+            class="space-y-1"
+            aria-describedby={@picker.errors[group.id] && "modifier-error-#{group.id}"}
+          >
             <legend class="font-bold">
               {group.name}
               <span class="text-xs font-normal text-base-content/60">
@@ -427,23 +534,49 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
                 type={if group.max == 1, do: "radio", else: "checkbox"}
                 name={"modifiers[#{group.id}][]"}
                 value={modifier.id}
-                checked={modifier.is_default}
-                class={if group.max == 1, do: "radio radio-sm", else: "checkbox checkbox-sm"}
+                checked={
+                  if(is_nil(@picker.chosen),
+                    do: modifier.is_default,
+                    else: modifier.id in @picker.chosen
+                  )
+                }
+                class={
+                  if group.max == 1,
+                    do: "staff-radio staff-radio-sm",
+                    else: "staff-checkbox staff-checkbox-sm"
+                }
               />
               <span class="flex-1">{modifier.name}</span>
               <span :if={modifier.price > 0} class="font-mono text-sm">
                 +{Delivest.Money.format(modifier.price)}
               </span>
             </label>
+            <p
+              :if={@picker.errors[group.id]}
+              id={"modifier-error-#{group.id}"}
+              role="alert"
+              class="text-sm text-error"
+            >
+              {@picker.errors[group.id]}
+            </p>
           </fieldset>
-          <div class="modal-action">
-            <button type="button" phx-click="close_picker" class="btn btn-ghost">
+          <div class="staff-dialog-footer">
+            <button
+              type="button"
+              data-dialog-dismiss
+              phx-click="close_picker"
+              class="staff-button staff-button-ghost"
+            >
               {gettext("Cancel")}
             </button>
-            <button class="btn btn-primary">{gettext("Add")}</button>
+            <button
+              type="submit"
+              class="staff-button staff-button-primary"
+              phx-disable-with={gettext("Saving…")}
+            >{gettext("Add")}</button>
           </div>
         </form>
-      </div>
+      </dialog>
     </div>
     """
   end

@@ -4,7 +4,8 @@ defmodule Delivest.Net.Catalogs do
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Channels
   alias Delivest.Net
-  alias Delivest.Net.MenuView
+  alias Delivest.Net.{MenuView, ModifierGroup, Product, ProductModifierGroup}
+  alias Delivest.Relations.EntityRelation
   alias Delivest.Repo
   alias Delivest.Popular
 
@@ -20,16 +21,124 @@ defmodule Delivest.Net.Catalogs do
     end
   end
 
+  def get_menu_uncached_for_branch(branch_id) do
+    case Ecto.UUID.cast(branch_id) do
+      {:ok, uuid} -> {:ok, build(uuid)}
+      :error -> {:error, :invalid_branch_id}
+    end
+  end
+
   def clear_menu_cache(branch_id) do
     bump_versions([branch_id])
     invalidate_menu_cache(branch_id)
   end
 
-  def invalidate_menu_cache(branch_id) do
-    safe_cache(fn -> Cachex.del(@cache, branch_id) end)
-    Channels.menu_changed(branch_id)
-    Phoenix.PubSub.broadcast(Delivest.PubSub, "branch_products:#{branch_id}", :catalog_changed)
+  def invalidate_menu_cache(branch_id), do: invalidate_menu_caches([branch_id])
+
+  def invalidate_menu_caches([]), do: :ok
+
+  def invalidate_menu_caches(branch_ids) do
+    scope = MapSet.new(branch_ids)
+
+    safe_cache(fn ->
+      with {:ok, keys} <- Cachex.keys(@cache) do
+        Enum.each(keys, fn
+          {:branch_catalog, branch_id, _} = key ->
+            if MapSet.member?(scope, branch_id), do: Cachex.del(@cache, key)
+
+          _ ->
+            :ok
+        end)
+      end
+    end)
+
+    Enum.each(scope, &broadcast_changed/1)
     :ok
+  end
+
+  def lock_modifier_groups([]), do: :ok
+
+  def lock_modifier_groups(group_ids) do
+    Repo.all(
+      from(g in ModifierGroup,
+        where: g.id in ^group_ids,
+        order_by: g.id,
+        select: g.id,
+        lock: "FOR UPDATE"
+      )
+    )
+
+    :ok
+  end
+
+  def branches_using_modifier_groups([]), do: []
+
+  def branches_using_modifier_groups(group_ids) do
+    Repo.all(
+      from(r in EntityRelation,
+        join: link in ProductModifierGroup,
+        on: r.to_id == link.product_id,
+        where:
+          r.from_entity_type == "Branch" and r.to_entity_type == "Product" and
+            link.group_id in ^group_ids,
+        distinct: true,
+        select: r.from_id
+      )
+    )
+  end
+
+  # Tag edits collect affected branches before changing metadata or removing
+  # assignments. Product writes can run together but must wait for that edit.
+  def lock_tag_membership(:edit) do
+    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      "catalog_tag_membership"
+    ])
+
+    :ok
+  end
+
+  def lock_tag_membership(:assign) do
+    Repo.query!("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))", [
+      "catalog_tag_membership"
+    ])
+
+    :ok
+  end
+
+  def branches_using_tag(nil), do: []
+
+  def branches_using_tag(tag_id) do
+    Repo.all(
+      from(r in EntityRelation,
+        join: p in Product,
+        on: r.to_id == p.id,
+        where:
+          r.from_entity_type == "Branch" and r.to_entity_type == "Product" and ^tag_id in p.tags,
+        distinct: true,
+        select: r.from_id
+      )
+    )
+  end
+
+  def write_scoped(branches, write) do
+    result =
+      Repo.transaction(fn ->
+        branch_ids = branches.()
+
+        case write.() do
+          {:ok, value} ->
+            bump_versions(branch_ids)
+            {value, branch_ids}
+
+          {:error, reason} ->
+            Repo.rollback(reason)
+        end
+      end)
+
+    with {:ok, {value, branch_ids}} <- result do
+      invalidate_menu_caches(branch_ids)
+      {:ok, value}
+    end
   end
 
   def clear_all_menu_cache do
@@ -41,13 +150,17 @@ defmodule Delivest.Net.Catalogs do
     safe_cache(fn -> Cachex.clear(@cache) end)
 
     Repo.all(from b in Branch, select: b.id)
-    |> Enum.each(fn branch_id ->
-      Channels.menu_changed(branch_id)
-      Phoenix.PubSub.broadcast(Delivest.PubSub, "branch_products:#{branch_id}", :catalog_changed)
-    end)
+    |> Enum.each(&broadcast_changed/1)
 
     :ok
   end
+
+  defp broadcast_changed(branch_id) do
+    Channels.menu_changed(branch_id)
+    Phoenix.PubSub.broadcast(Delivest.PubSub, "branch_products:#{branch_id}", :catalog_changed)
+  end
+
+  def bump_versions([]), do: :ok
 
   def bump_versions(branch_ids) do
     Repo.update_all(from(b in Branch, where: b.id in ^branch_ids), inc: [catalog_version: 1])
@@ -64,7 +177,7 @@ defmodule Delivest.Net.Catalogs do
     key = {:branch_catalog, branch_id, version}
 
     case safe_cache(fn ->
-           Cachex.fetch(@cache, key, fn _ -> {:commit, build(branch_id), ttl: @ttl} end)
+           Cachex.fetch(@cache, key, fn _ -> {:commit, build(branch_id), expire: @ttl} end)
          end) do
       {:ok, menu} -> {:ok, menu}
       {:commit, menu} -> {:ok, menu}

@@ -5,7 +5,7 @@ defmodule Delivest.Integrations.Crm.CatalogTest do
 
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.Crm.{BranchSettings, Catalog, CatalogSnapshot}
-  alias Delivest.Integrations.Frontpad
+  alias Delivest.Integrations.{Frontpad, Iiko, Rkeeper}
 
   defp branch(api_key) do
     branch = insert(:branch)
@@ -20,6 +20,86 @@ defmodule Delivest.Integrations.Crm.CatalogTest do
     })
 
     branch
+  end
+
+  defp provider_branch(provider) do
+    branch = insert(:branch)
+
+    settings =
+      case provider do
+        :frontpad -> %Frontpad.Settings{api_key: Ecto.UUID.generate()}
+        :iiko -> %Iiko.Settings{api_key: Ecto.UUID.generate(), organization_id: "org"}
+        :rkeeper -> %Rkeeper.Settings{object_id: "42"}
+      end
+
+    crm = struct!(BranchSettings, [{provider, settings}, {:provider, provider}])
+    Repo.insert!(%BranchInfo{branch_id: branch.id, crm: crm})
+    branch.id
+  end
+
+  defp stub_provider_response(body) do
+    Req.Test.stub(Delivest.HTTP.Client, fn
+      %{request_path: path} = conn when path in ["/api/1/access_token", "/api/v2/access_token"] ->
+        Req.Test.json(conn, %{"token" => "test"})
+
+      conn ->
+        Req.Test.json(conn, body)
+    end)
+  end
+
+  for {provider, response, error_response} <- [
+        {:frontpad,
+         %{"result" => "success", "product_id" => ["1"], "name" => ["Soup"], "price" => [100]},
+         %{"result" => "error", "error" => "invalid_secret"}},
+        {:iiko,
+         %{
+           "products" => [
+             %{
+               "id" => "1",
+               "name" => "Soup",
+               "sizePrices" => [
+                 %{"price" => %{"currentPrice" => 100}}
+               ]
+             }
+           ]
+         }, %{"errorDescription" => "provider error"}},
+        {:rkeeper,
+         %{"taskResponse" => %{"dishes" => [%{"id" => "1", "name" => "Soup", "price" => 100}]}},
+         %{"error" => %{"desc" => "provider error"}}}
+      ] do
+    test "#{provider} catalog contract handles success, repeat, cooldown and failure" do
+      provider = unquote(provider)
+      branch_id = provider_branch(provider)
+      stub_provider_response(unquote(Macro.escape(response)))
+
+      expected = [%{external_id: "1", name: "Soup", price: 10_000}]
+      assert {:ok, ^expected} = Catalog.fetch_current(branch_id, provider)
+      assert {:ok, ^expected} = Catalog.fetch_current(branch_id, provider)
+      assert {:ok, snapshot} = Catalog.refresh(branch_id, provider)
+
+      assert {:error, {:too_early, _}} = Catalog.refresh(branch_id, provider)
+
+      snapshot =
+        snapshot
+        |> Ecto.Changeset.change(checked_at: DateTime.add(DateTime.utc_now(:second), -3601))
+        |> Repo.update!()
+
+      stub_provider_response(unquote(Macro.escape(error_response)))
+      assert {:error, _reason} = Catalog.refresh(branch_id, provider)
+      assert Catalog.get_snapshot(branch_id, provider) == snapshot
+
+      stub_provider_response(%{"result" => "success"})
+      assert {:error, _reason} = Catalog.refresh(branch_id, provider)
+      assert Catalog.get_snapshot(branch_id, provider) == snapshot
+    end
+  end
+
+  test "an Rkeeper pending task leaves the saved catalog untouched" do
+    branch_id = provider_branch(:rkeeper)
+    stub_provider_response(%{"taskGuid" => "task-reference"})
+
+    assert {:pending, "task-reference"} = Catalog.refresh(branch_id, :rkeeper)
+    assert Catalog.get_snapshot(branch_id, :rkeeper) == nil
   end
 
   defp stub_catalog do

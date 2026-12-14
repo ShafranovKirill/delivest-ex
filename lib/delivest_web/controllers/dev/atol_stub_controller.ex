@@ -3,6 +3,10 @@ defmodule DelivestWeb.Dev.AtolStubController do
 
   def token(conn, _params), do: json(conn, %{token: "dev-atol", error: nil})
 
+  def cash_registers(conn, _params) do
+    json(conn, %{_embedded: [%{data: %{groupCode: "e2e-group", networkErrorCode: 0}}]})
+  end
+
   def register(conn, _params) do
     uuid = Ecto.UUID.generate()
     json(conn, %{uuid: uuid, status: "done", payload: payload(uuid), error: nil})

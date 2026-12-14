@@ -39,6 +39,9 @@ defmodule Delivest.Audit.Subject do
   def describe(%PromoCode{} = code),
     do: build("promotion", code.promotion_id, code.code, code.branch_id)
 
+  def describe(%Delivest.Mobile.Application{} = app),
+    do: build("mobile_application", app.app_id, app.application_id)
+
   defp build(type, id, label, branch_id \\ nil) do
     %{
       subject_type: type,

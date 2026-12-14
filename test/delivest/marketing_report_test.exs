@@ -187,6 +187,7 @@ defmodule Delivest.Marketing.ReportTest do
       })
 
     linked = completed_order(branch, client, DateTime.add(issued_at, 100, :second))
+    linked = linked |> Ecto.Changeset.change(checkout_platform: :android) |> Repo.update!()
     assert {:ok, %{status: :pending}} = Report.request(policy)
     activate_context(context)
 
@@ -197,9 +198,82 @@ defmodule Delivest.Marketing.ReportTest do
     assert data["issued"] == 1
     assert data["bonus_points_issued"] == 7
     assert data["linked_orders"] == 1
+    assert data["linked_android_orders"] == 1
+    assert data["linked_web_orders"] == 0
     assert data["linked_net_revenue"] == linked.total_amount
     assert data["returned_clients"] == 1
     assert Repo.get!(Delivest.Marketing.Issue, issue.id)
+  end
+
+  test "experiment includes zero-order guests and confirmed partial refunds", %{
+    policy: policy,
+    branch: branch,
+    client: first,
+    context: context
+  } do
+    now = DateTime.utc_now(:second)
+    assigned_at = DateTime.add(now, -1_800, :second)
+    clients = [first, insert(:client), insert(:client), insert(:client)]
+
+    for {client, arm} <- Enum.zip(clients, ~w(treatment treatment control control)) do
+      base = completed_order(branch, client, DateTime.add(now, -3_600, :second))
+
+      Repo.query!(
+        """
+        INSERT INTO marketing_experiment_assignments
+          (id,policy_id,client_id,cycle_order_id,policy_revision,arm,inserted_at,updated_at)
+        VALUES ($1,$2,$3,$4,1,$5,$6,$6)
+        """,
+        [
+          Ecto.UUID.dump!(Ecto.UUID.generate()),
+          Ecto.UUID.dump!(policy.id),
+          Ecto.UUID.dump!(client.id),
+          Ecto.UUID.dump!(base.id),
+          arm,
+          assigned_at
+        ]
+      )
+    end
+
+    treated = completed_order(branch, first, DateTime.add(now, -900, :second))
+    Repo.update!(Ecto.Changeset.change(treated, total_amount: 100_000))
+
+    payment =
+      Repo.insert!(%Delivest.Payments.Payment{
+        order_id: treated.id,
+        branch_id: branch.id,
+        method: :cash,
+        amount: 100_000,
+        status: :paid
+      })
+
+    Repo.insert!(%Delivest.Payments.Refund{
+      payment_id: payment.id,
+      order_id: treated.id,
+      amount: 20_000,
+      status: :succeeded
+    })
+
+    control_order = completed_order(branch, Enum.at(clients, 2), DateTime.add(now, -900, :second))
+    Repo.update!(Ecto.Changeset.change(control_order, total_amount: 30_000))
+
+    assert {:ok, %{status: :pending}} = Report.request(policy)
+    activate_context(context)
+    for _ <- 1..5, do: assert(Report.perform(:franchise, context) in [:ok, {:snooze, 1}])
+    assert {:ok, %{status: :ready, data: data}} = Report.request(policy)
+
+    assert data["experiment"]["treatment"] == %{
+             "assigned" => 2,
+             "buyers" => 1,
+             "conversion_share" => 0.5,
+             "net_revenue" => 80_000,
+             "net_revenue_per_assigned" => 40_000
+           }
+
+    assert data["experiment"]["control"]["net_revenue_per_assigned"] == 15_000
+    assert data["experiment"]["control"]["conversion_share"] == 0.5
+    assert data["experiment"]["net_revenue_difference_per_assigned"] == 25_000
+    assert data["experiment"]["uncertain"]
   end
 
   test "comparison counts an overlapping order only once", %{
@@ -232,6 +306,22 @@ defmodule Delivest.Marketing.ReportTest do
 
     issued_at = DateTime.add(DateTime.utc_now(:second), -1_800, :second)
     linked = completed_order(branch, client, DateTime.add(issued_at, 100, :second))
+
+    payment =
+      Repo.insert!(%Delivest.Payments.Payment{
+        order_id: linked.id,
+        branch_id: branch.id,
+        method: :cash,
+        amount: linked.total_amount,
+        status: :paid
+      })
+
+    Repo.insert!(%Delivest.Payments.Refund{
+      payment_id: payment.id,
+      order_id: linked.id,
+      amount: 50,
+      status: :succeeded
+    })
 
     assert {:ok, source_generation} =
              Features.snapshot("marketing_policies", {:branch, branch.id})
@@ -269,7 +359,7 @@ defmodule Delivest.Marketing.ReportTest do
     assert Report.perform(:franchise, context) in [:ok, {:snooze, 1}]
     assert {:ok, %{status: :ready, data: compared}} = Report.compare([first, second])
     assert compared["linked_orders"] == 1
-    assert compared["linked_net_revenue"] == linked.total_amount
+    assert compared["linked_net_revenue"] == linked.total_amount - 50
     assert compared["returned_clients"] == 1
     assert length(compared["return_branches"]) == 1
     assert length(compared["series"]) == 1

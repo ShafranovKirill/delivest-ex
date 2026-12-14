@@ -28,6 +28,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.FrontpadTest do
     render_hook(lv, "sync_stops", %{})
     assert has_element?(lv, "#frontpad-guide")
     assert has_element?(lv, "#frontpad-health-summary-capabilities table")
+
+    assert has_element?(lv, ~s(button[phx-value-tab="settings"][aria-pressed="true"]))
+    assert has_element?(lv, ~s(button[phx-value-tab="check"][aria-pressed="false"]))
+    lv |> element(~s(button[phx-value-tab="check"])) |> render_click()
+    assert has_element?(lv, ~s(button[phx-value-tab="settings"][aria-pressed="false"]))
+    assert has_element?(lv, ~s(button[phx-value-tab="check"][aria-pressed="true"]))
   end
 
   test "payment codes and order marks are saved", %{conn: conn} do
@@ -56,6 +62,34 @@ defmodule DelivestWeb.Staff.IntegrationLive.FrontpadTest do
     frontpad = Crm.get_branch_settings(branch.id).frontpad
     assert %{cash: "1", card_offline: "2", online: "317"} = frontpad.payments
     assert %{app: "1500", yandex_eda: "1363", paid_online: "1291", staff: nil} = frontpad.tags
+  end
+
+  test "status reconciliation is off by default and can be saved", %{conn: conn} do
+    branch = insert(:branch)
+
+    {:ok, lv, _html} =
+      live(
+        sign_in(conn, branch, ["integrations.read", "integrations.update"]),
+        ~p"/staff/b/#{branch}/integrations/frontpad"
+      )
+
+    assert has_element?(
+             lv,
+             "#frontpad-settings input[name='crm[frontpad][status_reconciliation]']"
+           )
+
+    refute has_element?(
+             lv,
+             "#frontpad-settings input[name='crm[frontpad][status_reconciliation]'][checked]"
+           )
+
+    lv
+    |> form("#frontpad-settings",
+      crm: %{frontpad: %{api_key: "secret", status_reconciliation: "true"}}
+    )
+    |> render_submit()
+
+    assert Crm.get_branch_settings(branch.id).frontpad.status_reconciliation
   end
 
   test "letters in codes are rejected", %{conn: conn} do
@@ -154,7 +188,9 @@ defmodule DelivestWeb.Staff.IntegrationLive.FrontpadTest do
     assert Crm.get_branch_settings(branch.id).frontpad.api_key == "key"
   end
 
-  test "the connection check shows the result here and on the integrations card", %{conn: conn} do
+  test "the connection error persists in provider details while the card stays connected", %{
+    conn: conn
+  } do
     branch = insert(:branch)
 
     Delivest.Repo.insert!(%Delivest.Identity.Branch.BranchInfo{
@@ -178,8 +214,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.FrontpadTest do
 
     assert lv |> element("#frontpad-health-check") |> render_click() =~ "Access error"
 
-    {:ok, _lv, html} = live(conn, ~p"/staff/b/#{branch}/integrations")
-    assert html =~ "Error"
+    {:ok, overview, _html} = live(conn, ~p"/staff/b/#{branch}/integrations")
+    assert has_element?(overview, "#integration-frontpad-state", ~r/^Connected$/)
+
+    {:ok, reopened, _html} = live(conn, ~p"/staff/b/#{branch}/integrations/frontpad")
+    reopened |> element("button[phx-value-tab=settings]") |> render_click()
+    assert render(reopened) =~ "Access error"
 
     Req.Test.stub(
       Delivest.HTTP.Client,

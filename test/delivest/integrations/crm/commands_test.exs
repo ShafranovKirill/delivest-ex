@@ -4,6 +4,7 @@ defmodule Delivest.Integrations.Crm.CommandsTest do
   import Ecto.Query
 
   import Delivest.Factory
+  import ExUnit.CaptureLog
 
   alias Delivest.Events.Event
   alias Delivest.Identity.Branch.BranchInfo
@@ -183,6 +184,36 @@ defmodule Delivest.Integrations.Crm.CommandsTest do
 
     {:ok, job} = Crm.enqueue_command(order, "update", %{"changes" => %{}})
     assert {:cancel, :rejected} = CommandWorker.perform(%{job | attempt: 1})
+  end
+
+  test "a provider rejection keeps the status and drops its contact text from command diagnostics",
+       %{order: order} do
+    order = sent(order)
+    phone = "79990002186"
+    address = "private-command-address-marker"
+    Process.put({TestCrm, :update}, {:error, {:iiko, 400, "#{phone} #{address}"}})
+    {:ok, job} = Crm.enqueue_command(order, "update", %{"changes" => %{}})
+
+    log =
+      capture_log(fn ->
+        assert {:cancel, {:iiko, 400}} = CommandWorker.perform(%{job | attempt: 1})
+      end)
+
+    command = Repo.get_by!(Command, order_id: order.id, action: "update")
+
+    audit =
+      Repo.get_by!(Delivest.Audit.Event,
+        subject_id: order.id,
+        action: "order.crm_update_failed"
+      )
+
+    assert command.status == "failed"
+    assert command.last_error == "{:iiko, 400}"
+    assert audit.metadata["error"] == command.last_error
+    assert log =~ order.number
+    assert log =~ "400"
+    refute log =~ phone
+    refute log =~ address
   end
 
   test "stable event identity deduplicates enqueue and preserves ordering", %{order: order} do

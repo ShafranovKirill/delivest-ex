@@ -28,7 +28,9 @@ defmodule Delivest.MarketingLifecycleRaceTest do
         client = insert(:client)
 
         staff =
-          insert(:staff, role: insert(:role, permissions: ~w(marketing.read marketing.delete)))
+          insert(:staff,
+            role: insert(:role, permissions: ~w(marketing.read marketing.manage marketing.delete))
+          )
 
         insert(:staff_branch, staff: staff, branch: branch)
         staff = Repo.preload(staff, [:role, :branches])
@@ -205,6 +207,64 @@ defmodule Delivest.MarketingLifecycleRaceTest do
     end)
 
     {:ok, fixture}
+  end
+
+  test "simultaneous pause and activate consume a paused policy revision only once", ctx do
+    paused =
+      unboxed(fn ->
+        ctx.policy
+        |> Ecto.Changeset.change(initial_mode: :all_current)
+        |> Repo.update!()
+
+        assert {:ok, paused} = Marketing.pause(ctx.staff, ctx.policy.id, ctx.policy.revision)
+        paused
+      end)
+
+    parent = self()
+
+    holder =
+      Task.async(fn ->
+        unboxed(fn ->
+          Repo.transaction(fn ->
+            Repo.one!(from p in Policy, where: p.id == ^paused.id, lock: "FOR UPDATE")
+            send(parent, {:policy_locked, self()})
+
+            receive do
+              :release -> :ok
+            after
+              5_000 -> raise "policy lock barrier timed out"
+            end
+          end)
+        end)
+      end)
+
+    assert_receive {:policy_locked, holder_pid}
+    on_exit(fn -> send(holder_pid, :release) end)
+
+    transitions =
+      for action <- [:activate, :pause] do
+        transition =
+          Task.async(fn ->
+            unboxed(fn ->
+              on_connection(parent, action, fn ->
+                apply(Marketing, action, [ctx.staff, paused.id, paused.revision])
+              end)
+            end)
+          end)
+
+        assert_receive {^action, backend_pid}
+        await_blocked(backend_pid)
+        transition
+      end
+
+    send(holder_pid, :release)
+    assert {:ok, :ok} = Task.await(holder, 10_000)
+
+    [activation, pause] = Enum.map(transitions, &Task.await(&1, 10_000))
+    assert {:ok, %Policy{status: :active} = active} = activation
+    assert {:error, :stale} = pause
+    assert active.revision == paused.revision + 1
+    assert active.reward_branch_id == ctx.branch.id
   end
 
   test "deletion serializes before a queued issue", ctx do

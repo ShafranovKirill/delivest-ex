@@ -153,4 +153,37 @@ defmodule Delivest.Net.MenuImportTest do
     assert Repo.reload!(pizza).price == 55_000
     assert Repo.get!(Branch, b.id).catalog_version > before_b
   end
+
+  test "an imported modifier updates the catalogs using its shared group" do
+    source = insert(:branch)
+    linked = insert(:branch)
+    unrelated = insert(:branch)
+    staff = insert(:staff, role: build(:role, permissions: ["admin"]))
+
+    menu = nomenclature(500)
+    assert {:ok, _} = MenuImport.apply(staff, source.id, :iiko, Menu.parse(menu))
+
+    pizza = Repo.get_by!(Product, name: "Маргарита")
+    group = Enum.find(Modifiers.for_products([pizza.id])[pizza.id], &(&1.name == "Добавки"))
+    product = insert_branch_product(linked.id)
+    assert {:ok, _} = Modifiers.attach(staff, product.id, [group.id])
+    before = Repo.reload!(linked).catalog_version
+    unrelated_version = Repo.reload!(unrelated).catalog_version
+
+    changed =
+      update_in(menu, ["products"], fn products ->
+        Enum.map(products, fn
+          %{"id" => "m-cheese"} = modifier -> %{modifier | "name" => "Сыр моцарелла"}
+          other -> other
+        end)
+      end)
+
+    assert {:ok, _} = MenuImport.apply(staff, source.id, :iiko, Menu.parse(changed))
+
+    assert [%{modifiers: [%{name: "Сыр моцарелла"}]}] =
+             Modifiers.for_products([product.id])[product.id]
+
+    assert Repo.reload!(linked).catalog_version == before + 1
+    assert Repo.reload!(unrelated).catalog_version == unrelated_version
+  end
 end

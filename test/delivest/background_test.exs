@@ -3,8 +3,21 @@ defmodule Delivest.BackgroundTest do
   use Oban.Testing, repo: Delivest.Repo
 
   import Ecto.Query
+  import ExUnit.CaptureLog
   alias Delivest.{Background, Features, Repo}
-  alias Delivest.Background.{DailySchedule, Dispatcher, Registry, Runner, Schedule}
+  alias Delivest.Background.{DailySchedule, Dispatcher, Handler, Registry, Runner, Schedule}
+
+  test "every registered calculation declares and implements the handler contract" do
+    for {kind, %{handler: handler}} <- Registry.all() do
+      assert Code.ensure_loaded?(handler), kind
+
+      behaviours =
+        handler.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
+
+      assert Handler in behaviours, kind
+      assert function_exported?(handler, :perform, 2), kind
+    end
+  end
 
   test "only five bounded daily calculations use local 03:00" do
     daily =
@@ -345,6 +358,9 @@ defmodule Delivest.BackgroundTest do
 
     Application.put_env(:delivest, :background_pressure_limit, 0)
     assert {:snooze, 300} = Background.checkpoint(context)
+    assert {:snooze, 300} = Runner.perform(Repo.get!(Oban.Job, old.current_job_id))
+    assert Repo.reload!(old).current_job_id == old.current_job_id
+    assert is_nil(Repo.reload!(old).last_error_at)
 
     if old_limit,
       do: Application.put_env(:delivest, :background_pressure_limit, old_limit),
@@ -363,7 +379,15 @@ defmodule Delivest.BackgroundTest do
     assert {:ok, 1} = Background.dispatch_due()
     schedule = Repo.one!(Schedule)
     job = Repo.get!(Oban.Job, schedule.current_job_id)
-    assert job.args["schedule_id"] == schedule.id
+    assert {:ok, token} = Features.snapshot("segments", :franchise)
+
+    assert job.args == %{
+             "kind" => "segments.refresh",
+             "scope_key" => "franchise",
+             "generation" => %{"franchise" => token.franchise, "branch" => nil},
+             "schedule_id" => schedule.id
+           }
+
     assert Runner.timeout(job) == :timer.minutes(15)
     assert Dispatcher.timeout(%Oban.Job{}) == :timer.seconds(30)
     [[previous_timeout]] = Repo.query!("SHOW statement_timeout").rows
@@ -373,6 +397,27 @@ defmodule Delivest.BackgroundTest do
     Repo.query!("SELECT set_config('statement_timeout', $1, false)", [previous_timeout])
     assert Repo.reload!(schedule).last_success_at
     refute Repo.reload!(schedule).running
+  end
+
+  test "a handler's returned error is recorded once and restores the session timeout" do
+    {schedule, job} = enqueue_runner("segments", "segments.refresh")
+    Repo.query!("CREATE TEMP TABLE segments (failure text)")
+
+    capture_log(fn ->
+      assert_runner_failure(schedule, fn ->
+        assert_raise RuntimeError, "background calculation failed", fn -> Runner.perform(job) end
+      end)
+    end)
+  end
+
+  test "a handler exception is reraised, recorded once and restores the session timeout" do
+    {schedule, job} = enqueue_runner("marketing_policies", "marketing.report")
+    Repo.query!("CREATE TEMP TABLE marketing_report_requests (failure text)")
+
+    assert_runner_failure(schedule, fn ->
+      error = assert_raise Postgrex.Error, fn -> Runner.perform(job) end
+      assert error.postgres.code == :undefined_column
+    end)
   end
 
   test "unknown stored scope fails closed and is removed without a job" do
@@ -437,6 +482,48 @@ defmodule Delivest.BackgroundTest do
     unboxed(fn -> Background.finish(first.kind, first.scope_key, first.current_job_id, :ok) end)
     assert is_nil(unboxed(fn -> Repo.reload!(replacement).last_success_at end))
     unboxed(fn -> Features.configure("segments", :franchise, false, actor: "race") end)
+  end
+
+  defp enqueue_runner(feature, kind) do
+    assert {:ok, _} = Features.configure(feature, :franchise, true, actor: "host")
+    assert {:ok, :queued} = Background.run_now(kind, :franchise)
+    assert {:ok, count} = Background.dispatch_due()
+    assert count >= 1
+    schedule = Repo.get_by!(Schedule, kind: kind, scope_key: "franchise")
+    {schedule, Repo.get!(Oban.Job, schedule.current_job_id)}
+  end
+
+  defp assert_runner_failure(schedule, run) do
+    pid = self()
+    id = {__MODULE__, make_ref()}
+
+    :ok =
+      :telemetry.attach(
+        id,
+        [:delivest, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if self() == pid and String.starts_with?(query, ~s(UPDATE "background_schedules")) and
+               String.contains?(query, ~s("last_error_at")) do
+            send(pid, {:error_written, id})
+          end
+        end,
+        nil
+      )
+
+    [[previous]] = Repo.query!("SHOW statement_timeout").rows
+    Repo.query!("SELECT set_config('statement_timeout', '2s', false)")
+
+    try do
+      run.()
+      assert_received {:error_written, ^id}
+      refute_received {:error_written, ^id}
+      assert Repo.query!("SHOW statement_timeout").rows == [["2s"]]
+      assert Repo.reload!(schedule).last_error == "background calculation failed"
+      assert Repo.reload!(schedule).current_job_id == schedule.current_job_id
+    after
+      :ok = :telemetry.detach(id)
+      Repo.query!("SELECT set_config('statement_timeout', $1, false)", [previous])
+    end
   end
 
   defp unboxed(fun), do: Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fun)

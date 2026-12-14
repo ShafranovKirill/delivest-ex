@@ -44,6 +44,22 @@ defmodule DelivestWeb.Staff.LoyaltyLive.IndexTest do
     assert Loyalty.enabled?(branch.id)
   end
 
+  test "an invalid branch spending limit can be corrected in place", %{conn: conn, branch: branch} do
+    {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/loyalty")
+
+    lv |> form("#loyalty-form", loyalty: %{spend_enabled: true}) |> render_change()
+    lv |> form("#loyalty-form", loyalty: %{max_percent: "101"}) |> render_submit()
+
+    assert has_element?(lv, "#loyalty-error-summary a[href='#loyalty_max_percent']")
+    assert has_element?(lv, "#loyalty_max_percent[value='101']")
+    assert Loyalty.settings(branch.id).max_percent == 50
+
+    lv |> form("#loyalty-form", loyalty: %{max_percent: "70"}) |> render_submit()
+
+    refute has_element?(lv, "#loyalty-error-summary")
+    assert Loyalty.settings(branch.id).max_percent == 70
+  end
+
   test "the nav links to the page and the summary is shown", %{conn: conn, branch: branch} do
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/loyalty")
 
@@ -114,6 +130,29 @@ defmodule DelivestWeb.Staff.LoyaltyLive.IndexTest do
     assert Loyalty.shop_enabled?(branch.id)
   end
 
+  test "restoring saved product bonuses clears the pending state without saving", %{
+    conn: conn,
+    branch: branch
+  } do
+    product = insert_branch_product(branch.id, stars_price: nil, stars_reward: 0)
+    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/loyalty")
+    form_id = "#bonus-form-#{product.id}"
+    pending = "#loyalty-product-settings[data-staff-pending=true]"
+    disabled_save = "#save-product-bonuses[disabled]"
+
+    assert has_element?(lv, disabled_save)
+    lv |> form(form_id, stars_price: "10", stars_reward: "") |> render_change()
+    assert has_element?(lv, pending)
+    refute has_element?(lv, disabled_save)
+
+    lv |> form(form_id, stars_price: "", stars_reward: "invalid") |> render_change()
+    assert has_element?(lv, pending)
+
+    lv |> form(form_id, stars_price: "", stars_reward: "0") |> render_change()
+    refute has_element?(lv, pending)
+    assert has_element?(lv, disabled_save)
+  end
+
   test "the table filters configured products including zero rewards", %{
     conn: conn,
     branch: branch
@@ -142,7 +181,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.IndexTest do
     lv |> element("#loyalty-open-product-picker") |> render_click()
 
     lv
-    |> element("#loyalty-product-picker button.btn-outline[phx-click=cancel]")
+    |> element("#loyalty-product-picker button.staff-button-outline[phx-click=cancel]")
     |> render_click()
 
     assert has_element?(lv, "#products-#{first.id} input[name=stars_price][value='25']")

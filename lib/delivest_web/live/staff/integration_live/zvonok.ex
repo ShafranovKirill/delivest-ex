@@ -19,21 +19,21 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
   def handle_event("validate", %{"zvonok" => params}, socket) do
     changeset =
       socket.assigns.settings
-      |> Zvonok.change_settings(params)
+      |> Zvonok.change_settings(provider_params(params))
       |> Map.put(:action, :validate)
 
     {:noreply, assign(socket, form: to_form(changeset, as: "zvonok"))}
   end
 
   def handle_event("save", %{"zvonok" => params}, socket) do
-    case Zvonok.update_settings(socket.assigns.current_staff, params) do
+    case Zvonok.update_settings(socket.assigns.current_staff, provider_params(params)) do
       {:ok, settings} ->
         {:noreply,
          socket
          |> assign_settings(settings)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "zvonok-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(changeset, as: "zvonok"))}
@@ -41,6 +41,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
       {:error, :forbidden} ->
         {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
     end
+  end
+
+  defp omit_blank_key(%{"public_key" => ""} = params), do: Map.delete(params, "public_key")
+  defp omit_blank_key(params), do: params
+
+  defp provider_params(params) do
+    fields = ~w(login_call_mode public_key campaign_id webhook_token)
+    fields = if Zvonok.dev_tools?(), do: ["dev_skip_calls" | fields], else: fields
+    params |> Map.take(fields) |> omit_blank_key()
   end
 
   defp assign_settings(socket, settings) do
@@ -57,7 +66,13 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
-      back={~p"/staff/integrations"}
+      compact={assigns[:compact_settings_header] || false}
+      back={
+        if(assigns[:current_branch] && String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
+          do: ~p"/staff/b/#{@current_branch}/integrations",
+          else: ~p"/staff/integrations"
+        )
+      }
       title={gettext("Sign-in by phone number")}
       subtitle={
         gettext(
@@ -69,7 +84,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
         <button
           type="submit"
           form="zvonok-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -94,23 +109,20 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
         for={@form}
         id="zvonok-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
-        <div class="space-y-1">
-          <.input field={@form[:enabled]} type="checkbox" label={gettext("Customer sign-in")} />
-          <p class="text-xs text-base-content/60">
-            {gettext(
-              "When off, the site has no sign-in at all: everyone orders as a guest, signed in customers are signed out."
-            )}
-          </p>
-        </div>
+        <.link id="zvonok-checkout-policy" navigate={~p"/staff/franchise/auth"} class="link">
+          {gettext("Customer checkout sign-in policy")}
+        </.link>
 
         <div :if={Zvonok.dev_tools?()} class="space-y-1">
           <.input
             field={@form[:dev_skip_calls]}
             type="checkbox"
+            role="switch"
+            class="staff-switch"
             label={gettext("Dev: do not call, confirm sign-in instantly")}
           />
           <p class="text-xs text-base-content/60">
@@ -139,7 +151,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
           <.input
             field={@form[:public_key]}
             type="password"
-            value={@form[:public_key].value}
+            value=""
+            autocomplete="new-password"
+            placeholder={
+              if @settings.public_key not in [nil, ""],
+                do: gettext("Saved, enter a new one to replace it")
+            }
             label={gettext("API key")}
           />
           <.input field={@form[:campaign_id]} type="text" label={gettext("Campaign ID")} />

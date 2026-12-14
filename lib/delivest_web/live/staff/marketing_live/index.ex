@@ -3,29 +3,11 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
   use DelivestWeb, :live_view
 
   alias Delivest.{Features, Identity, Marketing, Segments}
-  alias DelivestWeb.Staff.OrderLive.OrderHelpers
+  alias DelivestWeb.Staff.MarketingLive.{PolicyDraft, PolicyEditor, PolicyPreview, PolicyReport}
 
   on_mount {DelivestWeb.Hooks.Permission, "marketing.read"}
 
   @poll_duration 1_800_000
-
-  @defaults %{
-    "name" => "",
-    "scope" => "branches",
-    "segment_id" => "",
-    "reward_branch_id" => "",
-    "bonus_amount" => "",
-    "promotion_id" => "",
-    "inactivity_days" => "30",
-    "reward_ttl_days" => "14",
-    "attribution_days" => "7",
-    "initial_mode" => "future_only",
-    "message_title" => "",
-    "message_body" => "",
-    "max_issues" => "",
-    "excluded_client_ids" => "",
-    "excluded_segment_ids" => ""
-  }
 
   @impl true
   def mount(_params, _session, socket) do
@@ -86,7 +68,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
          report_form: to_form(report_filters, as: :report),
          segment_after: length(segments) == 50 && List.last(segments).id,
          policy_after: nil,
-         draft: @defaults,
+         draft: PolicyDraft.empty(),
          selected_branches: [],
          excluded_clients: [],
          excluded_segments: [],
@@ -96,7 +78,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
          segment_search_form: to_form(%{"query" => ""}, as: :segment_search),
          exclusions_reset?: false,
          channels: ["in_app"],
-         form: to_form(@defaults, as: :policy)
+         form: to_form(PolicyDraft.empty(), as: :policy)
        )
        |> stream(:policies, [])}
     else
@@ -172,8 +154,8 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
              segment_search_form: to_form(%{"query" => ""}, as: :segment_search),
              exclusions_reset?: false,
              channels: ["in_app"],
-             draft: @defaults,
-             form: to_form(@defaults, as: :policy)
+             draft: PolicyDraft.empty(),
+             form: to_form(PolicyDraft.empty(), as: :policy)
            )}
         else
           {:noreply,
@@ -205,7 +187,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                   %{client_ids: [], segment_ids: [], clients: [], segments: []}
                 end
 
-              draft = policy_draft(policy, exclusions)
+              draft = PolicyDraft.from_policy(policy, exclusions)
               {comparison_policies, comparison_after} = comparison_page(staff, policy.id)
 
               segments =
@@ -487,8 +469,8 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       |> Map.put("expected_revision", socket.assigns.policy && socket.assigns.policy.revision)
 
     branches = if attrs["scope"] == "franchise", do: [], else: socket.assigns.selected_branches
-    clients = split_ids(attrs["excluded_client_ids"])
-    segments = split_ids(attrs["excluded_segment_ids"])
+    clients = PolicyDraft.split_ids(attrs["excluded_client_ids"])
+    segments = PolicyDraft.split_ids(attrs["excluded_segment_ids"])
 
     result =
       if socket.assigns.policy do
@@ -1115,9 +1097,6 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       else: client.phone
   end
 
-  defp split_ids(nil), do: []
-  defp split_ids(value), do: String.split(value, ~r/[\s,;]+/, trim: true)
-
   defp status_label(:draft), do: gettext("Draft")
   defp status_label(:initializing), do: gettext("Preparing audience")
   defp status_label(:active), do: gettext("Active")
@@ -1140,45 +1119,6 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
   defp save_error(:deleted), do: gettext("Deleted policies cannot be edited.")
   defp save_error(_), do: gettext("Could not save the policy. Check its fields and try again.")
 
-  defp scope_label(:branches), do: gettext("Selected branches")
-  defp scope_label(:franchise), do: gettext("Entire network")
-  defp scope_label("branches"), do: scope_label(:branches)
-  defp scope_label("franchise"), do: scope_label(:franchise)
-  defp scope_label(_), do: gettext("Not selected")
-
-  defp initial_mode_label(:future_only), do: gettext("Future participants only")
-  defp initial_mode_label(:all_current), do: gettext("All current audience")
-  defp initial_mode_label("future_only"), do: initial_mode_label(:future_only)
-  defp initial_mode_label("all_current"), do: initial_mode_label(:all_current)
-  defp initial_mode_label(_), do: gettext("Not selected")
-
-  defp branch_label(branches, id) do
-    Enum.find_value(branches, gettext("Branch unavailable"), fn branch ->
-      branch.id == id && branch.name
-    end)
-  end
-
-  defp policy_draft(policy, exclusions) do
-    @defaults
-    |> Map.merge(%{
-      "name" => policy.name,
-      "scope" => Atom.to_string(policy.scope),
-      "segment_id" => policy.segment_id,
-      "reward_branch_id" => policy.reward_branch_id,
-      "bonus_amount" => policy.bonus_amount && to_string(policy.bonus_amount),
-      "promotion_id" => policy.promotion_id || "",
-      "inactivity_days" => to_string(policy.inactivity_days),
-      "reward_ttl_days" => to_string(policy.reward_ttl_days),
-      "attribution_days" => to_string(policy.attribution_days),
-      "initial_mode" => Atom.to_string(policy.initial_mode),
-      "message_title" => policy.message_title,
-      "message_body" => policy.message_body,
-      "max_issues" => (policy.max_issues && to_string(policy.max_issues)) || "",
-      "excluded_client_ids" => Enum.join(exclusions.client_ids, "\n"),
-      "excluded_segment_ids" => Enum.join(exclusions.segment_ids, "\n")
-    })
-  end
-
   defp branch_path(path, nil), do: path
 
   defp branch_path(path, branch) do
@@ -1190,10 +1130,20 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
   end
 
   def staff_page_header(assigns) do
+    title =
+      case assigns.live_action do
+        :new -> gettext("New policy")
+        :show -> assigns.policy.name
+        :edit -> gettext("Edit «%{name}»", name: assigns.policy.name)
+        :index -> gettext("Marketing policies")
+      end
+
+    assigns = assign(assigns, :header_title, title)
+
     ~H"""
     <.page_header
       navigation_label={gettext("Marketing areas")}
-      title={gettext("Marketing policies")}
+      title={@header_title}
       subtitle={gettext("Customers")}
     >
       <:actions>
@@ -1203,14 +1153,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
           type="button"
           phx-click="recalculate_marketing"
           phx-disable-with={gettext("Starting…")}
-          class="btn btn-outline"
+          class="staff-button staff-button-outline"
         >{if @calculation && @calculation.state in [:queued, :running],
           do: gettext("Check calculation"),
           else: gettext("Calculate rewards now")}</button>
         <.link
           :if={@can_manage and @live_action == :index}
           navigate={branch_path(~p"/staff/marketing/new", @navigation_branch)}
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
         >{gettext("New policy")}</.link>
       </:actions>
     </.page_header>
@@ -1243,452 +1193,88 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       <div :if={@live_action == :index} id="marketing-list-filter" class="flex flex-wrap gap-2">
         <.link
           patch={branch_path(~p"/staff/marketing/policies", @navigation_branch)}
-          class={["btn btn-sm", if(@deleted_filter, do: "btn-outline", else: "btn-primary")]}
+          class={[
+            "staff-button staff-button-sm",
+            if(@deleted_filter, do: "staff-button-outline", else: "staff-button-primary")
+          ]}
         >{gettext("Working list")}</.link>
         <.link
           patch={branch_path(~p"/staff/marketing/policies?deleted=1", @navigation_branch)}
-          class={["btn btn-sm", if(@deleted_filter, do: "btn-primary", else: "btn-outline")]}
+          class={[
+            "staff-button staff-button-sm",
+            if(@deleted_filter, do: "staff-button-primary", else: "staff-button-outline")
+          ]}
         >{gettext("Deleted policies")}</.link>
       </div>
-      <p
+      <.empty_state
         :if={@live_action == :index and @policy_empty}
         id="marketing-empty"
-        class="rounded-xl border border-base-300 bg-base-100 p-5 text-sm text-base-content/70"
-      >
-        {if @deleted_filter,
-          do: gettext("No deleted policies."),
-          else: gettext("No working policies yet.")}
-      </p>
+        title={
+          if @deleted_filter,
+            do: gettext("No deleted policies."),
+            else: gettext("No working policies yet.")
+        }
+      />
 
-      <section
+      <.table
         :if={@live_action == :index}
         id="marketing-policies"
-        phx-update="stream"
-        class="grid gap-3 md:grid-cols-2"
+        rows={@streams.policies}
+        show_column_chooser={false}
       >
-        <article
-          :for={{dom_id, policy} <- @streams.policies}
-          id={dom_id}
-          class="rounded-2xl border border-base-300 bg-base-100 text-base-content p-5 shadow-sm transition hover:shadow-md"
-        >
+        <:col :let={{_id, policy}} label={gettext("Name")}>
           <.link
             navigate={branch_path(~p"/staff/marketing/#{policy.id}", @navigation_branch)}
-            class="text-lg font-semibold text-primary"
+            class="font-semibold hover:text-primary"
           >{policy.name}</.link>
-          <p class="mt-2 text-sm text-base-content/60">
-            {policy_status_label(policy)} · {scope_label(policy.scope)} · {gettext("%{count} issues",
-              count: policy.issued_count
-            )}
-          </p>
-        </article>
-      </section>
+        </:col>
+        <:col :let={{_id, policy}} label={gettext("Status")}>
+          <span class="staff-badge staff-badge-soft">{policy_status_label(policy)}</span>
+        </:col>
+        <:col :let={{_id, policy}} label={gettext("Scope")}>
+          {PolicyEditor.scope_label(policy.scope)}
+        </:col>
+        <:col :let={{_id, policy}} label={gettext("Issued")}>
+          {gettext("%{count} issues", count: policy.issued_count)}
+        </:col>
+        <:action :let={{_id, policy}}>
+          <.link
+            :if={@can_manage and policy.status in [:draft, :paused] and is_nil(policy.deleted_at)}
+            navigate={branch_path(~p"/staff/marketing/#{policy.id}/edit", @navigation_branch)}
+            class="staff-button staff-button-outline staff-button-sm"
+          >{gettext("Edit")}</.link>
+        </:action>
+      </.table>
       <button
         :if={@live_action == :index and @policy_after}
         id="marketing-more-policies"
         phx-click="more_policies"
-        class="btn btn-outline"
+        class="staff-button staff-button-outline"
       >{gettext("More policies")}</button>
 
-      <section
+      <PolicyEditor.fields
         :if={@live_action in [:new, :edit]}
-        id="marketing-policy-wizard"
-        class="rounded-2xl border border-base-300 bg-base-100 text-base-content p-6 shadow-sm"
-      >
-        <p
-          :if={@live_action == :edit and @policy.status == :paused}
-          id="marketing-paused-edit-note"
-          class="mb-4 rounded-xl border border-info/30 bg-info/10 p-4 text-sm"
-        >
-          {gettext(
-            "Changes will apply to future issues. Previously issued rewards remain; this policy stays paused until you activate it."
-          )}
-        </p>
-        <p
-          :if={@live_action == :edit and not is_nil(@policy.activated_at)}
-          id="marketing-immutable-note"
-          class="mb-4 rounded-xl border border-base-300 bg-base-200 p-4 text-sm text-base-content/70"
-        >
-          {gettext(
-            "Scope, selected branches, and first-run audience are fixed after the policy has started."
-          )}
-        </p>
-        <p class="mb-4 text-sm text-base-content/60">{gettext("Step %{step} of 5", step: @step)}</p>
-        <p
-          :if={@exclusions_reset?}
-          id="marketing-exclusions-reset"
-          class="mb-4 rounded-xl bg-warning/10 p-3 text-sm text-base-content"
-        >
-          {gettext(
-            "Exclusions were cleared because the audience or branches changed. Review them again."
-          )}
-        </p>
-        <.form
-          :if={@step == 1}
-          for={@form}
-          id="marketing-policy-audience"
-          phx-change="change"
-          data-staff-dirty
-          phx-submit="next"
-          class="grid gap-4 md:grid-cols-2"
-        >
-          <h2 class="md:col-span-2 text-lg font-semibold">{gettext("Audience")}</h2>
-          <.input field={@form[:name]} type="text" label={gettext("Policy name")} required />
-          <.input
-            :if={@live_action == :new or is_nil(@policy.activated_at)}
-            field={@form[:scope]}
-            type="select"
-            label={gettext("Scope")}
-            options={[
-              {gettext("Selected branches"), "branches"},
-              {gettext("Entire network"), "franchise"}
-            ]}
-          />
-          <div
-            :if={@live_action == :edit and not is_nil(@policy.activated_at)}
-            class="fieldset mb-2 w-full"
-          >
-            <span class="label label-text font-bold">{gettext("Scope")}</span>
-            <p class="rounded-lg border border-base-300 bg-base-200 px-3 py-2 text-sm">
-              {scope_label(@policy.scope)}
-            </p>
-          </div>
-          <.input
-            field={@form[:segment_id]}
-            type="select"
-            label={gettext("Audience segment")}
-            options={[{gettext("Select a segment"), ""} | Enum.map(@segments, &{&1.name, &1.id})]}
-          />
-          <.link
-            :if={@draft["segment_id"] != "" and Identity.can?(@current_staff, "segments.read")}
-            navigate={~p"/staff/segments/#{@draft["segment_id"]}"}
-            class="link link-primary"
-          >
-            {gettext("Open audience segment")}
-          </.link>
-          <button
-            :if={@segment_after}
-            type="button"
-            id="marketing-more-segments"
-            phx-click="more_segments"
-            class="btn btn-outline"
-          >{gettext("More segments")}</button>
-          <div class="md:col-span-2 rounded-xl bg-base-200 p-4">
-            <p class="mb-2 font-medium">{gettext("Policy branches")}</p>
-            <div class="flex flex-wrap gap-2">
-              <button
-                :for={branch <- @branches}
-                :if={@live_action == :new or is_nil(@policy.activated_at)}
-                type="button"
-                phx-click="toggle_branch"
-                phx-value-id={branch.id}
-                class={[
-                  "rounded-full border px-3 py-1 text-sm transition",
-                  branch.id in @selected_branches && "border-primary bg-primary/10 text-primary"
-                ]}
-              >{branch.name}</button>
-              <span
-                :for={branch <- (@policy && @policy.branches) || []}
-                :if={@live_action == :edit and not is_nil(@policy.activated_at)}
-                class="badge badge-outline"
-              >{branch.name}</span>
-            </div>
-            <p class="mt-2 text-xs text-base-content/60">
-              {gettext("A network-wide policy does not need selected branches.")}
-            </p>
-          </div>
-          <button id="marketing-next-audience" class="btn btn-primary md:col-span-2">{gettext("Next")}</button>
-        </.form>
-
-        <div :if={@step == 2} class="space-y-4">
-          <.form
-            for={@form}
-            id="marketing-policy-reward"
-            phx-change="choose_reward_branch"
-            data-staff-dirty
-            phx-submit="next"
-            class="grid gap-4 md:grid-cols-2"
-          >
-            <h2 class="md:col-span-2 text-lg font-semibold">{gettext("Reward")}</h2>
-            <.input
-              field={@form[:reward_branch_id]}
-              type="select"
-              label={gettext("Reward branch")}
-              options={[{gettext("Select a branch"), ""} | Enum.map(@branches, &{&1.name, &1.id})]}
-            />
-            <.input
-              field={@form[:bonus_amount]}
-              type="number"
-              label={gettext("Bonus points")}
-              min="1"
-            />
-            <.input
-              field={@form[:promotion_id]}
-              type="select"
-              label={gettext("Active personal promotion")}
-              options={[{gettext("No promotion"), ""} | @promotions]}
-            />
-            <p class="md:col-span-2 text-xs text-base-content/60">
-              {gettext("Choose one reward. A promo code expires with the policy reward.")}
-            </p>
-            <div class="md:col-span-2 flex gap-2">
-              <button type="button" phx-click="back" class="btn btn-outline">{gettext("Back")}</button>
-              <button id="marketing-next-reward" class="btn btn-primary">{gettext("Next")}</button>
-            </div>
-          </.form>
-          <.form
-            for={@promotion_search_form}
-            id="marketing-promotion-search"
-            phx-submit="search_promotions"
-            class="flex gap-2"
-          >
-            <.input
-              field={@promotion_search_form[:query]}
-              type="text"
-              label={gettext("Search promotions by name")}
-            />
-            <button class="btn btn-outline self-end">{gettext("Search")}</button>
-          </.form>
-        </div>
-
-        <.form
-          :if={@step == 3}
-          for={@form}
-          id="marketing-policy-message"
-          phx-change="change"
-          data-staff-dirty
-          phx-submit="next"
-          class="grid gap-4 md:grid-cols-2"
-        >
-          <h2 class="md:col-span-2 text-lg font-semibold">{gettext("Notification")}</h2>
-          <div class="md:col-span-2">
-            <p class="mb-2 font-medium">{gettext("Channels")}</p>
-            <button
-              :for={
-                {id, title} <- [
-                  {"in_app", gettext("On site")},
-                  {"push", "Push"},
-                  {"sms", gettext("SMS (unavailable)")}
-                ]
-              }
-              type="button"
-              phx-click="toggle_channel"
-              phx-value-id={id}
-              class={[
-                "mr-2 rounded-full border px-3 py-1 text-sm",
-                id in @channels && "border-primary bg-primary/10 text-primary"
-              ]}
-            >{title}</button>
-          </div>
-          <.input field={@form[:message_title]} type="text" label={gettext("Message title")} required />
-          <.input
-            field={@form[:message_body]}
-            type="textarea"
-            label={gettext("Message body")}
-            required
-          />
-          <div class="md:col-span-2 flex gap-2">
-            <button type="button" phx-click="back" class="btn btn-outline">{gettext("Back")}</button>
-            <button id="marketing-next-message" class="btn btn-primary">{gettext("Next")}</button>
-          </div>
-        </.form>
-
-        <.form
-          :if={@step == 4}
-          for={@form}
-          id="marketing-policy-limits"
-          phx-change="change"
-          data-staff-dirty
-          phx-submit="next"
-          class="grid gap-4 md:grid-cols-2"
-        >
-          <h2 class="md:col-span-2 text-lg font-semibold">{gettext("Limits and first run")}</h2>
-          <.input
-            field={@form[:inactivity_days]}
-            type="number"
-            min="1"
-            label={gettext("Days since last completed order")}
-            required
-          />
-          <.input
-            field={@form[:reward_ttl_days]}
-            type="number"
-            min="1"
-            label={gettext("Reward duration, days")}
-            required
-          />
-          <.input
-            field={@form[:attribution_days]}
-            type="number"
-            min="1"
-            label={gettext("Observation window, days")}
-            required
-          />
-          <.input
-            :if={@live_action == :new or is_nil(@policy.activated_at)}
-            field={@form[:initial_mode]}
-            type="select"
-            label={gettext("First run")}
-            options={[
-              {gettext("Future participants only"), "future_only"},
-              {gettext("All current audience"), "all_current"}
-            ]}
-          />
-          <div
-            :if={@live_action == :edit and not is_nil(@policy.activated_at)}
-            class="fieldset mb-2 w-full"
-          >
-            <span class="label label-text font-bold">{gettext("First run")}</span>
-            <p class="rounded-lg border border-base-300 bg-base-200 px-3 py-2 text-sm">
-              {initial_mode_label(@policy.initial_mode)}
-            </p>
-          </div>
-          <.input
-            field={@form[:max_issues]}
-            type="number"
-            min="1"
-            label={gettext("Issue limit (optional)")}
-          />
-          <div class="md:col-span-2 flex gap-2">
-            <button type="button" phx-click="back" class="btn btn-outline">{gettext("Back")}</button>
-            <button id="marketing-next-limits" class="btn btn-primary">{gettext("Review")}</button>
-          </div>
-        </.form>
-
-        <div
-          :if={@step == 4}
-          id="marketing-exclusions"
-          class="mt-6 grid gap-5 border-t border-base-300 pt-5 md:grid-cols-2"
-        >
-          <div class="space-y-3">
-            <h3 class="font-semibold">{gettext("Exclude customers")}</h3>
-            <.form
-              for={@client_search_form}
-              id="marketing-client-search"
-              phx-submit="search_excluded_clients"
-              class="flex items-end gap-2"
-            >
-              <.input
-                field={@client_search_form[:query]}
-                type="text"
-                minlength="2"
-                label={gettext("Search customers by name or phone")}
-              />
-              <button class="btn btn-outline">{gettext("Search")}</button>
-            </.form>
-            <p :if={@draft["segment_id"] == ""} class="text-sm text-base-content/60">
-              {gettext("Choose an audience segment before searching.")}
-            </p>
-            <div id="marketing-client-results" class="flex flex-wrap gap-2">
-              <button
-                :for={client <- @client_results}
-                type="button"
-                phx-click="add_excluded_client"
-                phx-value-id={client.id}
-                class="btn btn-outline btn-sm"
-              >{client.label}</button>
-            </div>
-            <p :if={@excluded_clients == []} class="text-sm text-base-content/60">
-              {gettext("No customers excluded")}
-            </p>
-            <div id="marketing-excluded-clients" class="flex flex-wrap gap-2">
-              <button
-                :for={client <- @excluded_clients}
-                type="button"
-                phx-click="remove_excluded_client"
-                phx-value-id={client.id}
-                aria-label={gettext("Remove %{name}", name: client.label)}
-                class="rounded-full border border-primary bg-primary/10 px-3 py-1 text-sm text-primary"
-              >{client.label} ×</button>
-            </div>
-          </div>
-          <div class="space-y-3">
-            <h3 class="font-semibold">{gettext("Exclude groups")}</h3>
-            <.form
-              for={@segment_search_form}
-              id="marketing-segment-search"
-              phx-submit="search_excluded_segments"
-              class="flex items-end gap-2"
-            >
-              <.input
-                field={@segment_search_form[:query]}
-                type="text"
-                minlength="2"
-                label={gettext("Search groups by name")}
-              />
-              <button class="btn btn-outline">{gettext("Search")}</button>
-            </.form>
-            <div id="marketing-segment-results" class="flex flex-wrap gap-2">
-              <button
-                :for={segment <- @segment_results}
-                type="button"
-                phx-click="add_excluded_segment"
-                phx-value-id={segment.id}
-                class="btn btn-outline btn-sm"
-              >{segment.label}</button>
-            </div>
-            <p :if={@excluded_segments == []} class="text-sm text-base-content/60">
-              {gettext("No groups excluded")}
-            </p>
-            <div id="marketing-excluded-segments" class="flex flex-wrap gap-2">
-              <button
-                :for={segment <- @excluded_segments}
-                type="button"
-                phx-click="remove_excluded_segment"
-                phx-value-id={segment.id}
-                aria-label={gettext("Remove %{name}", name: segment.label)}
-                class="rounded-full border border-primary bg-primary/10 px-3 py-1 text-sm text-primary"
-              >{segment.label} ×</button>
-            </div>
-          </div>
-        </div>
-
-        <div :if={@step == 5} id="marketing-policy-review" class="space-y-4">
-          <h2 class="text-lg font-semibold">
-            {if @live_action == :edit,
-              do: gettext("Review changes"),
-              else: gettext("Review and enable")}
-          </h2>
-          <p>
-            {gettext("Audience: %{segment} · %{scope}",
-              segment:
-                Enum.find_value(@segments, gettext("Not selected"), fn s ->
-                  s.id == @draft["segment_id"] && s.name
-                end),
-              scope: scope_label(@draft["scope"])
-            )}
-          </p>
-          <p>
-            {gettext("Reward branch: %{branch}",
-              branch:
-                Enum.find_value(@branches, gettext("Not selected"), fn b ->
-                  b.id == @draft["reward_branch_id"] && b.name
-                end)
-            )}
-          </p>
-          <p>
-            {gettext("Initial audience: %{mode}", mode: initial_mode_label(@draft["initial_mode"]))}
-          </p>
-          <p>
-            {gettext(
-              "A preview is required before the first activation. Save the draft, run the preview, then enable the policy on its page."
-            )}
-          </p>
-          <div class="flex gap-2">
-            <button type="button" phx-click="back" class="btn btn-outline">{gettext("Back")}</button>
-            <button id="marketing-save" type="button" phx-click="save" class="btn btn-primary">{if @live_action ==
-                                                                                                     :edit,
-                                                                                                   do:
-                                                                                                     gettext(
-                                                                                                       "Save changes"
-                                                                                                     ),
-                                                                                                   else:
-                                                                                                     gettext(
-                                                                                                       "Save draft and continue"
-                                                                                                     )}</button>
-          </div>
-        </div>
-      </section>
-
+        branches={@branches}
+        channels={@channels}
+        client_results={@client_results}
+        client_search_form={@client_search_form}
+        current_staff={@current_staff}
+        draft={@draft}
+        excluded_clients={@excluded_clients}
+        excluded_segments={@excluded_segments}
+        exclusions_reset?={@exclusions_reset?}
+        form={@form}
+        live_action={@live_action}
+        policy={@policy}
+        promotion_search_form={@promotion_search_form}
+        promotions={@promotions}
+        segment_after={@segment_after}
+        segment_results={@segment_results}
+        segment_search_form={@segment_search_form}
+        segments={@segments}
+        selected_branches={@selected_branches}
+        step={@step}
+      />
       <section :if={@live_action == :show and @policy} id="marketing-policy-detail" class="space-y-4">
         <.link
           :if={@policy.segment_id && Identity.can?(@current_staff, "segments.read")}
@@ -1719,14 +1305,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                     is_nil(Map.get(@policy, :deleted_at))
                 }
                 navigate={branch_path(~p"/staff/marketing/#{@policy.id}/edit", @navigation_branch)}
-                class="btn btn-outline"
+                class="staff-button staff-button-outline"
               >{gettext("Edit")}</.link>
               <button
                 :if={@can_delete and is_nil(Map.get(@policy, :deleted_at))}
                 id="marketing-delete"
                 type="button"
                 phx-click="open_delete"
-                class="btn btn-outline text-error"
+                class="staff-button staff-button-outline text-error"
               >{gettext("Delete")}</button>
               <button
                 :if={@can_report}
@@ -1735,7 +1321,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
                 phx-click="toggle_report"
                 aria-controls="marketing-report-panel"
                 aria-expanded={to_string(@report_open)}
-                class="btn btn-outline"
+                class="staff-button staff-button-outline"
               >{gettext("Report")}</button>
             </div>
           </div>
@@ -1763,7 +1349,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               "After %{days} days without an order · reward valid for %{ttl} days · initial audience: %{mode}",
               days: @policy.inactivity_days,
               ttl: @policy.reward_ttl_days,
-              mode: initial_mode_label(@policy.initial_mode)
+              mode: PolicyEditor.initial_mode_label(@policy.initial_mode)
             )}
           </p>
           <p
@@ -1783,7 +1369,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               type="button"
               phx-click="preview"
               phx-disable-with={gettext("Starting…")}
-              class="btn btn-outline"
+              class="staff-button staff-button-outline"
             >{if @preview && @preview.status == :pending,
               do: gettext("Check calculation"),
               else: gettext("Calculate audience now")}</button>
@@ -1792,280 +1378,48 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               id="marketing-activate"
               phx-click="status"
               phx-value-action="activate"
-              class="btn btn-primary"
+              class="staff-button staff-button-primary"
             >{gettext("Activate")}</button>
             <button
               :if={@policy.status in [:active, :initializing]}
               id="marketing-pause"
               phx-click="status"
               phx-value-action="pause"
-              class="btn btn-outline"
+              class="staff-button staff-button-outline"
             >{gettext("Pause")}</button>
           </div>
-          <div
-            :if={@preview}
-            id="marketing-preview-result"
-            class="mt-4 rounded-xl bg-primary/10 p-4 text-sm"
-          >
-            <%= if @preview.status == :pending do %>
-              {gettext("The audience preview is being calculated.")}
-            <% else %>
-              {gettext("Eligible customers: %{count}", count: @preview.eligible_clients)}. {gettext(
-                "Bonus points: %{points}",
-                points: @preview.bonus_points || gettext("Not applicable")
-              )}. {gettext(
-                "SMS cost: unknown (provider unavailable). Calculated: %{time}",
-                time: @preview.counted_at
-              )}.
-            <% end %>
-          </div>
+          <PolicyPreview.result :if={@preview} preview={@preview} />
         </div>
-        <div
+        <PolicyReport.panel
           :if={@can_report and @report_open}
-          id="marketing-report-panel"
-          class="rounded-2xl border border-base-300 bg-base-100 text-base-content p-6 shadow-sm"
-        >
-          <h3 class="text-lg font-semibold">{gettext("Report")}</h3>
-          <.form
-            for={@report_form}
-            id="marketing-report-form"
-            phx-change="change_report"
-            phx-submit="report"
-            class="mt-3 grid gap-3 sm:grid-cols-4"
-          >
-            <.input field={@report_form[:from]} type="date" label={gettext("From")} />
-            <.input field={@report_form[:to]} type="date" label={gettext("To")} />
-            <.input
-              field={@report_form[:branch_id]}
-              type="select"
-              label={gettext("Branch")}
-              options={[{gettext("All branches"), ""} | Enum.map(@branches, &{&1.name, &1.id})]}
-            />
-            <button
-              id="marketing-report"
-              class="btn btn-outline self-end"
-            >{gettext("Show")}</button>
-          </.form>
-          <button
-            id="marketing-report-recalculate-now"
-            type="button"
-            phx-click="recalculate_report"
-            phx-disable-with={gettext("Starting…")}
-            class="btn btn-outline btn-sm mt-3"
-          >{if @report && @report.status == :pending,
-            do: gettext("Check calculation"),
-            else: gettext("Calculate now")}</button>
-          <p
-            :if={@report && @report.status == :pending}
-            id="marketing-report-pending"
-            class="mt-4 rounded-xl bg-primary/10 p-4 text-sm"
-          >
-            {gettext("The report is being calculated.")}
-          </p>
-          <div
-            :if={@report && @report.status == :ready}
-            id="marketing-report-result"
-            class="mt-4 space-y-5"
-          >
-            <p class="text-xs text-base-content/60">
-              {gettext("Snapshot as of %{time}", time: @report.as_of)}
-            </p>
-            <div class="grid gap-3 sm:grid-cols-3">
-              <p>{gettext("Issues: %{value}", value: @report.data["issued"])}</p><p>
-                {gettext("Exclusions: %{value}", value: @report.data["excluded"])}
-              </p>
-              <p>{gettext("Linked orders: %{value}", value: @report.data["linked_orders"])}</p>
-              <p>
-                {gettext("Returning customers: %{value}", value: @report.data["returned_clients"])}
-              </p>
-              <p>
-                {gettext("Net revenue after refunds: %{value}",
-                  value: OrderHelpers.money(@report.data["linked_net_revenue"])
-                )}
-              </p>
-              <p>
-                {gettext("Redeemed promo codes: %{value}", value: @report.data["promo_redemptions"])}
-              </p>
-              <p>
-                {gettext("Recorded discount: %{value}",
-                  value: OrderHelpers.money(@report.data["recorded_promo_discount"])
-                )}
-              </p>
-              <p>{gettext("Points issued: %{value}", value: @report.data["bonus_points_issued"])}</p>
-              <p>{gettext("Points spent: unknown (spending is not linked to this reward)")}</p>
-              <p>{gettext("Clicks: %{value}", value: @report.data["clicked_notices"])}</p>
-              <p>{gettext("On-site cards: %{value}", value: @report.data["in_app_available"])}</p>
-              <p>
-                {gettext("Push accepted by transport: %{value}",
-                  value: @report.data["push_provider_accepted"]
-                )}
-              </p>
-              <p>{gettext("Push outcome unknown: %{value}", value: @report.data["push_unknown"])}</p>
-              <p>{gettext("Push skipped: %{value}", value: @report.data["push_skipped"])}</p>
-              <p>{gettext("SMS unavailable: %{value}", value: @report.data["sms_unavailable"])}</p>
-            </div>
-            <table id="marketing-report-daily" class="w-full text-left text-sm">
-              <thead>
-                <tr>
-                  <th class="py-2">{gettext("Date")}</th><th>{gettext("Issues")}</th><th>
-                    {gettext("Orders")}
-                  </th><th>{gettext("Revenue")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr :for={day <- @report.data["series"]}>
-                  <td class="border-t py-2">{day["day"]}</td><td class="border-t">{day["issued"]}</td>
-                  <td class="border-t">{day["linked_orders"]}</td><td class="border-t">
-                    {OrderHelpers.money(day["linked_net_revenue"])}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div id="marketing-compare" class="mt-6 border-t pt-4">
-            <h4 class="font-medium">{gettext("Compare policies")}</h4>
-            <p class="text-xs text-base-content/60">
-              {gettext("Select up to 10 policies. The current policy is included.")}
-            </p>
-            <div class="mt-2 flex flex-wrap gap-2">
-              <button
-                :for={other <- @comparison_policies}
-                type="button"
-                phx-click="toggle_compare"
-                phx-value-id={other.id}
-                class={[
-                  "rounded-full border px-3 py-1 text-sm",
-                  other.id in @compare_ids && "border-primary bg-primary/10"
-                ]}
-              >
-                {other.name}
-              </button>
-            </div>
-            <button
-              :if={@comparison_after}
-              id="marketing-more-comparison-policies"
-              type="button"
-              phx-click="more_comparison_policies"
-              class="btn btn-outline mt-3"
-            >{gettext("More policies")}</button>
-            <button
-              id="marketing-compare-run"
-              type="button"
-              phx-click="compare"
-              phx-disable-with={gettext("Starting…")}
-              class="btn btn-outline mt-3"
-            >{gettext("Compare")}</button>
-            <p
-              :if={@comparison && @comparison.status == :pending}
-              id="marketing-compare-pending"
-              class="mt-3 text-sm"
-            >
-              {gettext("The comparison is being calculated.")}
-            </p>
-            <div
-              :if={@comparison && @comparison.status == :ready}
-              id="marketing-compare-result"
-              class="mt-3 space-y-3 text-sm"
-            >
-              <p>
-                {gettext("Snapshot as of %{time}. Shared orders are counted once.",
-                  time: @comparison.as_of
-                )}
-              </p>
-              <p>
-                {gettext("Linked orders: %{orders} · net revenue after refunds: %{revenue}",
-                  orders: @comparison.data["linked_orders"],
-                  revenue: OrderHelpers.money(@comparison.data["linked_net_revenue"])
-                )}
-              </p>
-              <table class="w-full text-left">
-                <thead>
-                  <tr>
-                    <th>{gettext("Date")}</th><th>{gettext("Orders")}</th><th>
-                      {gettext("Revenue")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={day <- @comparison.data["series"]}>
-                    <td>{day["day"]}</td><td>{day["linked_orders"]}</td><td>
-                      {OrderHelpers.money(day["linked_net_revenue"])}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-              <h5 class="font-medium">{gettext("Return branch")}</h5>
-              <table class="w-full text-left">
-                <thead>
-                  <tr>
-                    <th>{gettext("Branch")}</th><th>{gettext("Orders")}</th><th>
-                      {gettext("Revenue")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr :for={branch <- @comparison.data["return_branches"] || []}>
-                    <td>{branch_label(@branches, branch["branch_id"])}</td><td>
-                      {branch["linked_orders"]}
-                    </td><td>
-                      {OrderHelpers.money(branch["linked_net_revenue"])}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <p class="mt-3 text-xs text-base-content/60">
-            {gettext(
-              "Orders in the observation window are associated with the reward; this does not prove additional sales. Delivery without provider confirmation has an unknown outcome."
-            )}
-          </p>
-        </div>
+          branches={@branches}
+          compare_ids={@compare_ids}
+          comparison={@comparison}
+          comparison_after={@comparison_after}
+          comparison_policies={@comparison_policies}
+          report={@report}
+          report_form={@report_form}
+        />
       </section>
-      <div
+      <DelivestWeb.Staff.Confirmation.dialog
         :if={@pending_delete}
         id="marketing-delete-dialog"
-        class="modal modal-open"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="marketing-delete-title"
-        phx-window-keydown="cancel_delete"
-        phx-key="escape"
-        phx-mounted={JS.focus(to: "#marketing-cancel-delete")}
-        phx-remove={JS.focus(to: "#marketing-delete")}
-      >
-        <.focus_wrap
-          id="marketing-delete-focus"
-          class="modal-box max-w-lg border border-base-300 bg-base-100 text-base-content"
-        >
-          <h3 id="marketing-delete-title" class="text-lg font-semibold">
-            {gettext("Delete «%{name}»?", name: @pending_delete.name)}
-          </h3>
-          <p class="mt-3 text-sm text-base-content/75">
-            {if @pending_delete.started,
-              do:
-                gettext(
-                  "The policy will stop and disappear from the working list. History, reports, and issued rewards will remain."
-                ),
-              else: gettext("This draft will be deleted permanently.")}
-          </p>
-          <div class="modal-action">
-            <button
-              id="marketing-cancel-delete"
-              type="button"
-              phx-click="cancel_delete"
-              class="btn btn-ghost"
-            >{gettext("Cancel")}</button>
-            <button
-              id="marketing-confirm-delete"
-              type="button"
-              phx-click="confirm_delete"
-              class="btn btn-error"
-              phx-disable-with={gettext("Deleting...")}
-            >{gettext("Delete")}</button>
-          </div>
-        </.focus_wrap>
-      </div>
+        focus_return_id="marketing-delete"
+        title={gettext("Delete «%{name}»?", name: @pending_delete.name)}
+        message={
+          if @pending_delete.started,
+            do:
+              gettext(
+                "The policy will stop and disappear from the working list. History, reports, and issued rewards will remain."
+              ),
+            else: gettext("This draft will be deleted permanently.")
+        }
+        action={gettext("Delete")}
+        pending_label={gettext("Deleting...")}
+        cancel={gettext("Cancel")}
+        stay_event="cancel_delete"
+        action_event="confirm_delete"
+      />
     </div>
     """
   end

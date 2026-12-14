@@ -36,16 +36,19 @@ defmodule Delivest.Oms.Orders do
            |> filtered()
            |> sorted(Filter.normalize_params(params))
            |> Flop.validate_and_run(page_params, for: Order) do
-      {:ok,
-       {Repo.preload(orders, [
-          :client,
-          :receipts,
-          payments: :refunds,
-          items: :modifiers,
-          transitions: [:staff],
-          deliveries: [:courier]
-        ]), meta}}
+      {:ok, {preload_staff_orders(orders), meta}}
     end
+  end
+
+  defp preload_staff_orders(orders) do
+    Repo.preload(orders, [
+      :client,
+      :receipts,
+      payments: :refunds,
+      items: :modifiers,
+      transitions: [:staff],
+      deliveries: [:courier]
+    ])
   end
 
   def list_latest_orders(params, limit) do
@@ -122,19 +125,57 @@ defmodule Delivest.Oms.Orders do
   end
 
   def list_client_orders(client_id, branch_scope, limit \\ 50) do
-    Order
-    |> where([o], o.client_id == ^client_id and is_nil(o.deleted_at))
-    |> then(fn query ->
-      case branch_scope do
-        :all -> query
-        ids -> where(query, [o], o.branch_id in ^ids)
-      end
-    end)
+    client_orders_query(client_id, branch_scope)
     |> order_by([o], desc: o.inserted_at, desc: o.id)
     |> limit(^limit)
     |> preload(items: :modifiers)
     |> Repo.all()
   end
+
+  def paginate_client_orders(client_id, branch_scope, page, page_size)
+      when is_integer(page) and page > 0 and page_size in [25, 50, 100] do
+    query = client_orders_query(client_id, branch_scope)
+    total = Repo.aggregate(query, :count)
+    pages = max(1, div(total + page_size - 1, page_size))
+    page = min(page, pages)
+
+    orders =
+      query
+      |> order_by([o], desc: o.inserted_at, desc: o.id)
+      |> limit(^page_size)
+      |> offset(^((page - 1) * page_size))
+      |> preload(:items)
+      |> Repo.all()
+
+    {orders, %{page: page, page_size: page_size, pages: pages, total: total}}
+  end
+
+  defp client_orders_query(client_id, branch_scope) do
+    query = where(Order, [o], o.client_id == ^client_id and is_nil(o.deleted_at))
+
+    case branch_scope do
+      :all -> query
+      ids -> where(query, [o], o.branch_id in ^ids)
+    end
+  end
+
+  def list_guest_orders(branch_id, phone, extension, limit)
+      when is_binary(phone) and phone != "" do
+    Order
+    |> where([o], o.branch_id == ^branch_id and is_nil(o.deleted_at))
+    |> where([o], is_nil(o.client_id) or o.guest_session_access)
+    |> where([o], o.customer_phone == ^phone)
+    |> guest_extension(extension)
+    |> order_by([o], desc: o.inserted_at, desc: o.id)
+    |> limit(^limit)
+    |> Repo.all()
+  end
+
+  defp guest_extension(query, extension) when extension in [nil, ""],
+    do: where(query, [o], is_nil(o.customer_phone_ext) or o.customer_phone_ext == "")
+
+  defp guest_extension(query, extension),
+    do: where(query, [o], o.customer_phone_ext == ^extension)
 
   def list_client_orders_page(client_id, limit, cursor) do
     query =
@@ -180,6 +221,81 @@ defmodule Delivest.Oms.Orders do
     |> Repo.all()
   end
 
+  def list_active_orders_page(nil, nil, _limit, _cursor), do: %{orders: [], next_cursor: nil}
+
+  def list_active_orders_page(session_id, client_id, limit, cursor)
+      when is_integer(limit) and limit in 1..100 do
+    query =
+      Order
+      |> where(^owner_filter(session_id, client_id))
+      |> where([o], is_nil(o.deleted_at) and o.status not in ^OrderFlow.final())
+      |> order_by([o], desc: o.inserted_at, desc: o.id)
+      |> limit(^(limit + 1))
+
+    query =
+      case decode_client_order_cursor(cursor) do
+        nil ->
+          query
+
+        {at, id} ->
+          where(query, [o], o.inserted_at < ^at or (o.inserted_at == ^at and o.id < ^id))
+      end
+
+    orders = query |> preload(items: :modifiers, deliveries: :courier) |> Repo.all()
+    page = Enum.take(orders, limit)
+
+    next_cursor =
+      if length(orders) > limit, do: encode_client_order_cursor(List.last(page)), else: nil
+
+    %{orders: page, next_cursor: next_cursor}
+  end
+
+  def list_active_queue_page(branch_ids, limit, cursor, filters \\ %{})
+
+  def list_active_queue_page(branch_ids, limit, cursor, filters)
+      when is_list(branch_ids) and is_integer(limit) and limit in 1..100 do
+    query =
+      filters
+      |> Map.put(:active, true)
+      |> filtered()
+      |> where([o], o.branch_id in ^branch_ids)
+      |> where([o], o.status not in ^OrderFlow.final())
+      |> order_by([o], desc: o.inserted_at, desc: o.id)
+      |> limit(^(limit + 1))
+
+    query =
+      case decode_client_order_cursor(cursor) do
+        nil ->
+          query
+
+        {at, id} ->
+          where(query, [o], o.inserted_at < ^at or (o.inserted_at == ^at and o.id < ^id))
+      end
+
+    orders = Repo.all(query)
+    page = orders |> Enum.take(limit) |> preload_staff_orders()
+
+    next_cursor =
+      if length(orders) > limit, do: encode_client_order_cursor(List.last(page)), else: nil
+
+    %{orders: page, next_cursor: next_cursor}
+  end
+
+  defp decode_client_order_cursor(nil), do: nil
+
+  defp decode_client_order_cursor(cursor) when is_binary(cursor) do
+    with {:ok, decoded} <- Base.url_decode64(cursor, padding: false),
+         [at, id] <- String.split(decoded, "|", parts: 2),
+         {:ok, datetime, _} <- DateTime.from_iso8601(at),
+         {:ok, uuid} <- Ecto.UUID.cast(id) do
+      {datetime, uuid}
+    else
+      _ -> nil
+    end
+  end
+
+  defp decode_client_order_cursor(_), do: nil
+
   def get_order(id) do
     Order
     |> Repo.get(id)
@@ -198,7 +314,8 @@ defmodule Delivest.Oms.Orders do
   end
 
   def client_cancellable?(%Order{} = order, enabled?) do
-    order.status == :created and is_nil(order.crm) and is_nil(order.channel) and
+    order.status == :created and not Delivest.Integrations.Crm.effective_managed?(order) and
+      is_nil(order.channel) and
       (order.payment_method in [:cash, :card_offline] or order.awaiting_payment) and
       is_nil(order.deleted_at) and enabled?
   end
@@ -227,14 +344,19 @@ defmodule Delivest.Oms.Orders do
   defp cancellation_enabled?(%{client_cancellation: false}), do: false
   defp cancellation_enabled?(_), do: true
 
-  def payment_link(session_id, client_id, order_id) do
+  def payment_link(session_id, client_id, order_id, fallback? \\ false) do
     with {:ok, id} <- Ecto.UUID.cast(order_id),
          %Order{awaiting_payment: true, status: :created} = order <-
            Order
            |> where([o], o.id == ^id and is_nil(o.deleted_at))
            |> where(^owner_filter(session_id, client_id))
            |> Repo.one() || {:error, :not_found} do
-      Delivest.Payments.Online.start(order)
+      case fallback? do
+        :retry when is_binary(client_id) -> Delivest.Payments.Online.retry(order)
+        :retry -> {:error, :not_found}
+        true -> Delivest.Payments.Online.fallback(order)
+        false -> Delivest.Payments.Online.start(order)
+      end
     else
       %Order{} -> {:error, :not_awaiting}
       :error -> {:error, :not_found}

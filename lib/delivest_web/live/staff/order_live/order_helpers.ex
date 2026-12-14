@@ -47,6 +47,21 @@ defmodule DelivestWeb.Staff.OrderLive.OrderHelpers do
   def payment_label("online"), do: gettext("Paid online")
   def payment_label(_), do: "—"
 
+  def format_phone(phone) when is_binary(phone) do
+    case Regex.run(~r/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, phone) do
+      [_, area, exchange, first, second] -> "+7 (#{area}) #{exchange}-#{first}-#{second}"
+      _ -> phone
+    end
+  end
+
+  def format_phone(phone), do: phone
+
+  def format_phone(phone, extension)
+      when is_binary(phone) and is_binary(extension) and extension != "",
+      do: gettext("%{number} ext. %{ext}", number: format_phone(phone), ext: extension)
+
+  def format_phone(phone, _extension), do: format_phone(phone)
+
   def format_address(%Delivest.Oms.Order.Address{} = addr) do
     [
       addr.city,
@@ -64,24 +79,12 @@ defmodule DelivestWeb.Staff.OrderLive.OrderHelpers do
 
   def format_address(_address), do: "—"
 
-  defdelegate money(amount), to: Delivest.Money, as: :format
+  alias DelivestWeb.Staff.Formatters
 
-  def local_datetime(nil), do: "—"
-
-  def local_datetime(%DateTime{} = dt) do
-    dt
-    |> DateTime.shift_zone!(Delivest.LocalTime.timezone())
-    |> Calendar.strftime("%d.%m.%Y %H:%M")
-  end
-
-  def order_time(%DateTime{} = dt, branch_id) do
-    local = Delivest.LocalTime.local(dt, branch_id)
-    today = Delivest.LocalTime.local(DateTime.utc_now(), branch_id) |> DateTime.to_date()
-    format = if DateTime.to_date(local) == today, do: "%H:%M", else: "%d.%m.%Y %H:%M"
-    Calendar.strftime(local, format)
-  end
-
-  def local_time(%DateTime{} = dt) do
-    dt |> DateTime.shift_zone!(Delivest.LocalTime.timezone()) |> Calendar.strftime("%H:%M")
-  end
+  defdelegate money(amount), to: Formatters
+  defdelegate local_datetime(datetime), to: Formatters
+  defdelegate order_time(datetime, branch_id), to: Formatters
+  defdelegate order_time_in_zone(datetime, timezone), to: Formatters
+  defdelegate local_time(datetime), to: Formatters
+  defdelegate local_time(datetime, timezone), to: Formatters
 end

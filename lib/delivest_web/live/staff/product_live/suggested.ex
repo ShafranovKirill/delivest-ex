@@ -4,7 +4,10 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
   alias Phoenix.LiveView.JS
 
   alias Delivest.{Identity, Net}
+  alias Delivest.Net.Suggestions
   alias DelivestWeb.Staff.ProductLive.BranchProducts
+
+  import DelivestWeb.Staff.FoundationComponents, only: [filter_bar: 1]
 
   on_mount {DelivestWeb.Hooks.Permission, "products.read"}
 
@@ -19,7 +22,6 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
        page_title: gettext("Recommended"),
        branch_id: branch_id,
        search: "",
-       only: false,
        picker_open: false,
        can_edit: Identity.can?(socket.assigns.current_staff, "products.update")
      )
@@ -27,72 +29,54 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
   end
 
   @impl true
+  def handle_params(params, _uri, socket) do
+    search = Map.get(params, "search", "")
+    {:noreply, socket |> assign(search: if(is_binary(search), do: search, else: "")) |> filter()}
+  end
+
+  @impl true
   def handle_event("filter", params, socket) do
+    query =
+      case params["search"] do
+        search when is_binary(search) and search != "" -> %{search: search}
+        _ -> %{}
+      end
+
     {:noreply,
-     socket |> assign(search: params["search"] || "", only: params["only"] == "true") |> filter()}
+     push_patch(socket,
+       to: ~p"/staff/b/#{socket.assigns.current_branch}/products/suggested?#{query}"
+     )}
   end
 
-  def handle_event("open_picker", _, socket), do: {:noreply, assign(socket, picker_open: true)}
+  def handle_event("open_picker", _, socket) do
+    allowed =
+      Identity.authorize(
+        Identity.fresh_staff(socket.assigns.current_staff),
+        "products.update",
+        socket.assigns.branch_id
+      ) == :ok
 
-  def handle_event("toggle", %{"id" => id}, socket) do
-    with {:ok, product} <- Net.get_branch_product(socket.assigns.branch_id, id),
-         {:ok, _product} <-
-           Net.update_product(Identity.fresh_staff(socket.assigns.current_staff), product, %{
-             "suggested" => not product.suggested
-           }) do
-      {:noreply, load(socket)}
-    else
-      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-      _error -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
-    end
+    {:noreply,
+     assign(socket,
+       picker_open: allowed,
+       can_edit: allowed,
+       picker_selection: Suggestions.selected_ids(socket.assigns.products)
+     )}
   end
 
-  def handle_event("remove", %{"id" => id}, socket) do
-    with {:ok, product} <- Net.get_branch_product(socket.assigns.branch_id, id),
-         {:ok, _} <-
-           Net.update_product(Identity.fresh_staff(socket.assigns.current_staff), product, %{
-             "suggested" => false
-           }) do
-      {:noreply, load(socket)}
-    else
-      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
-    end
-  end
+  def handle_event("toggle", %{"id" => id}, socket), do: change(socket, id, :toggle)
+  def handle_event("remove", %{"id" => id}, socket), do: change(socket, id, :remove)
 
   @impl true
   def handle_info({:product_picker_cancelled, "suggested-picker"}, socket),
     do: {:noreply, assign(socket, picker_open: false)}
 
   def handle_info({:product_picker_confirmed, "suggested-picker", ids}, socket) do
-    branch_id = socket.assigns.branch_id
-    staff = Identity.fresh_staff(socket.assigns.current_staff)
-    products = BranchProducts.load(branch_id)
-    valid = MapSet.new(Enum.map(products, & &1.id))
+    %{current_staff: staff, branch_id: branch_id, picker_selection: original_ids} = socket.assigns
 
-    result =
-      with :ok <- Identity.authorize(staff, "products.update", branch_id),
-           true <- MapSet.subset?(MapSet.new(ids), valid) do
-        Delivest.Repo.transaction(fn ->
-          Enum.each(products, fn product ->
-            desired = product.id in ids
-
-            if product.suggested != desired do
-              case Net.update_product(staff, product, %{"suggested" => desired}) do
-                {:ok, _} -> :ok
-                error -> Delivest.Repo.rollback(error)
-              end
-            end
-          end)
-        end)
-      else
-        false -> {:error, :invalid_products}
-        error -> error
-      end
-
-    case result do
+    case Suggestions.replace(staff, branch_id, original_ids, ids) do
       {:ok, _} -> {:noreply, socket |> assign(picker_open: false) |> load()}
-      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
+      error -> {:noreply, put_save_error(socket, error)}
     end
   end
 
@@ -100,31 +84,62 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
   def handle_info(:catalog_changed, socket), do: {:noreply, load(socket)}
   def handle_info(_message, socket), do: {:noreply, socket}
 
+  defp change(socket, id, action) do
+    case Suggestions.change(socket.assigns.current_staff, socket.assigns.branch_id, id, action) do
+      {:ok, _} -> {:noreply, load(socket)}
+      error -> {:noreply, put_save_error(socket, error)}
+    end
+  end
+
+  defp put_save_error(socket, {:error, :forbidden}),
+    do: put_flash(socket, :error, gettext("Permission denied"))
+
+  defp put_save_error(socket, {:error, :conflict}),
+    do:
+      put_flash(
+        socket,
+        :error,
+        gettext("The product selection changed. Close and reopen the picker.")
+      )
+
+  defp put_save_error(socket, _error), do: put_flash(socket, :error, gettext("Failed to save"))
+
   defp load(socket),
     do: socket |> assign(products: BranchProducts.load(socket.assigns.branch_id)) |> filter()
 
   defp filter(socket) do
-    %{products: products, search: search, only: only} = socket.assigns
-    keep? = fn product -> not only or product.suggested end
-    assign(socket, shown: BranchProducts.filter(products, search, keep?))
+    %{products: products, search: search} = socket.assigns
+    assign(socket, shown: BranchProducts.filter(products, search, & &1.suggested))
   end
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header
+    <.page_toolbar
+      id="suggested-toolbar"
       title={gettext("Recommended")}
-      title_in_header={false}
+      show_title
+      back={~p"/staff/b/#{@current_branch}/products/collections"}
     >
-      <:actions>
+      <:filters>
+        <.filter_bar
+          id="suggested-filter"
+          query={@search}
+          query_name="search"
+          query_placeholder={gettext("Search products...")}
+          reset_path={~p"/staff/b/#{@current_branch}/products/suggested"}
+          compact
+        />
+      </:filters>
+      <:primary_action>
         <button
           :if={@can_edit}
           id="suggested-add-products"
           type="button"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary staff-button-sm"
           phx-click={JS.push_focus() |> JS.push("open_picker")}
         >{gettext("Add products")}</button>
-      </:actions>
-    </.page_header>
+      </:primary_action>
+    </.page_toolbar>
     """
   end
 
@@ -132,28 +147,34 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
-      <BranchProducts.product_list
+      <.table
         id="suggested-list"
-        products={Enum.filter(@products, & &1.suggested)}
-        empty={gettext("No products")}
+        rows={@shown}
+        row_id={&"suggested-list-#{&1.id}"}
+        empty_title={if(@search == "", do: gettext("No products"), else: gettext("Nothing found"))}
       >
-        <:action :let={product}>
+        <:col :let={product} label={gettext("Product")}>
+          <.link navigate={~p"/staff/b/#{@current_branch}/products/#{product.id}"}>{product.name}</.link>
+        </:col>
+        <:col :let={product} label={gettext("Recommended")}>
+          <span :if={product.suggested} class="staff-badge staff-badge-ghost">{gettext("Recommended")}</span>
+        </:col>
+        <:action :let={product} :if={@can_edit}>
           <button
-            :if={@can_edit}
             type="button"
-            class="btn btn-ghost btn-xs"
+            class="staff-button staff-button-ghost"
             phx-click="remove"
             phx-value-id={product.id}
             aria-label={gettext("Remove")}
           >{gettext("Remove")}</button>
         </:action>
-      </BranchProducts.product_list>
+      </.table>
       <.live_component
         :if={@picker_open}
         module={DelivestWeb.Staff.ProductLive.ProductPicker}
         id="suggested-picker"
         products={@products}
-        selected_ids={for p <- @products, p.suggested, do: p.id}
+        selected_ids={@picker_selection}
         title={gettext("Add products")}
         on_save={fn ids -> send(self(), {:product_picker_confirmed, "suggested-picker", ids}) end}
         on_cancel={fn -> send(self(), {:product_picker_cancelled, "suggested-picker"}) end}

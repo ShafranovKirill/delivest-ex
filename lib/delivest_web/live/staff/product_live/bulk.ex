@@ -38,33 +38,48 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
     do: {:noreply, socket |> apply_changes(params) |> validate()}
 
   def handle_event("paste", %{"row" => row_id, "column" => column, "text" => text}, socket) do
-    pasted = BulkRows.paste(text, column)
-    {:noreply, socket |> fill_rows(String.to_integer(row_id), pasted) |> validate()}
+    with %{id: id} <- find_row(socket, row_id), true <- column in BulkRows.columns() do
+      {:noreply, socket |> fill_rows(id, BulkRows.paste(text, column)) |> validate()}
+    else
+      _ -> {:noreply, socket}
+    end
   end
 
-  def handle_event("add_rows", %{"count" => count}, socket) do
+  def handle_event("add_rows", %{"count" => count}, socket) when count in ["1", "10"] do
     {:noreply, add_rows(socket, String.to_integer(count))}
   end
 
+  def handle_event("add_rows", _, socket), do: {:noreply, socket}
+
   def handle_event("remove_row", %{"id" => id}, socket) do
-    id = String.to_integer(id)
-    row = Enum.find(socket.assigns.rows, &(&1.id == id))
+    case find_row(socket, id) do
+      %{id: row_id} = row ->
+        {:noreply,
+         socket
+         |> cancel_photos(row)
+         |> disallow_upload(upload_name(row_id))
+         |> assign(rows: Enum.reject(socket.assigns.rows, &(&1.id == row_id)))
+         |> validate()}
 
-    socket =
-      socket
-      |> cancel_photos(row)
-      |> disallow_upload(upload_name(id))
-      |> assign(rows: Enum.reject(socket.assigns.rows, &(&1.id == id)))
-
-    {:noreply, validate(socket)}
+      nil ->
+        {:noreply, socket}
+    end
   end
 
   def handle_event("cancel_photo", %{"id" => id, "ref" => ref}, socket) do
-    {:noreply, cancel_upload(socket, upload_name(String.to_integer(id)), ref)}
+    case find_row(socket, id) do
+      %{id: row_id} ->
+        {:noreply, socket |> cancel_upload(upload_name(row_id), ref) |> validate()}
+
+      nil ->
+        {:noreply, socket}
+    end
   end
 
   def handle_event("save", params, socket),
     do: {:noreply, socket |> apply_changes(params) |> validate() |> save()}
+
+  defp find_row(socket, id), do: Enum.find(socket.assigns.rows, &(to_string(&1.id) == id))
 
   defp apply_changes(socket, params) do
     rows =
@@ -234,8 +249,6 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
     end
   end
 
-  defp cancel_photos(socket, nil), do: socket
-
   defp cancel_photos(socket, row) do
     name = upload_name(row.id)
 
@@ -279,21 +292,13 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header
-      title={gettext("Bulk add products")}
-      title_in_header={false}
-    >
+    <.page_header title={gettext("Bulk add products")}>
       <:actions>
-        <button
-          type="submit"
-          form="bulk-products"
-          class="btn btn-primary"
-          phx-disable-with={gettext("Saving...")}
+        <.link
+          navigate={~p"/staff/b/#{@current_branch}/products"}
+          class="staff-button staff-button-ghost"
         >
-          <.icon name="hero-check" class="size-5" /> {gettext("Save all")}
-        </button>
-        <.link navigate={~p"/staff/b/#{@current_branch}/products"} class="btn btn-ghost">
-          <.icon name="hero-arrow-left" class="size-5" /> {gettext("Back to products")}
+          <.icon name="hero-arrow-left" class="size-4" /> {gettext("Back to products")}
         </.link>
       </:actions>
     </.page_header>
@@ -304,8 +309,11 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
-      <p class="text-sm text-base-content/70">
+      <p id="bulk-products-help" class="text-sm staff-muted">
         {gettext("New products are unpublished. You can publish them after reviewing their cards.")}
+      </p>
+      <p id="bulk-paste-help" class="text-sm staff-muted">
+        {gettext("Paste a range from a spreadsheet into the first cell of the destination range.")}
       </p>
       <.form
         for={%{}}
@@ -315,74 +323,98 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
         phx-submit="save"
         class="space-y-4"
       >
-        <.card
+        <div
           id="bulk-table"
           phx-hook="BulkPaste"
-          class="overflow-x-auto"
+          class="staff-card staff-table-scroll relative"
+          tabindex="0"
+          role="region"
+          aria-label={gettext("Bulk add products")}
+          aria-describedby="bulk-paste-help"
         >
-          <table class="table table-sm">
+          <table class="staff-table">
             <thead>
               <tr>
-                <th class="w-10">#</th>
-                <th :for={column <- BulkRows.columns()} class={column_class(column)}>
+                <th scope="col" class="w-10">
+                  <span aria-hidden="true">#</span><span class="sr-only">{gettext("Row")}</span>
+                </th>
+                <th :for={column <- BulkRows.columns()} scope="col" class={column_class(column)}>
                   {BulkRows.label(column)}<span :if={BulkRows.required?(column)} class="text-error">*</span>
                 </th>
-                <th class="w-20 text-center">{gettext("Photo")}</th>
-                <th class="w-10"></th>
+                <th scope="col" class="w-20 text-center">{gettext("Photo")}</th>
+                <th scope="col" class="w-10"><span class="sr-only">{gettext("Actions")}</span></th>
               </tr>
             </thead>
             <tbody>
               <tr :for={{row, index} <- Enum.with_index(@rows, 1)} id={"bulk-row-#{row.id}"}>
-                <td class="text-base-content/50 tabular-nums">{index}</td>
-                <td :for={column <- BulkRows.columns()} class="p-1">
+                <th scope="row" class="staff-muted tabular-nums">{index}</th>
+                <td :for={column <- BulkRows.columns()} class="align-top">
                   <% error = cell_error(assigns, row, column) %>
+                  <% id = "bulk-#{row.id}-#{column}" %>
                   <input
                     type="text"
-                    id={"bulk-#{row.id}-#{column}"}
+                    id={id}
                     name={"rows[#{row.id}][#{column}]"}
                     value={row.values[column]}
                     data-row={row.id}
                     data-column={column}
                     phx-debounce="300"
-                    title={error}
+                    aria-label={"#{gettext("Row %{index}", index: index)} · #{BulkRows.label(column)}"}
+                    aria-invalid={error && "true"}
+                    aria-describedby={error && "#{id}-error"}
                     class={[
-                      "input input-sm w-full",
-                      error && "input-error bg-error/5"
+                      "staff-input",
+                      error && "staff-input-error staff-input-error"
                     ]}
                   />
+                  <p :if={error} id={"#{id}-error"} class="mt-1 text-xs text-error">{error}</p>
                 </td>
                 <td class="p-1">
                   <.photo_cell
                     upload={@uploads[upload_name(row.id)]}
                     row_id={row.id}
+                    index={index}
                   />
                 </td>
                 <td class="p-1">
                   <button
                     type="button"
-                    class="btn btn-ghost btn-xs btn-square text-base-content/40 hover:text-error"
+                    class="staff-button staff-button-ghost staff-icon-button"
                     phx-click="remove_row"
                     phx-value-id={row.id}
                     title={gettext("Remove row")}
+                    aria-label={"#{gettext("Remove row")} #{index}"}
                   >
                     <.icon name="hero-x-mark" class="size-4" />
                   </button>
                 </td>
               </tr>
+              <tr :if={@rows == []}>
+                <td colspan={length(BulkRows.columns()) + 3} class="staff-muted">
+                  {gettext("Add a row to enter a product.")}
+                </td>
+              </tr>
             </tbody>
           </table>
-        </.card>
+        </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="btn btn-sm btn-outline"
+            class="staff-button"
             phx-click="add_rows"
             phx-value-count="1"
+            disabled={length(@rows) >= BulkRows.max_rows()}
           >
             <.icon name="hero-plus" class="size-4" /> {gettext("Add row")}
           </button>
-          <button type="button" class="btn btn-sm btn-ghost" phx-click="add_rows" phx-value-count="10">
+          <button
+            type="button"
+            class="staff-button staff-button-ghost"
+            phx-click="add_rows"
+            phx-value-count="10"
+            disabled={length(@rows) >= BulkRows.max_rows()}
+          >
             {gettext("+10 rows")}
           </button>
         </div>
@@ -390,15 +422,23 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
         <div
           :if={@show_errors and @errors != %{}}
           id="bulk-errors"
-          class="rounded-box border border-error/40 bg-error/5 p-3 text-sm text-error space-y-1"
+          class="staff-alert block space-y-1"
+          role="alert"
         >
           <p :for={line <- error_lines(@rows, @errors)}>{line}</p>
         </div>
 
-        <div class="sticky bottom-0 z-10 -mx-4 sm:mx-0 flex items-center justify-between gap-3 border-t border-base-300 bg-base-100/95 backdrop-blur px-4 py-3 sm:rounded-box sm:border">
-          <span class="text-sm text-base-content/70">
+        <div class="staff-card sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <span id="bulk-products-count" class="text-sm staff-muted" role="status">
             {gettext("Products to add: %{count}", count: length(filled_rows(assigns)))}
           </span>
+          <button
+            type="submit"
+            class="staff-button staff-button-primary"
+            phx-disable-with={gettext("Saving...")}
+          >
+            <.icon name="hero-check" class="size-4" /> {gettext("Save all")}
+          </button>
         </div>
       </.form>
     </div>
@@ -407,47 +447,62 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
 
   attr :upload, :any, required: true
   attr :row_id, :integer, required: true
+  attr :index, :integer, required: true
 
   defp photo_cell(assigns) do
     assigns = assign(assigns, entry: List.first(assigns.upload.entries))
 
     ~H"""
-    <div class="flex justify-center">
-      <.live_file_input upload={@upload} class="hidden" />
-      <div :if={@entry} class="relative size-12">
-        <.live_img_preview entry={@entry} class="size-12 rounded-field object-cover" />
-        <div
-          :if={!@entry.done?}
-          class="absolute inset-0 rounded-field bg-base-100/70 flex items-center justify-center text-xs font-bold"
-        >
-          {@entry.progress}%
+    <div class="min-w-20 space-y-1">
+      <div class="flex justify-center rounded-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--staff-ring)]">
+        <.live_file_input
+          upload={@upload}
+          class={if(@entry, do: "hidden", else: "sr-only")}
+          aria-label={"#{gettext("Upload photo")} · #{gettext("Row %{index}", index: @index)}"}
+        />
+        <div :if={@entry} class="flex items-start gap-1">
+          <.live_img_preview
+            entry={@entry}
+            class="size-10 rounded-md border border-base-300 object-cover"
+          />
+          <button
+            type="button"
+            class="staff-button staff-button-ghost staff-icon-button"
+            phx-click="cancel_photo"
+            phx-value-id={@row_id}
+            phx-value-ref={@entry.ref}
+            title={gettext("Remove photo")}
+            aria-label={"#{gettext("Remove photo")} · #{gettext("Row %{index}", index: @index)}"}
+          >
+            <.icon name="hero-x-mark" class="size-4" />
+          </button>
         </div>
-        <button
-          type="button"
-          class="absolute -top-1.5 -right-1.5 btn btn-circle btn-xs btn-error"
-          phx-click="cancel_photo"
-          phx-value-id={@row_id}
-          phx-value-ref={@entry.ref}
-          title={gettext("Remove photo")}
+        <label
+          :if={!@entry}
+          for={@upload.ref}
+          class="staff-button staff-button-ghost staff-icon-button cursor-pointer"
+          title={gettext("Upload photo")}
         >
-          <.icon name="hero-x-mark" class="size-3" />
-        </button>
-        <p
-          :for={error <- upload_errors(@upload, @entry)}
-          class="absolute top-full mt-1 w-28 -left-8 text-[10px] text-error text-center"
-        >
-          {upload_error_text(error)}
-        </p>
+          <.icon name="hero-camera" class="size-4" />
+        </label>
       </div>
-
-      <label
-        :if={!@entry}
-        for={@upload.ref}
-        class="size-12 rounded-field border-2 border-dashed border-base-300 flex items-center justify-center cursor-pointer text-base-content/40 hover:border-primary hover:text-primary transition-colors"
-        title={gettext("Upload photo")}
+      <progress
+        :if={@entry && !@entry.done?}
+        class="block h-2 w-full accent-primary"
+        max="100"
+        value={@entry.progress}
+        aria-label={"#{gettext("Photo")} · #{gettext("Row %{index}", index: @index)}"}
+      />
+      <p :for={error <- upload_errors(@upload)} role="alert" class="text-xs text-error">
+        {upload_error_text(error)}
+      </p>
+      <p
+        :for={error <- if(@entry, do: upload_errors(@upload, @entry), else: [])}
+        role="alert"
+        class="text-xs text-error"
       >
-        <.icon name="hero-camera" class="size-5" />
-      </label>
+        {upload_error_text(error)}
+      </p>
     </div>
     """
   end

@@ -38,7 +38,7 @@ defmodule DelivestWeb.Staff.AdvertisingLive.IndexTest do
            )
 
     view |> element("#advertising-archive-#{id}") |> render_click()
-    assert has_element?(view, "#advertising-links .badge", "Archived")
+    assert has_element?(view, "#advertising-status-#{id}[data-slot=badge]", "Archived")
   end
 
   test "disabled gate and missing permission hide management", %{conn: conn} do

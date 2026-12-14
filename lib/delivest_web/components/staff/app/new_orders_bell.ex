@@ -13,14 +13,15 @@ defmodule DelivestWeb.NewOrdersBell do
       data-notice={gettext("New order")}
       data-notice-body={@branch.name}
       navigate={~p"/staff/b/#{@branch}/orders?status=created"}
-      class="btn btn-ghost btn-sm btn-square relative"
+      class="staff-button staff-button-ghost staff-icon-button relative"
+      aria-label={gettext("Orders awaiting confirmation")}
       title={gettext("Orders awaiting confirmation")}
     >
       <.icon name="hero-bell" class="size-5" />
       <span
         :if={@count > 0}
         id="header-new-orders-count"
-        class="badge badge-error badge-xs absolute -top-1 -right-1 min-w-5 px-1 font-bold"
+        class="staff-badge staff-badge-alert absolute -top-1 -right-1 min-w-5 justify-center font-bold"
       >
         {@count}
       </span>
@@ -69,6 +70,7 @@ defmodule DelivestWeb.NewOrdersBell do
           this.retitle()
         },
         destroyed() {
+          window.removeEventListener("pointerdown", unlock)
           this.observer.disconnect()
           this.count = 0
           this.retitle()

@@ -6,12 +6,15 @@ defmodule DelivestWeb.Staff.CourierLive.IndexTest do
   import Delivest.OrderFixtures
 
   alias Delivest.Couriers
+  alias Delivest.Features
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Oms.Order.Address
   alias Delivest.Repo
 
   setup %{conn: conn} do
     branch = insert(:branch)
+    {:ok, _} = Features.configure("couriers", :franchise, true, actor: "test")
+    {:ok, _} = Features.configure("couriers", {:branch, branch.id}, true, actor: "test")
 
     Repo.insert!(%BranchInfo{
       branch_id: branch.id,
@@ -93,6 +96,7 @@ defmodule DelivestWeb.Staff.CourierLive.IndexTest do
   end
 
   test "after the handover the courier shows the receipt QR", ctx do
+    {:ok, _} = Delivest.Franchise.SettingsStore.save(%{fiscal_enabled: true})
     info = Repo.get_by!(BranchInfo, branch_id: ctx.branch.id)
 
     info
@@ -143,5 +147,14 @@ defmodule DelivestWeb.Staff.CourierLive.IndexTest do
     operator = staff(["orders.read"], ctx.branch)
     conn = init_test_session(build_conn(), %{"staff_id" => operator.id})
     assert {:error, {:redirect, _}} = page(conn, ctx.branch)
+  end
+
+  test "a courier loses access to delivery actions when their permission is revoked", ctx do
+    {:ok, lv, _html} = page(ctx.conn, ctx.branch)
+    role = Repo.preload(ctx.courier, :role).role
+    role |> Ecto.Changeset.change(permissions: []) |> Repo.update!()
+
+    assert lv |> element("#take-#{ctx.delivery.id}") |> render_click() =~ "Permission denied"
+    assert Repo.reload!(ctx.delivery).status == :searching
   end
 end

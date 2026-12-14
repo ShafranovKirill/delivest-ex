@@ -9,20 +9,21 @@ defmodule DelivestWeb.Staff.OrderLive.Components.TabsComponent do
 
   def render_tabs(assigns) do
     ~H"""
-    <div class="tabs tabs-boxed grid grid-cols-2">
+    <div class="staff-tabs staff-tabs-box grid grid-cols-2">
       <button
         type="button"
-        class={["tab text-xs", @active_tab == :cart && "tab-active font-bold"]}
+        class={["staff-tab text-xs", @active_tab == :cart && "staff-tab-active font-bold"]}
         phx-click="switch_tab"
         phx-value-tab="cart"
+        aria-pressed={to_string(@active_tab == :cart)}
       >
         <.icon name="hero-shopping-bag" class={["size-4", if(@compact, do: "mr-1", else: "mr-1.5")]} />
         {@cart_label}
         <span
           :if={@quantity > 0}
           class={[
-            "badge badge-primary ml-1 font-mono",
-            if(@compact, do: "badge-xs", else: "badge-sm")
+            "staff-badge staff-badge-primary ml-1 font-mono",
+            if(@compact, do: "staff-badge-xs", else: "staff-badge-sm")
           ]}
         >
           {@quantity}
@@ -30,9 +31,10 @@ defmodule DelivestWeb.Staff.OrderLive.Components.TabsComponent do
       </button>
       <button
         type="button"
-        class={["tab text-xs", @active_tab == :details && "tab-active font-bold"]}
+        class={["staff-tab text-xs", @active_tab == :details && "staff-tab-active font-bold"]}
         phx-click="switch_tab"
         phx-value-tab="details"
+        aria-pressed={to_string(@active_tab == :details)}
       >
         <.icon
           name="hero-document-text"

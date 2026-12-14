@@ -64,7 +64,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
           phx-click="check"
           phx-target={@myself}
           phx-disable-with={gettext("Loading...")}
-          class="btn"
+          class="staff-button"
         >
           <.icon name="hero-arrow-path" class="size-4" /> {gettext("Check the menu")}
         </button>
@@ -76,36 +76,29 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
           phx-target={@myself}
           phx-disable-with={gettext("Saving...")}
           data-confirm={gettext("Apply the menu from the CRM?")}
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
         >
           {gettext("Apply")}
         </button>
       </div>
       <p :if={@error} class="text-error">{@error}</p>
 
-      <div :if={@plan} id={"#{@id}-plan"} class="grid gap-4 sm:grid-cols-3">
-        <.plan_list title={gettext("Will be added")} names={Enum.map(@plan.added, & &1.name)} />
-        <.plan_list
-          title={gettext("Will be changed")}
-          names={Enum.map(@plan.changed, & &1.product.name)}
-        />
-        <.plan_list title={gettext("Will be hidden")} names={Enum.map(@plan.hidden, & &1.name)} />
-      </div>
+      <.table
+        :if={@plan}
+        id={"#{@id}-plan"}
+        rows={plan_rows(@plan)}
+        empty_title={gettext("No differences")}
+      >
+        <:col :let={{name, _action}} label={gettext("Product")}>{name}</:col>
+        <:col :let={{_name, action}} label={gettext("Action")}>{action}</:col>
+      </.table>
     </section>
     """
   end
 
-  attr :title, :string, required: true
-  attr :names, :list, required: true
-
-  defp plan_list(assigns) do
-    ~H"""
-    <div>
-      <p class="font-bold">{@title} <span class="badge badge-sm">{length(@names)}</span></p>
-      <ul class="mt-1 max-h-64 overflow-y-auto text-sm text-base-content/70">
-        <li :for={name <- @names}>{name}</li>
-      </ul>
-    </div>
-    """
+  defp plan_rows(plan) do
+    Enum.map(plan.added, &{&1.name, gettext("Will be added")}) ++
+      Enum.map(plan.changed, &{&1.product.name, gettext("Will be changed")}) ++
+      Enum.map(plan.hidden, &{&1.name, gettext("Will be hidden")})
   end
 end

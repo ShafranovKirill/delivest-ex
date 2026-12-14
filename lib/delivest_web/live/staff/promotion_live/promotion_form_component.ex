@@ -2,12 +2,13 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   use DelivestWeb, :live_component
 
   alias Delivest.{Net, Promo, Repo}
-  alias Delivest.Promo.Dsl
+  alias Delivest.Integrations.{Crm, Frontpad}
+  alias Delivest.Integrations.Crm.Certificates
+  alias Delivest.Integrations.Crm.BranchSettings
+  alias Delivest.Integrations.StaffAccess
+  alias Delivest.Promo.{CertificateReward, Dsl}
   alias DelivestWeb.Staff.OrderLive.OrderHelpers
   alias Phoenix.LiveView.JS
-
-  import DelivestWeb.Staff.FoundationComponents,
-    only: [error_summary: 1, changeset_errors: 1]
 
   alias DelivestWeb.Staff.PromotionLive.{
     PromotionHelpers,
@@ -51,9 +52,11 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       {:ok, socket}
     else
       {mode, builder} =
-        if assigns.scenario == :first_order,
-          do: {:builder, RulesBuilder.template("first_order")},
+        if assigns.template in ~w(gift_threshold bundle pickup),
+          do: {:builder, RulesBuilder.template(assigns.template)},
           else: initial_builder(assigns.promotion.rules)
+
+      certificate = assigns.promotion.crm_certificate
 
       {:ok,
        socket
@@ -66,9 +69,17 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
          mode: mode,
          builder: builder,
          params: %{},
-         default_code: "FIRST#{Ecto.UUID.generate() |> String.slice(0, 8) |> String.upcase()}",
          show_errors: false,
-         mode_error: false
+         mode_error: false,
+         certificate_available: certificate_available?(assigns.branch_id),
+         reward_mode: if(certificate, do: :certificate, else: :manual),
+         manual_effects: if(certificate, do: [], else: builder.effects),
+         certificate_code: (certificate || %{})["code"] || "",
+         certificate_original: certificate,
+         certificate_legacy_unchanged: certificate != nil,
+         certificate_result: certificate,
+         certificate_token: nil,
+         certificate_error: nil
        )
        |> refresh(nil)}
     end
@@ -80,30 +91,129 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   end
 
   def handle_event("save", %{"promotion" => params} = all, socket) do
-    socket = take_params(socket, params, all)
+    socket = socket |> take_params(params, all) |> assign(show_errors: true) |> refresh(:insert)
 
-    if builder_errors(socket.assigns) == %{} do
-      case save(socket.assigns, full_params(socket.assigns)) do
-        {:ok, promotion} ->
-          send(self(), {__MODULE__, {:saved, promotion}})
-          {:noreply, push_event(socket, "staff:form-saved", %{id: "promotion-form"})}
-
-        {:error, %Ecto.Changeset{} = changeset} ->
-          {:noreply, socket |> assign(show_errors: true) |> assign_form(changeset)}
-
-        {:error, :forbidden} ->
-          {:noreply,
-           put_flash(
-             socket,
-             :error,
-             gettext("You don't have permission to perform this action.")
-           )}
-
-        {:error, _reason} ->
-          {:noreply, put_flash(socket, :error, gettext("Failed to save promotion"))}
-      end
+    if certificate_save_token(socket.assigns) == :unverified do
+      {:noreply, assign(socket, certificate_error: "Сначала проверьте номер сертификата")}
     else
-      {:noreply, socket |> assign(show_errors: true) |> refresh(:insert)}
+      if builder_errors(socket.assigns) == %{} do
+        case save(
+               socket.assigns,
+               full_params(socket.assigns)
+               |> Map.put("crm_certificate_token", certificate_save_token(socket.assigns))
+             ) do
+          {:ok, promotion} ->
+            send(self(), {__MODULE__, {:saved, promotion}})
+            {:noreply, push_event(socket, "staff:form-saved", %{id: "promotion-form"})}
+
+          {:error, %Ecto.Changeset{} = changeset} ->
+            {:noreply, socket |> assign(show_errors: true) |> assign_form(changeset)}
+
+          {:error, :forbidden} ->
+            {:noreply,
+             put_flash(
+               socket,
+               :error,
+               gettext("You don't have permission to perform this action.")
+             )}
+
+          {:error, _reason} ->
+            {:noreply, put_flash(socket, :error, gettext("Failed to save promotion"))}
+        end
+      else
+        {:noreply, socket |> assign(show_errors: true) |> refresh(:insert)}
+      end
+    end
+  end
+
+  def handle_event("check_certificate", _params, socket) do
+    code = String.trim(socket.assigns.certificate_code)
+
+    if socket.assigns.reward_mode != :certificate or not socket.assigns.certificate_available or
+         String.length(code) not in 4..20 do
+      {:noreply,
+       assign(socket,
+         certificate_result: nil,
+         certificate_token: nil,
+         certificate_legacy_unchanged: false,
+         certificate_error: "Укажите номер сертификата (от 4 до 20 символов)"
+       )}
+    else
+      case Certificates.verify(
+             socket.assigns.current_staff,
+             socket.assigns.branch_id,
+             "frontpad",
+             code,
+             if(socket.assigns.action == :new, do: "promotions.create", else: "promotions.update")
+           ) do
+        {:ok, snapshot, token} ->
+          case CertificateReward.effect(snapshot, socket.assigns.branch_id) do
+            {:ok, effect} ->
+              builder = %{socket.assigns.builder | effects: [RulesBuilder.effect_row(effect)]}
+
+              {:noreply,
+               socket
+               |> assign(
+                 builder: builder,
+                 certificate_code: code,
+                 certificate_result: snapshot,
+                 certificate_token: token,
+                 certificate_legacy_unchanged: false,
+                 certificate_error: nil
+               )
+               |> refresh(form_action(socket))}
+
+            {:error, reason} ->
+              {:noreply,
+               assign(socket,
+                 certificate_result: nil,
+                 certificate_token: nil,
+                 certificate_legacy_unchanged: false,
+                 certificate_error: certificate_error(reason)
+               )}
+          end
+
+        {:error, reason} ->
+          {:noreply,
+           assign(socket,
+             certificate_result: nil,
+             certificate_token: nil,
+             certificate_legacy_unchanged: false,
+             certificate_error: certificate_error(reason)
+           )}
+      end
+    end
+  end
+
+  def handle_event("reward_mode", %{"mode" => mode}, socket)
+      when mode in ~w(manual certificate) do
+    if mode == to_string(socket.assigns.reward_mode) or
+         (mode == "certificate" and not socket.assigns.certificate_available) do
+      {:noreply, socket}
+    else
+      manual_effects =
+        if mode == "certificate",
+          do: socket.assigns.builder.effects,
+          else: socket.assigns.manual_effects
+
+      builder = %{
+        socket.assigns.builder
+        | effects: if(mode == "certificate", do: [], else: manual_effects)
+      }
+
+      {:noreply,
+       socket
+       |> assign(
+         reward_mode: String.to_existing_atom(mode),
+         manual_effects: manual_effects,
+         builder: builder,
+         certificate_code: "",
+         certificate_result: nil,
+         certificate_token: nil,
+         certificate_legacy_unchanged: false,
+         certificate_error: nil
+       )
+       |> refresh(form_action(socket))}
     end
   end
 
@@ -117,10 +227,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     do: update_builder(socket, &RulesBuilder.remove_condition(&1, String.to_integer(index)))
 
   def handle_event("add_effect", %{"type" => type}, socket),
-    do: update_builder(socket, &RulesBuilder.add_effect(&1, type))
+    do: update_effect_builder(socket, &RulesBuilder.add_effect(&1, type))
 
   def handle_event("remove_effect", %{"index" => index}, socket),
-    do: update_builder(socket, &RulesBuilder.remove_effect(&1, String.to_integer(index)))
+    do: update_effect_builder(socket, &RulesBuilder.remove_effect(&1, String.to_integer(index)))
 
   def handle_event("remove_product", %{"index" => index, "slug" => slug} = params, socket),
     do:
@@ -153,16 +263,6 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     end
   end
 
-  def handle_event("text_mode", _params, socket) do
-    params =
-      Map.put(socket.assigns.params, "rules", RulesBuilder.to_rules(socket.assigns.builder))
-
-    {:noreply,
-     socket
-     |> assign(mode: :text, params: params, mode_error: false)
-     |> refresh(form_action(socket))}
-  end
-
   def handle_event("builder_mode", _params, socket) do
     rules = Ecto.Changeset.get_field(socket.assigns.form.source, :rules)
 
@@ -178,18 +278,64 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     end
   end
 
-  defp take_params(socket, params, all) do
-    socket = assign(socket, params: params)
+  def handle_event("text_mode", _params, socket), do: {:noreply, socket}
 
-    if socket.assigns.mode == :builder,
-      do: assign(socket, builder: RulesBuilder.from_params(Map.get(all, "builder", %{}))),
-      else: socket
+  defp take_params(socket, params, all) do
+    params = Map.merge(Map.take(socket.assigns.params, ["code"]), params)
+    socket = assign(socket, params: params)
+    certificate = Map.get(all, "certificate", %{})
+    certificate = if is_map(certificate), do: certificate, else: %{}
+    code = Map.get(certificate, "code", socket.assigns.certificate_code)
+    code = if is_binary(code), do: String.trim(code), else: ""
+
+    socket =
+      cond do
+        socket.assigns.action == :new and params["kind"] in ["personal_code", "automatic"] ->
+          assign(socket,
+            reward_mode: :manual,
+            certificate_code: "",
+            certificate_result: nil,
+            certificate_token: nil,
+            certificate_legacy_unchanged: false,
+            certificate_error: nil
+          )
+
+        code == socket.assigns.certificate_code ->
+          socket
+
+        true ->
+          assign(socket,
+            certificate_code: code,
+            certificate_result: nil,
+            certificate_token: nil,
+            certificate_legacy_unchanged: false,
+            certificate_error: nil
+          )
+      end
+
+    if socket.assigns.mode == :builder do
+      builder = RulesBuilder.from_params(Map.get(all, "builder", %{}))
+
+      builder =
+        if socket.assigns.reward_mode == :certificate,
+          do: %{builder | effects: socket.assigns.builder.effects},
+          else: builder
+
+      assign(socket, builder: builder)
+    else
+      socket
+    end
   end
 
   defp update_builder(socket, fun) do
     {:noreply,
      socket |> assign(builder: fun.(socket.assigns.builder)) |> refresh(form_action(socket))}
   end
+
+  defp update_effect_builder(%{assigns: %{reward_mode: :certificate}} = socket, _fun),
+    do: {:noreply, socket}
+
+  defp update_effect_builder(socket, fun), do: update_builder(socket, fun)
 
   defp form_action(socket), do: socket.assigns.form.source.action
 
@@ -199,43 +345,71 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       |> Promo.change_promotion(full_params(socket.assigns))
       |> Map.put(:action, action)
 
+    changeset =
+      if action == :validate and not socket.assigns.show_errors do
+        %{
+          changeset
+          | errors:
+              Enum.filter(changeset.errors, fn {key, _} ->
+                Map.has_key?(socket.assigns.params, to_string(key)) and
+                  not Map.has_key?(socket.assigns.params, "_unused_#{key}")
+              end)
+        }
+      else
+        changeset
+      end
+
     assign_form(socket, changeset)
   end
 
-  defp full_params(%{scenario: :first_order, builder: builder, params: params} = assigns) do
-    kind = Map.get(params, "kind", "automatic")
-
-    rules =
-      RulesBuilder.to_rules(%{builder | match: "all", conditions: [%{"type" => "first_order"}]})
-
-    %{
-      "name" => gettext("First order offer"),
-      "kind" => kind,
-      "code" => if(kind == "public_code", do: first_order_code(assigns), else: nil),
-      "rules" => rules,
-      "per_client_limit" => 1,
-      "combinable" => false,
-      "enabled" => true,
-      "priority" => 100
-    }
-  end
-
-  defp full_params(%{mode: :builder, builder: builder, params: params}),
+  defp full_params(%{mode: :builder, builder: builder} = assigns),
     do:
-      params
+      assigns.params
       |> Map.put("rules", RulesBuilder.to_rules(builder))
+      |> put_kind(assigns)
       |> PromotionHelpers.window_to_utc()
 
-  defp full_params(%{params: params}), do: PromotionHelpers.window_to_utc(params)
+  defp full_params(assigns),
+    do: assigns.params |> put_kind(assigns) |> PromotionHelpers.window_to_utc()
 
-  defp builder_errors(%{scenario: :first_order, builder: builder}),
-    do: RulesBuilder.errors(%{builder | conditions: []})
+  defp put_kind(params, %{action: :edit, promotion: promotion}),
+    do: Map.put(params, "kind", to_string(promotion.kind))
+
+  defp put_kind(params, %{promotion: promotion}),
+    do:
+      Map.put(
+        params,
+        "kind",
+        if(params["kind"] in ~w(public_code personal_code automatic),
+          do: params["kind"],
+          else: to_string(promotion.kind)
+        )
+      )
+
+  defp builder_errors(%{mode: :builder, builder: builder, template: "bundle"}) do
+    errors = RulesBuilder.errors(builder)
+
+    {_, duplicate} =
+      builder.conditions
+      |> Enum.with_index()
+      |> Enum.reduce({MapSet.new(), nil}, fn
+        {%{"type" => "has", "product" => product}, index}, {seen, duplicate}
+        when is_binary(product) and product != "" ->
+          if MapSet.member?(seen, product),
+            do: {seen, duplicate || index},
+            else: {MapSet.put(seen, product), duplicate}
+
+        _, state ->
+          state
+      end)
+
+    if duplicate,
+      do: Map.put(errors, {:condition, duplicate}, "Выберите другой товар для набора"),
+      else: errors
+  end
 
   defp builder_errors(%{mode: :builder, builder: builder}), do: RulesBuilder.errors(builder)
   defp builder_errors(_assigns), do: %{}
-
-  defp first_order_code(%{params: params, default_code: default_code}),
-    do: if(String.trim(params["code"] || "") == "", do: default_code, else: params["code"])
 
   defp save(%{action: :new} = assigns, params),
     do:
@@ -292,11 +466,14 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp rules_placeholder, do: "when subtotal >= 1500\nthen discount 10%"
 
-  defp rules_errors(form) do
-    form[:rules].errors
-    |> Enum.map(&translate_error/1)
-    |> Enum.map(&String.replace(&1, ~r/^\d+:\d+ /, ""))
-  end
+  defp template_hint("gift_threshold"),
+    do: "Укажите минимальную сумму, подарок и количество."
+
+  defp template_hint("bundle"),
+    do: "Выберите два разных товара и укажите скидку на заказ."
+
+  defp template_hint("pickup"),
+    do: "Укажите награду для самовывоза."
 
   defp condition_label("subtotal"), do: gettext("Cart total")
   defp condition_label("quantity"), do: gettext("Number of items")
@@ -305,6 +482,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp condition_label("fulfillment"), do: gettext("Fulfillment method")
   defp condition_label("time"), do: gettext("Time of day")
   defp condition_label("weekday"), do: gettext("Days of week")
+  defp condition_label("order_channel"), do: "Канал заказа"
   defp condition_label("first_order"), do: gettext("First website order")
 
   defp condition_icon("subtotal"), do: "hero-banknotes"
@@ -314,6 +492,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp condition_icon("fulfillment"), do: "hero-truck"
   defp condition_icon("time"), do: "hero-clock"
   defp condition_icon("weekday"), do: "hero-calendar-days"
+  defp condition_icon("order_channel"), do: "hero-device-phone-mobile"
   defp condition_icon("first_order"), do: "hero-sparkles"
 
   defp effect_label("percent"), do: gettext("Percentage discount")
@@ -367,50 +546,13 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
         phx-submit="save"
         class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] items-start"
       >
-        <div :if={changeset_errors(@form.source) != %{}} class="lg:col-span-2">
-          <.error_summary
-            id="promotion-error-summary"
-            errors={changeset_errors(@form.source)}
-            form_name={@form.name}
-          />
-        </div>
         <div class="space-y-4 min-w-0">
-          <.step
-            :if={@scenario == :first_order}
-            number={1}
-            title={gettext("How should customers receive it?")}
-          >
-            <div id="first-order-kind" class="grid gap-2 sm:grid-cols-3">
-              <label
-                :for={kind <- PromotionHelpers.kinds()}
-                class="rounded-box border border-base-300 p-3 cursor-pointer"
-              >
-                <input
-                  type="radio"
-                  name={@form[:kind].name}
-                  value={kind}
-                  checked={to_string(@form[:kind].value) == to_string(kind)}
-                />
-                <span class="font-semibold">{PromotionHelpers.kind_label(kind)}</span>
-                <span class="block text-xs text-base-content/60">{PromotionHelpers.kind_hint(kind)}</span>
-              </label>
-            </div>
-            <.input
-              :if={to_string(@form[:kind].value) == "public_code"}
-              field={@form[:code]}
-              type="text"
-              label={gettext("Promo code")}
-              placeholder={@default_code}
-            />
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Once per client in this branch, on the first website or app order. Does not combine with other promotions."
-              )}
-            </p>
-          </.step>
-
-          <.step :if={@scenario != :first_order} number={1} title={gettext("Basics")}>
-            <div id="promotion-kind" class="grid gap-2 sm:grid-cols-3">
+          <.step number={1} title={gettext("Basics")}>
+            <p class="text-sm text-base-content/70">{gettext("How should it apply?")}</p>
+            <div
+              id="promotion-kind"
+              class="grid gap-2 sm:grid-cols-3"
+            >
               <label
                 :for={kind <- PromotionHelpers.kinds()}
                 class={[
@@ -450,7 +592,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                   label={gettext("Promo code")}
                   placeholder="SUMMER2026"
                   maxlength="32"
-                  class="input w-full font-mono uppercase"
+                  class="staff-input w-full font-mono uppercase"
                 />
               </div>
             </div>
@@ -474,23 +616,29 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           </.step>
 
           <%= if @mode == :builder do %>
+            <p :if={@template} id="promotion-template-hint" class="text-sm text-base-content/70">
+              {template_hint(@template)}
+            </p>
             <.step
-              :if={@scenario != :first_order}
               number={2}
               title={gettext("When does it apply?")}
-              hint={gettext("Leave empty to apply to every order.")}
             >
-              <div :if={length(@builder.conditions) > 1} class="flex items-center gap-2 text-sm">
-                <span>{gettext("Apply when")}</span>
-                <select name="builder[match]" class="select select-sm w-auto" id="builder-match">
-                  {Phoenix.HTML.Form.options_for_select(
-                    [
-                      {gettext("all conditions are met"), "all"},
-                      {gettext("any condition is met"), "any"}
-                    ],
-                    @builder.match
-                  )}
-                </select>
+              <div
+                :if={length(@builder.conditions) > 1}
+                class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-sm [&>fieldset]:m-0 [&>fieldset]:p-0"
+              >
+                <label for="builder-match">{gettext("Apply when")}</label>
+                <.input
+                  type="select"
+                  name="builder[match]"
+                  class="staff-select-sm max-w-max"
+                  id="builder-match"
+                  options={[
+                    {gettext("all conditions are met"), "all"},
+                    {gettext("any condition is met"), "any"}
+                  ]}
+                  value={@builder.match}
+                />
               </div>
               <input
                 :if={length(@builder.conditions) <= 1}
@@ -499,6 +647,9 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                 value={@builder.match}
               />
 
+              <p :if={@builder.conditions == []} class="text-sm text-base-content/60">
+                Без условий награда действует для всех заказов. Добавьте условие, если нужно ограничение.
+              </p>
               <div id="builder-conditions" class="grid gap-2 xl:grid-cols-2">
                 <.rule_card
                   :for={{row, index} <- Enum.with_index(@builder.conditions)}
@@ -533,10 +684,52 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
             </.step>
 
             <.step
-              number={if(@scenario == :first_order, do: 2, else: 3)}
+              number={3}
               title={gettext("What does the customer get?")}
             >
-              <div id="builder-effects" class="grid gap-2 xl:grid-cols-2">
+              <div
+                :if={
+                  (@certificate_available || @certificate_original) &&
+                    to_string(@form[:kind].value) == "public_code"
+                }
+                id="promotion-reward-mode"
+                class="grid grid-cols-2 gap-2 mb-4"
+              >
+                <button
+                  type="button"
+                  id="promotion-manual-reward"
+                  class={[
+                    "staff-button staff-button-sm",
+                    @reward_mode == :manual && "staff-button-primary",
+                    @reward_mode != :manual && "staff-button-outline"
+                  ]}
+                  phx-click="reward_mode"
+                  phx-value-mode="manual"
+                  phx-target={@myself}
+                >
+                  Награда сайта
+                </button>
+                <button
+                  type="button"
+                  id="promotion-certificate-reward"
+                  class={[
+                    "staff-button staff-button-sm",
+                    @reward_mode == :certificate && "staff-button-primary",
+                    @reward_mode != :certificate && "staff-button-outline"
+                  ]}
+                  phx-click="reward_mode"
+                  phx-value-mode="certificate"
+                  phx-target={@myself}
+                  disabled={!@certificate_available}
+                >
+                  Сертификат Frontpad
+                </button>
+              </div>
+              <div
+                :if={@reward_mode == :manual}
+                id="builder-effects"
+                class="grid gap-2 xl:grid-cols-2"
+              >
                 <.rule_card
                   :for={{row, index} <- Enum.with_index(@builder.effects)}
                   id={"effect-#{index}"}
@@ -553,13 +746,21 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
               </div>
 
               <p
-                :if={@builder.effects == []}
-                class="rounded-box border border-dashed border-base-300 p-3 text-sm text-base-content/60"
+                :if={@reward_mode == :manual && @builder.effects == []}
+                id="promotion-reward-error"
+                class={[
+                  "rounded-box border border-dashed p-3 text-sm",
+                  @show_errors && "border-error text-error",
+                  !@show_errors && "border-base-300 text-base-content/60"
+                ]}
               >
-                {gettext("Add at least one reward.")}
+                {if @show_errors,
+                  do: "Добавьте награду перед сохранением.",
+                  else: "Выберите, что получит клиент."}
               </p>
 
               <.add_buttons
+                :if={@reward_mode == :manual}
                 types={RulesBuilder.effect_types()}
                 label={&effect_label/1}
                 icon={&effect_icon/1}
@@ -567,24 +768,55 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                 target={@myself}
                 id="add-effect"
               />
+              <div
+                :if={@reward_mode == :certificate}
+                id="promotion-crm-certificate"
+                class="rounded-box border border-base-300 p-4 space-y-3"
+              >
+                <p class="text-xs text-base-content/60">
+                  Укажите номер и нажмите «Проверить». Frontpad сообщит награду. Срок и лимиты использования он не передаёт.
+                </p>
+                <.input
+                  id="promotion-certificate-code"
+                  name="certificate[code]"
+                  label="Номер сертификата"
+                  value={@certificate_code}
+                  minlength="4"
+                  maxlength="20"
+                  autocomplete="off"
+                />
+                <button
+                  type="button"
+                  class="staff-button staff-button-sm staff-button-outline"
+                  phx-click="check_certificate"
+                  phx-target={@myself}
+                  disabled={!@certificate_available}
+                >
+                  Проверить
+                </button>
+                <p :if={@certificate_error} class="text-sm text-error">{@certificate_error}</p>
+                <div
+                  :if={@certificate_result}
+                  id="promotion-certificate-result"
+                  class="text-sm text-success font-medium"
+                >
+                  {certificate_label(@certificate_result)}
+                  <p
+                    :if={@certificate_legacy_unchanged && @certificate_original["reward"] != true}
+                    class="text-warning"
+                  >
+                    Сохранены прежние правила сайта. Повторная проверка заменит награду условиями Frontpad.
+                  </p>
+                </div>
+              </div>
             </.step>
-
-            <button
-              :if={@scenario != :first_order}
-              type="button"
-              class="btn btn-ghost btn-xs text-base-content/60"
-              phx-click="text_mode"
-              phx-target={@myself}
-            >
-              <.icon name="hero-code-bracket" class="size-4" /> {gettext("Edit as text")}
-            </button>
           <% else %>
             <.step number={2} title={gettext("Rules")}>
               <.input
                 field={@form[:rules]}
                 type="textarea"
                 rows="10"
-                class="textarea w-full font-mono text-sm"
+                class="staff-textarea w-full font-mono text-sm"
                 spellcheck="false"
                 placeholder={rules_placeholder()}
               />
@@ -594,7 +826,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
               <div class="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  class="btn btn-sm btn-outline"
+                  class="staff-button staff-button-sm staff-button-outline"
                   phx-click="builder_mode"
                   phx-target={@myself}
                 >
@@ -611,17 +843,13 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
         <aside class="space-y-4 lg:sticky lg:top-4">
           <.step title={gettext("Summary")}>
-            <.rules_preview
-              preview={@preview}
-              rules={@scenario != :first_order && @mode == :builder && @rules}
-            />
+            <.rules_preview preview={@preview} />
             <p :if={!@preview} class="text-sm text-base-content/60">
               {gettext("Add a reward to see what the customer gets.")}
             </p>
           </.step>
 
           <.step
-            :if={@scenario != :first_order}
             title={gettext("Limits")}
             hint={gettext("Leave empty for no limit. Per-client limits need the client's phone.")}
           >
@@ -654,7 +882,6 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           </.step>
 
           <.step
-            :if={@scenario != :first_order}
             title={gettext("Compatibility")}
             hint={
               gettext(
@@ -664,6 +891,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           >
             <.input field={@form[:priority]} type="number" label={gettext("Priority")} />
             <.input
+              :if={
+                @reward_mode == :manual or
+                  (@certificate_legacy_unchanged and @certificate_original["reward"] != true)
+              }
               field={@form[:combinable]}
               type="checkbox"
               label={gettext("Combines with other combinable promotions")}
@@ -671,17 +902,8 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
             <.input field={@form[:enabled]} type="checkbox" label={gettext("Enabled")} />
           </.step>
 
-          <div
-            :if={@show_errors and (@errors != %{} or rules_errors(@form) != [])}
-            id="builder-errors"
-            class="rounded-box border border-error/40 bg-error/5 p-3 text-sm text-error space-y-1"
-          >
-            <p :if={@errors != %{}}>{gettext("Fill in the highlighted fields.")}</p>
-            <p :for={message <- rules_errors(@form)}>{message}</p>
-          </div>
-
           <div class="flex gap-3">
-            <.link patch={@patch} class="btn btn-ghost flex-1">{gettext("Cancel")}</.link>
+            <.link patch={@patch} class="staff-button staff-button-ghost flex-1">{gettext("Cancel")}</.link>
           </div>
         </aside>
       </.form>
@@ -753,7 +975,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           <span class="text-sm font-bold flex-1">{@title}</span>
           <button
             type="button"
-            class="btn btn-ghost btn-xs btn-square text-base-content/50 hover:text-error"
+            class="staff-button staff-button-ghost staff-button-xs staff-icon-button text-base-content/50 hover:text-error"
             phx-click={@remove}
             phx-value-index={@index}
             phx-target={@target}
@@ -778,25 +1000,29 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp add_buttons(assigns) do
     ~H"""
-    <div id={@id} class="flex flex-wrap gap-1.5">
-      <button
-        :for={type <- @types}
-        type="button"
-        class="btn btn-xs btn-outline btn-primary"
-        phx-click={@event}
-        phx-value-type={type}
-        phx-target={@target}
-      >
-        <.icon name="hero-plus" class="size-3" />
-        <.icon name={@icon.(type)} class="size-3.5" />
-        {@label.(type)}
-      </button>
-    </div>
+    <details id={@id} class="group">
+      <summary class="staff-button staff-button-sm staff-button-outline staff-button-primary cursor-pointer list-none">
+        <.icon name="hero-plus" class="size-4" />
+        {if @event == "add_effect", do: "Добавить награду", else: "Добавить условие"}
+      </summary>
+      <div class="flex flex-wrap gap-1.5 pt-3">
+        <button
+          :for={type <- @types}
+          type="button"
+          class="staff-button staff-button-xs staff-button-outline staff-button-primary"
+          phx-click={@event}
+          phx-value-type={type}
+          phx-target={@target}
+        >
+          <.icon name={@icon.(type)} class="size-3.5" />
+          {@label.(type)}
+        </button>
+      </div>
+    </details>
     """
   end
 
   attr :preview, :map, default: nil
-  attr :rules, :string, default: nil
 
   defp rules_preview(assigns) do
     ~H"""
@@ -812,15 +1038,6 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       <p>
         <span class="font-bold">{gettext("Then")}:</span> {Enum.join(@preview.effects, "; ")}
       </p>
-      <details :if={@rules} class="pt-1">
-        <summary class="cursor-pointer select-none text-xs text-base-content/50">
-          {gettext("Rules code")}
-        </summary>
-        <pre
-          id="rules-code"
-          class="mt-1 rounded bg-base-100 border border-base-300 p-2 text-xs overflow-x-auto"
-        >{@rules}</pre>
-      </details>
     </div>
     """
   end
@@ -833,28 +1050,31 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp condition_fields(%{row: %{"type" => type}} = assigns) when type in ~w(subtotal quantity) do
     ~H"""
-    <div class="flex gap-2">
-      <select
+    <div class="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
+      <.input
+        type="select"
         name={"builder[conditions][#{@index}][op]"}
-        class="select select-sm w-36 shrink-0"
+        class="staff-select-sm"
         id={"builder-c#{@index}-op"}
-      >
-        {Phoenix.HTML.Form.options_for_select(op_options(), @row["op"])}
-      </select>
-      <label class="input input-sm flex-1">
-        <input
-          type={if @row["type"] == "subtotal", do: "text", else: "number"}
-          inputmode={if @row["type"] == "subtotal", do: "decimal", else: "numeric"}
-          min="0"
-          name={"builder[conditions][#{@index}][value]"}
-          value={@row["value"]}
-          id={"builder-c#{@index}-value"}
-          placeholder={if @row["type"] == "subtotal", do: "1500", else: "3"}
-        />
-        <span class="text-base-content/50">
-          {if @row["type"] == "subtotal", do: "₽", else: gettext("pcs")}
-        </span>
-      </label>
+        aria-label={gettext("Comparison")}
+        options={op_options()}
+        value={@row["op"]}
+      />
+      <.input
+        type={if @row["type"] == "subtotal", do: "text", else: "number"}
+        {%{inputmode: if(@row["type"] == "subtotal", do: "decimal", else: "numeric")}}
+        class="staff-input staff-input-sm"
+        min="0"
+        name={"builder[conditions][#{@index}][value]"}
+        value={@row["value"]}
+        id={"builder-c#{@index}-value"}
+        aria-label={condition_label(@row["type"])}
+        aria-describedby={"builder-c#{@index}-unit"}
+        placeholder={if @row["type"] == "subtotal", do: "1500", else: "3"}
+      />
+      <span id={"builder-c#{@index}-unit"} class="text-sm text-base-content/50">
+        {if @row["type"] == "subtotal", do: "₽", else: gettext("pcs")}
+      </span>
     </div>
     """
   end
@@ -900,6 +1120,17 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     """
   end
 
+  defp condition_fields(%{row: %{"type" => "order_channel"}} = assigns) do
+    ~H"""
+    <.pills
+      name={"builder[conditions][#{@index}][values][]"}
+      id={"builder-c#{@index}"}
+      selected={@row["values"]}
+      options={[{"Android-приложение", "android"}, {"Веб-витрина", "web"}]}
+    />
+    """
+  end
+
   defp condition_fields(%{row: %{"type" => "weekday"}} = assigns) do
     ~H"""
     <.pills
@@ -913,19 +1144,23 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp condition_fields(%{row: %{"type" => "time"}} = assigns) do
     ~H"""
-    <div class="flex items-center gap-2">
-      <span class="text-sm text-base-content/60">{gettext("from")}</span>
-      <input
+    <div class="grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
+      <label for={"builder-c#{@index}-from"} class="text-sm text-base-content/60">
+        {gettext("from")}
+      </label>
+      <.input
         type="time"
-        class="input input-sm flex-1"
+        class="staff-input staff-input-sm"
         name={"builder[conditions][#{@index}][from]"}
         value={@row["from"]}
         id={"builder-c#{@index}-from"}
       />
-      <span class="text-sm text-base-content/60">{gettext("to")}</span>
-      <input
+      <label for={"builder-c#{@index}-to"} class="text-sm text-base-content/60">
+        {gettext("to")}
+      </label>
+      <.input
         type="time"
-        class="input input-sm flex-1"
+        class="staff-input staff-input-sm"
         name={"builder[conditions][#{@index}][to]"}
         value={@row["to"]}
         id={"builder-c#{@index}-to"}
@@ -941,21 +1176,26 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp effect_fields(%{row: %{"type" => type}} = assigns) when type in ~w(percent amount) do
     ~H"""
-    <label class="input input-sm w-full">
-      <input
+    <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
+      <.input
         type={if @row["type"] == "percent", do: "number", else: "text"}
-        inputmode={if @row["type"] == "percent", do: "numeric", else: "decimal"}
+        {%{inputmode: if(@row["type"] == "percent", do: "numeric", else: "decimal")}}
+        class="staff-input staff-input-sm"
         min="1"
         max={if @row["type"] == "percent", do: "100"}
         name={"builder[effects][#{@index}][value]"}
         value={@row["value"]}
         id={"builder-e#{@index}-value"}
+        aria-label={effect_label(@row["type"])}
+        aria-describedby={"builder-e#{@index}-unit"}
         placeholder={if @row["type"] == "percent", do: "10", else: "300"}
       />
-      <span class="text-base-content/50">{if @row["type"] == "percent", do: "%", else: "₽"}</span>
-    </label>
+      <span id={"builder-e#{@index}-unit"} class="text-sm text-base-content/50">
+        {if @row["type"] == "percent", do: "%", else: "₽"}
+      </span>
+    </div>
 
-    <div class="join w-full">
+    <div class="staff-control-group w-full">
       <label
         :for={
           {label, value} <- [
@@ -964,8 +1204,8 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           ]
         }
         class={[
-          "join-item btn btn-xs flex-1",
-          @row["target"] == value && "btn-primary"
+          "staff-control-group-item staff-button staff-button-xs flex-1",
+          @row["target"] == value && "staff-button-primary"
         ]}
       >
         <input
@@ -979,18 +1219,25 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       </label>
     </div>
 
-    <label :if={@row["type"] == "percent" and @row["target"] == "cart"} class="input input-sm w-full">
-      <span class="text-base-content/60 text-xs">{gettext("Max discount")}</span>
-      <input
+    <div
+      :if={@row["type"] == "percent" and @row["target"] == "cart"}
+      class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0"
+    >
+      <label for={"builder-e#{@index}-cap"} class="text-base-content/60 text-xs">
+        {gettext("Max discount")}
+      </label>
+      <.input
         type="text"
-        inputmode="decimal"
+        {%{inputmode: "decimal"}}
+        class="staff-input staff-input-sm"
         name={"builder[effects][#{@index}][cap]"}
         value={@row["cap"]}
         id={"builder-e#{@index}-cap"}
+        aria-describedby={"builder-e#{@index}-cap-unit"}
         placeholder={gettext("no limit")}
       />
-      <span class="text-base-content/50">₽</span>
-    </label>
+      <span id={"builder-e#{@index}-cap-unit"} class="text-sm text-base-content/50">₽</span>
+    </div>
     <input
       :if={@row["type"] == "percent" and @row["target"] != "cart"}
       type="hidden"
@@ -1000,7 +1247,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
     <div :if={@row["target"] == "products"} class="space-y-2">
       <div class="flex flex-wrap gap-1">
-        <span :for={slug <- @row["products"]} class="badge badge-primary badge-outline gap-1 pr-1">
+        <span
+          :for={slug <- @row["products"]}
+          class="staff-badge staff-badge-primary staff-badge-outline gap-1 pr-1"
+        >
           <input type="hidden" name={"builder[effects][#{@index}][products][]"} value={slug} />
           {product_name(@products, slug)}
           <button
@@ -1019,7 +1269,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       <button
         id={"builder-e#{@index}-picker"}
         type="button"
-        class="btn btn-outline btn-sm"
+        class="staff-button staff-button-outline staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind="effect"
         phx-value-index={@index}
@@ -1051,28 +1301,29 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp effect_fields(%{row: %{"type" => "price"}} = assigns) do
     ~H"""
-    <div class="flex gap-2">
+    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)_auto] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
       <input type="hidden" name={"builder[effects][#{@index}][product]"} value={@row["product"]} />
       <button
         id={"builder-e#{@index}-picker"}
         type="button"
-        class="btn btn-outline btn-sm flex-1"
+        class="staff-button staff-button-outline staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind="effect"
         phx-value-index={@index}
         phx-target={@target}
       >{product_name(@products, @row["product"]) || gettext("Choose a product")}</button>
-      <label class="input input-sm w-28 shrink-0">
-        <input
-          type="text"
-          inputmode="decimal"
-          name={"builder[effects][#{@index}][price]"}
-          value={@row["price"]}
-          id={"builder-e#{@index}-price"}
-          placeholder="399"
-        />
-        <span class="text-base-content/50">₽</span>
-      </label>
+      <.input
+        type="text"
+        {%{inputmode: "decimal"}}
+        class="staff-input staff-input-sm"
+        name={"builder[effects][#{@index}][price]"}
+        value={@row["price"]}
+        id={"builder-e#{@index}-price"}
+        aria-label={gettext("Special price")}
+        aria-describedby={"builder-e#{@index}-price-unit"}
+        placeholder="399"
+      />
+      <span id={"builder-e#{@index}-price-unit"} class="text-sm text-base-content/50">₽</span>
     </div>
     """
   end
@@ -1089,7 +1340,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     ~H"""
     <div class="space-y-2">
       <div class="flex flex-wrap gap-1">
-        <span :for={slug <- @row["products"]} class="badge badge-primary badge-outline gap-1">
+        <span
+          :for={slug <- @row["products"]}
+          class="staff-badge staff-badge-primary staff-badge-outline gap-1"
+        >
           <input type="hidden" name={@prefix <> "[products][]"} value={slug} />
           {product_name(@products, slug)}
           <button
@@ -1108,7 +1362,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       <button
         id={"#{@kind}-#{@index}-picker"}
         type="button"
-        class="btn btn-outline btn-sm"
+        class="staff-button staff-button-outline staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind={@kind}
         phx-value-index={@index}
@@ -1137,28 +1391,28 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   defp product_and_count(assigns) do
     ~H"""
-    <div class="flex gap-2">
+    <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,6rem)] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
       <input type="hidden" name={"#{@prefix}[product]"} value={@row["product"]} />
       <button
         id={"#{@id}-picker"}
         type="button"
-        class="btn btn-outline btn-sm flex-1"
+        class="staff-button staff-button-outline staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind={@kind}
         phx-value-index={@index}
         phx-target={@target}
       >{product_name(@products, @row["product"]) || gettext("Choose a product")}</button>
-      <label class="input input-sm w-24 shrink-0">
-        <span class="text-base-content/50">×</span>
-        <input
-          type="number"
-          min="1"
-          max="99"
-          name={"#{@prefix}[count]"}
-          value={@row["count"]}
-          id={"#{@id}-count"}
-        />
-      </label>
+      <span aria-hidden="true" class="text-sm text-base-content/50">×</span>
+      <.input
+        type="number"
+        class="staff-input staff-input-sm"
+        min="1"
+        max="99"
+        name={"#{@prefix}[count]"}
+        value={@row["count"]}
+        id={"#{@id}-count"}
+        aria-label={gettext("Number of items")}
+      />
     </div>
     """
   end
@@ -1175,8 +1429,11 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       <label
         :for={{label, value} <- @options}
         class={[
-          "btn btn-xs",
-          if(value in @selected, do: "btn-primary", else: "btn-outline border-base-300")
+          "staff-button staff-button-xs",
+          if(value in @selected,
+            do: "staff-button-primary",
+            else: "staff-button-outline border-base-300"
+          )
         ]}
       >
         <input
@@ -1191,5 +1448,55 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
       </label>
     </div>
     """
+  end
+
+  defp certificate_error({:frontpad, "invalid_certificate"}),
+    do: "Сертификат не найден или недействителен"
+
+  defp certificate_error({:throttled, _}),
+    do: "Слишком частые запросы. Повторите через несколько секунд"
+
+  defp certificate_error(:unsupported_provider),
+    do: "Проверка сертификатов этой CRM пока не поддерживается"
+
+  defp certificate_error(:inactive_provider), do: "Выбранная CRM не подключена к заказам сайта"
+  defp certificate_error(:feature_disabled), do: "Доступ к интеграции отключён"
+  defp certificate_error(:invalid_code), do: "Укажите номер сертификата (не более 20 символов)"
+  defp certificate_error(:product_not_found), do: "Товар сертификата не найден в каталоге филиала"
+  defp certificate_error(_), do: "Не удалось проверить сертификат в CRM"
+
+  defp certificate_label(%{"type" => "percent", "sale" => sale}), do: "скидка #{sale}%"
+
+  defp certificate_label(%{"type" => "amount", "amount" => amount}),
+    do: "скидка #{Delivest.Money.format(amount)}"
+
+  defp certificate_label(%{
+         "type" => "product",
+         "name" => name,
+         "product_id" => article,
+         "price" => price
+       }),
+       do: "#{name}, артикул #{article}, цена #{Delivest.Money.format(price)}"
+
+  defp certificate_save_token(%{reward_mode: :manual, certificate_original: nil}), do: nil
+  defp certificate_save_token(%{reward_mode: :manual}), do: ""
+
+  defp certificate_save_token(%{
+         certificate_legacy_unchanged: true,
+         certificate_code: code,
+         certificate_original: %{"code" => code},
+         certificate_token: nil
+       }),
+       do: nil
+
+  defp certificate_save_token(%{certificate_token: token}) when is_binary(token), do: token
+  defp certificate_save_token(_assigns), do: :unverified
+
+  defp certificate_available?(branch_id) do
+    settings = Crm.get_branch_settings(branch_id)
+
+    StaffAccess.allowed?(:frontpad) and
+      BranchSettings.provider_for(settings, :app) == :frontpad and
+      Frontpad.configured?(settings.frontpad)
   end
 end

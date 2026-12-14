@@ -9,6 +9,8 @@ defmodule Delivest.NotificationsTest do
   alias Delivest.Notifications.{
     Dispatch,
     MarketingPushReservation,
+    NativeDelivery,
+    NativeDeliveryWorker,
     PushDelivery,
     PushDeliveryWorker
   }
@@ -19,6 +21,126 @@ defmodule Delivest.NotificationsTest do
   alias Delivest.Oms.{Cart, Order, OrderTransition}
   alias Delivest.Push.ClientSubscription
   alias Delivest.Segments.Segment
+
+  test "native marketing uses current device sessions and records only provider acceptance", %{
+    branch: branch,
+    client: client
+  } do
+    app =
+      Repo.insert!(%Delivest.Mobile.Application{
+        application_id: "ru.delivest.marketing",
+        brand: "Marketing",
+        environment: "test",
+        api_domain: "localhost",
+        links_domain: "localhost",
+        certificate_fingerprints: [],
+        push_project_id: "marketing-project",
+        registry_revision: 1,
+        active: true
+      })
+
+    {:ok, first_tokens} = Delivest.Mobile.Sessions.open(app, client.id, Ecto.UUID.generate())
+    {:ok, second_tokens} = Delivest.Mobile.Sessions.open(app, client.id, Ecto.UUID.generate())
+
+    first_session =
+      Repo.get!(Delivest.Mobile.Session, hd(String.split(first_tokens.refresh_token, ".")))
+
+    second_session =
+      Repo.get!(Delivest.Mobile.Session, hd(String.split(second_tokens.refresh_token, ".")))
+
+    assert {:ok, _} = Delivest.Mobile.Devices.put(first_session, "first-token", true)
+    assert {:ok, _} = Delivest.Mobile.Devices.put(second_session, "second-token", true)
+
+    source_id = active_source(branch, client)
+
+    assert {:ok, notice} =
+             Notifications.publish(client.id, %{title: "Private offer", body: "Private body"},
+               idempotency_key: source_id,
+               source_type: "marketing_reward",
+               source_id: source_id,
+               branch_id: branch.id,
+               expires_at: DateTime.add(DateTime.utc_now(), 3600),
+               channels: [:native_push]
+             )
+
+    schedule = Repo.get_by!(Schedule, kind: "notifications.dispatch", scope_key: "franchise")
+    Repo.update!(Ecto.Changeset.change(schedule, running: true, current_job_id: 218_010))
+    assert {:ok, generation} = Features.snapshot("notifications", :franchise)
+
+    context = %{
+      feature: "notifications",
+      scope: :franchise,
+      generation: generation,
+      schedule_id: schedule.id,
+      job_id: 218_010
+    }
+
+    assert :ok = Dispatch.perform(:franchise, context)
+
+    assert Repo.get_by!(Intent, notification_id: notice.id, channel: "native_push").status ==
+             "queued"
+
+    assert Repo.aggregate(NativeDelivery, :count) == 2
+
+    Delivest.Mobile.Devices.delete(first_session)
+    first = Repo.get_by!(NativeDelivery, session_id: first_session.id)
+    assert :ok = NativeDeliveryWorker.perform(Repo.get!(Oban.Job, first.job_id))
+    assert Repo.get!(NativeDelivery, first.id).status == "skipped"
+
+    previous_tokens = Elixir.Application.get_env(:delivest, :rustore_service_tokens)
+    previous_transport = Elixir.Application.get_env(:delivest, Delivest.Mobile.Rustore)
+
+    Elixir.Application.put_env(:delivest, :rustore_service_tokens, %{
+      "marketing-project" => "test"
+    })
+
+    Elixir.Application.put_env(:delivest, Delivest.Mobile.Rustore,
+      plug: {Req.Test, Delivest.Mobile.Rustore}
+    )
+
+    on_exit(fn ->
+      if previous_tokens,
+        do: Elixir.Application.put_env(:delivest, :rustore_service_tokens, previous_tokens),
+        else: Elixir.Application.delete_env(:delivest, :rustore_service_tokens)
+
+      if previous_transport,
+        do: Elixir.Application.put_env(:delivest, Delivest.Mobile.Rustore, previous_transport),
+        else: Elixir.Application.delete_env(:delivest, Delivest.Mobile.Rustore)
+    end)
+
+    Req.Test.stub(Delivest.Mobile.Rustore, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      payload = Jason.decode!(body)
+      assert payload["message"]["token"] == "second-token"
+      data = payload["message"]["data"]
+
+      assert data == %{
+               "notification_id" => notice.id,
+               "session_id" => second_session.id,
+               "type" => "marketing",
+               "url" => "https://localhost/mobile/campaign/#{notice.id}"
+             }
+
+      refute body =~ "Private offer"
+      refute body =~ "Private body"
+      Plug.Conn.send_resp(conn, 200, "{}")
+    end)
+
+    second = Repo.get_by!(NativeDelivery, session_id: second_session.id)
+    assert :ok = NativeDeliveryWorker.perform(Repo.get!(Oban.Job, second.job_id))
+    assert Repo.get!(NativeDelivery, second.id).status == "accepted"
+
+    assert Repo.get_by!(Intent, notification_id: notice.id, channel: "native_push").status ==
+             "sent"
+
+    alias Delivest.Mobile.{CampaignOpen, Campaigns}
+    assert {:error, :not_found} = Campaigns.open(insert(:client).id, notice.id, nil)
+    assert {:error, :not_found} = Campaigns.open(client.id, notice.id, first_session)
+    assert {:ok, _} = Campaigns.open(client.id, notice.id, second_session)
+    assert {:ok, _} = Campaigns.open(client.id, notice.id, nil)
+    assert Repo.aggregate(CampaignOpen, :count) == 1
+    assert Campaigns.recent_open(client.id, branch.id, DateTime.utc_now()) == notice.id
+  end
 
   setup do
     branch = insert(:branch)

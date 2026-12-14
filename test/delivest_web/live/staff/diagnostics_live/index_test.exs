@@ -11,7 +11,8 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.IndexTest do
     {:ok, view, _html} = live(conn, ~p"/staff/diagnostics")
 
     assert has_element?(view, "#main-sidebar")
-    assert has_element?(view, "#staff-page-header")
+    assert has_element?(view, "#staff-header h1", "Metrics")
+    refute has_element?(view, "#staff-page-header")
     assert has_element?(view, "#staff-metrics-frame[src='/staff/metrics']")
 
     conn = get(conn, ~p"/staff/metrics")
@@ -45,7 +46,7 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.IndexTest do
 
       assert has_element?(
                view,
-               "#sidebar-group-settings[open] #sidebar-settings-nav-data_system[aria-current='page']"
+               "#sidebar-group-settings[open] #sidebar-settings-nav-system[aria-current='page']"
              )
 
       assert has_element?(

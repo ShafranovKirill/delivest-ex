@@ -5,12 +5,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
 
   use DelivestWeb, :html
 
+  import DelivestWeb.Staff.FoundationComponents, only: [status_badge: 1]
+
   alias Delivest.LocalTime
   alias DelivestWeb.Staff.IntegrationLive.Presentation
 
   attr :state, :map, required: true
   attr :id, :string, required: true
   attr :branch, :any, default: nil
+  attr :can_recover, :boolean, default: false
   slot :action
 
   def summary(assigns) do
@@ -22,7 +25,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
       )
 
     ~H"""
-    <div id={@id} class="space-y-2 rounded-box border border-base-300 bg-base-100 p-4 text-sm">
+    <.card id={@id} class="space-y-3 p-4 text-sm">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <.scope_badge scope={@state.scope} />
         {render_slot(@action)}
@@ -49,6 +52,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
       </p>
       <p :if={@obligations.uncertain > 0} id={"#{@id}-uncertain"} class="text-xs text-warning">
         {gettext("Orders with uncertain CRM outcome: %{count}", count: @obligations.uncertain)}
+        <.link
+          :if={@can_recover && @branch}
+          id={"#{@id}-review-syncs"}
+          navigate={~p"/staff/b/#{@branch.slug}/integrations/recovery" <> "#recovery-syncs-title"}
+          class="staff-link staff-link-primary"
+        >{gettext("CRM orders needing review")}</.link>
       </p>
       <p :if={@obligations.accepted > 0} id={"#{@id}-accepted"} class="text-xs text-warning">
         {gettext("Accepted orders still open: %{count}", count: @obligations.accepted)}
@@ -60,7 +69,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
         capabilities={@state.capabilities}
       />
       <.warning_rows id={"#{@id}-warnings"} warnings={@state.warnings} />
-    </div>
+    </.card>
     """
   end
 
@@ -79,9 +88,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
     ~H"""
     <div id={@id} class="flex flex-wrap items-center justify-between gap-2">
       <span class="text-base-content/70">{gettext("Connection data")}</span>
-      <span class={["badge badge-sm", credential_class(@credentials.state)]}>
-        {@credentials.text}
-      </span>
+      <.status_badge
+        id={"#{@id}-badge"}
+        label={@credentials.text}
+        tone={credential_tone(@credentials.state)}
+        class="staff-badge-sm"
+      />
     </div>
     """
   end
@@ -95,9 +107,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
     <div id={@id} class="flex flex-wrap items-center justify-between gap-2">
       <span class="text-base-content/70">{gettext("Connection check")}</span>
       <span class="flex flex-wrap items-center gap-2">
-        <span class={["badge badge-sm", connection_class(@connection.state)]}>
-          {@connection.text}
-        </span>
+        <.status_badge
+          id={"#{@id}-badge"}
+          label={@connection.text}
+          tone={connection_tone(@connection.state)}
+          class="staff-badge-sm"
+        />
         <span :if={@connection.checked_at} class="text-xs text-base-content/60">
           {format_time(@connection.checked_at, @branch)}
         </span>
@@ -118,7 +133,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
         class="flex flex-wrap items-center justify-between gap-2"
       >
         <span class="text-base-content/70">{item.label}</span>
-        <span class={["badge badge-sm", usage_class(item.state)]}>{usage_text(item.state)}</span>
+        <.status_badge
+          id={"#{@id}-#{usage_key(item.label)}-badge"}
+          label={usage_text(item.state)}
+          tone={usage_tone(item.state)}
+          class="staff-badge-sm"
+        />
         <p :if={item.detail} class="w-full text-xs text-base-content/60">{item.detail}</p>
       </div>
     </div>
@@ -137,21 +157,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
         {gettext("Capabilities are independent of connection and branch settings.")}
       </p>
       <div :if={@provider in [:frontpad, :iiko, :rkeeper]} class="overflow-x-auto">
-        <table class="table table-xs mt-2">
-          <thead>
-            <tr>
-              <th>{gettext("Capability")}</th><th>Frontpad</th><th>iiko</th><th>r_keeper</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={{label, frontpad, iiko, rkeeper} <- @capabilities}>
-              <th>{label}</th>
-              <td>{capability_text(frontpad)}</td>
-              <td>{capability_text(iiko)}</td>
-              <td>{capability_text(rkeeper)}</td>
-            </tr>
-          </tbody>
-        </table>
+        <.table id={"#{@id}-rows"} rows={@capabilities}>
+          <:col :let={{label, _, _, _}} label={gettext("Capability")}>{label}</:col>
+          <:col :let={{_, value, _, _}} label="Frontpad">{capability_text(value)}</:col>
+          <:col :let={{_, _, value, _}} label="iiko">{capability_text(value)}</:col>
+          <:col :let={{_, _, _, value}} label="r_keeper">{capability_text(value)}</:col>
+        </.table>
         <p class="text-xs text-base-content/60">
           {gettext("Use the Frontpad catalog to match products.")}
         </p>
@@ -192,10 +203,10 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
   def usage_text(:not_ready), do: gettext("Not ready")
   def usage_text(:paused), do: gettext("Paused")
 
-  defp usage_class(:on), do: "badge-success"
-  defp usage_class(:not_ready), do: "badge-warning"
-  defp usage_class(:paused), do: "badge-warning"
-  defp usage_class(_state), do: "badge-ghost text-base-content/60"
+  defp usage_tone(:on), do: :success
+  defp usage_tone(:not_ready), do: :warning
+  defp usage_tone(:paused), do: :warning
+  defp usage_tone(_state), do: :muted
 
   defp main_text(:enabled), do: gettext("Enabled")
   defp main_text(:partial), do: gettext("Partially enabled")
@@ -215,15 +226,14 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponents do
   defp main_class(:finishing), do: "text-warning"
   defp main_class(_), do: "text-base-content/70"
 
-  defp credential_class(:complete), do: "badge-success"
-  defp credential_class(:partial), do: "badge-warning"
-  defp credential_class(:not_required), do: "badge-ghost text-base-content/60"
-  defp credential_class(_state), do: "badge-ghost text-base-content/60"
+  defp credential_tone(:complete), do: :success
+  defp credential_tone(:partial), do: :warning
+  defp credential_tone(_state), do: :muted
 
-  defp connection_class(:ok), do: "badge-success"
-  defp connection_class(:auth), do: "badge-error"
-  defp connection_class(:failed), do: "badge-warning"
-  defp connection_class(_state), do: "badge-ghost text-base-content/60"
+  defp connection_tone(:ok), do: :success
+  defp connection_tone(:auth), do: :error
+  defp connection_tone(:failed), do: :warning
+  defp connection_tone(_state), do: :muted
 
   defp usage_key(label) do
     label

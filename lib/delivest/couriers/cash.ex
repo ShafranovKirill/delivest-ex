@@ -22,13 +22,13 @@ defmodule Delivest.Couriers.Cash do
     end)
   end
 
-  def settle(%Staff{} = staff, branch_id, courier_id) do
+  def settle(%Staff{} = staff, branch_id, courier_id, expected_balance \\ nil) do
     with :ok <- Identity.authorize(staff, "orders.update", branch_id) do
-      insert(staff, branch_id, courier_id)
+      insert(staff, branch_id, courier_id, expected_balance)
     end
   end
 
-  defp insert(staff, branch_id, courier_id) do
+  defp insert(staff, branch_id, courier_id, expected_balance) do
     Repo.transaction(fn ->
       # Serializes even when no payment rows exist yet. The row locks below fix
       # the exact set used for both the totals and the settlement update.
@@ -56,6 +56,10 @@ defmodule Delivest.Couriers.Cash do
         card: payments |> Enum.filter(&(&1.method == :card)) |> Enum.sum_by(& &1.amount),
         orders: payments |> Enum.map(& &1.order_id) |> Enum.uniq() |> length()
       }
+
+      if expected_balance && balance != expected_balance do
+        Repo.rollback(:settlement_mismatch)
+      end
 
       case insert_settlement(staff, branch_id, courier_id, balance, until) do
         {:ok, settlement} ->

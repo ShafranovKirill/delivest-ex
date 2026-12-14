@@ -15,7 +15,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
          current_branch: nil
        )}
     else
-      {:ok, redirect(socket, to: ~p"/staff/branches/select")}
+      {:ok, redirect(socket, to: ~p"/staff/dashboard")}
     end
   end
 
@@ -32,7 +32,30 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
         _ -> :hub
       end
 
-    {:noreply, assign(socket, current_branch: branch, section: section)}
+    if Navigation.available_section?(
+         socket.assigns.current_staff,
+         socket.assigns.staff_branches,
+         branch,
+         section
+       ) do
+      {:noreply, assign(socket, current_branch: branch, section: section)}
+    else
+      {:noreply, redirect(socket, to: ~p"/staff/dashboard")}
+    end
+  end
+
+  @impl true
+  def handle_info(:features_changed, socket) do
+    if Navigation.available_section?(
+         socket.assigns.current_staff,
+         socket.assigns.staff_branches,
+         socket.assigns.current_branch,
+         socket.assigns.section
+       ) do
+      {:noreply, socket}
+    else
+      {:noreply, redirect(socket, to: ~p"/staff/dashboard")}
+    end
   end
 
   def staff_page_header(assigns) do
@@ -57,27 +80,63 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
         active={@section}
         part={:branches}
       />
-      <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <.link
-          :if={
-            Identity.can?(@current_staff, "marketing.read") and
-              Features.enabled?("marketing_policies", :franchise)
-          }
-          id="marketing-policies-link"
-          navigate={
-            if @current_branch,
-              do: ~p"/staff/marketing/policies?#{%{branch: @current_branch.slug}}",
-              else: ~p"/staff/marketing/policies"
-          }
-          class="card border border-base-300 bg-base-100 p-5 hover:border-primary"
-        >
-          <h2 class="font-semibold">{gettext("Marketing policies")}</h2>
-          <p class="text-sm text-base-content/60">
-            {gettext("Rewards and customer segments across the franchise.")}
-          </p>
-        </.link>
-      </section>
+      <.table
+        id="marketing-areas"
+        rows={areas(assigns)}
+        empty_title={gettext("Choose a branch for branch marketing settings.")}
+      >
+        <:col :let={area} label={gettext("Marketing areas")}>
+          <.link id={area.id} navigate={area.path} class="font-semibold">{area.name}</.link>
+        </:col>
+        <:col :let={area} label={gettext("Description")}>{area.description}</:col>
+      </.table>
     </div>
     """
+  end
+
+  defp areas(assigns) do
+    staff = assigns.current_staff
+    branch = assigns.current_branch
+
+    policy =
+      if Identity.can?(staff, "marketing.read") and
+           Features.enabled?("marketing_policies", :franchise) do
+        path =
+          if branch,
+            do: Navigation.branch_target(staff, branch, :policies),
+            else: ~p"/staff/marketing/policies"
+
+        [
+          %{
+            id: "marketing-policies-link",
+            path: path,
+            name: gettext("Marketing policies"),
+            description: gettext("Rewards and customer segments across the franchise.")
+          }
+        ]
+      else
+        []
+      end
+
+    branch_areas =
+      for {section, name, description} <- [
+            {:stocks, gettext("Banners"), gettext("Photos shown as stories on the website.")},
+            {:promotions, gettext("Discounts and promo codes"),
+             gettext("Promotion rules and issued codes")},
+            {:loyalty, gettext("Bonuses"), gettext("Branch bonus settings")},
+            {:links, gettext("Advertising links"), gettext("Create and track campaign links")}
+          ],
+          Navigation.available_section?(staff, assigns.staff_branches, branch, section) do
+        path =
+          if branch do
+            Navigation.branch_target(staff, branch, section)
+          else
+            ~p"/staff/marketing?#{%{section: section}}"
+          end
+
+        %{id: "marketing-area-#{section}", name: name, path: path, description: description}
+      end
+
+    policy ++ branch_areas
   end
 end

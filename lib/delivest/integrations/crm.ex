@@ -1,7 +1,7 @@
 defmodule Delivest.Integrations.Crm do
   import Ecto.Query, only: [from: 2]
 
-  alias Delivest.{Identity, Repo}
+  alias Delivest.{Identity, RecoveryPage, Repo}
   alias Delivest.Identity.Branch
 
   alias Delivest.Integrations.Crm.{
@@ -19,6 +19,7 @@ defmodule Delivest.Integrations.Crm do
   alias Delivest.Integrations.Journal
   alias Delivest.Integrations.Availability
   alias Delivest.Integrations.Health
+  alias Delivest.Integrations.StaffAccess
   alias Delivest.Oms.{Order, Orders}
 
   @permanent_errors [:branch_not_found, :unknown_provider, :missing_settings]
@@ -67,10 +68,25 @@ defmodule Delivest.Integrations.Crm do
 
   def active_provider(_branch), do: nil
 
-  def provider_for(%Branch{info: %{crm: %BranchSettings{} = settings}}, source),
-    do: BranchSettings.provider_for(settings, source)
+  def provider_for(%Branch{info: %{crm: %BranchSettings{} = settings}}, source) do
+    case BranchSettings.provider_for(settings, source) do
+      nil -> nil
+      provider -> if StaffAccess.allowed?(provider), do: provider
+    end
+  end
 
   def provider_for(_branch, _source), do: nil
+
+  def effective_managed?(%Order{crm: nil}), do: false
+
+  def effective_managed?(%Order{crm: %{provider: provider}}) do
+    case Registry.fetch(provider) do
+      {:ok, module} -> StaffAccess.allowed?(module.key())
+      {:error, :unknown_provider} -> true
+    end
+  end
+
+  def effective_managed?(%Order{}), do: true
 
   def manual_cancel_required?(
         %Order{
@@ -123,12 +139,81 @@ defmodule Delivest.Integrations.Crm do
     with :ok <- Identity.authorize(staff, "orders.update", branch_id),
          {:ok, uuid} <- Ecto.UUID.cast(order_id),
          %Order{crm: %{}} = order <- Repo.get_by(Order, id: uuid, branch_id: branch_id) do
-      resolve(order, action, number)
+      if action == "exists" do
+        Repo.transact(fn ->
+          current = Repo.one!(from o in Order, where: o.id == ^order.id, lock: "FOR UPDATE")
+          resolve(current, action, number)
+        end)
+      else
+        resolve(order, action, number)
+      end
     else
       {:error, :forbidden} -> {:error, :forbidden}
       _ -> {:error, :order_not_found}
     end
   end
+
+  # A printed number is not a Frontpad ID. Only trust a unique successful
+  # new_order response recorded for this local order and branch.
+  def recorded_delivery(%Order{crm: %{provider: "frontpad"}} = order) do
+    deliveries =
+      for %{
+            provider: "frontpad",
+            direction: :out,
+            status: 200,
+            branch_id: branch_id,
+            url: url,
+            response: body
+          } <- Journal.for_order(order.id),
+          branch_id == order.branch_id,
+          is_binary(body),
+          URI.parse(url).query in ["new_order", "new_order="],
+          {:ok, %{"result" => "success", "order_id" => id} = result} <- [Jason.decode(body)],
+          is_integer(id) or is_binary(id),
+          Regex.match?(~r/^[1-9][0-9]*$/, to_string(id)) do
+        %{
+          external_id: to_string(id),
+          external_number: result["order_number"] && to_string(result["order_number"]),
+          warnings: result["warnings"]
+        }
+      end
+
+    case Enum.uniq(deliveries) do
+      [delivery] -> {:ok, delivery}
+      [] -> :missing
+      _ -> :ambiguous
+    end
+  end
+
+  def recorded_delivery(_order), do: :missing
+
+  defp resolve(%{crm: %{provider: "frontpad", status: "unknown"}} = order, "exists", number)
+       when is_binary(number) do
+    number = String.trim(number)
+
+    cond do
+      number == "" ->
+        {:error, :number_required}
+
+      order.status in [:completed, :cancelled] ->
+        {:error, :not_reconcilable}
+
+      true ->
+        case recorded_delivery(order) do
+          {:ok, %{external_number: ^number} = delivery} ->
+            SyncState.sent(order, delivery, order.crm.attempts)
+
+          _ ->
+            Orders.update_order_crm(order, %{
+              external_number: number,
+              alert: "Номер записан. Проверьте ID, состав заказа и сертификат в Frontpad.",
+              last_error: "frontpad_id_unverified"
+            })
+        end
+    end
+  end
+
+  defp resolve(%{crm: %{provider: "frontpad"}}, "exists", _), do: {:error, :not_reconcilable}
 
   defp resolve(order, "acknowledge", _number), do: SyncState.acknowledge_alert(order)
 
@@ -165,6 +250,11 @@ defmodule Delivest.Integrations.Crm do
            )
 
            current = Repo.one!(from(o in Order, where: o.id == ^order.id, lock: "FOR UPDATE"))
+
+           if current.crm.provider == "frontpad" and
+                (current.status in [:cancelled, :completed] or current.crm.external_number != nil or
+                   current.crm.external_id != nil or recorded_delivery(current) != :missing),
+              do: Repo.rollback(:not_reconcilable)
 
            if current.crm.status not in allowed_statuses or
                 not Availability.crm_allowed?(current.branch_id, current.crm.provider, :orders) or
@@ -553,110 +643,152 @@ defmodule Delivest.Integrations.Crm do
     do: Commands.enqueue(order, action, args, event_id)
 
   def list_unknown_commands(staff, branch_id) do
+    with {:ok, %{entries: entries}} <-
+           unknown_commands_page(staff, branch_id, nil, reconcile: true),
+         do: {:ok, entries}
+  end
+
+  def unknown_commands_page(staff, branch_id, cursor, opts \\ []) do
     with :ok <- Identity.authorize(staff, "orders.update", branch_id) do
-      stale = DateTime.add(DateTime.utc_now(), -600, :second)
+      if opts[:reconcile], do: reconcile_unknown_commands(branch_id)
 
-      Repo.query!(
-        """
-        UPDATE crm_commands c SET status = 'unknown',
-          last_error = 'Worker stopped during CRM request', updated_at = now()
-        FROM orders o
-        WHERE o.id = c.order_id AND o.branch_id = $1
-          AND c.status = 'running' AND c.claimed_at < $2
-          AND NOT EXISTS (
-            SELECT 1 FROM oban_jobs j WHERE j.id = c.job_id AND j.state = 'executing'
-          )
-        """,
-        [Ecto.UUID.dump!(branch_id), stale]
-      )
+      query =
+        from(c in Command,
+          join: o in Order,
+          on: o.id == c.order_id,
+          where: o.branch_id == ^branch_id and c.status in ["unknown", "failed"],
+          order_by: [asc: c.id],
+          select: %{
+            job_id: c.id,
+            order_id: c.order_id,
+            phase: c.status,
+            last_error: c.last_error
+          }
+        )
 
-      Repo.query!(
-        """
-        UPDATE crm_commands c SET status = 'unknown',
-          last_error = 'Command job stopped or was pruned', updated_at = now()
-        FROM orders o
-        WHERE o.id = c.order_id AND o.branch_id = $1 AND c.status = 'pending'
-          AND c.inserted_at < $2
-          AND NOT EXISTS (
-            SELECT 1 FROM oban_jobs j WHERE j.id = c.job_id
-              AND j.state IN ('available', 'scheduled', 'retryable', 'executing')
-          )
-        """,
-        [Ecto.UUID.dump!(branch_id), stale]
-      )
-
-      {:ok,
-       Repo.all(
-         from(c in Command,
-           join: o in Order,
-           on: o.id == c.order_id,
-           where: o.branch_id == ^branch_id and c.status in ["unknown", "failed"],
-           order_by: [asc: c.id],
-           limit: 100,
-           select: %{
-             job_id: c.id,
-             order_id: c.order_id,
-             phase: c.status,
-             last_error: c.last_error
-           }
-         )
-       )}
+      {:ok, query |> after_command(cursor) |> RecoveryPage.fetch(& &1.job_id)}
     end
+  end
+
+  defp after_command(query, nil), do: query
+  defp after_command(query, id), do: from(c in query, where: c.id > ^id)
+
+  defp reconcile_unknown_commands(branch_id) do
+    stale = DateTime.add(DateTime.utc_now(), -600, :second)
+
+    Repo.query!(
+      """
+      UPDATE crm_commands c SET status = 'unknown',
+        last_error = 'Worker stopped during CRM request', updated_at = now()
+      FROM orders o
+      WHERE o.id = c.order_id AND o.branch_id = $1
+        AND c.status = 'running' AND c.claimed_at < $2
+        AND NOT EXISTS (
+          SELECT 1 FROM oban_jobs j WHERE j.id = c.job_id AND j.state = 'executing'
+        )
+      """,
+      [Ecto.UUID.dump!(branch_id), stale]
+    )
+
+    Repo.query!(
+      """
+      UPDATE crm_commands c SET status = 'unknown',
+        last_error = 'Command job stopped or was pruned', updated_at = now()
+      FROM orders o
+      WHERE o.id = c.order_id AND o.branch_id = $1 AND c.status = 'pending'
+        AND c.inserted_at < $2
+        AND NOT EXISTS (
+          SELECT 1 FROM oban_jobs j WHERE j.id = c.job_id
+            AND j.state IN ('available', 'scheduled', 'retryable', 'executing')
+        )
+      """,
+      [Ecto.UUID.dump!(branch_id), stale]
+    )
   end
 
   def list_unknown_syncs(staff, branch_id) do
-    with :ok <- Identity.authorize(staff, "orders.update", branch_id) do
-      stale = DateTime.add(DateTime.utc_now(), -600, :second)
+    with {:ok, %{entries: entries}} <- unknown_syncs_page(staff, branch_id, nil, reconcile: true),
+         do: {:ok, entries}
+  end
 
-      Repo.all(
+  def unknown_syncs_page(staff, branch_id, cursor, opts \\ []) do
+    with :ok <- Identity.authorize(staff, "orders.update", branch_id) do
+      if opts[:reconcile], do: reconcile_unknown_syncs(branch_id)
+
+      query =
         from(o in Order,
           where: o.branch_id == ^branch_id,
-          where: fragment("?->>'status' = 'sending'", o.crm),
-          where:
-            fragment(
-              "(?->>'sending_started_at') IS NULL OR (?->>'sending_started_at')::timestamptz < ?",
-              o.crm,
-              o.crm,
-              ^stale
-            ),
-          select: o.id,
-          limit: 100
+          where: fragment("?->>'status' IN ('unknown', 'failed')", o.crm),
+          where: fragment("COALESCE(?->>'alert', '') <> ''", o.crm),
+          order_by: [asc: o.updated_at, asc: o.id]
         )
-      )
-      |> Enum.each(fn order_id ->
-        Repo.transaction(fn ->
-          order = Repo.one(from(o in Order, where: o.id == ^order_id, lock: "FOR UPDATE"))
 
-          if order && order.crm.status == "sending" &&
-               (is_nil(order.crm.sending_started_at) ||
-                  DateTime.compare(order.crm.sending_started_at, stale) == :lt) do
-            case SyncState.unknown(
-                   order,
-                   "CRM request may have completed before worker stopped",
-                   order.crm.attempts
-                 ) do
-              {:ok, _} -> :ok
-              {:error, reason} -> Repo.rollback(reason)
-            end
-          end
-        end)
-      end)
+      page =
+        query
+        |> after_sync(cursor)
+        |> exclude_seen_syncs(opts[:seen] || [])
+        |> RecoveryPage.fetch(&{&1.updated_at, &1.id})
 
-      {:ok,
-       Repo.all(
-         from(o in Order,
-           where: o.branch_id == ^branch_id,
-           where: fragment("?->>'status' IN ('unknown', 'failed')", o.crm),
-           where: fragment("COALESCE(?->>'alert', '') <> ''", o.crm),
-           order_by: [asc: o.updated_at],
-           limit: 100
-         )
-       )}
+      {:ok, page}
     end
   end
 
+  defp after_sync(query, nil), do: query
+
+  defp after_sync(query, {updated_at, id}) do
+    from(o in query,
+      where: o.updated_at > ^updated_at or (o.updated_at == ^updated_at and o.id > ^id)
+    )
+  end
+
+  defp exclude_seen_syncs(query, []), do: query
+  defp exclude_seen_syncs(query, ids), do: from(o in query, where: o.id not in ^ids)
+
+  defp reconcile_unknown_syncs(branch_id) do
+    stale = DateTime.add(DateTime.utc_now(), -600, :second)
+
+    Repo.all(
+      from(o in Order,
+        where: o.branch_id == ^branch_id,
+        where: fragment("?->>'status' = 'sending'", o.crm),
+        where:
+          fragment(
+            "(?->>'sending_started_at') IS NULL OR (?->>'sending_started_at')::timestamptz < ?",
+            o.crm,
+            o.crm,
+            ^stale
+          ),
+        select: o.id,
+        limit: 100
+      )
+    )
+    |> Enum.each(fn order_id ->
+      Repo.transaction(fn ->
+        order = Repo.one(from(o in Order, where: o.id == ^order_id, lock: "FOR UPDATE"))
+
+        if order && order.crm.status == "sending" &&
+             (is_nil(order.crm.sending_started_at) ||
+                DateTime.compare(order.crm.sending_started_at, stale) == :lt) do
+          case SyncState.unknown(
+                 order,
+                 "CRM request may have completed before worker stopped",
+                 order.crm.attempts
+               ) do
+            {:ok, _} -> :ok
+            {:error, reason} -> Repo.rollback(reason)
+          end
+        end
+      end)
+    end)
+  end
+
+  defdelegate command_review_allowed?(staff), to: Commands, as: :operator_allowed?
+
   def resolve_command(staff, branch_id, command_id, action) when action in ["done", "retry"] do
-    with :ok <- Identity.authorize(staff, "orders.update", branch_id),
+    fresh_staff = Identity.fresh_staff(staff)
+
+    with :ok <- Identity.authorize(fresh_staff, "orders.update", branch_id),
+         true <- command_review_allowed?(fresh_staff),
          %Command{} = command <- Repo.get(Command, command_id),
          %Order{branch_id: ^branch_id} <- Repo.get(Order, command.order_id) do
       decision = if action == "done", do: :confirmed_effect, else: :retry
@@ -672,6 +804,7 @@ defmodule Delivest.Integrations.Crm do
         other -> other
       end
     else
+      false -> {:error, :forbidden}
       nil -> {:error, :command_not_resolvable}
       %Order{} -> {:error, :command_not_resolvable}
       error -> error

@@ -4,7 +4,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
   alias Delivest.{Identity, Repo}
   alias Delivest.Identity.Staff
   alias DelivestWeb.Staff.StaffLive.StaffFormComponent
-  import DelivestWeb.Staff.FoundationComponents, only: [filter_bar: 1]
+  import DelivestWeb.Staff.FoundationComponents, only: [filter_bar: 1, confirm_dialog: 1]
 
   on_mount {DelivestWeb.Hooks.Permission, "staff.read"}
 
@@ -143,7 +143,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
      socket
      |> put_flash(:info, msg)
      |> stream_insert(:staff, account)
-     |> push_navigate(to: staff_list_path(socket.assigns, staff.id))}
+     |> push_patch(to: staff_list_path(socket.assigns, staff.id))}
   end
 
   @impl true
@@ -185,36 +185,42 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header
-      title={if @live_action in [:new, :edit], do: @page_title, else: gettext("Staff")}
-      subtitle={
-        if @live_action == :index, do: gettext("Manage system staff accounts and branches access.")
-      }
-    >
-      <:actions>
-        <.link
-          :if={@live_action in [:new, :edit]}
-          id="staff-back-to-list"
-          navigate={staff_list_path(assigns, @staff.id)}
-          class="btn btn-ghost"
-        >{gettext("Back to staff")}</.link>
-        <button
-          :if={@live_action in [:new, :edit]}
-          type="submit"
-          form="account-form"
-          class="btn btn-primary"
-          data-staff-save={if @live_action == :new, do: "create", else: "edit"}
-        >{gettext("Save")}</button>
-        <.button
-          :if={@live_action == :index and Identity.can?(@current_staff, "staff.create")}
-          navigate={~p"/staff/employee/new?#{build_query_params(assigns, %{})}"}
-          class="btn btn-primary"
-        >
-          <.icon name="hero-plus" class="size-5" />
-          {gettext("Create Staff")}
-        </.button>
-      </:actions>
-    </.page_header>
+    <%= if @live_action == :index do %>
+      <.page_toolbar id="staff-list-toolbar" title={gettext("Staff")}>
+        <:filters>
+          <.filter_bar
+            id="staff-filter"
+            query={@search}
+            query_name="search"
+            query_placeholder={gettext("Search staff...")}
+            event="search"
+            reset_path={~p"/staff/employee"}
+            compact
+          />
+        </:filters>
+        <:primary_action>
+          <.button
+            :if={Identity.can?(@current_staff, "staff.create")}
+            id="staff-create"
+            patch={~p"/staff/employee/new?#{build_query_params(assigns, %{})}"}
+            class="staff-button staff-button-primary staff-button-sm"
+            aria-label={gettext("Create Staff")}
+          >
+            <.icon name="hero-plus" class="size-4" />{gettext("Create")}
+          </.button>
+        </:primary_action>
+      </.page_toolbar>
+    <% else %>
+      <.page_header title={@page_title}>
+        <:actions>
+          <.link
+            id="staff-back-to-list"
+            patch={staff_list_path(assigns, @staff.id)}
+            class="staff-button staff-button-ghost"
+          >{gettext("Back to staff")}</.link>
+        </:actions>
+      </.page_header>
+    <% end %>
     """
   end
 
@@ -222,31 +228,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
-      <%= if @live_action in [:new, :edit] do %>
-        <div
-          id="staff-edit-page"
-          class="mx-auto max-w-4xl rounded-box border border-base-300 bg-base-100"
-        >
-          <.live_component
-            :if={@staff}
-            module={StaffFormComponent}
-            id={@staff.id || :new}
-            action={@live_action}
-            staff={@staff}
-            current_staff={@current_staff}
-            patch={staff_list_path(assigns, @staff.id)}
-          />
-        </div>
-      <% else %>
-        <.filter_bar
-          id="staff-filter"
-          query={@search}
-          query_name="search"
-          query_placeholder={gettext("Search staff...")}
-          event="search"
-          reset_path={~p"/staff/employee"}
-        />
-
+      <div inert={@live_action in [:new, :edit]} class="space-y-6">
         <% path_fn = fn overrides -> ~p"/staff/employee?#{build_query_params(assigns, overrides)}" end %>
 
         <.table
@@ -266,7 +248,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
           <:col :let={{_id, stf}} label={gettext("Login")} sort="login">
             <span id={"staff-row-#{stf.id}"} class="font-bold scroll-mt-24">{stf.login}</span>
           </:col>
-          <:col :let={{_id, stf}} label={gettext("Name")}>
+          <:col :let={{_id, stf}} label={gettext("Employee name")}>
             {stf.name || "—"}
           </:col>
           <:col :let={{_id, stf}} label={gettext("Role")}>
@@ -287,8 +269,11 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
                   Identity.can?(@current_staff, "staff.update") and
                     Identity.manages_staff?(@current_staff, stf)
                 }
-                navigate={~p"/staff/employee/#{stf.id}/edit?#{build_query_params(assigns, %{})}"}
-                class="btn btn-ghost btn-xs btn-square"
+                id={"staff-edit-#{stf.id}"}
+                patch={~p"/staff/employee/#{stf.id}/edit?#{build_query_params(assigns, %{})}"}
+                class="staff-button staff-button-ghost staff-button-xs staff-icon-button"
+                title={gettext("Edit")}
+                aria-label={gettext("Edit")}
               >
                 <.icon name="hero-pencil-square" class="size-4" />
               </.button>
@@ -296,7 +281,9 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
                 :if={Identity.can?(@current_staff, "staff.delete") and manages?(@current_staff, stf)}
                 phx-click="delete_click"
                 phx-value-id={stf.id}
-                class="btn btn-ghost btn-xs btn-square text-error hover:bg-error/10"
+                class="staff-button staff-button-ghost staff-button-xs staff-icon-button text-error hover:bg-error/10"
+                title={gettext("Delete")}
+                aria-label={gettext("Delete")}
               >
                 <.icon name="hero-trash" class="size-4" />
               </.button>
@@ -308,21 +295,40 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
           <.pagination meta={@meta} path_fn={path_fn} page_sizes={[25, 50, 100]} />
         </div>
 
-        <.modal
+        <.confirm_dialog
+          :if={@staff_to_delete}
           id="delete-staff-modal"
-          show={@staff_to_delete != nil}
           title={gettext("Delete Staff")}
-          description={
-            gettext(
-              "Are you sure you want to delete this staff member? This will revoke their access."
-            )
+          message={
+            gettext("Delete %{name}? This will revoke their access.", name: @staff_to_delete.login)
           }
-          confirm_label={gettext("Delete")}
-          danger={true}
-          on_cancel={JS.push("cancel_delete")}
-          on_confirm={JS.push("confirm_delete")}
+          action={gettext("Delete")}
+          stay_event="cancel_delete"
+          action_event="confirm_delete"
         />
-      <% end %>
+      </div>
+
+      <.slide_over
+        :if={@live_action in [:new, :edit] and @staff}
+        id="staff-editor"
+        title={@page_title}
+        show
+        wide
+        return_focus_id={if(@staff.id, do: "staff-edit-#{@staff.id}", else: "staff-create")}
+        on_close={JS.patch(staff_list_path(assigns, @staff.id))}
+      >
+        <div id="staff-edit-page">
+          <.live_component
+            :if={@staff}
+            module={StaffFormComponent}
+            id={@staff.id || :new}
+            action={@live_action}
+            staff={@staff}
+            current_staff={@current_staff}
+            patch={staff_list_path(assigns, @staff.id)}
+          />
+        </div>
+      </.slide_over>
     </div>
     """
   end

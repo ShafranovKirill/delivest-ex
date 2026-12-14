@@ -51,8 +51,10 @@ defmodule Delivest.Money do
   def to_rubles(amount) when rem(amount, 100) == 0, do: div(amount, 100)
   def to_rubles(amount), do: amount / 100
 
-  @spec percent(t(), number()) :: t()
-  def percent(amount, percent), do: div(amount * percent * 2 + 100, 200)
+  @doc "Calculates the amount in kopecks for a whole-number percentage from 1 to 100."
+  @spec percent(t(), 1..100) :: t()
+  def percent(amount, percent) when is_integer(amount) and percent in 1..100,
+    do: div(amount * percent * 2 + 100, 200)
 
   @spec round_up(t(), pos_integer()) :: t()
   def round_up(amount, step) do
@@ -61,6 +63,10 @@ defmodule Delivest.Money do
       rest -> amount - rest + step
     end
   end
+
+  @doc "Maximum combined discount leaving one ruble payable, without raising a lower price."
+  @spec discountable(non_neg_integer()) :: non_neg_integer()
+  def discountable(total), do: max(total - 100, 0)
 
   @spec distribute(non_neg_integer(), [non_neg_integer()]) :: [non_neg_integer()]
   def distribute(amount, weights) do

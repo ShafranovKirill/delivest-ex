@@ -4,7 +4,7 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesBuilder do
   alias Delivest.Money
   alias Delivest.Promo.Dsl
 
-  @condition_types ~w(subtotal quantity has has_any fulfillment time weekday first_order)
+  @condition_types ~w(subtotal quantity has has_any fulfillment time weekday first_order order_channel)
   @effect_types ~w(percent amount gift gift_any price)
   @ops ~w(>= > <= < =)
   @fulfillments ~w(delivery pickup dine_in)
@@ -18,13 +18,31 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesBuilder do
   def fulfillments, do: @fulfillments
   def weekdays, do: @weekdays
 
-  def new, do: %__MODULE__{effects: [blank_effect("percent")]}
+  def new, do: %__MODULE__{}
 
   def template("discount"), do: new()
 
   def template("first_order"),
     do: %__MODULE__{
       conditions: [blank_condition("first_order")],
+      effects: [blank_effect("percent")]
+    }
+
+  def template("gift_threshold"),
+    do: %__MODULE__{
+      conditions: [blank_condition("subtotal")],
+      effects: [blank_effect("gift")]
+    }
+
+  def template("bundle"),
+    do: %__MODULE__{
+      conditions: [blank_condition("has"), blank_condition("has")],
+      effects: [blank_effect("amount")]
+    }
+
+  def template("pickup"),
+    do: %__MODULE__{
+      conditions: [%{"type" => "fulfillment", "values" => ["pickup"]}],
       effects: [blank_effect("percent")]
     }
 
@@ -130,8 +148,9 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesBuilder do
 
   def condition_error(%{"type" => "has"} = row), do: product_error(row, "count")
 
-  def condition_error(%{"type" => type, "values" => values}) when type in ~w(fulfillment weekday),
-    do: if(values == [], do: gettext("Choose at least one option"))
+  def condition_error(%{"type" => type, "values" => values})
+      when type in ~w(fulfillment weekday order_channel),
+      do: if(values == [], do: gettext("Choose at least one option"))
 
   def condition_error(%{"type" => "time", "from" => from, "to" => to}) do
     cond do
@@ -225,7 +244,7 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesBuilder do
     do: ~s(has "#{product}" x#{trim(count)})
 
   defp condition_text(%{"type" => type, "values" => values})
-       when type in ~w(fulfillment weekday),
+       when type in ~w(fulfillment weekday order_channel),
        do: "#{type} in (#{Enum.join(values, ", ")})"
 
   defp condition_text(%{"type" => "time", "from" => from, "to" => to}),
@@ -261,6 +280,7 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesBuilder do
   defp blank_condition("quantity"), do: %{"type" => "quantity", "op" => ">=", "value" => ""}
   defp blank_condition("has_any"), do: %{"type" => "has_any", "products" => [], "count" => "1"}
   defp blank_condition("has"), do: %{"type" => "has", "product" => "", "count" => "1"}
+  defp blank_condition("order_channel"), do: %{"type" => "order_channel", "values" => []}
   defp blank_condition("fulfillment"), do: %{"type" => "fulfillment", "values" => []}
   defp blank_condition("time"), do: %{"type" => "time", "from" => "", "to" => ""}
   defp blank_condition("weekday"), do: %{"type" => "weekday", "values" => []}
@@ -272,8 +292,8 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesBuilder do
   defp blank_effect("amount"),
     do: %{"type" => "amount", "value" => "", "target" => "cart", "products" => []}
 
-  defp blank_effect("gift_any"), do: %{"type" => "gift_any", "products" => [], "count" => "1"}
-  defp blank_effect("gift"), do: %{"type" => "gift", "product" => "", "count" => "1"}
+  defp blank_effect("gift_any"), do: %{"type" => "gift_any", "products" => [], "count" => ""}
+  defp blank_effect("gift"), do: %{"type" => "gift", "product" => "", "count" => ""}
   defp blank_effect("price"), do: %{"type" => "price", "product" => "", "price" => ""}
 
   defp normalize_condition(row) do
@@ -364,6 +384,9 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesBuilder do
   defp condition_row({:fulfillment, types}),
     do: %{"type" => "fulfillment", "values" => Enum.map(types, &to_string/1)}
 
+  defp condition_row({:order_channel, platforms}),
+    do: %{"type" => "order_channel", "values" => Enum.map(platforms, &to_string/1)}
+
   defp condition_row({:weekday, days}),
     do: %{"type" => "weekday", "values" => Enum.map(days, &Enum.at(@weekdays, &1 - 1))}
 
@@ -372,27 +395,27 @@ defmodule DelivestWeb.Staff.PromotionLive.RulesBuilder do
 
   defp condition_row(:first_order), do: blank_condition("first_order")
 
-  defp effect_row({:percent, value, target, cap}) do
+  def effect_row({:percent, value, target, cap}) do
     "percent"
     |> blank_effect()
     |> Map.merge(%{"value" => to_string(value), "cap" => if(cap, do: Money.input(cap), else: "")})
     |> Map.merge(target_row(target))
   end
 
-  defp effect_row({:amount, value, target}),
+  def effect_row({:amount, value, target}),
     do:
       "amount"
       |> blank_effect()
       |> Map.put("value", Money.input(value))
       |> Map.merge(target_row(target))
 
-  defp effect_row({:gift_any, slugs, count}),
+  def effect_row({:gift_any, slugs, count}),
     do: %{"type" => "gift_any", "products" => slugs, "count" => to_string(count)}
 
-  defp effect_row({:gift, slug, count}),
+  def effect_row({:gift, slug, count}),
     do: %{"type" => "gift", "product" => slug, "count" => to_string(count)}
 
-  defp effect_row({:price, slug, price}),
+  def effect_row({:price, slug, price}),
     do: %{"type" => "price", "product" => slug, "price" => Money.input(price)}
 
   defp target_row(:cart), do: %{"target" => "cart", "products" => []}

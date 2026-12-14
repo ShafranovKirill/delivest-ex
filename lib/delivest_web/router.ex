@@ -41,6 +41,10 @@ defmodule DelivestWeb.Router do
     plug DelivestWeb.Plugs.RateLimit, bucket: :client_auth, limit: 5, period: :timer.minutes(1)
   end
 
+  pipeline :mobile_auth_rate_limit do
+    plug DelivestWeb.Plugs.RateLimit, bucket: :mobile_auth, limit: 60, period: :timer.minutes(1)
+  end
+
   pipeline :order_rate_limit do
     plug DelivestWeb.Plugs.RateLimit, bucket: :orders, limit: 10, period: :timer.minutes(1)
   end
@@ -86,6 +90,12 @@ defmodule DelivestWeb.Router do
     get "/ready", HealthController, :ready
   end
 
+  scope "/", DelivestWeb.Client do
+    get "/.well-known/assetlinks.json", MobileLinksController, :asset_links
+    get "/mobile/orders/:branch/:id", MobileLinksController, :order
+    get "/mobile/campaign/:id", MobileLinksController, :campaign
+  end
+
   scope "/r", DelivestWeb.Advertising do
     pipe_through :advertising_redirect
     get "/:token", RedirectController, :show
@@ -103,6 +113,14 @@ defmodule DelivestWeb.Router do
 
       post "/call", AuthController, :start
     end
+  end
+
+  scope "/client/mobile/auth", DelivestWeb.Client.Auth do
+    pipe_through [:client_api, :mobile_auth_rate_limit]
+
+    post "/call/:id/complete", AuthController, :mobile_complete
+    post "/refresh", AuthController, :mobile_refresh
+    post "/logout", AuthController, :mobile_logout
   end
 
   scope "/client/geo", DelivestWeb.Client.Geo do
@@ -132,10 +150,41 @@ defmodule DelivestWeb.Router do
     get "/documents/:kind", FranchiseController, :document
   end
 
+  scope "/client/storefront/v1", DelivestWeb.Client.Storefront do
+    pipe_through :api
+    get "/bootstrap", BootstrapController, :show
+    get "/manifest", BootstrapController, :manifest
+    get "/sections/:section", SectionController, :show
+  end
+
+  scope "/client/session", DelivestWeb.Client.Session do
+    pipe_through [:client_api, :client_identity]
+    get "/bootstrap", BootstrapController, :show
+  end
+
+  scope "/client/mobile", DelivestWeb.Client do
+    pipe_through [:client_api, :client_identity, :client_required, :mobile_auth_rate_limit]
+
+    post "/campaigns/:id/open", MobileCampaignController, :open
+    put "/devices/:installation_id", MobileDevicesController, :upsert
+    delete "/devices/:installation_id", MobileDevicesController, :delete
+  end
+
+  scope "/client/mobile/account-deletion", DelivestWeb.Client.Auth do
+    pipe_through [:client_api, :client_identity, :client_required, :mobile_auth_rate_limit]
+
+    get "/", AuthController, :account_deletion_status
+    post "/call", AuthController, :start_account_deletion
+    post "/call/:id/confirm", AuthController, :confirm_account_deletion
+    post "/call/:id/complete", AuthController, :complete_account_deletion
+  end
+
   scope "/client", DelivestWeb.Client do
     pipe_through [:client_api, :client_identity, :client_required]
 
     get "/me", Profile.ProfileController, :show
+    get "/payment-methods", PaymentMethodController, :index
+    delete "/payment-methods/:id", PaymentMethodController, :delete
     get "/loyalty", Loyalty.LoyaltyController, :show
     post "/push", Push.PushController, :subscribe_client
     delete "/push", Push.PushController, :unsubscribe_client
@@ -166,6 +215,7 @@ defmodule DelivestWeb.Router do
     scope "/analytics", Analytics do
       pipe_through :analytics_rate_limit
       post "/events", EventController, :create
+      post "/events/batch", BatchController, :create
     end
 
     scope "/branches", Branch do
@@ -201,6 +251,7 @@ defmodule DelivestWeb.Router do
 
     scope "/orders", Order do
       get "/active", OrderController, :active
+      get "/recovery", OrderController, :recovery
       get "/:id", OrderController, :show
       post "/:id/cancel", OrderController, :cancel
       post "/:id/pay", OrderController, :pay
@@ -225,7 +276,10 @@ defmodule DelivestWeb.Router do
   end
 
   pipeline :zvonok_journal do
-    plug DelivestWeb.Plugs.IntegrationJournal, provider: :zvonok
+    plug DelivestWeb.Plugs.IntegrationJournal,
+      provider: :zvonok,
+      log_path: "/integrations/zvonok/[REDACTED]",
+      log_request: false
   end
 
   scope "/integrations", DelivestWeb.Integrations do
@@ -248,7 +302,7 @@ defmodule DelivestWeb.Router do
   scope "/integrations", DelivestWeb.Integrations do
     pipe_through :zvonok_journal
 
-    get "/zvonok/:token", ZvonokWebhookController, :create
+    get "/zvonok/:token", ZvonokWebhookController, :create, log: false
   end
 
   pipeline :yandex_eda do
@@ -316,6 +370,9 @@ defmodule DelivestWeb.Router do
     get "/integrations/yandex-ads/callback", YandexAdsOAuthController, :callback
     get "/b/:branch_slug/products/export", StaffMenuExportController, :show
     get "/b/:branch_slug/products/workbook", StaffProductWorkbookController, :show
+    get "/b/:branch_slug/printing/:type/:order_id", PrintingController, :show
+    get "/b/:branch_slug/printing/:type/:order_id/print", PrintingController, :print
+    get "/b/:branch_slug/finance/printing", PrintingController, :settings_redirect
     get "/b/:branch_slug/site-snapshot", StaffSiteSnapshotController, :show
     get "/franchise/site-snapshot", StaffSiteSnapshotController, :show_franchise
     get "/franchise/instance-backup/:id", StaffSiteSnapshotController, :download_instance
@@ -345,6 +402,7 @@ defmodule DelivestWeb.Router do
         {DelivestWeb.Hooks.StaffAuth, :require_authenticated_staff},
         {DelivestWeb.Hooks.StaffBranches, :default},
         {DelivestWeb.Hooks.CommandPalette, :default},
+        {DelivestWeb.Hooks.FeatureAccess, :default},
         {DelivestWeb.Hooks.StaffPath, :default},
         {DelivestWeb.Hooks.NewOrders, :default}
       ] do
@@ -360,11 +418,18 @@ defmodule DelivestWeb.Router do
         {DelivestWeb.Hooks.NewOrders, :default},
         {DelivestWeb.Hooks.StaffBranches, :default},
         {DelivestWeb.Hooks.CommandPalette, :default},
+        {DelivestWeb.Hooks.IntegrationAccess, :default},
+        {DelivestWeb.Hooks.FeatureAccess, :default},
         {DelivestWeb.Hooks.StaffPath, :default}
       ] do
-      live "/settings", SettingsLive.Index, :index
+      live "/settings", SettingsLive.Home, :index
+      live "/settings/system", SettingsLive.Home, :system
+      live "/settings/features", SettingsLive.Index, :index
       live "/settings/data-transfer", SettingsLive.DataTransfer, :index
       live "/settings/data-system", LogLive.Index, :data_system
+      live "/franchise/fiscal", ReceiptLive.FiscalSettings, :index
+      live "/franchise/printing", ReceiptLive.Printing, :index
+      live "/franchise/printing/:type", ReceiptLive.Printing, :editor
 
       if Mix.env() in [:dev, :test] do
         live "/foundation-gallery", FoundationGalleryLive, :index
@@ -387,6 +452,7 @@ defmodule DelivestWeb.Router do
       end
 
       scope "/franchise", FranchiseLive do
+        live "/android", Android, :index
         live "/", Index, :index
         live "/documents/:kind", Index, :document
         live "/:section", Index, :section
@@ -451,6 +517,7 @@ defmodule DelivestWeb.Router do
           {DelivestWeb.Hooks.StaffBranches, :default},
           {DelivestWeb.Hooks.CommandPalette, :default},
           {DelivestWeb.Hooks.StaffPath, :default},
+          {DelivestWeb.Hooks.FeatureAccess, :default},
           {DelivestWeb.Hooks.Permission, "orders.cook"}
         ] do
         live "/kitchen", KitchenLive.Index, :index
@@ -464,6 +531,7 @@ defmodule DelivestWeb.Router do
           {DelivestWeb.Hooks.StaffActiveBranch, :default},
           {DelivestWeb.Hooks.StaffBranches, :default},
           {DelivestWeb.Hooks.CommandPalette, :default},
+          {DelivestWeb.Hooks.FeatureAccess, :default},
           {DelivestWeb.Hooks.StaffPath, :default},
           {DelivestWeb.Hooks.Permission, "pos.use"}
         ] do
@@ -479,6 +547,8 @@ defmodule DelivestWeb.Router do
           {DelivestWeb.Hooks.NewOrders, :default},
           {DelivestWeb.Hooks.StaffBranches, :default},
           {DelivestWeb.Hooks.CommandPalette, :default},
+          {DelivestWeb.Hooks.IntegrationAccess, :default},
+          {DelivestWeb.Hooks.FeatureAccess, :default},
           {DelivestWeb.Hooks.StaffPath, :default}
         ] do
         live "/dashboard", DashboardLive.Index, :index
@@ -500,6 +570,7 @@ defmodule DelivestWeb.Router do
           live "/recovery", Recovery, :index
           live "/frontpad", Frontpad, :index
           live "/ycart", Ycart, :index
+          live "/vk-ads", VkAds, :index
           live "/iiko", Iiko, :index
           live "/rkeeper", Rkeeper, :index
           live "/routes", Routes, :index
@@ -524,6 +595,7 @@ defmodule DelivestWeb.Router do
           live "/operations", Operations, :index
           live "/stops", StopList, :index
           live "/modifiers", Modifiers, :index
+          live "/collections", Collections, :index
           live "/suggested", Suggested, :index
           live "/tags", Tags, :index
           live "/tags/new", Tags, :new
@@ -604,6 +676,11 @@ defmodule DelivestWeb.Router do
     pipe_through :api
 
     get "/openapi", OpenApiSpex.Plug.RenderSpec, spec: DelivestWeb.OpenApi
+    get "/scalar/openapi", DelivestWeb.Plugs.ScalarSpec, []
+  end
+
+  scope "/api" do
+    get "/reference", DelivestWeb.Plugs.ScalarReference, []
   end
 
   if Application.compile_env(:delivest, :dev_routes) do
@@ -612,6 +689,11 @@ defmodule DelivestWeb.Router do
 
       live_dashboard "/dashboard", metrics: DelivestWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
+    end
+
+    scope "/dev/atol/api", DelivestWeb.Dev do
+      post "/auth/v1/gettoken", AtolStubController, :token
+      get "/kkt/v1/cash-registers", AtolStubController, :cash_registers
     end
 
     scope "/dev/atol/possystem/v5", DelivestWeb.Dev do

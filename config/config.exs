@@ -33,6 +33,7 @@ config :delivest, Oban,
   crontab: [
     {"* * * * *", Delivest.Maintenance.DispatchWorker},
     {"5 * * * *", Delivest.Oms.Workers.StaleOrderWorker},
+    {"* * * * *", Delivest.Integrations.Frontpad.ReconciliationScheduler},
     {"0 10 * * *", Delivest.Loyalty.ExpiryNoticeWorker},
     {"*/10 * * * *", Delivest.Integrations.Poller.Worker, args: %{poller: "crm_stops"}},
     {"*/5 * * * *", Delivest.Oms.Kitchen.DispatchWorker},
@@ -97,9 +98,14 @@ config :esbuild,
   version: "0.25.4",
   delivest: [
     args:
-      ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --alias:@=.),
+      ~w(js/app.js js/staff_login.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --alias:@=.),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
+  ],
+  shadcn_staff: [
+    args:
+      ~w(js/shadcn_combobox.jsx js/shadcn_staff.jsx js/staff_select.jsx js/staff_command.jsx js/staff_menus.jsx js/staff_panels.jsx --bundle --format=esm --splitting --target=es2022 --outdir=../priv/static/assets/js --chunk-names=chunks/[name]-[hash] --alias:@=.),
+    cd: Path.expand("../assets", __DIR__)
   ]
 
 # Configure tailwind (the version is required)

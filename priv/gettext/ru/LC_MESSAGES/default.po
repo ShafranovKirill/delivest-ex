@@ -1953,6 +1953,12 @@ msgstr "Вкл."
 msgid "Open"
 msgstr "Открыто"
 
+#: lib/delivest_web/live/staff/franchise_live/index.ex:707
+#, elixir-autogen, elixir-format
+msgctxt "action"
+msgid "Open"
+msgstr "Открыть"
+
 #: lib/delivest_web/live/staff/order_live/components/order_card_component.ex:565
 #, elixir-autogen, elixir-format
 msgid "Open client card"
@@ -4642,9 +4648,6 @@ msgstr "Клиент"
 
 #: lib/delivest_web/live/staff/order_live/components/details_component.ex:37
 #, elixir-autogen, elixir-format
-msgid "Fulfillment"
-msgstr "Способ получения"
-
 #: lib/delivest_web/live/staff/order_live/components/client_panel.ex:52
 #, elixir-autogen, elixir-format
 msgid "New client"
@@ -6153,6 +6156,11 @@ msgstr "Нет доступных филиалов"
 msgid "Clear selection"
 msgstr "Снять выбор"
 
+#: lib/delivest_web/live/staff/product_live/products.ex:747
+#, elixir-autogen, elixir-format
+msgid "Actions for %{name}"
+msgstr "Действия для товара «%{name}»"
+
 #: lib/delivest_web/components/core_components.ex:443
 #, elixir-autogen, elixir-format
 msgid "Selected: %{count}"
@@ -6662,6 +6670,11 @@ msgstr "Эл. почта"
 #, elixir-autogen, elixir-format
 msgid "Express, up to 20 kg"
 msgstr "Экспресс, до 20 кг"
+
+#: lib/delivest_web/live/staff/order_live/components/order_delivery.ex:214
+#, elixir-autogen, elixir-format
+msgid "Check the request in Yandex Delivery"
+msgstr "Проверьте заявку в Яндекс Доставке"
 
 #: lib/delivest_web/live/staff/order_live/components/order_card_component.ex:979
 #, elixir-autogen, elixir-format
@@ -8106,7 +8119,16 @@ msgstr "Увеличить время"
 #: lib/delivest_web/live/staff/order_live/components/intake_controls.ex:47
 #, elixir-autogen, elixir-format
 msgid "Order intake"
-msgstr "Приём заказа"
+msgstr "Приём заказов"
+
+msgid "Pause new orders or add preparation time when the branch is busy."
+msgstr "Пауза приёма заказов и дополнительное время на готовку при высокой загрузке."
+
+msgid "Pause new orders"
+msgstr "Пауза приёма заказов"
+
+msgid "Additional preparation time"
+msgstr "Дополнительное время на готовку"
 
 #: lib/delivest_web/live/staff/order_live/components/intake_controls.ex:21
 #, elixir-autogen, elixir-format
@@ -8447,6 +8469,9 @@ msgstr "Не оплачен вовремя"
 #, elixir-autogen, elixir-format
 msgid "The order is waiting for the online payment"
 msgstr "Заказ ждёт онлайн-оплаты"
+
+msgid "Wait for YooKassa to confirm payment, then try again."
+msgstr "Дождитесь подтверждения оплаты от ЮKassa и повторите действие."
 
 #: lib/delivest_web/live/staff/integration_live/presentation.ex:392
 #, elixir-autogen, elixir-format
@@ -10164,6 +10189,54 @@ msgstr "Нет исключённых групп"
 msgid "Choose a promotion scenario"
 msgstr "Выберите сценарий акции"
 
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "What would you like to create?"
+msgstr "Что создать?"
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Create promo code"
+msgstr "Создать промокод"
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Automatic promotion"
+msgstr "Автоматическая скидка"
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Gift above a cart total"
+msgstr "Подарок от суммы"
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Set a cart minimum and choose a gift."
+msgstr "Укажите минимальную сумму заказа и выберите подарок."
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Bundle discount"
+msgstr "Набор дешевле"
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Discount on an order with two chosen products."
+msgstr "Скидка на заказ с парой выбранных товаров."
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Pickup promo code"
+msgstr "Промокод на самовывоз"
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Choose a reward for pickup orders."
+msgstr "Выберите награду для заказов на самовывоз."
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Choose a reward, conditions and how to issue the code."
+msgstr "Выберите награду, условия и способ выдачи кода."
+
+#: lib/delivest_web/live/staff/promotion_live/promotions.ex
+msgid "Create"
+msgstr "Создать"
+
+#: lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex
+msgid "How should it apply?"
+msgstr "Как применять?"
+
 #: lib/delivest_web/live/staff/promotion_live/promotions.ex:261
 #, elixir-autogen, elixir-format
 msgid "Choose products, a discount and how customers receive it."
@@ -11543,8 +11616,8 @@ msgstr "Выберите «Обзор точки», чтобы перейти с
 
 #: lib/delivest_web/controllers/staff/staff_active_branch_controller.ex:22
 #, elixir-autogen, elixir-format
-msgid "Choose Overview of the network to leave this branch page."
-msgstr "Выберите «Обзор сети», чтобы выйти со страницы точки."
+msgid "Choose Whole franchise to leave this branch page."
+msgstr "Выберите «Вся франшиза», чтобы выйти со страницы точки."
 
 #: lib/delivest_web/components/staff/foundation_components.ex:479
 #, elixir-autogen, elixir-format
@@ -11714,6 +11787,9 @@ msgstr "Обзор точки"
 msgid "Overview of the network"
 msgstr "Обзор сети"
 
+msgid "Whole franchise"
+msgstr "Вся франшиза"
+
 #: lib/delivest_web/components/staff/foundation_components.ex:194
 #, elixir-autogen, elixir-format
 msgid "Page size"
@@ -11774,6 +11850,21 @@ msgstr "Выбрать"
 #, elixir-autogen, elixir-format
 msgid "Selected %{count} on this page"
 msgstr "Выбрано на странице: %{count}"
+
+#: lib/delivest_web/live/staff/product_live/products.ex
+#, elixir-autogen, elixir-format
+msgid "Select all on this page"
+msgstr "Выбрать всё на этой странице"
+
+#: lib/delivest_web/live/staff/product_live/products.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} products on this page"
+msgstr "Товаров на этой странице: %{count}"
+
+#: lib/delivest_web/live/staff/stock_live/stocks.ex
+#, elixir-autogen, elixir-format
+msgid "No banners yet"
+msgstr "Баннеров пока нет"
 
 #: lib/delivest_web/live/staff/foundation_gallery_live.ex:416
 #, elixir-autogen, elixir-format
@@ -12387,6 +12478,11 @@ msgstr "Отменить выбор"
 #, elixir-autogen, elixir-format
 msgid "Appearance"
 msgstr "Внешний вид"
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Other settings"
+msgstr "Другие настройки"
 
 #: lib/delivest_web/components/staff/app/staff_nav.ex
 #: lib/delivest_web/live/staff/analytics_live/placeholder.ex
@@ -13236,3 +13332,1635 @@ msgstr "Продажи всей сети"
 
 msgid "The shared network module is disabled. Enabling it will also resume tracking for: %{branches}."
 msgstr "Общий модуль сети выключен. Включение также возобновит отслеживание в филиалах: %{branches}."
+
+msgid "Additional Yandex capabilities"
+msgstr "Дополнительные возможности Яндекса"
+
+msgid "Manage your own couriers. Existing assignments remain available until completion."
+msgstr "Управляйте своими курьерами. Текущие назначения можно завершить после отключения."
+
+msgid "Group customers by conditions and order history."
+msgstr "Объединяйте клиентов по условиям и истории заказов."
+
+msgid "Send optional customer notifications."
+msgstr "Отправляйте клиентам дополнительные уведомления."
+
+msgid "Automate offers for customer groups."
+msgstr "Автоматизируйте предложения для групп клиентов."
+
+msgid "Compare branches using extended analytics."
+msgstr "Сравнивайте филиалы с помощью расширенной аналитики."
+
+msgid "Connect Yandex Direct and Metrika data."
+msgstr "Подключайте данные Яндекс Директа и Метрики."
+
+msgid "Optional integration capability."
+msgstr "Дополнительная возможность интеграции."
+
+msgid "Choose the functions your service uses"
+msgstr "Выберите функции для работы сервиса"
+
+msgid "Enable the functions your service needs, then open each section to configure it."
+msgstr "Включайте нужные функции и переходите к их подробным настройкам."
+
+msgid "Changes apply to this branch. Required network functions are enabled together."
+msgstr "Изменения применяются к этому филиалу. Необходимые сетевые функции включатся вместе с ним."
+
+msgid "Changes apply across the network. Enabled branches may resume optional work."
+msgstr "Изменения применяются ко всей сети. Ранее включённые филиалы могут возобновить работу функции."
+
+msgid "Enabling this network function will also resume it for previously enabled branches: %{branches}."
+msgstr "Включение функции для сети возобновит её в ранее включённых филиалах: %{branches}."
+
+msgid "Disable %{feature}? New optional work will stop. Existing data is preserved."
+msgstr "Выключить «%{feature}»? Новая работа функции прекратится, ранее собранные данные сохранятся."
+
+msgid "Existing courier assignments remain available until completion."
+msgstr "Текущие назначения курьеров останутся доступными до завершения."
+
+msgid "Enabled here, but unavailable at the network level."
+msgstr "Включено здесь, но недоступно на уровне сети."
+
+msgid "Yandex connection and stream settings are configured separately."
+msgstr "Подключение Яндекса и параметры потоков настраиваются отдельно."
+
+msgid "Open settings"
+msgstr "Перейти к настройке"
+
+msgid "Enable to open settings"
+msgstr "Включите для настройки"
+
+msgid "Select a branch to configure couriers."
+msgstr "Выберите филиал для настройки курьеров."
+
+msgid "Connections"
+msgstr "Подключения"
+
+msgid "This change affects all branches in the network."
+msgstr "Изменение затронет все филиалы сети."
+
+msgid "Own couriers are disabled for this branch"
+msgstr "Собственные доставщики отключены для этого филиала"
+
+msgid "Enable «%{feature}»?"
+msgstr "Включить «%{feature}»?"
+
+msgid "Disable «%{feature}»?"
+msgstr "Выключить «%{feature}»?"
+
+msgid "Scope: network"
+msgstr "Область действия: вся сеть"
+
+msgid "Scope: %{branch}"
+msgstr "Область действия: %{branch}"
+
+msgid "Connection details"
+msgstr "Подробнее о подключении"
+
+msgid "Controls visibility in admin settings across the network."
+msgstr "Определяет видимость в настройках администратора во всей сети."
+
+msgid "The integration will be hidden in the admin interface. Existing connection activity will continue."
+msgstr "Интеграция будет скрыта в админке. Текущая работа подключения продолжится."
+
+msgid "The integration will appear in the admin interface across the network."
+msgstr "Интеграция появится в админке во всей сети."
+
+msgid "Yandex Cart"
+msgstr "Яндекс Корзина"
+
+msgid "Maintenance"
+msgstr "Техобслуживание"
+
+msgid "Temporarily close every public storefront while keeping staff and existing orders available."
+msgstr "Временно закрыть все витрины. Админка и уже принятые заказы останутся доступны."
+
+msgid "Maintenance on all storefronts"
+msgstr "Техобслуживание во всех филиалах"
+
+msgid "Existing orders and staff tools remain available. New orders through the public storefront are paused."
+msgstr "Принятые заказы и инструменты сотрудников доступны. Новые заказы через витрину временно не принимаются."
+
+msgid "Maintenance for this branch"
+msgstr "Техобслуживание этого филиала"
+
+msgid "Maintenance is enabled for the entire franchise. This branch cannot override it."
+msgstr "Включено для всей франшизы. Этот филиал не может отменить общий режим."
+
+msgid "Existing orders and staff tools remain available."
+msgstr "Принятые заказы и инструменты сотрудников остаются доступны."
+
+msgid "entire franchise"
+msgstr "всей франшизы"
+
+msgid "Maintenance enabled for %{scope}"
+msgstr "Техобслуживание включено для %{scope}"
+
+msgid "Maintenance disabled for %{scope}"
+msgstr "Техобслуживание выключено для %{scope}"
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1284
+#, elixir-autogen, elixir-format
+msgid "Advertising attribution"
+msgstr "Рекламная атрибуция"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1342
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1380
+#, elixir-autogen, elixir-format
+msgid "Back to sales"
+msgstr "К продажам"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1177
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1242
+#, elixir-autogen, elixir-format
+msgid "Back to statistics"
+msgstr "К статистике"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1369
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1399
+#, elixir-autogen, elixir-format
+msgid "Before refunds"
+msgstr "До возвратов"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1127
+#, elixir-autogen, elixir-format
+msgid "Cancellation details"
+msgstr "Подробнее об отменах"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1112
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1160
+#, elixir-autogen, elixir-format
+msgid "Cancellation rate"
+msgstr "Доля отмен"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1135
+#, elixir-autogen, elixir-format
+msgid "Cancellation rate uses completed plus cancelled orders as its denominator."
+msgstr "Доля отмен рассчитывается от суммы завершённых и отменённых заказов."
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1111
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1419
+#, elixir-autogen, elixir-format
+msgid "Cancellations"
+msgstr "Отмены"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1384
+#, elixir-autogen, elixir-format
+msgid "Category amounts are before refunds; order refunds are shown separately in the sales total."
+msgstr "Суммы по категориям указаны до возвратов; возвраты по заказам учтены отдельно в общей выручке."
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1024
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1246
+#, elixir-autogen, elixir-format
+msgid "Completed orders by local creation date. Successful refunds reduce sales for the original order date."
+msgstr "Завершённые заказы учитываются по местной дате создания. Успешные возвраты уменьшают выручку за дату исходного заказа."
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1103
+#, elixir-autogen, elixir-format
+msgid "Identified orders"
+msgstr "Заказы с известным клиентом"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1099
+#, elixir-autogen, elixir-format
+msgid "New"
+msgstr "Новые"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1007
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1364
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1392
+#, elixir-autogen, elixir-format
+msgid "No completed orders in this period"
+msgstr "За этот период нет завершённых заказов"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1185
+#, elixir-autogen, elixir-format
+msgid "No orders in this period"
+msgstr "За этот период нет заказов"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1312
+#, elixir-autogen, elixir-format
+msgid "Order source"
+msgstr "Источник заказа"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1331
+#, elixir-autogen, elixir-format
+msgid "Order source describes where an order began; sending it to a CRM does not change that source."
+msgstr "Источник показывает, где был создан заказ; передача в CRM не меняет его источник."
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1299
+#, elixir-autogen, elixir-format
+msgid "Payment method"
+msgstr "Способ оплаты"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1346
+#, elixir-autogen, elixir-format
+msgid "Product amounts are before refunds; order refunds are shown separately in the sales total."
+msgstr "Суммы по товарам указаны до возвратов; возвраты по заказам учтены отдельно в общей выручке."
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1132
+#, elixir-autogen, elixir-format
+msgid "Refund details"
+msgstr "Подробнее о возвратах"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1116
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1199
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1420
+#, elixir-autogen, elixir-format
+msgid "Refunds"
+msgstr "Возвраты"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1100
+#, elixir-autogen, elixir-format
+msgid "Returning"
+msgstr "Повторные"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1036
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1151
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1251
+#, elixir-autogen, elixir-format
+msgid "Sales after refunds"
+msgstr "Выручка после возвратов"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1261
+#, elixir-autogen, elixir-format
+msgid "Sales details"
+msgstr "Подробнее о продажах"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1086
+#, elixir-autogen, elixir-format
+msgid "Sales over time"
+msgstr "Выручка по дням"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1109
+#, elixir-autogen, elixir-format
+msgid "Service quality"
+msgstr "Качество обслуживания"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1014
+#, elixir-autogen, elixir-format
+msgid "Some daily totals are updating. The latest published figures are shown."
+msgstr "Данные за часть дней обновляются. Показаны последние опубликованные значения."
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:440
+#: lib/delivest_web/live/staff/statistics_live/index.ex:490
+#, elixir-autogen, elixir-format
+msgid "Statistics are unavailable"
+msgstr "Статистика недоступна"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1083
+#, elixir-autogen, elixir-format
+msgid "The comparison period has no completed orders; percentage change is unavailable."
+msgstr "В периоде сравнения нет завершённых заказов; процент изменения недоступен."
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1323
+#, elixir-autogen, elixir-format
+msgid "Transfer destination"
+msgstr "Направление передачи"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1022
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:55
+#, elixir-autogen, elixir-format
+msgid "Try again"
+msgstr "Повторить"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:816
+#, elixir-autogen, elixir-format
+msgid "Updated at %{time}"
+msgstr "Обновлено %{time}"
+
+#: lib/delivest_web/components/staff/app/staff_nav.ex:156
+#: lib/delivest_web/live/staff/integration_live/index.ex:174
+#: lib/delivest_web/live/staff/integration_live/vk_ads.ex:16
+#: lib/delivest_web/live/staff/integration_live/vk_ads.ex:75
+#, elixir-autogen, elixir-format
+msgid "VK Реклама / Top.Mail.Ru"
+msgstr ""
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:1164
+#, elixir-autogen, elixir-format
+msgid "View branch"
+msgstr "Открыть филиал"
+
+#: lib/delivest_web/live/staff/statistics_live/index.ex:777
+#, elixir-autogen, elixir-format
+msgid "Without CRM transfer"
+msgstr "Без передачи в CRM"
+
+#, elixir-autogen, elixir-format
+msgid "Filters"
+msgstr "Фильтры"
+
+#, elixir-autogen, elixir-format
+msgid "Print Order"
+msgstr "Печать заказа"
+
+#, elixir-autogen, elixir-format
+msgid "Print kitchen ticket"
+msgstr "Печать талона"
+
+#, elixir-autogen, elixir-format
+msgid "Download kitchen ticket PDF"
+msgstr "Скачать талон PDF"
+
+#, elixir-autogen, elixir-format
+msgid "Print order sheet"
+msgstr "Печать листа заказа"
+
+#, elixir-autogen, elixir-format
+msgid "Download order sheet PDF"
+msgstr "Скачать лист заказа PDF"
+
+#, elixir-autogen, elixir-format
+msgid "View Order"
+msgstr "Посмотреть заказ"
+
+#, elixir-autogen, elixir-format
+msgid "%{count} more item"
+msgid_plural "%{count} more items"
+msgstr[0] "Ещё %{count} позиция"
+msgstr[1] "Ещё %{count} позиции"
+msgstr[2] "Ещё %{count} позиций"
+
+msgid "Acquisition"
+msgstr "Привлечение"
+
+msgid "Granularity"
+msgstr "Шаг графика"
+
+msgid "Chart data"
+msgstr "Данные графика"
+
+msgid "Compare periods"
+msgstr "Сравнить периоды"
+
+msgid "Compare branches"
+msgstr "Сравнить филиалы"
+
+msgid "Top 5 products"
+msgstr "Топ-5 товаров"
+
+msgid "Top 5 categories"
+msgstr "Топ-5 категорий"
+
+msgid "All products"
+msgstr "Все товары"
+
+msgid "Chart grouping"
+msgstr "Группировка графика"
+
+msgid "By day"
+msgstr "По дням"
+
+msgid "By week"
+msgstr "По неделям"
+
+msgid "By month"
+msgstr "По месяцам"
+
+msgid "Go"
+msgstr "Перейти"
+
+msgid "When orders arrive"
+msgstr "Когда приходят заказы"
+
+msgid "Includes cancelled orders. Average per calendar weekday, including dates with zero orders."
+msgstr "Включая отменённые заказы. Среднее по календарным дням недели, включая дни без заказов."
+
+msgid "From Monday"
+msgstr "С понедельника"
+
+msgid "Through Sunday"
+msgstr "По воскресенье"
+
+msgid "Choose a range of complete Monday–Sunday weeks (up to 52 weeks)"
+msgstr "Выберите период из полных недель с понедельника по воскресенье (не более 52 недель)"
+
+msgid "All fulfillment"
+msgstr "Все способы получения"
+
+msgid "Fulfillment"
+msgstr "Способ получения"
+
+msgid "Detail branch"
+msgstr "Филиал для детализации"
+
+msgid "No accessible branches"
+msgstr "Нет доступных филиалов"
+
+msgid "No created orders in this period"
+msgstr "За этот период не создано заказов"
+
+msgid "Total orders"
+msgstr "Всего заказов"
+
+msgid "Dates"
+msgstr "Даты"
+
+msgid "Average per date"
+msgstr "Среднее за дату"
+
+msgid "Orders per date"
+msgstr "Заказов за дату"
+
+msgid "Local hour"
+msgstr "Местный час"
+
+msgid "Created orders"
+msgstr "Созданные заказы"
+
+msgid "Average created orders by weekday and local hour"
+msgstr "Среднее число созданных заказов по дням недели и местному часу"
+
+msgid "Branch ranking"
+msgstr "Рейтинг филиалов"
+
+msgid "Branches ranked by selected metric"
+msgstr "Рейтинг филиалов по выбранному показателю"
+
+msgid "Ranking metric"
+msgstr "Показатель рейтинга"
+
+msgid "Orders per calendar day"
+msgstr "Заказов в календарный день"
+
+msgid "Completed orders per calendar day"
+msgstr "Выполненных заказов в календарный день"
+
+msgid "Calendar days"
+msgstr "Календарных дней"
+
+msgid "No branch data for this period"
+msgstr "Нет данных по филиалам за этот период"
+
+msgid "Net revenue after successful refunds by order creation date."
+msgstr "Выручка за вычетом успешных возвратов по дате создания заказа."
+
+msgid "Legacy funnel days are excluded until refreshed."
+msgstr "Данные старой воронки исключены до обновления."
+
+msgid "From previous step"
+msgstr "От предыдущего этапа"
+
+msgid "From start"
+msgstr "От начала"
+
+msgid "Lost before next step"
+msgstr "Не дошли до следующего этапа"
+
+msgid "Stage"
+msgstr "Этап"
+
+msgid "Sessions"
+msgstr "Сессии"
+
+msgid "Delivery quality"
+msgstr "Качество доставки"
+
+msgid "On-time rate"
+msgstr "Доля доставок вовремя"
+
+msgid "Measurement coverage"
+msgstr "Полнота измерений"
+
+msgid "Measured deliveries"
+msgstr "Доставки с измерением"
+
+msgid "Late deliveries"
+msgstr "Опоздавшие доставки"
+
+msgid "Completed deliveries by local order creation date. On-time rate uses only deliveries with a confirmed staff promise and a verified actual delivery event. The original promise is used for revised orders."
+msgstr "Завершённые доставки по местной дате создания заказа. Доля доставок вовремя учитывает только подтверждённое обещание сотрудника и подтверждённое событие доставки. При изменении обещания используется исходный срок."
+
+msgid "No confirmed delivery measurements in this period"
+msgstr "За этот период нет подтверждённых измерений доставки"
+
+msgid "Delivery quality by day"
+msgstr "Качество доставки по дням"
+
+msgid "Completed deliveries"
+msgstr "Завершённые доставки"
+
+msgid "On time"
+msgstr "Вовремя"
+
+msgid "Missing measurements"
+msgstr "Без измерений"
+
+msgid "Customize"
+msgstr "Настроить"
+
+msgid "Save layout"
+msgstr "Сохранить"
+
+msgid "Restore the default dashboard layout?"
+msgstr "Восстановить стандартную раскладку?"
+
+msgid "Reset to default"
+msgstr "Сбросить раскладку"
+
+msgid "Could not save dashboard layout"
+msgstr "Не удалось сохранить раскладку"
+
+msgid "Could not reset dashboard layout"
+msgstr "Не удалось сбросить раскладку"
+
+msgid "yesterday by this time %{amount}"
+msgstr "вчера к этому времени %{amount}"
+
+msgid "yesterday by this time %{count}"
+msgstr "вчера к этому времени %{count}"
+
+msgid "Revenue through the day"
+msgstr "Накопленная выручка за день"
+
+msgid "Widget catalog"
+msgstr "Каталог виджетов"
+
+msgid "Choose what appears on your dashboard, then drag or resize the cards."
+msgstr "Выберите виджеты, затем перетаскивайте карточки и меняйте их размер."
+
+msgid "Quick actions"
+msgstr "Быстрые действия"
+
+msgid "Drag widget"
+msgstr "Перетащить виджет"
+
+msgid "Hide widget"
+msgstr "Скрыть виджет"
+
+msgid "Your dashboard is empty. Customize it to add widgets."
+msgstr "Панель пуста. Откройте настройки, чтобы добавить виджеты."
+
+msgid "Everything is under control"
+msgstr "Всё под контролем"
+
+msgid "Problem orders"
+msgstr "Проблемные"
+
+
+msgid "Choose actions in the catalog"
+msgstr "Выберите действия в каталоге"
+
+msgid "To confirm"
+msgstr "Подтвердить"
+
+msgid "Order timing"
+msgstr "Время заказов"
+
+msgid "Choose the customer delivery time and optional kitchen estimates."
+msgstr "Настройте время доставки для клиентов и оценки работы кухни."
+
+msgid "Customer delivery estimate"
+msgstr "Время доставки для клиента"
+
+msgid "Choose how the time shown to customers is calculated."
+msgstr "Выберите способ расчёта времени, которое видит клиент."
+
+msgid "One delivery time"
+msgstr "Единое время доставки"
+
+msgid "Show one full time from order to handover for every delivery."
+msgstr "Один полный срок от заказа до вручения для всех доставок."
+
+msgid "Calculated time"
+msgstr "Расчётное время"
+
+msgid "Kitchen time plus the time to deliver to the address."
+msgstr "Время кухни плюс время доставки по адресу."
+
+msgid "Full delivery time, minutes"
+msgstr "Полный срок доставки, мин"
+
+msgid "Used in one-time mode. Includes cooking and delivery. This value is also editable in Delivery settings."
+msgstr "Используется в режиме единого времени. Включает приготовление и доставку. Значение также меняется в настройках доставки."
+
+msgid "Kitchen estimate"
+msgstr "Время кухни"
+
+msgid "Enter times for categories. Add a product only when it differs from its category."
+msgstr "Укажите время категорий. Отдельный товар добавляйте, только если его время отличается."
+
+msgid "Default cooking, minutes"
+msgstr "Обычное время кухни, мин"
+
+msgid "Packing, minutes"
+msgstr "Упаковка, мин"
+
+msgid "Average travel after ready, minutes"
+msgstr "Доставка после готовности, мин"
+
+msgid "Category times"
+msgstr "Время категорий"
+
+msgid "Product exceptions"
+msgstr "Исключения для товаров"
+
+msgid "Choose category"
+msgstr "Выберите категорию"
+
+msgid "Add category"
+msgstr "Добавить категорию"
+
+msgid "Remove category time"
+msgstr "Убрать время категории"
+
+msgid "Choose product"
+msgstr "Выберите товар"
+
+msgid "Add product"
+msgstr "Добавить товар"
+
+msgid "Remove product time"
+msgstr "Убрать время товара"
+
+msgid "Order timing saved"
+msgstr "Время заказов сохранено"
+
+msgid "Check the time settings"
+msgstr "Проверьте настройки времени"
+
+msgid "Delivery time"
+msgstr "Время доставки"
+
+msgid "Choose the time shown to customers. Kitchen details are configured in branch Order timing."
+msgstr "Настройте время для клиентов. Время кухни задаётся в разделе «Время заказов» филиала."
+
+msgid "Full time is used in one-time mode. In calculated mode, travel starts after the order is ready. A zone may have its own travel time."
+msgstr "Полный срок используется в режиме единого времени. В расчётном режиме доставка отсчитывается после готовности заказа. У зоны может быть своё время."
+
+msgid "Delivery time saved"
+msgstr "Время доставки сохранено"
+
+msgid "Travel after ready, min"
+msgstr "Доставка после готовности, мин"
+
+msgid "Category or default"
+msgstr "Категория или значение по умолчанию"
+
+msgid "Minutes"
+msgstr "Минуты"
+
+msgid "Default preparation time"
+msgstr "Время готовности по умолчанию"
+
+msgid "From starting preparation until the order is ready for handover."
+msgstr "От начала приготовления до заказа, готового к выдаче."
+
+msgid "Default preparation time, minutes"
+msgstr "Время готовности по умолчанию, мин"
+
+msgid "Preparation time for %{name}, minutes"
+msgstr "Время готовности «%{name}», мин"
+
+msgid "Leave a category blank to use the default time."
+msgstr "Пустое поле категории использует время по умолчанию."
+
+msgid "Add only products whose preparation time differs from their category. A blank value inherits the category time."
+msgstr "Добавляйте только товары, время которых отличается от категории. Пустое поле наследует время категории."
+
+msgid "Remove time for %{name}"
+msgstr "Убрать время товара «%{name}»"
+
+msgid "Advanced"
+msgstr "Дополнительно"
+
+msgid "Additional buffer, minutes"
+msgstr "Дополнительный запас, мин"
+
+msgid "Optional extra time added after the kitchen estimate; leave 0 if not needed."
+msgstr "Необязательное дополнительное время после расчёта кухни; оставьте 0, если не нужно."
+
+msgid "Courier travel time is configured in Delivery settings."
+msgstr "Время курьера настраивается в разделе «Доставка»."
+
+msgid "Open delivery settings"
+msgstr "Открыть настройки доставки"
+
+msgid "Courier travel time, minutes"
+msgstr "Время курьера, мин"
+
+msgid "Courier travel time for this zone, minutes"
+msgstr "Время курьера для этой зоны, мин"
+
+msgid "In calculated mode, courier time runs from the order being ready to handover. A zone may have its own courier time."
+msgstr "В расчётном режиме время курьера отсчитывается от готовности заказа до вручения. У зоны может быть своё время курьера."
+
+msgid "Collections"
+msgstr "Подборки"
+
+msgid "Build a popular selection manually or from sales over the last 30 days. Choose where customers see it."
+msgstr "Соберите популярные товары вручную или по продажам за последние 30 дней и выберите, где их показывать."
+
+msgid "Choose products to recommend to customers."
+msgstr "Выберите товары, которые хотите рекомендовать покупателям."
+
+msgid "Collection settings"
+msgstr "Настройки подборки"
+
+msgid "How to choose products"
+msgstr "Как подбирать"
+
+msgid "Unsaved settings"
+msgstr "Есть несохранённые настройки"
+
+msgid "Where to show"
+msgstr "Где показывать"
+
+msgid "In a separate category in the menu."
+msgstr "Отдельной категорией в меню."
+
+msgid "As additional offers in the cart."
+msgstr "Дополнительными предложениями в корзине."
+
+msgid "Products in collection"
+msgstr "Товары в подборке"
+
+msgid "%{count} products"
+msgstr "Товаров: %{count}"
+
+msgid "Save settings to apply the selected mode."
+msgstr "Сохраните настройки, чтобы применить выбранный режим."
+
+msgid "Choose how to build the collection, then save settings."
+msgstr "Выберите способ подбора товаров и сохраните настройки."
+
+msgid "Based on sales over the last 30 days."
+msgstr "На основе продаж за последние 30 дней."
+
+msgid "Last calculated: %{date}"
+msgstr "Последний расчёт: %{date}"
+
+msgid "Set the order with the arrow buttons."
+msgstr "Задайте порядок кнопками со стрелками."
+
+msgid "By sales"
+msgstr "По продажам"
+
+msgid "Product limit"
+msgstr "Количество товаров"
+
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:269
+#, elixir-autogen, elixir-format
+msgid "Branches today"
+msgstr "Филиалы сегодня"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:20
+#, elixir-autogen, elixir-format
+msgid "Widgets"
+msgstr "Виджеты"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:22
+#, elixir-autogen, elixir-format
+msgid "Drag a card by its handle. Resize it from the lower corner."
+msgstr "Перетаскивайте карточку за ручку. Чтобы изменить размер, потяните за нижний угол."
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:25
+#, elixir-autogen, elixir-format
+msgid "Use the arrows on cards to change their order."
+msgstr "Меняйте порядок карточек кнопками со стрелками."
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:28
+#, elixir-autogen, elixir-format
+msgid "This layout is shared across all branches. Changes take effect after you save."
+msgstr "Раскладка общая для всех филиалов. Изменения применятся после сохранения."
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:32
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:34
+#, elixir-autogen, elixir-format
+msgid "Visible widgets"
+msgstr "Видимые виджеты"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:63
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:65
+#, elixir-autogen, elixir-format
+msgid "Hidden widgets"
+msgstr "Скрытые виджеты"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:59
+#, elixir-autogen, elixir-format
+msgid "No visible widgets"
+msgstr "Нет видимых виджетов"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:90
+#, elixir-autogen, elixir-format
+msgid "All widgets are visible"
+msgstr "Все виджеты видимы"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:51
+#, elixir-autogen, elixir-format
+msgid "Hide"
+msgstr "Скрыть"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:101
+#, elixir-autogen, elixir-format
+msgid "Choose which shortcuts appear on the overview."
+msgstr "Выберите, какие ссылки показывать в обзоре."
+
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:23
+#, elixir-autogen, elixir-format
+msgid "No orders need attention"
+msgstr "Нет заказов, требующих внимания"
+
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:44
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:311
+#, elixir-autogen, elixir-format
+msgid "Awaiting confirmation"
+msgstr "Ждут подтверждения"
+
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:50
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:318
+#, elixir-autogen, elixir-format
+msgid "Ready for handoff"
+msgstr "Готовы к выдаче"
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:77
+#: lib/delivest_web/live/staff/franchise_live/settings_form_component.ex:169
+#, elixir-autogen, elixir-format
+msgid "Cutlery with orders"
+msgstr "Приборы к заказу"
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:78
+#, elixir-autogen, elixir-format
+msgid "Free cutlery for orders placed on the site."
+msgstr "Бесплатные приборы при оформлении заказа на сайте."
+
+#: lib/delivest_web/live/staff/franchise_live/settings_form_component.ex:172
+#, elixir-autogen, elixir-format
+msgid "Free: one set per started 1,000 ₽ of food after discounts, excluding delivery. Customers can change the quantity, including to 0."
+msgstr "Бесплатно: по одному набору на каждые начатые 1 000 ₽ стоимости блюд после скидок, без доставки. Покупатель может изменить количество, в том числе выбрать 0."
+
+msgid "Enter a reason for manual delivery confirmation"
+msgstr "Укажите причину ручного подтверждения"
+
+msgid "The delivery has changed. Check its current status."
+msgstr "Доставка изменилась. Проверьте её текущий статус."
+
+msgid "Reason for manual confirmation"
+msgstr "Причина ручного подтверждения"
+
+msgid "Confirm pickup manually"
+msgstr "Подтвердить передачу курьеру вручную"
+
+msgid "Confirm delivery manually"
+msgstr "Подтвердить доставку вручную"
+
+#, elixir-format
+msgid "Yandex claim: %{status}"
+msgstr "Заявка Яндекса: %{status}"
+
+msgid "Courier not found"
+msgstr "Курьер не найден"
+
+msgid "Returning to the restaurant"
+msgstr "Курьер возвращается в ресторан"
+
+msgid "Returned to the restaurant"
+msgstr "Курьер вернулся в ресторан"
+
+
+msgid "Combo"
+msgstr "Комбо"
+
+msgid "Product type"
+msgstr "Тип позиции"
+
+msgid "Combo components"
+msgstr "Состав комбо"
+
+msgid "Choose one dish from each required group. Optional groups can be skipped."
+msgstr "Выберите одно блюдо в каждой обязательной группе. Необязательные группы можно пропустить."
+
+msgid "Group name"
+msgstr "Название группы"
+
+msgid "Remove group"
+msgstr "Удалить группу"
+
+msgid "Dish"
+msgstr "Блюдо"
+
+msgid "Select a dish"
+msgstr "Выберите блюдо"
+
+msgid "Surcharge"
+msgstr "Доплата"
+
+msgid "Remove option"
+msgstr "Удалить вариант"
+
+msgid "Add option"
+msgstr "Добавить вариант"
+
+#: lib/delivest_web/live/staff/order_live/orders.ex
+msgid "Refund the YooKassa payment first. The receipt is issued after confirmation."
+msgstr "Сначала оформите возврат оплаты через ЮKassa. Чек сформируется после подтверждения возврата."
+
+#: lib/delivest_web/live/staff/order_live/status_errors.ex
+msgid "The YooKassa payment amount differs from the order total. Check the payment and refunds in the order."
+msgstr "Сумма оплаты ЮKassa не совпадает с итогом заказа. Проверьте оплату и возвраты в заказе."
+
+#, elixir-autogen, elixir-format
+msgid "Not connected"
+msgstr "Не подключено"
+
+msgid "The page you requested is unavailable."
+msgstr "Запрошенная страница недоступна."
+
+msgid "Try again in a moment."
+msgstr "Попробуйте ещё раз через некоторое время."
+
+msgid "Decrease quantity of %{name}"
+msgstr "Уменьшить количество «%{name}»"
+
+msgid "Increase quantity of %{name}"
+msgstr "Увеличить количество «%{name}»"
+
+msgid "Home"
+msgstr "На главную"
+
+msgid "Clear the check"
+msgstr "Очистить чек"
+
+msgid "Accept orders until"
+msgstr "Приём заказов до"
+
+msgid "If set, the order deadline takes precedence over closing and delivery time."
+msgstr "Если указать время приёма заказов, оно действует независимо от времени закрытия и длительности доставки."
+
+msgid "Enter the order deadline as HH:MM"
+msgstr "Укажите время приёма заказов в формате ЧЧ:ММ"
+
+msgid "Opening time"
+msgstr "Открытие"
+
+msgid "Closing time"
+msgstr "Закрытие"
+
+#: lib/delivest_web/components/layouts/staff_app.html.heex:28
+#, elixir-autogen
+msgid "Skip to content"
+msgstr "К основному содержимому"
+
+#: lib/delivest_web/components/staff/app/staff_header.ex:85
+#, elixir-autogen, elixir-format
+msgid "Breadcrumb"
+msgstr "Хлебные крошки"
+
+#: lib/delivest_web/live/staff/product_live/bulk.ex:394
+#, elixir-autogen, elixir-format
+msgid "Add a row to enter a product."
+msgstr "Добавьте строку для нового товара."
+
+#: lib/delivest_web/live/staff/category_live/categories.ex:228
+#, elixir-autogen, elixir-format
+msgid "Back to categories"
+msgstr "К категориям"
+
+#: lib/delivest_web/live/staff/product_live/products.ex:605
+#, elixir-autogen, elixir-format
+msgid "Links"
+msgstr "Связи"
+
+#: lib/delivest_web/live/staff/product_live/products.ex:553
+#, elixir-autogen, elixir-format
+msgid "Old price"
+msgstr "Старая цена"
+
+#: lib/delivest_web/live/staff/product_live/bulk.ex:316
+#, elixir-autogen, elixir-format
+msgid "Paste a range from a spreadsheet into the first cell of the destination range."
+msgstr "Чтобы вставить диапазон из электронной таблицы, выберите первую ячейку."
+
+#: lib/delivest_web/live/staff/menu_live/popular.ex:353
+#, elixir-autogen, elixir-format
+msgid "Position"
+msgstr "Позиция"
+
+#: lib/delivest_web/live/staff/client_live/client_codes_component.ex:82
+#: lib/delivest_web/live/staff/client_live/client_codes_component.ex:112
+#, elixir-autogen, elixir-format
+msgid "Promotion"
+msgstr "Акция"
+
+#: lib/delivest_web/live/staff/product_live/bulk.ex:339
+#, elixir-autogen, elixir-format
+msgid "Row"
+msgstr "Строка"
+
+#: lib/delivest_web/live/staff/product_live/modifiers.ex:372
+#, elixir-autogen, elixir-format
+msgid "Selection limits"
+msgstr "Ограничения выбора"
+
+#: lib/delivest_web/live/staff/client_live/clients.ex:293
+#, elixir-autogen, elixir-format
+msgid "Sort clients"
+msgstr "Сортировать клиентов"
+
+#: lib/delivest_web/live/staff/product_live/products.ex:613
+#, elixir-autogen, elixir-format
+msgid "Type"
+msgstr "Тип"
+
+msgid "No advertising links yet"
+msgstr "Рекламных ссылок пока нет"
+
+msgid "Photos shown as stories on the website."
+msgstr "Фото для историй на витрине."
+
+msgid "Promotion rules and issued codes"
+msgstr "Правила акций и выпущенные промокоды"
+
+msgid "Create and track campaign links"
+msgstr "Создание ссылок и статистика кампаний"
+
+msgid "Original price"
+msgstr "Исходная цена"
+
+#: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:111
+msgid "%{count} min"
+msgstr "%{count} мин"
+
+#: lib/delivest_web/live/staff/integration_live/journal_component.ex:98
+msgid "%{duration} ms"
+msgstr "%{duration} мс"
+
+#: lib/delivest_web/live/staff/integration_live/menu_import_component.ex:93
+msgid "Action"
+msgstr "Действие"
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:477
+msgid "Actual state"
+msgstr "Фактическое состояние"
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:192
+msgid "Availability"
+msgstr "Доступность"
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:659
+msgid "Board link"
+msgstr "Ссылка на табло"
+
+#: lib/delivest_web/live/staff/branch_live/branch_form_component.ex:403
+#: lib/delivest_web/live/staff/integration_live/yandex_ads.ex:551
+#: lib/delivest_web/live/staff/integration_live/yandex_ads.ex:564
+msgid "Channel"
+msgstr "Канал"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:181
+msgid "Command"
+msgstr "Команда"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:108
+msgid "Compare the provider record before confirming or retrying a delivery."
+msgstr "Перед подтверждением или повтором сверьте запись у провайдера."
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:233
+msgid "Confirm execution"
+msgstr "Подтвердить выполнение"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:234
+msgid "Confirm retry"
+msgstr "Подтвердить повтор"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:191
+msgid "Confirmed at provider"
+msgstr "Подтверждено у провайдера"
+
+#: lib/delivest_web/live/staff/log_live/components/entries_component.ex:34
+msgid "Context"
+msgstr "Контекст"
+
+#: lib/delivest_web/live/staff/integration_live/yandex_ads.ex:553
+msgid "Count"
+msgstr "Количество"
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:649
+msgid "Custom text"
+msgstr "Собственный текст"
+
+#: lib/delivest_web/live/staff/staff_live/staffs.ex:303
+msgid "Delete %{name}? This will revoke their access."
+msgstr "Удалить сотрудника «%{name}»? Доступ будет отозван."
+
+#: lib/delivest_web/live/staff/role_live/roles.ex:249
+msgid "Delete the role %{name}? This action cannot be undone."
+msgstr "Удалить роль «%{name}»? Действие необратимо."
+
+#: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:114
+msgid "Delivery price"
+msgstr "Стоимость доставки"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:16
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:107
+msgid "Delivery recovery"
+msgstr "Восстановление доставки событий"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex
+msgid "Administrator permission is required for CRM commands"
+msgstr "Для действий с командами CRM нужны права администратора"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex
+msgid "Ask an administrator to confirm this CRM command"
+msgstr "Для подтверждения команды CRM обратитесь к администратору"
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:459
+msgid "Desired state"
+msgstr "Настроенное состояние"
+
+#: lib/delivest_web/live/staff/integration_live/routes.ex:117
+msgid "Destination"
+msgstr "Назначение"
+
+#: lib/delivest_web/live/staff/integration_live/yandex_eda_reconciliation.ex:76
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:123
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:310
+#: lib/delivest_web/live/staff/statistics_live/report_components.ex:327
+msgid "Details"
+msgstr "Подробности"
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:645
+msgid "Document"
+msgstr "Документ"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:126
+#: lib/delivest_web/live/staff/log_live/components/events_component.ex:41
+msgid "Event"
+msgstr "Событие"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:149
+msgid "Execution confirmed"
+msgstr "Выполнение подтверждено"
+
+#: lib/delivest_web/live/staff/settings_live/data_transfer.ex:103
+msgid "Export or import"
+msgstr "Экспорт и импорт"
+
+#: lib/delivest_web/live/staff/settings_live/index.ex:453
+msgid "Feature"
+msgstr "Возможность"
+
+#: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:212
+msgid "Free from %{sum}"
+msgstr "Бесплатно от %{sum}"
+
+#: lib/delivest_web/live/staff/integration_live/journal_component.ex:77
+msgid "Incoming"
+msgstr "Входящий"
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:185
+msgid "Integration"
+msgstr "Интеграция"
+
+#: lib/delivest_web/live/staff/branch_live/branch_form_component.ex:404
+msgid "Link"
+msgstr "Ссылка"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:223
+msgid "Mark execution confirmed"
+msgstr "Отметить выполнение подтверждённым"
+
+#: lib/delivest_web/live/staff/log_live/components/events_component.ex:15
+msgid "No audit events"
+msgstr "Событий нет"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:153
+msgid "No blocked deliveries"
+msgstr "Заблокированных доставок нет"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:195
+msgid "No commands needing review"
+msgstr "Команд на сверку нет"
+
+#: lib/delivest_web/live/staff/integration_live/menu_import_component.ex:90
+msgid "No differences"
+msgstr "Расхождений нет"
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:184
+msgid "No integrations"
+msgstr "Нет доступных интеграций"
+
+#: lib/delivest_web/live/staff/log_live/components/entries_component.ex:12
+msgid "No log entries"
+msgstr "Записей в журнале нет"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:173
+msgid "No orders needing review"
+msgstr "Заказов на сверку нет"
+
+#: lib/delivest_web/live/staff/log_live/components/events_component.ex:43
+msgid "Object"
+msgstr "Объект"
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:676
+msgid "Open board"
+msgstr "Открыть табло"
+
+#: lib/delivest_web/live/staff/diagnostics_live/index.ex:24
+msgid "Open metrics"
+msgstr "Открыть метрики"
+
+#: lib/delivest_web/live/staff/integration_live/yandex_eda_reconciliation.ex:65
+msgid "Order in Yandex"
+msgstr "Заказ в Яндексе"
+
+#: lib/delivest_web/live/staff/integration_live/journal_component.ex:77
+msgid "Outgoing"
+msgstr "Исходящий"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:224
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:260
+msgid "Retry after checking"
+msgstr "Повторить после проверки"
+
+#: lib/delivest_web/live/staff/integration_live/index.ex:86
+msgid "Review blocked deliveries"
+msgstr "Посмотреть заблокированные доставки"
+
+#: lib/delivest_web/live/staff/integration_live/yandex_eda_access.ex:35
+msgid "Show secret"
+msgstr "Показать секрет"
+
+#: lib/delivest_web/live/staff/settings_live/data_transfer.ex:100
+msgid "Snapshot"
+msgstr "Снимок данных"
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:472
+msgid "Step"
+msgstr "Шаг"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:129
+msgid "Subscriber"
+msgstr "Подписчик"
+
+#: lib/delivest_web/live/staff/integration_live/dadata.ex:132
+msgid "The settings are shared by every branch."
+msgstr "Параметры действуют для всех филиалов."
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:473
+#: lib/delivest_web/live/staff/franchise_live/index.ex:651
+msgid "Updated at"
+msgstr "Дата обновления"
+
+#: lib/delivest_web/live/staff/branch_live/edit.ex:607
+#: lib/delivest_web/live/staff/franchise_live/image_uploads.ex:103
+msgid "Upload progress"
+msgstr "Ход загрузки"
+
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:215
+msgid "Verify this exact delivery before proceeding."
+msgstr "Перед продолжением сверьте именно эту доставку."
+
+#: lib/delivest_web/live/staff/franchise_live/index.ex:648
+msgid "Version"
+msgstr "Версия"
+
+#: lib/delivest_web/live/staff/delivery_live/zones.ex:537
+msgid "Map tiles are unavailable. You can still view and edit zone boundaries."
+msgstr "Картографическая подложка недоступна. Просмотр и редактирование границ зон остаются доступны."
+
+#: lib/delivest_web/live/staff/staff_live/staff_form_component.ex:201
+#: lib/delivest_web/live/staff/staff_live/staffs.ex:251
+msgid "Employee name"
+msgstr "Имя сотрудника"
+
+msgid "Employee"
+msgstr "Сотрудник"
+
+msgid "Accept cash"
+msgstr "Принять наличные"
+
+msgid "The balance changed. Review it and confirm again."
+msgstr "Сумма изменилась. Проверьте её и подтвердите ещё раз."
+
+msgid "Invalid amount"
+msgstr "Введите корректную сумму"
+
+msgid "Map tiles are unavailable."
+msgstr "Подложка карты недоступна."
+
+msgid "Calendar"
+msgstr "Календарь"
+
+msgid "Check Frontpad order status before closing"
+msgstr "Сверять статусы заказов во Frontpad"
+
+msgid "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. At closing, we cancel an order that has not reached Ready if Frontpad confirms it is still not ready or cannot find it. Paid orders and orders with a payment in progress require manual review."
+msgstr "После согласования с Frontpad проверка запускается через 30 минут после срока заказа и при закрытии филиала. Если заказ ещё не дошёл до статуса «Готов» и Frontpad подтверждает, что он не готов или отсутствует, Delivest отменяет его. Оплаченные заказы и заказы с платежом в процессе проверяет оператор."
+
+msgid "Frontpad confirmed the order was not ready at closing"
+msgstr "Frontpad подтвердил, что заказ не готов к закрытию филиала"
+
+msgid "Order not found in Frontpad at closing"
+msgstr "К закрытию филиала заказ не найден во Frontpad"
+
+msgid "Status verified in Frontpad"
+msgstr "Статус подтверждён во Frontpad"
+
+msgid "Could not reconcile the order status automatically. Check the order in Frontpad."
+msgstr "Не удалось обновить статус автоматически. Проверьте заказ во Frontpad."
+
+msgid "Checked in Frontpad"
+msgstr "Проверен во Frontpad"
+
+msgid "Order %{subject} checked in Frontpad: %{changes}"
+msgstr "Заказ %{subject} проверен во Frontpad: %{changes}"
+
+msgid "Web"
+msgstr "Веб"
+
+msgid "Configure %{branch}"
+msgstr "Настроить филиал «%{branch}»"
+
+msgid "Order intake, delivery and payment at this location."
+msgstr "Приём заказов, доставка и оплата в этой точке."
+
+msgid "Choose a location to configure."
+msgstr "Выберите точку, которую хотите настроить."
+
+msgid "Storefront, customer sign-in and rules for all branches."
+msgstr "Витрина, вход покупателей и общие правила для всех филиалов."
+
+msgid "Capabilities, diagnostics and backups according to your access."
+msgstr "Доступность функций, диагностика и резервные копии."
+
+msgid "Controls access to this integration across all branches."
+msgstr "Управляет доступом к подключению во всех филиалах."
+
+msgid "Branch preferences apply to this location. Provider permissions apply to all branches."
+msgstr "Правила точки действуют в выбранном филиале. Допуск провайдера действует во всей сети."
+
+msgid "Allow guest checkout before disabling phone sign-in."
+msgstr "Чтобы выключить вход по телефону, сначала разрешите гостевые заказы."
+
+msgid "Android application"
+msgstr "Android-приложение"
+
+msgid "Application profiles, domains and RuStore publishing."
+msgstr "Профили приложения, домены и публикация в RuStore."
+
+msgid "Back up or restore the entire instance"
+msgstr "Резервное копирование и восстановление всего экземпляра"
+
+msgid "Checkout"
+msgstr "Оформление заказа"
+
+msgid "Checkout sign-in across all branches"
+msgstr "Вход покупателя при оформлении заказа во всех филиалах"
+
+msgid "Configure Zvonok"
+msgstr "Настроить Zvonok"
+
+msgid "Configure phone sign-in in Zvonok first."
+msgstr "Сначала настройте телефонный вход через Zvonok."
+
+msgid "Could not save the sign-in policy."
+msgstr "Не удалось сохранить правила входа."
+
+msgid "Customer checkout sign-in policy"
+msgstr "Правила входа при оформлении заказа"
+
+msgid "Default time zone for the network."
+msgstr "Часовой пояс сети по умолчанию."
+
+msgid "Guest checkout only"
+msgstr "Только гостевые заказы"
+
+msgid "Guest-only checkout signs out existing customers."
+msgstr "При переходе на гостевые заказы покупатели выйдут из своих аккаунтов."
+
+msgid "Marketing and analytics"
+msgstr "Маркетинг и аналитика"
+
+msgid "Network operation"
+msgstr "Работа сети"
+
+msgid "Network rating and review count."
+msgstr "Рейтинг сети и количество отзывов."
+
+msgid "Open branch snapshot"
+msgstr "Перенос данных филиала"
+
+msgid "Phone sign-in provider is configured."
+msgstr "Сервис телефонного входа настроен."
+
+msgid "Print templates"
+msgstr "Шаблоны печати"
+
+msgid "Printing"
+msgstr "Печать"
+
+msgid "Providers configured across all branches."
+msgstr "Подключения, общие для всех филиалов."
+
+msgid "Push limits require marketing policies and customer notifications."
+msgstr "Для лимитов push нужны маркетинговые политики и уведомления покупателей."
+
+msgid "Receipt, kitchen and order layouts across all branches."
+msgstr "Макеты чеков, кухонных талонов и листов заказа для всех филиалов."
+
+msgid "Seller and legal documents"
+msgstr "Продавец и документы"
+
+msgid "Settings that apply across all branches."
+msgstr "Общие настройки для всех филиалов."
+
+msgid "Shared connections"
+msgstr "Общие подключения"
+
+msgid "Sign-in is optional"
+msgstr "Вход по желанию"
+
+msgid "Sign-in is required"
+msgstr "Вход обязателен"
+
+msgid "All settings"
+msgstr "Все настройки"
+
+msgid "Configure for all branches"
+msgstr "Настроить для всей сети"
+
+msgid "Disabled across the network"
+msgstr "Выключено для всей сети"
+
+msgid "This capability is unavailable."
+msgstr "Эта функция недоступна."
+
+msgid "Availability and dependencies"
+msgstr "Доступность и зависимости"
+
+msgid "There are unsaved changes on this page."
+msgstr "На этой странице есть несохранённые изменения."
+
+msgid "Leave without saving"
+msgstr "Выйти без сохранения"
+
+msgid "Save and leave"
+msgstr "Сохранить и выйти"
+
+msgid "Ask a network administrator to connect address suggestions."
+msgstr "Обратитесь к администратору сети для подключения адресных подсказок."
+
+msgid "Available reports"
+msgstr "Доступные отчёты"
+
+msgid "Bonus program availability"
+msgstr "Доступность бонусной программы"
+
+msgid "Branch address and map pin"
+msgstr "Адрес филиала и точка на карте"
+
+msgid "Branch bonus program"
+msgstr "Бонусная программа филиала"
+
+msgid "Branch connections"
+msgstr "Подключения филиала"
+
+msgid "Branch data"
+msgstr "Данные филиала"
+
+msgid "Branch details"
+msgstr "Данные филиала"
+
+msgid "Branch profile"
+msgstr "Профиль филиала"
+
+msgid "Channels and integrations"
+msgstr "Каналы и интеграции"
+
+msgid "Current shift"
+msgstr "Текущая смена"
+
+msgid "Customer cancellation"
+msgstr "Отмена заказа клиентом"
+
+msgid "Customers enter their address manually"
+msgstr "Покупатели вводят адрес вручную"
+
+msgid "Customers select their address on the map"
+msgstr "Покупатели выбирают адрес на карте"
+
+msgid "Delivery zones, addresses and couriers"
+msgstr "Зоны, адреса и курьеры"
+
+msgid "Kitchen and pickup"
+msgstr "Кухня и выдача"
+
+msgid "Kitchen screen availability"
+msgstr "Доступность экрана кухни"
+
+msgid "No branch settings available"
+msgstr "Нет доступных настроек филиала"
+
+msgid "Open for orders"
+msgstr "Приём открыт"
+
+msgid "Order rules"
+msgstr "Правила приёма заказов"
+
+msgid "Own courier availability"
+msgstr "Доступность собственных курьеров"
+
+msgid "Publication and maintenance"
+msgstr "Публикация и техобслуживание"
+
+msgid "Network push frequency (opens in a new tab)"
+msgstr "Частота push-уведомлений сети (откроется в новой вкладке)"
+
+msgid "Network print templates"
+msgstr "Шаблоны печати сети"
+
+msgid "Branch fiscal settings"
+msgstr "Фискализация филиала"
+
+msgid "This capability is disabled"
+msgstr "Эта возможность отключена"
+
+msgid "ATOL disabled"
+msgstr "АТОЛ выключен"
+
+msgid "ATOL enabled"
+msgstr "АТОЛ включён"
+
+msgid "Disable fiscal receipts for all branches?"
+msgstr "Отключить выпуск фискальных чеков во всех филиалах?"
+
+msgid "Enable fiscal receipts for all configured branches?"
+msgstr "Разрешить выпуск фискальных чеков во всех настроенных филиалах?"
+
+msgid "External system"
+msgstr "Внешняя система"
+
+msgid "Fiscal receipts and branch providers."
+msgstr "Выпуск фискальных чеков и подключения филиалов."
+
+msgid "Network fiscal settings"
+msgstr "Фискализация сети"
+
+msgid "Not configured"
+msgstr "Не настроено"
+
+msgid "The following capabilities will be enabled for the network: %{features}."
+msgstr "Для всей сети будут включены возможности: %{features}."
+
+msgid "Previously enabled branches will resume using these capabilities: %{branches}."
+msgstr "Эти возможности снова заработают в филиалах: %{branches}."
+
+msgid "Choose capabilities for this branch. If activation also changes network settings, you will see the affected capabilities before confirming."
+msgstr "Выберите возможности для филиала. Если при включении изменятся настройки всей сети, вы увидите список изменений и сможете их подтвердить."
+
+#: lib/delivest_web/live/staff/integration_live/state_components.ex:60
+#: lib/delivest_web/live/staff/integration_live/recovery.ex:158
+#, elixir-autogen, elixir-format
+msgid "CRM orders needing review"
+msgstr "Заказы CRM, требующие проверки"
+
+msgid "Gift from %{promotion}"
+msgstr "Подарок по акции «%{promotion}»"
+
+msgid "Choose a gift"
+msgstr "Выберите подарок"
+
+msgid "Select exactly %{count} gifts"
+msgstr "Выберите подарки: %{count} шт."
+
+msgid "Remove gift"
+msgstr "Убрать подарок"
+
+msgid "Check the number of selected gifts"
+msgstr "Проверьте количество выбранных подарков"
+
+msgid "Gift"
+msgstr "Подарок"
+
+msgid "Choose a promo code"
+msgstr "Выберите промокод"
+
+msgid "Preorders"
+msgstr "Предзаказы"
+
+msgid "Allow preorders"
+msgstr "Разрешить предзаказы"
+
+msgid "When disabled, customers can only order as soon as possible."
+msgstr "Если выключить, клиенты смогут заказать только на ближайшее время."
+
+msgid "Allow preorders outside order intake hours"
+msgstr "Разрешить предзаказы вне часов приёма заказов"
+
+msgid "Maximum days in advance"
+msgstr "На сколько дней вперёд можно заказать"
+
+msgid "Enter 0 for today only, or 2 for today, tomorrow and the day after. Maximum 30 days."
+msgstr "0 — только сегодня, 2 — сегодня, завтра и послезавтра. Максимум 30 дней."
+
+msgid "A manual pause blocks all new orders, including preorders."
+msgstr "Ручная пауза блокирует все новые заказы, включая предзаказы."
+
+msgid "Changed fields"
+msgstr "Изменённые поля"
+
+msgid "Discard edits"
+msgstr "Отменить правки"
+
+msgid "Address not specified"
+msgstr "Адрес не указан"

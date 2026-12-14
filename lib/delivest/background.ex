@@ -1,9 +1,9 @@
 defmodule Delivest.Background do
   @moduledoc "Shared, bounded dispatcher for optional feature calculations."
   import Ecto.Query
-  alias Delivest.{Availability, Features, Repo}
+  alias Delivest.{Availability, Repo}
   alias Delivest.Background.{DailySchedule, Dispatcher, Registry, Runner, Schedule}
-  alias Delivest.Features.Gate
+  alias Delivest.Features.{Gate, Gates}
 
   @batch_size 10
   @critical_queues ~w(default notifications polling rkeeper_polling crm events payments fiscal)
@@ -14,10 +14,10 @@ defmodule Delivest.Background do
   def run_now(kind, scope, opts) when is_list(opts) do
     with {:ok, %{manual?: true} = task} <- Registry.fetch(kind),
          true <- matching_scope?(task.scope, scope),
-         {:ok, key} <- Features.scope_key(scope),
+         {:ok, key} <- Gates.scope_key(scope),
          {:ok, token} <- Availability.feature_snapshot(task.feature, scope) do
       result =
-        Features.with_enabled(task.feature, scope, token, fn ->
+        Gates.with_enabled(task.feature, scope, token, fn ->
           now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
           daily? = daily?(task)
           date = if daily?, do: DailySchedule.latest_due_date(now, DailySchedule.zone(key))
@@ -140,7 +140,7 @@ defmodule Delivest.Background do
   def invalidate(kind, scope) do
     with {:ok, task} <- Registry.fetch(kind),
          true <- matching_scope?(task.scope, scope),
-         {:ok, key} <- Features.scope_key(scope) do
+         {:ok, key} <- Gates.scope_key(scope) do
       now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
       {date, next_at} = initial_next(task, key, now)
 
@@ -173,7 +173,7 @@ defmodule Delivest.Background do
   def schedule(kind, scope) do
     with {:ok, task} <- Registry.fetch(kind),
          true <- matching_scope?(task.scope, scope),
-         {:ok, key} <- Features.scope_key(scope),
+         {:ok, key} <- Gates.scope_key(scope),
          true <- Availability.feature_enabled?(task.feature, scope) do
       now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
       {date, next_at} = initial_next(task, key, now)
@@ -203,7 +203,7 @@ defmodule Delivest.Background do
   def unschedule(kind, scope) do
     with {:ok, task} <- Registry.fetch(kind),
          true <- matching_scope?(task.scope, scope),
-         {:ok, key} <- Features.scope_key(scope) do
+         {:ok, key} <- Gates.scope_key(scope) do
       Repo.delete_all(from s in Schedule, where: s.kind == ^kind and s.scope_key == ^key)
       cancel_pending(kind, key)
       :ok
@@ -225,7 +225,7 @@ defmodule Delivest.Background do
 
   def publish(%{feature: feature, scope: scope, generation: token} = context, fun),
     do:
-      Features.with_enabled(feature, scope, token, fn ->
+      Gates.with_enabled(feature, scope, token, fn ->
         assert_owner!(context)
         fun.()
       end)
@@ -245,7 +245,7 @@ defmodule Delivest.Background do
     if franchise != original.franchise do
       {:error, :disabled}
     else
-      Features.with_enabled_many(
+      Gates.with_enabled_many(
         [{feature, original_scope, original}, {feature, scope, token} | extra],
         fn ->
           assert_owner!(context)
@@ -302,7 +302,7 @@ defmodule Delivest.Background do
   def calculation_status(kind, scope) do
     with {:ok, %{manual?: true} = task} <- Registry.fetch(kind),
          true <- matching_scope?(task.scope, scope),
-         {:ok, key} <- Features.scope_key(scope),
+         {:ok, key} <- Gates.scope_key(scope),
          {:ok, _} <- Availability.feature_snapshot(task.feature, scope) do
       row = Repo.one(from s in Schedule, where: s.kind == ^kind and s.scope_key == ^key)
       now = DateTime.utc_now()
@@ -378,7 +378,7 @@ defmodule Delivest.Background do
           )
 
         Enum.reduce(rows, 0, fn row, count ->
-          scope = Features.parse_scope(row.scope_key)
+          scope = Gates.parse_scope(row.scope_key)
 
           case Registry.fetch(row.kind) do
             {:ok, task} ->

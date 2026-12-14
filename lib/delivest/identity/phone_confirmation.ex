@@ -11,6 +11,7 @@ defmodule Delivest.Identity.PhoneConfirmation do
   schema "phone_confirmations" do
     field :phone, :string
     field :session_id, :string
+    field :purpose, Ecto.Enum, values: [:login, :account_deletion], default: :login
     field :call_id, :string
     field :call_number, :string
     field :mode, Ecto.Enum, values: [:inbound, :flash], default: :inbound

@@ -16,15 +16,20 @@ defmodule DelivestWeb.Plugs.IntegrationJournal do
         branch_id: Journal.context()[:branch_id] || conn.path_params[opts[:branch_param]],
         direction: :in,
         method: conn.method,
-        url: Mask.path(conn.request_path, conn.path_params),
+        url: opts[:log_path] || Mask.path(conn.request_path, conn.path_params),
         status: conn.status,
         duration_ms: System.monotonic_time(:millisecond) - started_at,
-        request: Map.drop(conn.params, Map.keys(conn.path_params)),
+        request: request_payload(conn, opts),
         response: conn.resp_body && IO.iodata_to_binary(conn.resp_body)
       })
 
       Journal.reset_context()
       conn
     end)
+  end
+
+  defp request_payload(conn, opts) do
+    if Keyword.get(opts, :log_request, true),
+      do: Map.drop(conn.params, Map.keys(conn.path_params))
   end
 end

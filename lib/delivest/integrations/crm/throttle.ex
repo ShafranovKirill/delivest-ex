@@ -32,6 +32,26 @@ defmodule Delivest.Integrations.Crm.Throttle do
     end
   end
 
+  def run_wait(limit, budget_ms, fun) do
+    deadline = System.monotonic_time(:millisecond) + budget_ms
+    wait_until(limit, deadline, fun)
+  end
+
+  defp wait_until(limit, deadline, fun) do
+    case run(limit, fun) do
+      {:error, {:throttled, wait}} = error ->
+        if System.monotonic_time(:millisecond) + wait <= deadline do
+          Process.sleep(wait)
+          wait_until(limit, deadline, fun)
+        else
+          error
+        end
+
+      result ->
+        result
+    end
+  end
+
   defp reserve(key, interval_ms, now) do
     {_, result} =
       Cachex.get_and_update(@cache, {:crm_throttle, key}, fn

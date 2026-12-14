@@ -21,14 +21,19 @@ defmodule Delivest.Fiscal.OrderSubscriber do
     with false <- Map.get(payload, "reverted", false),
          %Order{deleted_at: nil, channel: nil, crm: nil} = order <-
            Repo.get(Order, event.aggregate_id),
-         %BranchSettings{mode: :own} = settings <- Fiscal.settings(order.branch_id) do
-      case payments(order, settings) do
-        [] ->
-          :ok
+         true <- Fiscal.globally_enabled?(),
+         %BranchSettings{mode: :own, enabled: true} = settings <- Fiscal.settings(order.branch_id) do
+      if awaiting_prepayment?(order) do
+        {:error, :prepayment_receipt_pending}
+      else
+        case payments(order, settings) do
+          [] ->
+            :ok
 
-        payments ->
-          with {:ok, _receipt} <- Fiscal.issue(order, payments, cashier: cashier(event.actor)),
-               do: :ok
+          payments ->
+            with {:ok, _receipt} <- Fiscal.issue(order, payments, cashier: cashier(event.actor)),
+                 do: :ok
+        end
       end
     else
       _skip -> :ok
@@ -38,7 +43,8 @@ defmodule Delivest.Fiscal.OrderSubscriber do
   def handle(%{payload: %{"change" => "paid", "method" => "online", "payment_id" => id}} = event) do
     with %Order{deleted_at: nil, channel: nil, crm: nil} = order <-
            Repo.get(Order, event.aggregate_id),
-         %BranchSettings{mode: :own} <- Fiscal.settings(order.branch_id),
+         true <- Fiscal.globally_enabled?(),
+         %BranchSettings{mode: :own, enabled: true} <- Fiscal.settings(order.branch_id),
          %Payment{status: :paid} = payment <- Repo.get(Payment, id),
          false <- prepaid?(order) do
       with {:ok, _receipt} <- Fiscal.issue(order, [payment], stage: :full_prepayment), do: :ok
@@ -48,6 +54,16 @@ defmodule Delivest.Fiscal.OrderSubscriber do
   end
 
   def handle(_event), do: :ok
+
+  defp awaiting_prepayment?(order) do
+    Repo.exists?(
+      from(p in Payment,
+        where:
+          p.order_id == ^order.id and p.provider == "yookassa" and p.status == :paid and
+            is_nil(p.fiscalized_by)
+      )
+    )
+  end
 
   def payments(%Order{} = order, %BranchSettings{} = settings) do
     if issued?(order) do

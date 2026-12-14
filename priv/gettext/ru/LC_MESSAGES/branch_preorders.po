@@ -1,0 +1,68 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:43
+#, elixir-autogen, elixir-format
+msgid "Available preorder dates"
+msgstr "Доступные даты предзаказа"
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:128
+#, elixir-autogen, elixir-format
+msgid "Correct the preorder settings to preview dates."
+msgstr "Исправьте настройки предзаказа, чтобы увидеть даты."
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:138
+#, elixir-autogen, elixir-format
+msgid "Delivery"
+msgstr "Доставка"
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:140
+#, elixir-autogen, elixir-format
+msgid "Dine-in"
+msgstr "В заведении"
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:50
+#, elixir-autogen, elixir-format
+msgid "First available times in %{zone} using branch defaults."
+msgstr "Первое доступное время по базовым настройкам филиала. Часовой пояс %{zone}."
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:53
+#, elixir-autogen, elixir-format
+msgid "Items and delivery zone may change these times."
+msgstr "Выбранные товары и зона доставки могут изменить время."
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:136
+#, elixir-autogen, elixir-format
+msgid "No dates match the current settings."
+msgstr "При текущих настройках доступных дат нет."
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:131
+#, elixir-autogen, elixir-format
+msgid "Order intake is paused. No preorder dates are available."
+msgstr "Приём заказов на паузе. Доступных дат нет."
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:139
+#, elixir-autogen, elixir-format
+msgid "Pickup"
+msgstr "Самовывоз"
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:133
+#, elixir-autogen, elixir-format
+msgid "Preorders are disabled."
+msgstr "Предзаказы отключены."
+
+#: lib/delivest_web/live/staff/branch_live/preorder_preview.ex:59
+#, elixir-autogen, elixir-format
+msgid "Show remaining dates (%{count})"
+msgstr "Показать остальные даты (%{count})"

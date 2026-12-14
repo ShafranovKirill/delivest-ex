@@ -4,15 +4,18 @@ defmodule DelivestWeb.Client.Order.OrderController do
 
   require Logger
 
+  alias Delivest.Mobile.Session
   alias Delivest.Oms
   alias Delivest.Oms.{Checkout, Order, Orders}
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
+  alias DelivestWeb.Schemas.ErrorSchemas
   alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
 
   alias DelivestWeb.Schemas.OrderSchemas.{
     ActiveOrdersResponse,
     ClientOrdersResponse,
     CreateOrderRequest,
+    OrderRecoveryResponse,
     OrderResponse,
     PaymentLinkResponse
   }
@@ -36,8 +39,10 @@ defmodule DelivestWeb.Client.Order.OrderController do
       ok: {"Созданный заказ", "application/json", OrderResponse},
       unauthorized: {"Требуется вход", "application/json", ErrorResponse},
       conflict: {"Ключ уже использован с другим запросом", "application/json", ErrorResponse},
-      unprocessable_entity: {"Ошибка создания заказа", "application/json", ErrorResponse},
+      unprocessable_entity:
+        {"Ошибка создания заказа", "application/json", ErrorSchemas.checkout_error_schema()},
       bad_gateway: {"Сервис оплаты недоступен", "application/json", ErrorResponse},
+      service_unavailable: {"На витрине технические работы", "application/json", ErrorResponse},
       too_many_requests: {"Слишком много запросов", "application/json", ErrorResponse}
     ]
   )
@@ -51,19 +56,32 @@ defmodule DelivestWeb.Client.Order.OrderController do
         :error -> nil
       end
 
+    mobile_session = conn.assigns[:mobile_session]
+
     with {:ok, key} <- idempotency_key(conn),
+         :ok <- validate_android_checkout(conn, mobile_session, key),
          {:ok, order, confirmation_url} <-
            Checkout.create(
              params,
              conn.assigns.current_client,
              session_id,
              key,
-             analytics_guest_id
+             analytics_guest_id,
+             mobile_session
            ) do
       render(conn, :create, order: order, confirmation_url: confirmation_url)
     else
       {:error, reason} -> render_error(conn, reason)
       {:error, _step, reason} -> render_error(conn, reason)
+    end
+  end
+
+  defp validate_android_checkout(conn, session, key) do
+    cond do
+      get_req_header(conn, "x-delivest-app-id") == [] -> :ok
+      is_nil(session) -> {:error, :client_auth_required}
+      is_nil(key) -> {:error, :invalid_idempotency_key}
+      true -> :ok
     end
   end
 
@@ -90,16 +108,89 @@ defmodule DelivestWeb.Client.Order.OrderController do
   operation(:active,
     summary: "Активные заказы",
     description:
-      "Заказы текущей сессии, которые ещё не завершены и созданы не раньше нескольких часов назад. " <>
-        "Статус берётся из CRM, если заказ обрабатывается в ней.",
+      "Без scope сохраняется прежняя выборка недавних заказов. " <>
+        "scope=all возвращает страницу всех незавершённых заказов владельца.",
     tags: ["Orders"],
+    parameters: [
+      scope: [in: :query, type: :string, description: "all включает выборку по состоянию"],
+      limit: [in: :query, type: :integer, description: "Размер страницы 1–100, по умолчанию 25"],
+      cursor: [in: :query, type: :string, description: "next_cursor предыдущей страницы"]
+    ],
     responses: [ok: {"Активные заказы", "application/json", ActiveOrdersResponse}]
   )
+
+  def active(conn, %{"scope" => "all"} = params) do
+    session_id = CookieHelper.get_cookie(conn, "session_id")
+    limit = active_page_size(params["limit"])
+
+    page =
+      Orders.list_active_orders_page(
+        session_id,
+        client_id(conn.assigns.current_client),
+        limit,
+        params["cursor"]
+      )
+
+    render(conn, :index, page: page)
+  end
 
   def active(conn, _params) do
     session_id = CookieHelper.get_cookie(conn, "session_id")
     orders = Oms.list_active_orders(session_id, client_id(conn.assigns.current_client))
     render(conn, :active, orders: orders)
+  end
+
+  defp active_page_size(value) when is_binary(value) do
+    case Integer.parse(value) do
+      {size, ""} when size in 1..100 -> size
+      _ -> 25
+    end
+  end
+
+  defp active_page_size(_), do: 25
+
+  operation(:recovery,
+    summary: "Найти результат оформления в Android",
+    description:
+      "Возвращает ID заказа по исходному ключу оформления и филиалу в действующей Android-сессии владельца. Заказ и оплата не меняются.",
+    tags: ["Orders"],
+    security: [%{"bearer" => []}],
+    parameters: [
+      branch_id: [
+        in: :query,
+        schema: %OpenApiSpex.Schema{type: :string, format: :uuid},
+        required: true
+      ],
+      "x-delivest-app-id": [
+        in: :header,
+        schema: %OpenApiSpex.Schema{type: :string, format: :uuid},
+        required: true
+      ],
+      idempotency_key: [
+        in: :header,
+        name: "Idempotency-Key",
+        schema: %OpenApiSpex.Schema{type: :string, format: :uuid},
+        required: true
+      ]
+    ],
+    responses: [
+      ok: {"Найден исходный заказ", "application/json", OrderRecoveryResponse},
+      unauthorized: {"Недействительная сессия устройства", "application/json", ErrorResponse},
+      not_found: {"Заказ не найден", "application/json", ErrorResponse}
+    ]
+  )
+
+  def recovery(conn, params) do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    with %Session{} = session <- conn.assigns[:mobile_session],
+         branch_id when is_binary(branch_id) and byte_size(branch_id) == 36 <- params["branch_id"],
+         {:ok, key} when is_binary(key) <- idempotency_key(conn),
+         id when is_binary(id) <- Checkout.recover_android_order(session, branch_id, key) do
+      json(conn, %{data: %{id: id}})
+    else
+      _ -> ApiError.send_error(conn, :not_found, :order_not_found, "Order not found")
+    end
   end
 
   operation(:show,
@@ -162,23 +253,55 @@ defmodule DelivestWeb.Client.Order.OrderController do
       "Для заказа, который ждёт онлайн-оплаты: возвращает страницу оплаты ЮKassa, " <>
         "чтобы клиент мог вернуться и оплатить.",
     tags: ["Orders"],
+    request_body:
+      {"Опциональный переход на обычную оплату после отменённой сохранённой попытки",
+       "application/json",
+       %OpenApiSpex.Schema{
+         type: :object,
+         properties: %{
+           fallback_to_new_method: %OpenApiSpex.Schema{type: :boolean},
+           retry_payment: %OpenApiSpex.Schema{type: :boolean}
+         }
+       }},
     parameters: [id: [in: :path, type: :string, description: "ID заказа"]],
     responses: [
       ok: {"Страница оплаты", "application/json", PaymentLinkResponse},
+      no_content: "Ссылка на оплату не требуется",
       not_found: {"Заказ не найден", "application/json", ErrorResponse},
-      unprocessable_entity: {"Заказ не ждёт оплаты", "application/json", ErrorResponse}
+      unauthorized: {"Недействительный токен", "application/json", ErrorResponse},
+      unprocessable_entity: {"Заказ не ждёт оплаты", "application/json", ErrorResponse},
+      bad_gateway: {"Сервис оплаты недоступен", "application/json", ErrorResponse}
     ]
   )
 
-  def pay(conn, %{"id" => id}) do
+  def pay(conn, %{"id" => id} = params) do
     session_id = CookieHelper.get_cookie(conn, "session_id")
 
-    case Oms.payment_link(session_id, client_id(conn.assigns.current_client), id) do
+    case Oms.payment_link(
+           session_id,
+           client_id(conn.assigns.current_client),
+           id,
+           if(params["retry_payment"] == true,
+             do: :retry,
+             else: params["fallback_to_new_method"] == true
+           )
+         ) do
+      {:ok, nil} ->
+        send_resp(conn, :no_content, "")
+
       {:ok, url} ->
         json(conn, %{data: %{confirmation_url: url}})
 
       {:error, :not_found} ->
         ApiError.send_error(conn, :not_found, :order_not_found, "Order not found")
+
+      {:error, :payment_retry_unavailable} ->
+        ApiError.send_error(
+          conn,
+          :unprocessable_entity,
+          :payment_retry_unavailable,
+          "Payment retry is unavailable"
+        )
 
       {:error, :not_awaiting} ->
         ApiError.send_error(
@@ -272,6 +395,12 @@ defmodule DelivestWeb.Client.Order.OrderController do
   defp client_id(nil), do: nil
   defp client_id(client), do: client.id
 
+  defp render_error(conn, {:throttled, wait_ms}) do
+    conn
+    |> put_resp_header("retry-after", to_string(max(1, ceil(wait_ms / 1000))))
+    |> ApiError.send_error(:too_many_requests, :too_many_requests, "Too many requests")
+  end
+
   defp render_error(conn, %Ecto.Changeset{} = changeset) do
     ApiError.send_error(
       conn,
@@ -302,6 +431,16 @@ defmodule DelivestWeb.Client.Order.OrderController do
     )
   end
 
+  defp render_error(conn, :storefront_maintenance) do
+    conn
+    |> Plug.Conn.put_resp_header("retry-after", "60")
+    |> ApiError.send_error(
+      :service_unavailable,
+      :storefront_maintenance,
+      "The storefront is temporarily unavailable for maintenance"
+    )
+  end
+
   defp render_error(conn, :branch_closed),
     do:
       ApiError.send_error(
@@ -318,6 +457,15 @@ defmodule DelivestWeb.Client.Order.OrderController do
         :unprocessable_entity,
         :cook_by_in_past,
         "Choose a time in the future"
+      )
+
+  defp render_error(conn, :preorder_unavailable),
+    do:
+      ApiError.send_error(
+        conn,
+        :unprocessable_entity,
+        :preorder_unavailable,
+        "Preorders are unavailable for this time"
       )
 
   defp render_error(conn, :cook_by_outside_hours),
@@ -412,6 +560,17 @@ defmodule DelivestWeb.Client.Order.OrderController do
 
   defp render_error(conn, reason)
        when reason in [
+              :saved_payment_methods_disabled,
+              :saved_payment_method_not_found,
+              :saved_payment_method_conflict,
+              :expected_total_required,
+              :payment_amount_changed
+            ] do
+    ApiError.send_error(conn, :unprocessable_entity, reason, Phoenix.Naming.humanize(reason))
+  end
+
+  defp render_error(conn, reason)
+       when reason in [
               :branch_id_required,
               :branch_not_found,
               :cart_not_found,
@@ -419,11 +578,16 @@ defmodule DelivestWeb.Client.Order.OrderController do
               :cart_already_ordered,
               :cart_branch_mismatch,
               :product_unavailable,
+              :combo_requires_delivest,
               :client_blocked,
               :price_changed,
               :promo_gift_not_available,
               :fulfillment_unavailable,
               :promo_unavailable,
+              :promo_certificate_invalid,
+              :promo_certificate_changed,
+              :promo_certificate_unavailable,
+              :promo_certificate_incompatible,
               :points_unavailable,
               :insufficient_points,
               :points_over_limit,

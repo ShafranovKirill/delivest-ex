@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.BranchLive.BranchForm do
   use Ecto.Schema
   import Ecto.Changeset
-  alias Delivest.Identity.Branch.{FulfillmentSettings, KitchenSettings}
+  alias Delivest.Identity.Branch.{BranchInfo, FulfillmentSettings, KitchenSettings}
   alias Delivest.Identity
   alias Delivest.Repo
 
@@ -13,6 +13,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchForm do
     field :slug, :string
     field :code, :string
     field :is_active, :boolean
+    field :maintenance_enabled, :boolean, default: false
 
     field :address, :string
     field :city, :string
@@ -51,10 +52,22 @@ defmodule DelivestWeb.Staff.BranchLive.BranchForm do
       :instagram_url,
       :slug,
       :code,
-      :is_active
+      :is_active,
+      :maintenance_enabled
     ])
     |> cast_embed(:fulfillment, with: &Delivest.Identity.Branch.FulfillmentSettings.changeset/2)
     |> cast_embed(:kitchen, with: &KitchenSettings.changeset/2)
+    |> validate_change(:working_hours, fn :working_hours, hours ->
+      if Enum.all?(hours, fn
+           {_day, %{"order_until" => cutoff}} ->
+             is_nil(cutoff) or BranchInfo.order_cutoff?(cutoff)
+
+           _day ->
+             true
+         end),
+         do: [],
+         else: [working_hours: gettext("Enter the order deadline as HH:MM")]
+    end)
     |> validate_number(:manual_rating, greater_than_or_equal_to: 1, less_than_or_equal_to: 5)
     |> validate_format(:phone_number, Identity.phone_regex(),
       message:
@@ -74,6 +87,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchForm do
       slug: branch.slug,
       code: branch.code,
       is_active: branch.is_active,
+      maintenance_enabled: (info && info.maintenance_enabled) || false,
       address: info && info.address,
       city: info && info.city,
       latitude: info && info.latitude,
@@ -217,7 +231,8 @@ defmodule DelivestWeb.Staff.BranchLive.BranchForm do
         :working_hours,
         :vk_url,
         :whatsapp_url,
-        :instagram_url
+        :instagram_url,
+        :maintenance_enabled
       ])
       |> Map.new(fn {k, v} -> {Atom.to_string(k), v} end)
       |> Map.put("fulfillment", embed_params(data.fulfillment))

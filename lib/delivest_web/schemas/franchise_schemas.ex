@@ -54,6 +54,8 @@ defmodule DelivestWeb.Schemas.FranchiseSchemas do
               description: "Цвет для тёмной темы; если пусто, подбирается из основного"
             },
             default_theme: %Schema{type: :string, enum: ["light", "dark"], example: "light"},
+            maintenance_enabled: %Schema{type: :boolean},
+            cutlery_enabled: %Schema{type: :boolean},
             logo_url: %Schema{type: :string, format: :uri, nullable: true},
             logo_dark_url: %Schema{type: :string, format: :uri, nullable: true},
             legal: Legal,
@@ -93,6 +95,7 @@ defmodule DelivestWeb.Schemas.FranchiseSchemas do
             :primary_color,
             :dark_primary_color,
             :default_theme,
+            :cutlery_enabled,
             :logo_url,
             :logo_dark_url,
             :address_map,

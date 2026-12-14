@@ -12,8 +12,14 @@ defmodule DelivestWeb.Endpoint do
   ]
 
   socket("/live", Phoenix.LiveView.Socket,
-    websocket: [connect_info: [session: @session_options]],
-    longpoll: [connect_info: [session: @session_options]]
+    websocket: [
+      connect_info: [session: @session_options],
+      check_origin: {__MODULE__, :allowed_socket_origin?, []}
+    ],
+    longpoll: [
+      connect_info: [session: @session_options],
+      check_origin: {__MODULE__, :allowed_socket_origin?, []}
+    ]
   )
 
   socket("/socket", DelivestWeb.ClientSocket,
@@ -25,18 +31,32 @@ defmodule DelivestWeb.Endpoint do
     origin: &__MODULE__.fetch_cors_origin/1,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    headers: ["Authorization", "Content-Type", "Accept", "X-Requested-With", "Idempotency-Key"]
+    headers: [
+      "Authorization",
+      "Content-Type",
+      "Accept",
+      "X-Requested-With",
+      "Idempotency-Key",
+      "If-None-Match"
+    ]
   )
 
   def fetch_cors_origin(%Plug.Conn{path_info: ["integrations" | _]}), do: ["*"]
 
   def fetch_cors_origin(_conn) do
-    Application.get_env(:cors_plug, :origin, ["http://localhost:3000"])
+    if Application.get_env(:delivest, :public_site_config_path),
+      do: Delivest.PublicSite.origins(),
+      else: Application.get_env(:cors_plug, :origin, ["http://localhost:3000"])
   end
 
   def allowed_socket_origin?(%URI{} = uri) do
     origin = URI.to_string(%URI{scheme: uri.scheme, host: uri.host, port: uri.port})
-    origin in fetch_cors_origin(nil) or uri.host == URI.parse(url()).host
+    api_uri = URI.parse(url())
+
+    api_origin =
+      URI.to_string(%URI{scheme: api_uri.scheme, host: api_uri.host, port: api_uri.port})
+
+    origin in fetch_cors_origin(nil) or origin == api_origin
   end
 
   # Serve at "/" the static files from "priv/static" directory.
@@ -66,8 +86,13 @@ defmodule DelivestWeb.Endpoint do
     cookie_key: "request_logger"
   )
 
+  plug(:discard_webhook_request_id)
   plug(Plug.RequestId)
-  plug(Plug.Telemetry, event_prefix: [:phoenix, :endpoint])
+
+  plug(Plug.Telemetry,
+    event_prefix: [:phoenix, :endpoint],
+    log: {__MODULE__, :request_log_level, []}
+  )
 
   plug(Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -79,4 +104,19 @@ defmodule DelivestWeb.Endpoint do
   plug(Plug.Head)
   plug(Plug.Session, @session_options)
   plug(DelivestWeb.Router)
+
+  # Phoenix's endpoint log uses the raw path, which contains the webhook credential.
+  def request_log_level(conn) do
+    if zvonok_webhook?(conn), do: false, else: :info
+  end
+
+  defp discard_webhook_request_id(conn, _opts) do
+    if zvonok_webhook?(conn), do: Plug.Conn.delete_req_header(conn, "x-request-id"), else: conn
+  end
+
+  defp zvonok_webhook?(%Plug.Conn{path_info: [scope, provider | _]}) do
+    URI.decode(scope) == "integrations" and URI.decode(provider) == "zvonok"
+  end
+
+  defp zvonok_webhook?(_conn), do: false
 end

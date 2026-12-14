@@ -19,7 +19,7 @@ defmodule DelivestWeb.CommandSearch do
       group(
         :pages,
         gettext("Pages"),
-        pages(staff, Keyword.get(opts, :navigation_branch, branch), query)
+        pages(staff, Keyword.get(opts, :navigation_branch, branch), branch, query)
       ),
       group(:orders, gettext("Orders"), orders(staff, branch, query)),
       group(:clients, gettext("Clients"), clients(staff, query)),
@@ -30,11 +30,37 @@ defmodule DelivestWeb.CommandSearch do
 
   defp group(id, label, items), do: %{id: id, label: label, items: items}
 
-  defp pages(staff, branch, query) do
+  defp pages(staff, navigation_branch, branch, query) do
+    section_labels =
+      staff
+      |> DelivestWeb.StaffNav.entries(navigation_branch)
+      |> Enum.flat_map(& &1.entries)
+      |> Enum.flat_map(fn
+        %{kind: :group, label: label, items: items} ->
+          Enum.map(items, &{&1.id, label})
+
+        _ ->
+          []
+      end)
+      |> Map.new()
+
     staff
-    |> DelivestWeb.StaffNav.pages(branch)
+    |> DelivestWeb.StaffNav.pages(navigation_branch)
     |> Enum.filter(fn page -> Enum.any?([page.label | page.aliases], &matches?(&1, query)) end)
-    |> Enum.map(&item("page-#{&1.page}", &1.label, nil, &1.icon, &1.path))
+    |> Enum.map(fn page ->
+      section =
+        Map.get(section_labels, page.id) ||
+          if(page.page_type == :settings, do: gettext("Settings"))
+
+      hint =
+        case {page.page_type, page.scope, branch} do
+          {:settings, :branch, %{name: name}} -> join([section, name])
+          {:settings, :network, _} -> join([section, gettext("Network")])
+          _ -> section
+        end
+
+      item("page-#{page.page}", page.label, hint, page.icon, page.path)
+    end)
   end
 
   defp orders(staff, branch, query) do

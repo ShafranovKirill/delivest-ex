@@ -5,6 +5,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
   import Delivest.Factory
 
   alias Delivest.Repo
+  alias Delivest.{Features, Identity}
   alias Delivest.Integrations.YandexAds
 
   setup %{conn: conn} do
@@ -23,6 +24,10 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
     end)
 
     branch = insert(:branch, is_active: true)
+    assert {:ok, _} = Features.configure("yandex_costs", :franchise, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("yandex_costs", {:branch, branch.id}, true, actor: "test")
 
     staff =
       insert(:staff,
@@ -73,6 +78,29 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
     refute settings.browser_enabled
     assert settings.branch_ids == [branch.id]
     refute render(view) =~ "direct-secret-must-not-render"
+  end
+
+  test "enables a stream from the integration settings without a separate platform switch", %{
+    conn: conn,
+    branch: branch
+  } do
+    {:ok, view, _html} = live(conn, ~p"/staff/integrations/yandex-ads")
+    refute YandexAds.enabled?(:browser, branch.id)
+
+    view
+    |> form("#yandex-ads-settings",
+      yandex_ads: %{
+        enabled: "true",
+        browser_enabled: "true",
+        privacy_approved: "true",
+        counter_id: "12345",
+        branch_ids: [branch.id]
+      }
+    )
+    |> render_submit()
+
+    assert YandexAds.enabled?(:browser, branch.id)
+    refute YandexAds.enabled?(:costs, branch.id)
   end
 
   test "OAuth application is entered in settings and its secret never appears in the form", %{
@@ -228,12 +256,16 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
 
   test "network reader keeps results access without settings mutation controls", %{
     conn: conn,
-    branch: branch
+    branch: branch,
+    staff: admin
   } do
     staff =
       insert(:staff, role: insert(:role, permissions: ["statistics.read", "statistics.network"]))
 
-    insert(:staff_branch, staff: staff, branch: branch)
+    for accessible_branch <- Identity.list_branch_for_staff(Repo.preload(admin, :role)) do
+      insert(:staff_branch, staff: staff, branch: accessible_branch)
+    end
+
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
     {:ok, view, _} = live(conn, ~p"/staff/analytics/advertising")
     assert has_element?(view, "#advertising-campaign-report")

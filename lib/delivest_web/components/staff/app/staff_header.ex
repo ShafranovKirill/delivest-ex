@@ -11,6 +11,7 @@ defmodule DelivestWeb.StaffHeader do
   attr :workspace, :boolean, default: false
   attr :page_header, :any, default: nil
   attr :kitchen_status, :any, default: nil
+  attr :kitchen_late_orders, :list, default: []
   slot :actions
 
   def staff_header(assigns) do
@@ -21,16 +22,18 @@ defmodule DelivestWeb.StaffHeader do
     ~H"""
     <header
       id="staff-header"
-      class="staff-header fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-base-300 bg-base-100 px-3 lg:pl-6"
+      class="staff-header fixed inset-x-0 top-0 z-30 flex items-center gap-2 px-3 lg:pl-6"
     >
       <div
         id="staff-header-sidebar-controls"
-        class="staff-header-sidebar-controls shrink-0 items-center gap-1"
+        class="staff-header-sidebar-controls flex shrink-0 items-center gap-1"
       >
         <button
           id="header-sidebar-toggle"
           type="button"
           data-sidebar-toggle
+          data-slot="sidebar-trigger"
+          data-sidebar="trigger"
           phx-click={JS.dispatch("sidebar:toggle")}
           data-expand-label={gettext("Expand menu")}
           data-collapse-label={gettext("Collapse menu")}
@@ -38,32 +41,114 @@ defmodule DelivestWeb.StaffHeader do
           aria-expanded="false"
           aria-label={gettext("Expand menu")}
           title={gettext("Expand menu")}
-          class="btn btn-ghost btn-square btn-sm shrink-0"
+          class="staff-button staff-icon-button shrink-0"
         >
           <.icon name="panel-left" class="size-5" />
         </button>
       </div>
-      <div class="flex w-56 max-w-[55vw] shrink-0 items-center">
+      <span
+        id="staff-header-separator"
+        aria-hidden="true"
+        class="h-6 w-px shrink-0 bg-base-300"
+      />
+      <div class={[
+        "flex w-fit max-w-[40vw] min-w-0 items-center",
+        @page_title && "min-w-[7.5rem] shrink-0 max-sm:w-[7.5rem]"
+      ]}>
         <DelivestWeb.BranchSwitcher.branch_switcher
           current_branch={@scope_branch}
           branches={@staff_branches}
           section={DelivestWeb.StaffBranchPath.section(@current_path)}
           from={@current_uri || @current_path}
+          network_allowed={
+            not (DelivestWeb.StaffNav.network_analytics_path?(@current_path) or
+                   String.contains?(@current_path || "", "/statistics") or
+                   String.contains?(@current_path || "", "/analytics/")) or
+              Delivest.Identity.can?(@current_staff, "statistics.network")
+          }
           aggregate={
             @current_path in ~w(/staff/dashboard /staff/statistics /staff/analytics/channels /staff/analytics/sources /staff/analytics/funnel /staff/analytics/customers /staff/analytics/comparison /staff/analytics/advertising)
           }
+          aggregate_label={if(@current_path == "/staff/dashboard", do: gettext("All branches"))}
         />
       </div>
+      <h1
+        :if={@page_title}
+        id="staff-header-page-title"
+        title={@page_title}
+        class="min-w-0 font-semibold text-base-content max-sm:line-clamp-2 max-sm:wrap-anywhere max-sm:text-[0.8125rem]/[0.9375rem] sm:truncate sm:text-base"
+      >
+        {@page_title}
+      </h1>
       <div class="ml-auto flex shrink-0 items-center gap-2">
-        <DelivestWeb.CommandPalette.command_palette_trigger icon_only />
+        <DelivestWeb.KitchenControl.kitchen_late_alert
+          :if={orders_route?(@current_path)}
+          orders={@kitchen_late_orders}
+          branch={@current_branch}
+          variant={:header}
+        />
         <DelivestWeb.KitchenControl.kitchen_indicator
           :if={working_context?(@current_path)}
           status={@kitchen_status}
         />
+        <DelivestWeb.CommandPalette.command_palette_trigger />
       </div>
     </header>
     """
   end
+
+  attr :ancestors, :list, default: []
+  attr :current, :string, default: nil
+
+  def breadcrumbs(assigns) do
+    ~H"""
+    <nav
+      :if={@ancestors != [] && @current}
+      data-slot="breadcrumb"
+      aria-label={gettext("Breadcrumb")}
+      class="mb-3 text-sm text-base-content/65"
+    >
+      <ol data-slot="breadcrumb-list" class="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+        <%= for item <- @ancestors do %>
+          <li data-slot="breadcrumb-item" class="inline-flex min-w-0 items-center">
+            <.link
+              id={item[:id]}
+              patch={item[:patch] && item.path}
+              navigate={!item[:patch] && item.path}
+              data-slot="breadcrumb-link"
+              class="wrap-anywhere transition-colors hover:text-base-content hover:underline"
+            >{item.label}</.link>
+          </li>
+          <li data-slot="breadcrumb-separator" role="presentation" aria-hidden="true">
+            <.icon name="hero-chevron-right" class="size-3.5" />
+          </li>
+        <% end %>
+        <li data-slot="breadcrumb-item">
+          <span data-slot="breadcrumb-page" aria-current="page" class="font-medium text-base-content">{@current}</span>
+        </li>
+      </ol>
+    </nav>
+    """
+  end
+
+  def breadcrumbs_for(assigns, branch, scope_branch, prepared \\ nil)
+
+  def breadcrumbs_for(%{socket: %{view: view}} = assigns, branch, scope_branch, prepared) do
+    custom =
+      if function_exported?(view, :staff_breadcrumbs, 1), do: view.staff_breadcrumbs(assigns)
+
+    custom ||
+      DelivestWeb.StaffNav.breadcrumb_ancestors(
+        assigns.current_staff,
+        branch,
+        assigns[:current_path],
+        scope_branch,
+        assigns[:current_uri],
+        prepared
+      )
+  end
+
+  def breadcrumbs_for(_assigns, _branch, _scope_branch, _prepared), do: []
 
   def page_header(%{socket: %{view: view}} = assigns) do
     if function_exported?(view, :staff_page_header, 1), do: view.staff_page_header(assigns)
@@ -120,6 +205,8 @@ defmodule DelivestWeb.StaffHeader do
 
       path in [
         "/staff/settings",
+        "/staff/settings/system",
+        "/staff/settings/features",
         "/staff/settings/data-transfer",
         "/staff/settings/data-system",
         "/staff/integrations"
@@ -131,15 +218,20 @@ defmodule DelivestWeb.StaffHeader do
     end
   end
 
-  defp shared_integration?(path) when is_binary(path),
+  def shared_integration?(path) when is_binary(path),
     do:
       String.match?(path, ~r{^/staff(?:/b/[^/]+)?/integrations/(?:dadata|zvonok|yookassa)$}) or
         path == "/staff/integrations/yandex-eda"
 
-  defp shared_integration?(_), do: false
+  def shared_integration?(_), do: false
 
   defp working_context?(path) when is_binary(path),
     do: String.match?(path, ~r{^/staff/b/[^/]+/(?:orders(?:/|$)|kitchen$|pos$)})
 
   defp working_context?(_), do: false
+
+  def orders_route?(path) when is_binary(path),
+    do: String.match?(path, ~r"^/staff(?:/b/[^/]+)?/orders(?:/[0-9a-f-]{36})?$")
+
+  def orders_route?(_), do: false
 end

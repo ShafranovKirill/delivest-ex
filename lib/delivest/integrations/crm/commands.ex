@@ -148,11 +148,18 @@ defmodule Delivest.Integrations.Crm.Commands do
 
   def resolve(id, actor_id, reason, decision, confirmed_absent \\ false)
       when decision in [:confirmed_effect, :skip, :retry] do
-    with {:ok, actor} <- operator(actor_id, reason),
+    with {:ok, _actor} <- operator(actor_id, reason),
          %Command{} = command <- Repo.get(Command, id),
          :ok <- allowed_decision(command, decision, confirmed_absent) do
       Repo.transaction(fn ->
         lock(command)
+
+        actor =
+          case fetch_operator(actor_id) do
+            {:ok, actor} -> actor
+            {:error, reason} -> Repo.rollback(reason)
+          end
+
         command = Repo.get!(Command, id)
 
         case allowed_decision(command, decision, confirmed_absent) do
@@ -221,12 +228,15 @@ defmodule Delivest.Integrations.Crm.Commands do
 
   defp operator(_, _), do: {:error, :actor_and_reason_required}
 
+  def operator_allowed?(%Staff{deleted_at: nil} = staff),
+    do: Delivest.Identity.admin_staff?(staff)
+
+  def operator_allowed?(_), do: false
+
   defp fetch_operator(actor_id) do
     with {:ok, uuid} <- Ecto.UUID.cast(actor_id),
          %Staff{} = actor <- Repo.get(Staff, uuid) do
-      actor = Repo.preload(actor, :role)
-
-      if (is_nil(actor.deleted_at) and actor.role) && "admin" in actor.role.permissions,
+      if operator_allowed?(actor),
         do: {:ok, actor},
         else: {:error, :forbidden}
     else

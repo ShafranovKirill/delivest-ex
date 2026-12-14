@@ -88,6 +88,7 @@ defmodule DelivestWeb.Client.AuthControllerTest do
   test "full call confirmation flow issues working tokens", %{conn: conn} do
     data = start_call(conn)
     assert data["call_number"] == "+78005553535"
+    assert data["expires_in"] in 295..300
 
     pending = conn |> post(~p"/client/auth/call/#{data["confirmation_id"]}/complete")
     assert %{"data" => %{"status" => "pending"}} = json_response(pending, 202)
@@ -180,17 +181,9 @@ defmodule DelivestWeb.Client.AuthControllerTest do
              |> json_response(200)
   end
 
-  test "postback without the call parameters is logged with what came", %{conn: conn} do
-    start_call(conn, 3003)
-
-    log =
-      ExUnit.CaptureLog.capture_log(fn ->
-        assert %{"result" => "ignored"} =
-                 conn |> get("/integrations/zvonok/zvonok-token?foo=bar") |> json_response(200)
-      end)
-
-    assert log =~ "zvonok webhook matched no pending sign-in"
-    assert log =~ ~s("foo" => "bar")
+  test "postback without call parameters is ignored", %{conn: conn} do
+    assert %{"result" => "ignored"} =
+             conn |> get("/integrations/zvonok/zvonok-token?foo=bar") |> json_response(200)
   end
 
   test "unknown webhook token is rejected", %{conn: conn} do
@@ -240,12 +233,12 @@ defmodule DelivestWeb.Client.AuthControllerTest do
              conn |> get(~p"/client/franchise") |> json_response(200)
 
     assert %{"error" => "auth_disabled"} =
-             conn |> post(~p"/client/auth/call", %{phone: @phone}) |> json_response(403)
+             conn |> post(~p"/client/auth/call", %{phone: @phone}) |> contract_json_response(403)
 
     assert %{"error" => "auth_disabled"} =
              conn
              |> post(~p"/client/auth/refresh", %{refresh_token: refresh})
-             |> json_response(403)
+             |> contract_json_response(403)
 
     assert %{"error" => "unauthorized"} =
              build_conn()
@@ -271,6 +264,11 @@ defmodule DelivestWeb.Client.AuthControllerTest do
 
   test "an active unconfirmed call is reused without a new Zvonok request", %{conn: conn} do
     first = start_call(conn)
+
+    Delivest.Repo.get!(Delivest.Identity.PhoneConfirmation, first["confirmation_id"])
+    |> Ecto.Changeset.change(inserted_at: DateTime.add(DateTime.utc_now(:second), -60, :second))
+    |> Delivest.Repo.update!()
+
     Req.Test.stub(Delivest.HTTP.Client, fn _conn -> flunk("Zvonok must not be called again") end)
 
     second =
@@ -278,6 +276,7 @@ defmodule DelivestWeb.Client.AuthControllerTest do
 
     assert second["data"]["confirmation_id"] == first["confirmation_id"]
     assert second["data"]["call_number"] == first["call_number"]
+    assert second["data"]["expires_in"] in 1..240
   end
 
   test "the fourth call request for a phone in ten minutes gets 429", %{conn: conn} do
@@ -388,12 +387,13 @@ defmodule DelivestWeb.Client.AuthControllerTest do
         assert %{"error" => "invalid_code", "details" => %{"attempts_left" => ^left}} =
                  conn
                  |> post(~p"/client/auth/call/#{id}/confirm", %{code: wrong})
-                 |> json_response(422)
+                 |> contract_json_response(422)
       end
 
-      assert conn
-             |> post(~p"/client/auth/call/#{id}/confirm", %{code: code_of(id)})
-             |> json_response(429)
+      assert %{"error" => "attempts_exhausted"} =
+               conn
+               |> post(~p"/client/auth/call/#{id}/confirm", %{code: code_of(id)})
+               |> contract_json_response(429)
 
       assert conn |> post(~p"/client/auth/call/#{id}/complete") |> json_response(202)
     end

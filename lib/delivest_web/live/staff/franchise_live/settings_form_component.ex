@@ -5,10 +5,20 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
   alias Delivest.Features
   alias Delivest.Franchise.Rating
   alias Delivest.Identity
-  alias DelivestWeb.Staff.FranchiseLive.FranchiseHelpers
+  alias DelivestWeb.Staff.FranchiseLive.{FranchiseHelpers, Sections}
 
   import DelivestWeb.Staff.FoundationComponents,
-    only: [error_summary: 1, changeset_errors: 1]
+    only: [changeset_errors: 1, error_summary: 1, form_section: 1]
+
+  @fields %{
+    brand: ~w(name description primary_color dark_primary_color default_theme),
+    communications: ~w(marketing_push_limit_count marketing_push_window_hours),
+    seller: ~w(legal_form legal_name inn ogrn email phone legal_address),
+    timezone: ~w(timezone),
+    maintenance: ~w(maintenance_enabled),
+    cutlery: ~w(cutlery_enabled),
+    rating: []
+  }
 
   @impl true
   def update(assigns, socket) do
@@ -32,6 +42,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
 
   @impl true
   def handle_event("validate", %{"settings" => params}, socket) do
+    params = Map.take(params, Map.fetch!(@fields, socket.assigns.section))
+
     changeset =
       socket.assigns.settings
       |> Franchise.change_settings(params)
@@ -41,6 +53,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
   end
 
   def handle_event("save", %{"settings" => params}, socket) do
+    params = Map.take(params, Map.fetch!(@fields, socket.assigns.section))
+
     case Franchise.update_settings(Identity.fresh_staff(socket.assigns.current_staff), params) do
       {:ok, settings} ->
         send(self(), {__MODULE__, {:saved, settings}})
@@ -49,7 +63,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
          socket
          |> assign(settings: settings)
          |> assign_form(Franchise.change_settings(settings))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "franchise-settings-form"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign_form(socket, changeset)}
@@ -70,7 +84,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
          socket
          |> assign_rating_form(rating)
          |> put_flash(:info, gettext("Yandex rating saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "franchise-yandex-rating-form"})}
 
       {:error, :forbidden} ->
         {:noreply, put_flash(socket, :error, gettext("Administrator access is required."))}
@@ -128,11 +142,12 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
     ~H"""
     <div>
       <.form
+        :if={@section != :rating}
         for={@form}
         id="franchise-settings-form"
         phx-target={@myself}
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-6"
       >
@@ -141,17 +156,49 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
           errors={changeset_errors(@form.source)}
           form_name={@form.name}
         />
-        <section
+        <.form_section
+          :if={@section == :cutlery}
+          id="franchise-cutlery-settings"
+          title={Sections.describe(:cutlery).title}
+        >
+          <.input
+            field={@form[:cutlery_enabled]}
+            type="checkbox"
+            role="switch"
+            class="staff-switch"
+            label={gettext("Cutlery with orders")}
+          />
+          <p class="text-sm text-base-content/60">
+            {gettext(
+              "Free: one set per started 1,000 ₽ of food after discounts, excluding delivery. Customers can change the quantity, including to 0."
+            )}
+          </p>
+        </.form_section>
+        <.form_section
+          :if={@section == :maintenance}
+          id="franchise-maintenance-settings"
+          title={Sections.describe(:maintenance).title}
+        >
+          <.input
+            field={@form[:maintenance_enabled]}
+            type="checkbox"
+            role="switch"
+            class="staff-switch"
+            label={gettext("Maintenance on all storefronts")}
+          />
+          <p class="text-sm text-base-content/60">
+            {gettext(
+              "Existing orders and staff tools remain available. New orders through the public storefront are paused."
+            )}
+          </p>
+        </.form_section>
+        <.form_section
           :if={@section == :brand}
-          class="p-5 bg-base-100 rounded-box border border-base-300 space-y-4"
+          id="franchise-brand-settings"
+          title={Sections.describe(:brand).title}
         >
           <.input field={@form[:name]} type="text" label={gettext("Name")} maxlength="60" />
-          <.input
-            field={@form[:timezone]}
-            type="select"
-            label={gettext("Time zone")}
-            options={DelivestWeb.Staff.TimezoneOptions.options()}
-          />
+
           <.input
             field={@form[:description]}
             type="textarea"
@@ -215,7 +262,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
                 id="franchise-dark-color-custom"
                 phx-click="custom_dark_color"
                 phx-target={@myself}
-                class="btn btn-sm btn-ghost"
+                class="staff-button staff-button-sm staff-button-ghost"
               >
                 {gettext("Choose my own")}
               </button>
@@ -248,7 +295,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
                 id="franchise-dark-color-auto"
                 phx-click="auto_dark_color"
                 phx-target={@myself}
-                class="btn btn-sm btn-ghost"
+                class="staff-button staff-button-sm staff-button-ghost"
               >
                 {gettext("Pick automatically")}
               </button>
@@ -265,18 +312,28 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
               {translate_error(error)}
             </p>
           </div>
-        </section>
+        </.form_section>
 
-        <section
-          :if={@section == :loyalty}
-          class="p-5 bg-base-100 rounded-box border border-base-300 space-y-4"
+        <.form_section
+          :if={@section == :communications}
+          id="franchise-loyalty-settings"
+          title={Sections.describe(:communications).title}
         >
+          <p :if={not @marketing_push_available?} class="text-sm text-base-content/70">
+            {gettext("Push limits require marketing policies and customer notifications.")}
+            <.link
+              :if={Identity.can?(@current_staff, "admin")}
+              navigate={~p"/staff/settings/features"}
+              class="link"
+            >
+              {gettext("Capabilities")}
+            </.link>
+          </p>
           <div
             :if={@marketing_push_available?}
             id="marketing-push-frequency"
-            class="space-y-3 border-b border-base-300 pb-5"
+            class="space-y-3"
           >
-            <h2 class="font-semibold">{gettext("Marketing Push messages")}</h2>
             <p class="text-sm text-base-content/60">
               {gettext(
                 "The limit applies to each customer across all branches. A Push with an unknown delivery result counts toward the limit. Rewards and messages on the site are unaffected."
@@ -299,33 +356,25 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
               />
             </div>
           </div>
-        </section>
+        </.form_section>
 
-        <section
-          :if={@section == :auth}
-          class="p-5 bg-base-100 rounded-box border border-base-300 space-y-4"
+        <.form_section
+          :if={@section == :timezone}
+          id="franchise-timezone-settings"
+          title={gettext("Time zone")}
         >
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <p class="font-medium">{gettext("Require sign-in to place an order")}</p>
-              <p class="text-sm text-base-content/60">
-                {gettext(
-                  "When enabled, customers must sign in before they can place an order. " <>
-                    "Their cart and entered data are preserved through the sign-in flow."
-                )}
-              </p>
-            </div>
-            <.input
-              field={@form[:client_auth_required]}
-              type="checkbox"
-              label={gettext("Required")}
-            />
-          </div>
-        </section>
+          <.input
+            field={@form[:timezone]}
+            type="select"
+            label={gettext("Time zone")}
+            options={DelivestWeb.Staff.TimezoneOptions.options()}
+          />
+        </.form_section>
 
-        <section
+        <.form_section
           :if={@section == :seller}
-          class="p-5 bg-base-100 rounded-box border border-base-300 space-y-4"
+          id="franchise-seller-settings"
+          title={Sections.describe(:seller).title}
         >
           <div class="grid grid-cols-1 sm:grid-cols-[8rem_1fr] gap-x-3">
             <.input
@@ -360,13 +409,16 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
             label={gettext("Legal address")}
             maxlength="300"
           />
-        </section>
+        </.form_section>
 
-        <div class="flex justify-end">
+        <div
+          :if={@section != :communications || @marketing_push_available?}
+          class="flex justify-end border-t border-base-300 py-4"
+        >
           <button
             type="submit"
             data-staff-save="edit"
-            class="btn btn-primary"
+            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
@@ -374,7 +426,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
         </div>
       </.form>
       <section
-        :if={@section == :brand and Identity.can?(@current_staff, "admin")}
+        :if={@section == :rating and Identity.can?(@current_staff, "admin")}
         id="franchise-yandex-rating"
         class="mt-6 rounded-box border border-base-300 bg-base-100 p-5 space-y-3"
       >
@@ -388,7 +440,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
           for={@rating_form}
           id="franchise-yandex-rating-form"
           phx-target={@myself}
-          data-staff-dirty
+          data-staff-dirty="save"
           phx-submit="save_yandex_rating"
           class="grid gap-3 sm:grid-cols-2"
         >
@@ -407,7 +459,9 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
             min="0"
             label={gettext("Review count")}
           />
-          <button type="submit" class="btn btn-primary sm:col-span-2">{gettext("Save rating")}</button>
+          <button type="submit" class="staff-button staff-button-primary sm:col-span-2">{gettext(
+            "Save rating"
+          )}</button>
         </.form>
       </section>
     </div>

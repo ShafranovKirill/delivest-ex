@@ -6,13 +6,12 @@ defmodule DelivestWeb.Staff.AuthLive.LoginTest do
 
   describe "Login page" do
     test "renders login page", %{conn: conn} do
-      {:ok, _lv, html} = live(conn, ~p"/staff/auth/login")
+      {:ok, view, _html} = live(conn, ~p"/staff/auth/login")
 
-      assert html =~ "Welcome to Delivest CRM"
-      assert html =~ "Sign in to your account to continue"
-      assert html =~ "login"
-      assert html =~ "Password"
-      assert html =~ "Log in"
+      assert has_element?(view, ".staff-auth h1", "Log in")
+      assert has_element?(view, "label[for='user_login']")
+      assert has_element?(view, "label[for='user_password']")
+      assert has_element?(view, "#user[action='/staff/auth/log_in'] #staff-login-submit")
     end
 
     test "redirects if user is already logged in", %{conn: conn} do
@@ -34,6 +33,13 @@ defmodule DelivestWeb.Staff.AuthLive.LoginTest do
         |> render_change()
 
       assert html =~ "must be at least 8 characters long"
+
+      assert has_element?(
+               lv,
+               "#user_password[aria-invalid='true'][aria-describedby='user_password-errors']"
+             )
+
+      assert has_element?(lv, "#user_password-errors")
     end
 
     test "shows invalid credentials error on submit if user does not exist", %{conn: conn} do

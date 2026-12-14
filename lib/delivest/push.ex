@@ -30,15 +30,15 @@ defmodule Delivest.Push do
   end
 
   def order_changed(%Order{id: order_id}) do
-    if Repo.exists?(from(s in Subscription, where: s.order_id == ^order_id)),
-      do: %{order_id: order_id} |> Worker.new() |> Oban.insert()
-
-    :ok
+    if Repo.exists?(from(s in Subscription, where: s.order_id == ^order_id)) do
+      %{order_id: order_id} |> Worker.new() |> enqueue()
+    else
+      :ok
+    end
   end
 
   def notify_note(%Order{id: order_id}, note) when is_atom(note) do
-    %{order_id: order_id, note: note} |> NoteWorker.new() |> Oban.insert()
-    :ok
+    %{order_id: order_id, note: note} |> NoteWorker.new() |> enqueue()
   end
 
   @doc """
@@ -66,11 +66,7 @@ defmodule Delivest.Push do
 
         args
         |> NoteWorker.new(note_options(event_id))
-        |> Oban.insert()
-        |> case do
-          {:ok, _job} -> :ok
-          {:error, reason} -> {:error, {:push_not_enqueued, reason}}
-        end
+        |> enqueue()
     end
   end
 
@@ -108,8 +104,14 @@ defmodule Delivest.Push do
   end
 
   def notify_staff(event, id) when is_atom(event) and is_binary(id) do
-    %{event: event, id: id} |> StaffWorker.new() |> Oban.insert()
-    :ok
+    %{event: event, id: id} |> StaffWorker.new() |> enqueue()
+  end
+
+  defp enqueue(changeset) do
+    case Oban.insert(changeset) do
+      {:ok, _job} -> :ok
+      {:error, reason} -> {:error, {:push_not_enqueued, reason}}
+    end
   end
 
   def subscribe_client(%Client{} = client, attrs) do

@@ -22,7 +22,8 @@ defmodule Delivest.Promo.Effects.CartDiscounts do
 
   defp discount({promotion_id, effect}, basket) do
     paid = Basket.paid(basket)
-    amount = amount(effect, Basket.total(basket))
+    total = Basket.total(basket)
+    amount = min(amount(effect, total), Money.discountable(total))
     shares = paid |> Enum.map(& &1.total) |> then(&Money.distribute(amount, &1))
     by_key = paid |> Enum.map(& &1.key) |> Enum.zip(shares) |> Map.new()
 

@@ -5,18 +5,18 @@ defmodule Delivest.Identity.ClientAuth do
 
   @dev_tools Application.compile_env(:delivest, :auto_confirm_phone, false)
 
-  @spec start(term(), String.t() | nil) ::
+  @spec start(term(), String.t() | nil, atom()) ::
           {:ok, PhoneConfirmation.t(), String.t() | nil} | {:error, term()}
-  def start(phone, session_id) do
+  def start(phone, session_id, purpose \\ :login) do
     with :ok <- ensure_enabled(),
          {:ok, phone} <- validate_phone(phone),
-         {:ok, confirmation} <- serialized_confirmation(phone, session_id) do
+         {:ok, confirmation} <- serialized_confirmation(phone, session_id, purpose) do
       :ok = auto_confirm(confirmation)
       {:ok, confirmation, confirmation.call_number}
     end
   end
 
-  defp serialized_confirmation(phone, session_id) do
+  defp serialized_confirmation(phone, session_id, purpose) do
     {:ok, result} =
       Repo.transaction(
         fn ->
@@ -30,7 +30,7 @@ defmodule Delivest.Identity.ClientAuth do
             Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key])
           end)
 
-          confirmation(phone, session_id)
+          confirmation(phone, session_id, purpose)
         end,
         timeout: 120_000
       )
@@ -38,26 +38,26 @@ defmodule Delivest.Identity.ClientAuth do
     result
   end
 
-  defp confirmation(phone, session_id) do
-    case PhoneConfirmations.reusable(phone, session_id) do
+  defp confirmation(phone, session_id, purpose) do
+    case PhoneConfirmations.reusable(phone, session_id, purpose) do
       %PhoneConfirmation{} = confirmation -> {:ok, confirmation}
-      nil -> request_new(phone, session_id)
+      nil -> request_new(phone, session_id, purpose)
     end
   end
 
-  defp request_new(phone, session_id) do
+  defp request_new(phone, session_id, purpose) do
     with :ok <- PhoneConfirmations.throttle(phone, session_id),
-         {:ok, reservation} <- PhoneConfirmations.reserve(phone, session_id),
+         {:ok, reservation} <- PhoneConfirmations.reserve(phone, session_id, purpose),
          {:ok, call} <- request_call(phone, Zvonok.login_call_mode()) do
       PhoneConfirmations.finish_request(reservation, call)
     end
   end
 
-  @spec confirm_code(String.t(), String.t() | nil, term()) ::
+  @spec confirm_code(String.t(), String.t() | nil, term(), atom()) ::
           :ok | {:error, :not_found | :attempts_exhausted | {:invalid_code, non_neg_integer()}}
-  def confirm_code(confirmation_id, session_id, code) do
+  def confirm_code(confirmation_id, session_id, code, purpose \\ :login) do
     with :ok <- ensure_enabled(),
-         {:ok, id} <- PhoneConfirmations.verify_code(confirmation_id, session_id, code) do
+         {:ok, id} <- PhoneConfirmations.verify_code(confirmation_id, session_id, code, purpose) do
       notify_confirmed(id)
       :ok
     end
@@ -126,8 +126,14 @@ defmodule Delivest.Identity.ClientAuth do
   defp fake_call(_inbound),
     do: {:ok, %{mode: :inbound, call_id: Ecto.UUID.generate(), call_number: "70000000000"}}
 
-  defp auto_confirm(%PhoneConfirmation{call_id: call_id, phone: phone}),
-    do: if(skip_calls?(), do: confirm_call(call_id, phone), else: :ok)
+  defp auto_confirm(%PhoneConfirmation{purpose: :account_deletion, mode: :flash}), do: :ok
+
+  defp auto_confirm(%PhoneConfirmation{confirmed_at: nil, call_id: call_id, phone: phone}) do
+    if skip_calls?(), do: confirm_call(call_id, phone)
+    :ok
+  end
+
+  defp auto_confirm(%PhoneConfirmation{}), do: :ok
 
   if @dev_tools do
     defp skip_calls?, do: Zvonok.get_settings().dev_skip_calls

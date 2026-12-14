@@ -76,6 +76,28 @@ defmodule Delivest.Integrations.Crm.FrontpadStopRefreshTest do
     assert {:ok, :throttled} = FrontpadStopRefresh.request_internal(branch.id, :manual)
   end
 
+  test "the refresh job reports the newer poller's snapshot when its own response is superseded" do
+    branch = branch()
+    product = insert_branch_product(branch.id, external_id: "tea-102")
+    assert {:ok, :queued} = FrontpadStopRefresh.request_internal(branch.id, :manual)
+    job = refresh_job(branch.id)
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      if Process.get(:poller_stop_request) do
+        Req.Test.json(conn, %{"result" => "success", "product_id" => ["tea-102"]})
+      else
+        Process.put(:poller_stop_request, true)
+
+        assert {:ok, %{stopped: 1}} = StopPoller.poll(branch.id)
+        Req.Test.json(conn, %{"result" => "success", "error" => "no_stops"})
+      end
+    end)
+
+    assert :ok = RefreshJob.perform(%{job | attempt: 1})
+    assert %{status: "success", last_good_count: 1} = FrontpadStopRefresh.state(branch.id)
+    assert Stops.stopped_ids(branch.id) == MapSet.new([product.id])
+  end
+
   test "simultaneous requests create one branch job" do
     branch = branch()
     supervisor = start_supervised!(Task.Supervisor)

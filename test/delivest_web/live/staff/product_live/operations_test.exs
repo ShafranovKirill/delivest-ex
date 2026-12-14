@@ -3,6 +3,8 @@ defmodule DelivestWeb.Staff.ProductLive.OperationsTest do
   import Phoenix.LiveViewTest
   import Delivest.Factory
 
+  alias Delivest.Features
+
   test "staff previews and copies to another branch", %{conn: conn} do
     source = insert(:branch)
     target = insert(:branch)
@@ -14,6 +16,20 @@ defmodule DelivestWeb.Staff.ProductLive.OperationsTest do
     assert has_element?(view, "#sidebar-group-menu[open] #sidebar-product-section-tab-products")
     refute has_element?(view, "#staff-header[data-header-layout='product-tabs']")
     assert has_element?(view, "#workbook-export")
+
+    [template_url] =
+      view
+      |> element("#workbook-template")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("a")
+      |> LazyHTML.attribute("href")
+
+    [_, encoded] = String.split(template_url, ",", parts: 2)
+
+    assert {:ok, [%{values: %{"source_key" => "sample-sku", "is_active" => "false"}}]} =
+             encoded |> Base.decode64!() |> Delivest.Net.ProductWorkbook.decode()
+
     assert has_element?(view, "#workbook-upload-form")
     assert has_element?(view, "#copy-preview-form")
     view |> form("#copy-preview-form", %{"target_branch_id" => target.id}) |> render_submit()
@@ -21,6 +37,32 @@ defmodule DelivestWeb.Staff.ProductLive.OperationsTest do
     view |> form("#operations-apply-form") |> render_submit()
     assert has_element?(view, "#operations-result")
     assert length(Delivest.Relations.list_target_ids("Branch", target.id, "Product")) == 1
+  end
+
+  test "changing the destination discards the prepared copy preview", %{conn: conn} do
+    source = insert(:branch)
+    first_target = insert(:branch)
+    second_target = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    insert_branch_product(source.id, name: "Tea")
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => source.id})
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{source}/products/operations")
+
+    view
+    |> form("#copy-preview-form", %{"target_branch_id" => first_target.id})
+    |> render_submit()
+
+    assert has_element?(view, "#operations-preview", first_target.name)
+
+    view
+    |> form("#copy-preview-form", %{"target_branch_id" => second_target.id})
+    |> render_change()
+
+    refute has_element?(view, "#operations-preview")
+    render_click(view, "apply")
+    assert has_element?(view, "#operations-error")
+    assert Delivest.Relations.list_target_ids("Branch", first_target.id, "Product") == []
+    assert Delivest.Relations.list_target_ids("Branch", second_target.id, "Product") == []
   end
 
   test "back link returns to the same filtered products page", %{conn: conn} do
@@ -107,5 +149,59 @@ defmodule DelivestWeb.Staff.ProductLive.OperationsTest do
     render_click(view, "apply")
     assert has_element?(view, "#operations-error")
     assert length(Delivest.Relations.list_target_ids("Branch", branch.id, "Product")) == 1
+  end
+
+  test "import controls and an open import preview disappear when the capability is disabled", %{
+    conn: conn
+  } do
+    branch = insert(:branch)
+    target = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    insert_branch_product(branch.id, name: "Copy source")
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+    row =
+      Map.new(Delivest.Net.ProductWorkbook.headers(), &{&1, ""})
+      |> Map.merge(%{
+        "source_key" => "upload-1",
+        "name" => "Imported",
+        "price_rub" => "1,25",
+        "measure_unit" => "g",
+        "is_active" => "true",
+        "suggested" => "false"
+      })
+
+    {:ok, binary} = Delivest.Net.ProductWorkbook.encode([row])
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/products/operations")
+    assert has_element?(view, "#workbook-import")
+
+    upload =
+      file_input(view, "#workbook-upload-form", :workbook, [
+        %{
+          name: "products.xlsx",
+          content: binary,
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        }
+      ])
+
+    render_upload(upload, "products.xlsx")
+    view |> form("#workbook-upload-form") |> render_submit()
+    assert has_element?(view, "#operations-preview")
+
+    {:ok, _} = Features.configure("product_import", {:branch, branch.id}, false, actor: "test")
+    Phoenix.PubSub.broadcast(Delivest.PubSub, "features:changed", :features_changed)
+    refute has_element?(view, "#workbook-import")
+    refute has_element?(view, "#operations-preview")
+    assert has_element?(view, "#workbook-export")
+    assert has_element?(view, "#copy-preview-form")
+
+    view |> form("#copy-preview-form", %{"target_branch_id" => target.id}) |> render_submit()
+    assert has_element?(view, "#operations-preview")
+    view |> form("#operations-apply-form") |> render_submit()
+    assert has_element?(view, "#operations-result")
+
+    {:ok, _} = Features.configure("product_import", {:branch, branch.id}, true, actor: "test")
+    Phoenix.PubSub.broadcast(Delivest.PubSub, "features:changed", :features_changed)
+    assert has_element?(view, "#workbook-import")
   end
 end

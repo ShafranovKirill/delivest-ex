@@ -9,11 +9,14 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
     "payment",
     "source",
     "problem",
+    "hour",
+    "sold",
     "sort",
     "date_from",
     "date_to",
     "page",
-    "page_size"
+    "page_size",
+    "cursor"
   ]
   @page_size 25
 
@@ -26,7 +29,9 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
       payment: scalar(params, "payment", ""),
       source: scalar(params, "source", ""),
       problem: Map.get(params, "problem", "") == "true",
-      sort: scalar(params, "sort", "urgency"),
+      hour: hour_param(params["hour"]),
+      sold: params["sold"] == "true",
+      sort: if(params["period"] == "active", do: "time", else: scalar(params, "sort", "urgency")),
       date_from: scalar(params, "date_from", ""),
       date_to: scalar(params, "date_to", "")
     }
@@ -42,17 +47,21 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
         branch_id: branch_id,
         search: selected.search,
         status: selected.status,
+        active: selected.period == "active",
         receiving: selected.receiving,
         payment: selected.payment,
         source: selected.source,
         problem: selected.problem,
+        hour: selected.hour,
+        sold: selected.sold,
         sort: selected.sort,
         date_from: date_from,
         date_to: date_to
       },
       page: %{
         page: page_param(params["page"], 1),
-        page_size: page_param(params["page_size"], @page_size)
+        page_size: min(page_param(params["page_size"], @page_size), 100),
+        cursor: scalar(params, "cursor", "")
       },
       query: clean(params)
     }
@@ -63,7 +72,9 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
     |> Map.take(@keys)
     |> Map.reject(fn {key, value} ->
       (not is_binary(value) and not (key in ["page", "page_size"] and is_integer(value))) or
-        value in [nil, ""] or (key == "problem" and value == "false")
+        value in [nil, ""] or (key == "problem" and value == "false") or
+        (key == "sold" and value != "true") or
+        (key == "hour" and is_nil(hour_param(value)))
     end)
   end
 
@@ -73,6 +84,15 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
       _ -> fallback
     end
   end
+
+  defp hour_param(value) when is_binary(value) do
+    case Integer.parse(value) do
+      {hour, ""} when hour in 0..23 -> hour
+      _ -> nil
+    end
+  end
+
+  defp hour_param(_), do: nil
 
   defp page_param(value, _fallback) when is_integer(value) and value > 0, do: value
 
@@ -86,6 +106,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
   defp page_param(_value, fallback), do: fallback
 
   defp date_range("today", _from, _to, today), do: {today, today}
+  defp date_range("active", _from, _to, _today), do: {nil, nil}
   defp date_range("tomorrow", _from, _to, today), do: day(today, 1)
   defp date_range("yesterday", _from, _to, today), do: day(today, -1)
   defp date_range("week", _from, _to, today), do: {Date.add(today, -7), nil}

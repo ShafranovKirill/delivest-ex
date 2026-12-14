@@ -47,6 +47,17 @@ defmodule DelivestWeb.Staff.FranchiseLive.ImageUploads do
   defp upload_error_text(:not_accepted), do: gettext("Unsupported file type")
   defp upload_error_text(_error), do: gettext("Upload failed")
 
+  def cancel(socket, names, image, ref) do
+    with name when is_atom(name) and not is_nil(name) <-
+           Enum.find(names, &(Atom.to_string(&1) == image)),
+         true <-
+           Enum.any?(socket.assigns.uploads[name].entries, &(&1.ref == ref and not &1.done?)) do
+      cancel_upload(socket, name, ref)
+    else
+      _ -> socket
+    end
+  end
+
   attr :upload, :any, required: true
   attr :image, :string, required: true
   attr :present, :boolean, required: true
@@ -60,14 +71,14 @@ defmodule DelivestWeb.Staff.FranchiseLive.ImageUploads do
     <div class="space-y-1.5" phx-drop-target={@upload.ref}>
       <.live_file_input upload={@upload} class="hidden" />
       <div class="flex flex-wrap items-center gap-2">
-        <label for={@upload.ref} class="btn btn-sm btn-outline">
+        <label for={@upload.ref} class="staff-button staff-button-sm staff-button-outline">
           <.icon name="hero-arrow-up-tray" class="size-4" />
           {if @present, do: gettext("Replace"), else: gettext("Upload")}
         </label>
         <button
           :if={@present}
           type="button"
-          class="btn btn-sm btn-ghost text-error"
+          class="staff-button staff-button-sm staff-button-ghost text-error"
           phx-click="remove"
           phx-value-image={@image}
           phx-target={@target}
@@ -75,9 +86,24 @@ defmodule DelivestWeb.Staff.FranchiseLive.ImageUploads do
         >
           <.icon name="hero-trash" class="size-4" /> {gettext("Remove")}
         </button>
-        <span :if={@entry && !@entry.done?} class="text-xs text-base-content/60">
-          {@entry.progress}%
-        </span>
+        <.button
+          :if={@entry && !@entry.done?}
+          type="button"
+          class="staff-button staff-button-sm staff-button-ghost"
+          phx-click="cancel_upload"
+          phx-value-image={@image}
+          phx-value-ref={@entry.ref}
+          phx-target={@target}
+        >{gettext("Cancel")}</.button>
+      </div>
+      <div :if={@entry && !@entry.done?} class="flex items-center gap-2">
+        <progress
+          max="100"
+          value={@entry.progress}
+          aria-label={gettext("Upload progress")}
+          class="staff-progress h-2 w-full"
+        ></progress>
+        <span aria-hidden="true" class="text-xs text-base-content/60">{@entry.progress}%</span>
       </div>
       <p class="text-xs text-base-content/50">{@hint}</p>
       <p :for={error <- upload_errors(@upload)} class="text-xs text-error">

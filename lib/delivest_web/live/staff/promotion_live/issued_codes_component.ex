@@ -115,12 +115,12 @@ defmodule DelivestWeb.Staff.PromotionLive.IssuedCodesComponent do
         </div>
         <button
           type="submit"
-          class="btn btn-primary btn-sm w-full"
+          class="staff-button staff-button-primary staff-button-sm w-full"
           phx-disable-with={gettext("Saving...")}
         >
           <.icon name="hero-ticket" class="size-4" /> {gettext("Issue code")}
         </button>
-        <div :if={@issued} id="issued-code" class="alert alert-success text-sm">
+        <div :if={@issued} id="issued-code" class="staff-alert staff-alert-success text-sm">
           <span>
             {gettext("Code for %{client}:", client: @issued.client.phone)}
             <span class="font-mono font-bold text-base select-all">{@issued.code}</span>
@@ -130,36 +130,41 @@ defmodule DelivestWeb.Staff.PromotionLive.IssuedCodesComponent do
 
       <div>
         <p class="font-bold text-sm mb-2">{gettext("Issued codes")} ({length(@codes)})</p>
-        <p :if={@codes == []} class="text-sm text-base-content/60">
-          {gettext("No codes issued yet")}
-        </p>
-        <ul class="divide-y divide-base-200">
-          <li :for={code <- @codes} id={"issued-#{code.id}"} class="py-2 flex items-center gap-3">
-            <div class="min-w-0 flex-1">
-              <p class="font-mono font-bold">{code.code}</p>
-              <p class="text-xs text-base-content/60 truncate">
-                <.link navigate={~p"/staff/clients/#{code.client_id}"} class="link link-hover">
-                  {code.client.name || code.client.phone}
-                </.link>
-                · {OrderHelpers.local_datetime(code.inserted_at)}
-              </p>
-            </div>
-            <span class="badge badge-ghost badge-sm shrink-0">
-              {Delivest.Promo.Usage.code(@usage, code.id)} / {code.usage_limit || "∞"}
-            </span>
+        <.table
+          id="issued-codes"
+          rows={@codes}
+          row_id={&"issued-#{&1.id}"}
+          empty_title={gettext("No codes issued yet")}
+        >
+          <:col :let={code} label={gettext("Code")}>
+            <span class="font-mono font-semibold">{code.code}</span>
+          </:col>
+          <:col :let={code} label={gettext("Client")}>
+            <.link navigate={~p"/staff/clients/#{code.client_id}"} class="staff-link staff-link-hover">
+              {code.client.name || code.client.phone}
+            </.link>
+          </:col>
+          <:col :let={code} label={gettext("Created at")}>
+            {OrderHelpers.local_datetime(code.inserted_at)}
+          </:col>
+          <:col :let={code} label={gettext("Uses")} numeric>
+            {Delivest.Promo.Usage.code(@usage, code.id)} / {code.usage_limit || "∞"}
+          </:col>
+          <:action :let={code}>
             <button
               type="button"
               phx-click="revoke"
               phx-value-id={code.id}
               phx-target={@myself}
               data-confirm={gettext("Revoke this code?")}
-              class="btn btn-ghost btn-xs btn-square text-error"
+              class="staff-button staff-button-ghost staff-button-xs staff-icon-button text-error"
+              aria-label={gettext("Revoke")}
               title={gettext("Revoke")}
             >
               <.icon name="hero-x-mark" class="size-4" />
             </button>
-          </li>
-        </ul>
+          </:action>
+        </.table>
       </div>
     </div>
     """

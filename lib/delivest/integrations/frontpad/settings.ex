@@ -13,6 +13,7 @@ defmodule Delivest.Integrations.Frontpad.Settings do
     field :webhook_token, :string, redact: true
     field :price_override, :boolean, default: false
     field :sync_stops, :boolean, default: false
+    field :status_reconciliation, :boolean, default: false
     field :delivery_article, :string
     embeds_one :statuses, StatusCodes, on_replace: :update
     embeds_one :payments, PaymentCodes, on_replace: :update
@@ -28,7 +29,14 @@ defmodule Delivest.Integrations.Frontpad.Settings do
       end
 
     settings
-    |> cast(attrs, [:api_key, :affiliate, :price_override, :sync_stops, :delivery_article])
+    |> cast(attrs, [
+      :api_key,
+      :affiliate,
+      :price_override,
+      :sync_stops,
+      :status_reconciliation,
+      :delivery_article
+    ])
     |> cast_embed(:statuses)
     |> cast_embed(:payments)
     |> cast_embed(:tags)

@@ -3,6 +3,7 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
   alias Delivest.Media
   alias Delivest.Net
   alias Delivest.Oms.Order
+  alias Delivest.Integrations.StaffAccess
 
   def create(%{order: order, confirmation_url: url}) do
     %{data: order |> order_data() |> Map.put(:payment, payment_data(order, url))}
@@ -41,6 +42,7 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
       fulfillment_type: order.fulfillment_type,
       payment_method: order.payment_method,
       awaiting_payment: order.awaiting_payment,
+      saved_payment_fallback_available: fallback_available?(order),
       total_amount: order.total_amount,
       points_earned: order.points_earned || 0,
       subtotal_amount: order.subtotal_amount || order.total_amount,
@@ -49,19 +51,48 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
       promotions: Enum.map(order.promotions || [], &promotion_data/1),
       branch_id: order.branch_id,
       cook_by: order.cook_by,
+      estimated_ready_at: order.estimated_ready_at,
+      estimated_delivery_at: order.estimated_delivery_at,
+      promised_delivery_at: order.promised_delivery_at,
       comment: order.comment,
       address: serialize_address(order.address),
       inserted_at: order.inserted_at,
-      courier: Couriers.contact(order),
+      courier: courier_data(order),
       can_cancel: Delivest.Oms.Orders.client_cancellable?(order, enabled?),
       items: Enum.map(order.items, &item_data/1)
     }
+    |> with_cancellation_error(order)
+    |> with_android_payment(order)
+  end
+
+  defp courier_data(order) do
+    case Couriers.contact(order) do
+      nil ->
+        nil
+
+      contact ->
+        case Couriers.current(order) do
+          %{provider: :staff} ->
+            if Couriers.own_enabled?(order.branch_id), do: Map.put(contact, :provider, :staff)
+
+          %{provider: :yandex} ->
+            if StaffAccess.allowed?(:yandex_delivery), do: Map.put(contact, :provider, :yandex)
+
+          _ ->
+            nil
+        end
+    end
   end
 
   defp payment_data(%{awaiting_payment: true}, url) when is_binary(url),
     do: %{confirmation_url: url}
 
   defp payment_data(_order, _url), do: nil
+
+  defp fallback_available?(%{awaiting_payment: true, status: :created, id: id}),
+    do: Delivest.Payments.SavedMethods.fallback_available?(id)
+
+  defp fallback_available?(_order), do: false
 
   defp order_data(order) do
     items = order.items || []
@@ -80,6 +111,7 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
       fulfillment_type: order.fulfillment_type,
       payment_method: order.payment_method,
       awaiting_payment: order.awaiting_payment,
+      saved_payment_fallback_available: fallback_available?(order),
       total_amount: order.total_amount,
       points_earned: order.points_earned || 0,
       subtotal_amount: order.subtotal_amount || order.total_amount,
@@ -91,6 +123,9 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
       inserted_at: order.inserted_at,
       client_id: order.client_id,
       cook_by: order.cook_by,
+      estimated_ready_at: order.estimated_ready_at,
+      estimated_delivery_at: order.estimated_delivery_at,
+      promised_delivery_at: order.promised_delivery_at,
       comment: order.comment,
       customer_phone: order.customer_phone,
       customer_phone_ext: order.customer_phone_ext,
@@ -99,7 +134,23 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
       address: serialize_address(order.address),
       items: Enum.map(items, &item_data(&1, products))
     }
+    |> with_cancellation_error(order)
+    |> with_android_payment(order)
   end
+
+  defp with_cancellation_error(data, %Order{
+         status: :cancelled,
+         crm: %{last_error: "promo_certificate_invalid"}
+       }),
+       do: Map.put(data, :cancellation_error_code, "promo_certificate_invalid")
+
+  defp with_cancellation_error(data, _order), do: data
+
+  defp with_android_payment(data, %Order{checkout_platform: :android} = order) do
+    Map.put(data, :payment_retry_available, Delivest.Payments.Online.retry_available?(order))
+  end
+
+  defp with_android_payment(data, _order), do: data
 
   defp item_data(item, products \\ %{}) do
     image_url =
@@ -121,8 +172,13 @@ defmodule DelivestWeb.Client.Order.OrderJSON do
     }
   end
 
-  defp modifiers(%{modifiers: modifiers}) when is_list(modifiers),
-    do: Enum.map(modifiers, &DelivestWeb.Client.Cart.CartJSON.modifier/1)
+  defp modifiers(%{modifiers: modifiers}) when is_list(modifiers) do
+    Enum.map(modifiers, fn modifier ->
+      modifier
+      |> DelivestWeb.Client.Cart.CartJSON.modifier()
+      |> Map.put(:modifier_id, Map.get(modifier, :modifier_id))
+    end)
+  end
 
   defp modifiers(_item), do: []
 

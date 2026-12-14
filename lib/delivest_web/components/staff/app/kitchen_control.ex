@@ -11,32 +11,73 @@ defmodule DelivestWeb.KitchenControl do
     ~H"""
     <span
       id="kitchen-indicator"
+      title={label(@status)}
       class={[
-        "hidden items-center gap-1.5 rounded-field px-2 py-1 text-xs font-semibold md:flex",
+        "hidden h-8 min-h-8 max-w-32 items-center gap-1.5 rounded-field px-2 py-1 text-xs font-semibold min-[720px]:flex",
         @status == :online && "bg-success/15 text-success",
         @status != :online && "bg-error/10 text-error"
       ]}
     >
       <span class={[
-        "size-2 rounded-full",
+        "size-2 shrink-0 rounded-full",
         if(@status == :online, do: "bg-success", else: "bg-error")
       ]} />
-      {label(@status)}
+      <span class="truncate">{label(@status)}</span>
     </span>
     """
   end
 
   attr :orders, :list, default: []
+  attr :variant, :atom, default: :fixed
+  attr :branch, :any, default: nil
+
+  def kitchen_late_alert(%{variant: :header} = assigns) do
+    assigns = assign(assigns, :timezone, Delivest.LocalTime.timezone(assigns.branch))
+
+    ~H"""
+    <details
+      :if={@orders != []}
+      id="kitchen-late-disclosure"
+      class="kitchen-late-disclosure"
+      name="staff-header-menu"
+      phx-mounted={JS.ignore_attributes("open")}
+    >
+      <summary
+        id="kitchen-late-trigger"
+        class="staff-button staff-button-sm staff-button-ghost"
+        aria-label={"#{gettext("The kitchen is late")} · #{length(@orders)}"}
+        aria-controls="kitchen-late-orders"
+        title={gettext("The kitchen is late")}
+      >
+        <.icon name="hero-fire" class="size-4 shrink-0" />
+        <span>{length(@orders)}</span>
+      </summary>
+      <div id="kitchen-late-orders" class="kitchen-late-panel">
+        <h3 class="font-semibold">{gettext("The kitchen is late")}</h3>
+        <ul>
+          <li :for={order <- @orders} id={"kitchen-late-#{order.id}"}>
+            <.link
+              patch={~p"/staff/b/#{@branch}/orders/#{order.id}"}
+              class="staff-link font-mono"
+            >#{Order.short_number(order)}</.link>
+            <span class="tabular-nums staff-muted">
+              {gettext("due %{time}",
+                time: DelivestWeb.Staff.OrderLive.OrderHelpers.local_time(order.cook_by, @timezone)
+              )}
+            </span>
+          </li>
+        </ul>
+      </div>
+    </details>
+    """
+  end
 
   def kitchen_late_alert(assigns) do
     ~H"""
     <div
       :if={@orders != []}
       id="kitchen-late-orders"
-      phx-hook="Alarm"
-      data-count={length(@orders)}
-      data-tones="523,440,523,440"
-      class="fixed bottom-4 right-4 z-40 w-80 rounded-box border border-error bg-base-100 p-4 shadow-xl"
+      class="fixed inset-x-4 bottom-4 z-40 w-auto rounded-box border border-error bg-base-100 p-4 shadow-xl sm:left-auto sm:w-80"
     >
       <h3 class="flex items-center gap-2 font-bold text-error">
         <.icon name="hero-fire" class="size-5" /> {gettext("The kitchen is late")}

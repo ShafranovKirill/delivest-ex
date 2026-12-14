@@ -136,7 +136,7 @@ defmodule Delivest.Promo.Engine do
   end
 
   defp actionable(entry, reasons) do
-    if Enum.any?(reasons, &(&1.type in [:other, :first_order])),
+    if Enum.any?(reasons, &(&1.type in [:other, :first_order, :order_channel])),
       do: [],
       else: [Result.hint(entry, reasons)]
   end

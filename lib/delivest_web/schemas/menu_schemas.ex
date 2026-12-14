@@ -57,6 +57,7 @@ defmodule DelivestWeb.Schemas.MenuSchemas do
           }
         },
         is_active: %Schema{type: :boolean, example: true},
+        is_combo: %Schema{type: :boolean, description: "Комбо с выбором компонентов"},
         tags: %Schema{
           type: :array,
           items: %Schema{
@@ -95,6 +96,19 @@ defmodule DelivestWeb.Schemas.MenuSchemas do
           example: "https://storage.example.com/images/pepperoni.jpg",
           description: "Ссылка на изображение товара"
         },
+        photo_variants: %Schema{
+          type: :array,
+          description:
+            "Доступные WebP варианты изображения с фактической шириной в пикселях; для старых файлов может быть пустым",
+          items: %Schema{
+            type: :object,
+            required: [:url, :width],
+            properties: %{
+              url: %Schema{type: :string, format: :uri},
+              width: %Schema{type: :integer, minimum: 1}
+            }
+          }
+        },
         slug: %Schema{
           type: :string,
           nullable: true,
@@ -123,6 +137,7 @@ defmodule DelivestWeb.Schemas.MenuSchemas do
                     price: %Schema{type: :integer, example: 20_000},
                     max_quantity: %Schema{type: :integer, example: 1},
                     is_default: %Schema{type: :boolean},
+                    component_product_id: %Schema{type: :string, format: :uuid, nullable: true},
                     weight: %Schema{type: :integer, nullable: true},
                     photo_url: %Schema{type: :string, nullable: true},
                     stopped: %Schema{type: :boolean}

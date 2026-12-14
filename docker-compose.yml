@@ -45,33 +45,6 @@ services:
     networks:
       - delivest-network
 
-  agent:
-    build:
-      context: ..
-      dockerfile: Dockerfile.agent
-    restart: unless-stopped
-    environment:
-      - INSTANCE_BACKUP_DIR=/instance-backups
-      - DB_USER=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - DB_NAME=${DB_NAME}
-      - DB_PORT=${DB_PORT}
-      - S3_ACCESS_KEY=${S3_ACCESS_KEY}
-      - S3_SECRET_KEY=${S3_SECRET_KEY}
-      - S3_BUCKET=${S3_BUCKET:-delivest}
-      - S3_PRIVATE_BUCKET=${S3_PRIVATE_BUCKET:-delivest-private}
-      - S3_PORT=${S3_PORT:-8333}
-      - S3_BIND_ADDRESS=${S3_BIND_ADDRESS:-127.0.0.1}
-      - S3_PORT_EXTERNAL=${S3_PORT_EXTERNAL:-8333}
-      - PWD=${PWD}
-      - COMPOSE_IGNORE_ORPHANS=${COMPOSE_IGNORE_ORPHANS:-1}
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ${PWD}:${PWD}
-      - ./.instance-backups:/instance-backups
-    networks:
-      - delivest-network
-
 networks:
   delivest-network:
     driver: bridge

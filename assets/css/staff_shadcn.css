@@ -1,0 +1,151 @@
+[data-slot="input-group"].staff-search-group {
+  position: relative;
+  min-width: 0;
+  color: var(--color-base-content);
+}
+.staff-search-group [data-slot="input-group-addon"] {
+  position: absolute;
+  inset: 0 auto 0 .625rem;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  opacity: .55;
+  pointer-events: none;
+}
+.staff-search-group input {
+  width: 100%;
+  min-width: 0;
+  padding-inline-start: 2rem;
+}
+#orders-filters .orders-search-field .staff-search-group input { padding-inline-start: 2rem; }
+.staff-search-group:focus-within [data-slot="input-group-addon"] { opacity: .85; }
+
+.staff-calendar-field {
+  position: relative;
+  min-width: 0;
+}
+.staff-calendar-field > input { padding-inline-end: 2.25rem; }
+.staff-calendar-field > .staff-calendar-control {
+  position: absolute;
+  inset-inline-end: .125rem;
+  top: 50%;
+  translate: 0 -50%;
+}
+.staff-calendar-control { display: inline-flex; vertical-align: middle; }
+.staff-calendar-control > button { color: var(--staff-muted-fg); }
+.staff-calendar-control > button:hover { color: var(--staff-foreground); }
+form:has(.staff-calendar-control[data-enhanced]) :is(input[data-calendar-input], input[data-range-date])::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.staff-calendar-field input:disabled + .staff-calendar-control,
+.staff-calendar-field input:read-only + .staff-calendar-control { opacity: .5; }
+
+.staff-calendar-popup {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+  border: 1px solid var(--staff-border);
+  border-radius: .75rem;
+  background: var(--pilot-background);
+  color: var(--pilot-foreground);
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 20%);
+}
+.staff-calendar-popup::backdrop { background: rgb(5 12 24 / 42%); }
+.staff-calendar-popup [data-slot="calendar"] { max-width: 100%; }
+:root:has(.staff-calendar-popup[open]) { overflow: hidden; }
+
+[data-slot="sheet-content"][data-open="true"] { animation: staff-sheet-in .2s ease-out; }
+.staff-drawer-handle { display: none; }
+@keyframes staff-sheet-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes staff-drawer-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@media (max-width: 639px) {
+  .staff-sheet-side[data-mobile-drawer] { align-items: flex-end; }
+  .staff-sheet-side[data-mobile-drawer] > [data-slot="sheet-content"] {
+    height: auto;
+    max-height: 92dvh;
+    max-width: none;
+    border: 1px solid var(--staff-border);
+    border-radius: 1rem 1rem 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation-name: staff-drawer-in;
+  }
+  .staff-drawer-handle {
+    display: block;
+    touch-action: none;
+    flex-shrink: 0;
+    width: 3rem;
+    height: 1rem;
+    margin: .25rem auto -.25rem;
+  }
+  .staff-drawer-handle::after {
+    content: "";
+    display: block;
+    margin: .375rem auto 0;
+    width: 100%;
+    height: .25rem;
+    border-radius: 999px;
+    background: var(--color-base-300);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="sheet-content"][data-open="true"] { animation: none; }
+}
+
+[data-slot="command-group-heading"] {
+  padding: .375rem .5rem;
+  font-size: .75rem;
+  font-weight: 500;
+  color: var(--staff-muted-fg);
+}
+[data-slot="command-item"][aria-selected="true"] {
+  background: var(--staff-accent);
+  color: var(--staff-foreground);
+}
+[data-slot="dropdown-menu-content"] [data-slot="dropdown-menu-item"]:focus-visible {
+  outline: 2px solid var(--staff-ring);
+  outline-offset: -2px;
+}
+.staff-toast-bottom { inset-block-end: 1rem; }
+
+dialog.staff-dialog:not([open]) { display: none; }
+.staff-side-panel::backdrop { background: rgb(5 12 24 / 48%); }
+.staff-sheet-dialog::backdrop { background: transparent; }
+dialog.staff-dialog > .staff-dialog-overlay { background: transparent; }
+
+/* LiveView keeps the successful form control while Base UI owns the picker. */
+select:has(+ [data-select-root][data-ready]) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-select-root] [data-slot="select-trigger"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  background-image: none;
+  padding-inline-end: .625rem;
+}
+[data-select-root] [data-slot="select-value"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-select-root] [data-slot="select-content"] {
+  color: var(--color-base-content);
+  background: var(--color-base-100);
+  border: 1px solid var(--color-base-300);
+}
+[data-select-root] [data-slot="select-item"][data-highlighted] { background: var(--color-base-200); }

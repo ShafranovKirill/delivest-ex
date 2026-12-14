@@ -14,7 +14,16 @@
     <link rel="apple-touch-icon" href={~p"/images/admin/apple-touch-icon.png"} />
     <.live_title default="Delivest" suffix=" · Delivest" phx-no-format>{assigns[:page_title]}</.live_title>
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
-    <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
+    <script
+      defer
+      phx-track-static
+      type="text/javascript"
+      src={
+        if match?(%Plug.Conn{request_path: "/staff/auth/login"}, assigns[:conn]),
+          do: ~p"/assets/js/staff_login.js",
+          else: ~p"/assets/js/app.js"
+      }
+    >
     </script>
     <script>
       (() => {

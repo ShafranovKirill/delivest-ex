@@ -8,7 +8,7 @@ defmodule Delivest.SiteSnapshotFranchiseTest do
   alias Delivest.Franchise.{Documents, LegalDocument}
   alias Delivest.Franchise.Settings, as: FranchiseSettings
   alias Delivest.Identity.Branch
-  alias Delivest.Identity.Branch.{BranchInfo, YcartSettings}
+  alias Delivest.Identity.Branch.{BranchInfo, VkAdsSettings, YcartSettings}
   alias Delivest.Integrations.Yookassa
   alias Delivest.Net.{Category, Product, ProductExternalId, ProductModifierGroup}
   alias Delivest.Relations.EntityRelation
@@ -25,8 +25,10 @@ defmodule Delivest.SiteSnapshotFranchiseTest do
 
     Repo.insert!(%BranchInfo{
       branch_id: main.id,
+      maintenance_enabled: true,
       timezone: "Asia/Yekaterinburg",
-      ycart_settings: %YcartSettings{enabled: true, yandex_org_id: "org-1"}
+      ycart_settings: %YcartSettings{enabled: true, yandex_org_id: "org-1"},
+      vk_ads: %VkAdsSettings{enabled: true, counter_id: "3817108", privacy_approved: true}
     })
 
     Repo.insert!(%BranchInfo{branch_id: north.id, timezone: "Europe/Moscow"})
@@ -39,7 +41,12 @@ defmodule Delivest.SiteSnapshotFranchiseTest do
     franchise = Repo.one(FranchiseSettings) || Repo.insert!(%FranchiseSettings{name: "Brand"})
 
     franchise
-    |> Ecto.Changeset.change(name: "Brand", phone: "+79990000000")
+    |> Ecto.Changeset.change(
+      name: "Brand",
+      phone: "+79990000000",
+      maintenance_enabled: true,
+      cutlery_enabled: true
+    )
     |> Repo.update!()
 
     assert {:ok, _} = Documents.save(:privacy, "Our privacy")
@@ -60,7 +67,14 @@ defmodule Delivest.SiteSnapshotFranchiseTest do
     Enum.each([main, north, extra], &delete_branch!/1)
     Repo.delete_all(Yookassa.Settings)
     Repo.delete_all(LegalDocument)
-    franchise |> Ecto.Changeset.change(name: "Old brand") |> Repo.update!()
+
+    franchise
+    |> Ecto.Changeset.change(
+      name: "Old brand",
+      maintenance_enabled: false,
+      cutlery_enabled: false
+    )
+    |> Repo.update!()
 
     assert {:ok, counts} = SiteSnapshot.import_franchise(staff, archive)
     assert counts.branches_created == 3
@@ -76,13 +90,21 @@ defmodule Delivest.SiteSnapshotFranchiseTest do
     assert Repo.get_by!(Branch, slug: "extra").name == "Extra"
 
     assert Repo.get_by!(BranchInfo, branch_id: main.id).timezone == "Asia/Yekaterinburg"
+    assert Repo.get_by!(BranchInfo, branch_id: main.id).maintenance_enabled
     assert Repo.get_by!(BranchInfo, branch_id: north.id).timezone == "Europe/Moscow"
 
     ycart = Repo.get_by!(BranchInfo, branch_id: main.id).ycart_settings
     assert ycart.enabled
     assert ycart.yandex_org_id == "org-1"
 
+    vk_ads = Repo.get_by!(BranchInfo, branch_id: main.id).vk_ads
+    assert vk_ads.enabled
+    assert vk_ads.counter_id == "3817108"
+    assert vk_ads.privacy_approved
+
     assert Repo.one!(FranchiseSettings).name == "Brand"
+    assert Repo.one!(FranchiseSettings).maintenance_enabled
+    assert Repo.one!(FranchiseSettings).cutlery_enabled
     assert Documents.get(:privacy).body == "Our privacy"
     assert Documents.get(:offer).body == "Our offer"
     assert Repo.one!(Yookassa.Settings).shop_id == "123456"
@@ -387,6 +409,16 @@ defmodule Delivest.SiteSnapshotFranchiseTest do
     assert Repo.one!(Delivest.Integrations.Yookassa.Settings).shop_id == "111111"
     assert Documents.get(:privacy).body == "Target privacy"
     assert Repo.get!(Branch, source.id).name == "Source"
+
+    old_branch_format =
+      update_in(integration_data["branches"], fn branches ->
+        Enum.map(branches, fn branch ->
+          update_in(branch["integrations"], &Map.delete(&1, "vk_ads"))
+        end)
+      end)
+
+    assert {:ok, old_archive} = Archive.encode(old_branch_format, %{}, :memory, :franchise)
+    assert {:ok, _} = SiteSnapshot.import_franchise(staff, old_archive)
 
     assert {:ok, _} =
              SiteSnapshot.import_franchise(staff, franchise)

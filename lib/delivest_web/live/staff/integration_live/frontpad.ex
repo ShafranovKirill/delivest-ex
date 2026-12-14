@@ -3,6 +3,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
 
   alias Delivest.{Identity, Net}
   alias Delivest.Integrations.Crm
+  alias Delivest.Integrations.Crm.Certificates
 
   alias Delivest.Integrations.Crm.{
     AcceptPrice,
@@ -12,10 +13,11 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
     StopSync
   }
 
-  alias Delivest.Integrations.{Availability, Channels, Frontpad}
+  alias Delivest.Integrations.{Availability, Frontpad}
   alias Delivest.Net.SharedOwnership
   alias DelivestWeb.Staff.IntegrationLive.{HealthComponent, JournalComponent, Presentation}
-  alias DelivestWeb.Staff.OrderLive.OrderHelpers
+  alias DelivestWeb.Staff.Formatters
+  alias DelivestWeb.Staff.IntegrationLive.Frontpad.{CatalogComponents, Setup, StopRefresh}
 
   on_mount {DelivestWeb.Hooks.Permission, "integrations.read"}
 
@@ -33,6 +35,9 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
        can_accept_price: Identity.can?(socket.assigns.current_staff, "products.update"),
        accepting_price: nil,
        accepting_price_value: nil,
+       certificate_code: "",
+       certificate_result: nil,
+       certificate_error: nil,
        query: "",
        refresh_timer: nil,
        stop_refresh_timer: nil,
@@ -120,8 +125,46 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
   end
 
   def handle_event("tab", %{"tab" => tab}, socket)
-      when tab in ~w(settings check products journal),
+      when tab in ~w(settings check products certificates journal),
       do: {:noreply, assign(socket, tab: String.to_existing_atom(tab))}
+
+  def handle_event("certificate_change", %{"certificate" => %{"code" => code}}, socket)
+      when is_binary(code),
+      do:
+        {:noreply,
+         assign(socket, certificate_code: code, certificate_result: nil, certificate_error: nil)}
+
+  def handle_event("certificate_change", _params, socket), do: {:noreply, socket}
+
+  def handle_event("certificate_check", %{"certificate" => %{"code" => code}}, socket)
+      when is_binary(code) do
+    case Certificates.verify(
+           socket.assigns.current_staff,
+           socket.assigns.current_branch.id,
+           "frontpad",
+           code,
+           "integrations.read"
+         ) do
+      {:ok, result, _token} ->
+        {:noreply,
+         assign(socket,
+           certificate_code: code,
+           certificate_result: result,
+           certificate_error: nil
+         )}
+
+      {:error, reason} ->
+        {:noreply,
+         assign(socket,
+           certificate_code: code,
+           certificate_result: nil,
+           certificate_error: certificate_error(reason)
+         )}
+    end
+  end
+
+  def handle_event("certificate_check", _params, socket),
+    do: {:noreply, assign(socket, certificate_error: certificate_error(:invalid_code))}
 
   def handle_event("search", %{"q" => query}, socket),
     do: {:noreply, assign(socket, query: query)}
@@ -147,7 +190,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
          |> assign_settings(crm)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "frontpad-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(Map.put(changeset, :action, :update), as: "crm"))}
@@ -468,14 +511,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
   defp refresh_error({:frontpad, error}), do: gettext("Frontpad error: %{error}", error: error)
   defp refresh_error(_reason), do: gettext("Frontpad did not respond, try again later")
 
-  defp mark_label(:paid_online), do: gettext("Paid online")
-  defp mark_label(:app), do: gettext("App")
-  defp mark_label(:staff), do: gettext("Admin")
-  defp mark_label(source), do: Channels.name(source)
-
   defp api_key?(crm), do: crm.frontpad && crm.frontpad.api_key not in [nil, ""]
-
-  defp issues_of(issues, type), do: Enum.filter(issues, &(&1.type == type))
 
   defp filter_products(products, ""), do: products
 
@@ -497,6 +533,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={~p"/staff/b/#{@current_branch}/integrations"}
       title="Frontpad"
       subtitle={gettext("Products in Frontpad and their match with the app menu.")}
@@ -505,7 +542,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
         <button
           type="submit"
           form="frontpad-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save")}
@@ -516,13 +553,13 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
           :if={is_nil(@available_at)}
           id="frontpad-refresh"
           type="button"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-click="refresh"
           phx-disable-with={gettext("Loading...")}
         >
           <.icon name="hero-arrow-path" class="size-4" /> {gettext("Get products")}
         </button>
-        <button :if={@available_at} id="frontpad-refresh" type="button" class="btn" disabled>
+        <button :if={@available_at} id="frontpad-refresh" type="button" class="staff-button" disabled>
           <.icon name="hero-clock" class="size-4" />
           {gettext("Available in")}
           <span
@@ -562,21 +599,24 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
         }
       </script>
 
-      <div role="tablist" class="tabs tabs-boxed w-fit max-w-full overflow-x-auto">
-        <.tab_button tab={:settings} current={@tab} icon="hero-cog-6-tooth">
+      <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
+        <:tab value={:settings} icon="hero-cog-6-tooth">
           {gettext("Settings")}
-        </.tab_button>
-        <.tab_button tab={:check} current={@tab} icon="hero-check-badge">
+        </:tab>
+        <:tab value={:check} icon="hero-check-badge">
           {gettext("Check")}
-        </.tab_button>
-        <.tab_button tab={:products} current={@tab} icon="hero-cube">
+        </:tab>
+        <:tab value={:products} icon="hero-cube">
           {gettext("Frontpad products")}
           <span :if={@snapshot}>({length(@snapshot.products)})</span>
-        </.tab_button>
-        <.tab_button tab={:journal} current={@tab} icon="hero-queue-list">
+        </:tab>
+        <:tab value={:certificates} icon="hero-ticket">
+          Сертификаты
+        </:tab>
+        <:tab value={:journal} icon="hero-queue-list">
           {gettext("Request journal")}
-        </.tab_button>
-      </div>
+        </:tab>
+      </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
 
       <section
         :if={@tab == :settings}
@@ -598,7 +638,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
             :if={@can_edit_branch}
             id="frontpad-toggle-sending"
             type="button"
-            class="btn btn-primary"
+            class="staff-button staff-button-primary"
             phx-click="toggle_sending"
           >
             {if(@crm.enabled and @active_provider == :frontpad,
@@ -619,9 +659,52 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
         context={@context}
       />
 
-      <.guide :if={@tab == :settings} crm={@crm} branch={@current_branch} />
+      <section
+        :if={@tab == :certificates}
+        id="frontpad-certificates"
+        class="rounded-box border border-base-300 bg-base-100 p-5 space-y-4"
+      >
+        <div>
+          <h2 class="font-semibold">Проверка сертификата</h2>
+          <p class="text-sm text-base-content/60">
+            Frontpad проверяет только введённый номер. Список сертификатов через API недоступен.
+          </p>
+        </div>
+        <form
+          id="frontpad-certificate-form"
+          phx-change="certificate_change"
+          phx-submit="certificate_check"
+          class="flex flex-wrap items-end gap-3"
+        >
+          <div class="min-w-56 flex-1">
+            <.input
+              id="frontpad-certificate-code"
+              name="certificate[code]"
+              label="Номер сертификата"
+              value={@certificate_code}
+              maxlength="20"
+              autocomplete="off"
+            />
+          </div>
+          <button
+            type="submit"
+            class="staff-button staff-button-primary"
+            phx-disable-with="Проверяем..."
+          >Проверить</button>
+        </form>
+        <p :if={@certificate_error} class="staff-alert staff-alert-error">{@certificate_error}</p>
+        <div
+          :if={@certificate_result}
+          id="frontpad-certificate-result"
+          class="staff-alert staff-alert-success"
+        >
+          <span>{certificate_result_label(@certificate_result)}</span>
+        </div>
+      </section>
 
-      <.settings_form
+      <Setup.guide :if={@tab == :settings} crm={@crm} branch={@current_branch} />
+
+      <Setup.settings_form
         :if={@tab == :settings}
         form={@form}
         crm={@crm}
@@ -629,7 +712,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
         can_edit={@can_edit_branch}
       />
 
-      <.stop_sync_panel
+      <StopRefresh.stop_sync_panel
         :if={@tab == :settings and @crm.frontpad.sync_stops}
         result={@stop_sync}
         state={@stop_refresh}
@@ -639,11 +722,16 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
       <div
         :if={@tab in [:check, :products] and !api_key?(@crm)}
         id="frontpad-not-configured"
-        class="alert"
+        class="staff-alert"
       >
         <.icon name="hero-information-circle" class="size-5" />
         <span>{gettext("Frontpad API key is not set for this branch")}</span>
-        <button type="button" class="btn btn-sm" phx-click="tab" phx-value-tab="settings">
+        <button
+          type="button"
+          class="staff-button staff-button-sm"
+          phx-click="tab"
+          phx-value-tab="settings"
+        >
           {gettext("Settings")}
         </button>
       </div>
@@ -659,10 +747,10 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
       <%= if @tab in [:check, :products] and api_key?(@crm) do %>
         <%= if @snapshot do %>
           <p class="text-sm text-base-content/60">
-            {gettext("Received from Frontpad")}: {OrderHelpers.local_datetime(@snapshot.checked_at)}
+            {gettext("Received from Frontpad")}: {Formatters.local_datetime(@snapshot.checked_at)}
           </p>
 
-          <.check_results
+          <CatalogComponents.check_results
             :if={@tab == :check}
             issues={@issues}
             branch={@current_branch}
@@ -670,510 +758,45 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
             accepting_price={@accepting_price}
             shared_products={@shared_products}
           />
-          <.crm_products
+          <CatalogComponents.crm_products
             :if={@tab == :products}
             products={filter_products(@snapshot.products, @query)}
             query={@query}
           />
         <% else %>
-          <div id="frontpad-empty" class="text-center text-base-content/60 py-10">
-            {gettext("Products have not been received yet. Get them from Frontpad to check the menu.")}
-          </div>
+          <.empty_state
+            id="frontpad-empty"
+            class="py-10"
+            title={
+              gettext(
+                "Products have not been received yet. Get them from Frontpad to check the menu."
+              )
+            }
+          />
         <% end %>
       <% end %>
     </div>
     """
   end
 
-  attr :tab, :atom, required: true
-  attr :current, :atom, required: true
-  attr :icon, :string, required: true
-  slot :inner_block, required: true
+  defp certificate_error({:frontpad, "invalid_certificate"}),
+    do: "Сертификат не найден или недействителен"
 
-  defp tab_button(assigns) do
-    ~H"""
-    <button
-      type="button"
-      role="tab"
-      phx-click="tab"
-      phx-value-tab={@tab}
-      class={["tab gap-2 whitespace-nowrap", @tab == @current && "tab-active font-bold"]}
-    >
-      <.icon name={@icon} class="size-4" /> {render_slot(@inner_block)}
-    </button>
-    """
-  end
+  defp certificate_error({:throttled, _}),
+    do: "Слишком частые запросы. Повторите через несколько секунд"
 
-  attr :form, Phoenix.HTML.Form, required: true
-  attr :crm, BranchSettings, required: true
-  attr :active_provider, :atom, default: nil
-  attr :can_edit, :boolean, required: true
+  defp certificate_error(:invalid_code), do: "Укажите номер сертификата (не более 20 символов)"
+  defp certificate_error(:inactive_provider), do: "Frontpad не подключён к заказам сайта"
+  defp certificate_error(:not_configured), do: "Ключ Frontpad не настроен"
+  defp certificate_error(:forbidden), do: "Недостаточно прав для проверки сертификата"
+  defp certificate_error(_), do: "Не удалось проверить сертификат во Frontpad"
 
-  defp settings_form(assigns) do
-    ~H"""
-    <.form
-      for={@form}
-      id="frontpad-settings"
-      phx-change="validate"
-      data-staff-dirty
-      phx-submit="save"
-      class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
-    >
-      <fieldset disabled={!@can_edit} class="space-y-4">
-        <p
-          :if={@active_provider && @active_provider != :frontpad}
-          id="frontpad-provider-switch"
-          class="text-xs text-warning"
-        >
-          {gettext(
-            "Orders are now sent to %{crm}. Turning this on will switch sending to Frontpad.",
-            crm: Crm.provider_name(@active_provider)
-          )}
-        </p>
+  defp certificate_result_label(%{"type" => "percent", "sale" => sale}),
+    do: "Скидка #{sale}%"
 
-        <.inputs_for :let={frontpad} field={@form[:frontpad]}>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <.input
-              field={frontpad[:api_key]}
-              type="password"
-              value=""
-              placeholder={if(api_key?(@crm), do: gettext("Saved key ••••••••"), else: "")}
-              label={gettext("Frontpad API Key")}
-            />
-            <.input field={frontpad[:affiliate]} type="text" label={gettext("Frontpad Branch ID")} />
-          </div>
+  defp certificate_result_label(%{"type" => "amount", "amount" => amount}),
+    do: "Скидка #{Delivest.Money.format(amount)}"
 
-          <div class="space-y-1">
-            <.input
-              field={frontpad[:price_override]}
-              type="checkbox"
-              label={gettext("Send discounted prices to Frontpad")}
-            />
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Enable only when «price change on order» is turned on for products in Frontpad. Otherwise the order discount is sent as a single amount."
-              )}
-            </p>
-          </div>
-
-          <div class="space-y-1">
-            <.input
-              field={frontpad[:delivery_article]}
-              type="text"
-              inputmode="numeric"
-              label={gettext("Delivery article")}
-            />
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Article of the «Delivery» product in Frontpad with «price change on order» turned on. The delivery price goes as its line. Without it the price is written into the order note."
-              )}
-            </p>
-          </div>
-
-          <div class="space-y-1">
-            <.input
-              field={frontpad[:sync_stops]}
-              type="checkbox"
-              label={gettext("Take the stop list from Frontpad")}
-            />
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Every 10 minutes products from the Frontpad stop list become unavailable in the app. They are lifted in Frontpad."
-              )}
-            </p>
-          </div>
-
-          <div class="space-y-2">
-            <p class="text-sm font-medium">{gettext("Frontpad status codes")}</p>
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Codes from the Frontpad status reference. Customers see the matching status of their order."
-              )}
-            </p>
-            <.inputs_for :let={codes} field={frontpad[:statuses]}>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-6">
-                <.input
-                  :for={status <- Frontpad.StatusCodes.statuses()}
-                  field={codes[status]}
-                  type="text"
-                  inputmode="numeric"
-                  label={OrderHelpers.status_label(status)}
-                />
-              </div>
-            </.inputs_for>
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Frontpad reports at most %{count} statuses per order. If all are filled, «Confirmed» is not reported: the app marks the order confirmed once Frontpad takes it.",
-                count: Frontpad.StatusCodes.hook_limit()
-              )}
-            </p>
-          </div>
-
-          <div id="frontpad-payments" class="space-y-2">
-            <p class="text-sm font-medium">{gettext("Frontpad payment codes")}</p>
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Codes from the Frontpad «Payment options» reference. Empty: cash is 1, card is 2, online payment goes as card."
-              )}
-            </p>
-            <.inputs_for :let={codes} field={frontpad[:payments]}>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-6">
-                <.input
-                  :for={method <- Frontpad.PaymentCodes.methods()}
-                  field={codes[method]}
-                  type="text"
-                  inputmode="numeric"
-                  placeholder={Frontpad.PaymentCodes.default(method)}
-                  label={OrderHelpers.payment_label(method)}
-                />
-              </div>
-            </.inputs_for>
-          </div>
-
-          <div id="frontpad-tags" class="space-y-2">
-            <p class="text-sm font-medium">{gettext("Frontpad order marks")}</p>
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Codes from the Frontpad «Order marks» reference. The order gets the mark of its source and, if paid online, the paid mark. Leave empty to send no mark."
-              )}
-            </p>
-            <.inputs_for :let={codes} field={frontpad[:tags]}>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-6">
-                <.input
-                  :for={mark <- Frontpad.TagCodes.marks()}
-                  field={codes[mark]}
-                  type="text"
-                  inputmode="numeric"
-                  label={mark_label(mark)}
-                />
-              </div>
-            </.inputs_for>
-          </div>
-        </.inputs_for>
-
-        <div :if={@crm.frontpad.webhook_token} id="frontpad-webhook" class="space-y-1">
-          <p class="text-sm font-medium">{gettext("Webhook URL for Frontpad API settings")}</p>
-          <code class="block break-all rounded bg-base-200 p-2 text-xs">
-            {Frontpad.webhook_url(@crm.frontpad.webhook_token)}
-          </code>
-        </div>
-      </fieldset>
-    </.form>
-    """
-  end
-
-  attr :crm, BranchSettings, required: true
-  attr :branch, :map, required: true
-
-  defp guide(assigns) do
-    ~H"""
-    <details
-      id="frontpad-guide"
-      class="group rounded-box border border-base-300 bg-base-100"
-      open={!api_key?(@crm)}
-    >
-      <summary class="flex cursor-pointer items-center gap-2 p-4 font-bold sm:px-6">
-        <.icon name="hero-book-open" class="size-5 text-primary" />
-        {gettext("How to connect Frontpad")}
-        <.icon
-          name="hero-chevron-down"
-          class="ml-auto size-4 transition-transform group-open:rotate-180"
-        />
-      </summary>
-      <ol class="list-decimal space-y-3 px-4 pb-5 pl-10 text-sm sm:px-6 sm:pl-12">
-        <li>
-          {gettext(
-            "Frontpad: «Settings» → «General» → turn the API on. Copy the secret into «Frontpad API Key» below."
-          )}
-        </li>
-        <li>
-          {gettext(
-            "If Frontpad has several branches, put the code of this one into «Frontpad Branch ID»."
-          )}
-        </li>
-        <li>
-          {gettext(
-            "Give every product sold in the app a unique numeric article in Frontpad and enter it in the product card of the app, field «Frontpad ID». The «Check» tab shows what is missing."
-          )}
-        </li>
-        <li>
-          {gettext(
-            "Reference «Order statuses»: you need statuses for preparing, ready, on the way, completed and cancelled. Enter their API codes in «Frontpad status codes»."
-          )}
-        </li>
-        <li>
-          {gettext(
-            "Reference «Payment options»: create «Cash», «Card on delivery» and «Paid online». Enter their API codes in «Frontpad payment codes»."
-          )}
-        </li>
-        <li>
-          {gettext(
-            "Reference «Order marks»: create «App», «Admin», «Yandex Eda» and «Paid online». Enter their API codes in «Frontpad order marks», so the cashier sees where the order came from."
-          )}
-        </li>
-        <li>
-          {gettext(
-            "Save the settings, copy the webhook URL below into the Frontpad API settings and restart the Frontpad program. Without it order statuses do not come back."
-          )}
-        </li>
-        <li>
-          {gettext(
-            "Turn on «Send orders to Frontpad». On the «Order routes» page choose which sources go to Frontpad: the app and the admin by default, Yandex Eda only if it is not connected to Frontpad directly."
-          )}
-          <.link
-            navigate={~p"/staff/b/#{@branch}/integrations/routes"}
-            class="link link-primary"
-          >
-            {gettext("Order routes")}
-          </.link>
-        </li>
-        <li>
-          {gettext(
-            "Optional: «Take the stop list from Frontpad» to hide products stopped in Frontpad from the app and Yandex Eda."
-          )}
-        </li>
-        <li>
-          {gettext(
-            "Place a test order in the app: it should appear in Frontpad with the right payment and mark, and its status should change here when changed in Frontpad."
-          )}
-        </li>
-      </ol>
-    </details>
-    """
-  end
-
-  attr :result, :map, default: nil
-  attr :state, :any, default: nil
-  attr :can_edit, :boolean, required: true
-
-  defp stop_sync_panel(assigns) do
-    ~H"""
-    <section id="frontpad-stops" class="card bg-base-100 border border-base-300">
-      <div class="card-body gap-3 p-4 sm:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="font-bold">{gettext("Stop list from Frontpad")}</h2>
-            <p :if={@result} class="text-sm text-base-content/60">
-              {gettext("Updated %{time}, products in stop: %{count}",
-                time: OrderHelpers.local_datetime(@result.synced_at),
-                count: @result.stopped
-              )}
-            </p>
-            <p :if={is_nil(@result)} class="text-sm text-base-content/60">
-              {gettext("Not received yet")}
-            </p>
-            <p
-              :if={@state && @state.status in ~w(queued running retrying)}
-              id="frontpad-stops-pending"
-              class="text-sm text-info"
-            >
-              Обновление стоп-листа выполняется
-            </p>
-            <p :if={@state && @state.status == "retrying"} class="text-sm text-warning">
-              Frontpad не ответил. Повторяем обновление; последний успешный результат сохранён.
-            </p>
-            <p
-              :if={@state && @state.status == "failed"}
-              id="frontpad-stops-error"
-              class="text-sm text-error"
-            >
-              Не удалось обновить стоп-лист Frontpad. Показан последний успешный результат.
-            </p>
-          </div>
-          <button
-            :if={@can_edit}
-            id="frontpad-sync-stops"
-            type="button"
-            class="btn btn-sm"
-            phx-click="sync_stops"
-            disabled={@state && @state.status in ~w(queued running retrying)}
-            phx-disable-with={gettext("Loading...")}
-          >
-            <.icon name="hero-arrow-path" class="size-4" /> {gettext("Update now")}
-          </button>
-        </div>
-
-        <div :if={@result && @result.unlinked != []} id="frontpad-stops-unlinked" class="text-sm">
-          <p class="font-medium">{gettext("In the Frontpad stop list but not linked to products")}</p>
-          <p class="text-base-content/60">{Enum.join(@result.unlinked, ", ")}</p>
-        </div>
-      </div>
-    </section>
-    """
-  end
-
-  attr :issues, :list, required: true
-  attr :branch, :map, required: true
-  attr :can_accept_price, :boolean, required: true
-  attr :accepting_price, :string, default: nil
-  attr :shared_products, :any, required: true
-
-  defp check_results(assigns) do
-    assigns =
-      assign(assigns,
-        missing: issues_of(assigns.issues, :missing_in_crm),
-        mismatched: issues_of(assigns.issues, :price_mismatch),
-        unlinked: issues_of(assigns.issues, :missing_crm_id)
-      )
-
-    ~H"""
-    <div id="frontpad-check" class="space-y-4">
-      <div
-        :if={@missing == [] and @mismatched == []}
-        id="frontpad-check-ok"
-        class="alert alert-success"
-      >
-        <.icon name="hero-check-circle" class="size-5" />
-        <span>{gettext("All products with a CRM ID are found in Frontpad.")}</span>
-      </div>
-
-      <.issue_list
-        :if={@missing != []}
-        id="frontpad-missing"
-        title={gettext("Not found in Frontpad")}
-        hint={gettext("Orders with these products will not reach Frontpad.")}
-        issues={@missing}
-        branch={@branch}
-        can_accept_price={@can_accept_price}
-        accepting_price={@accepting_price}
-        shared_products={@shared_products}
-      />
-
-      <.issue_list
-        :if={@mismatched != []}
-        id="frontpad-price-mismatch"
-        title={gettext("Price differs")}
-        issues={@mismatched}
-        branch={@branch}
-        can_accept_price={@can_accept_price}
-        accepting_price={@accepting_price}
-        shared_products={@shared_products}
-      />
-
-      <.issue_list
-        :if={@unlinked != []}
-        id="frontpad-unlinked"
-        title={gettext("No CRM ID")}
-        hint={gettext("These products are not linked to Frontpad.")}
-        issues={@unlinked}
-        branch={@branch}
-        can_accept_price={@can_accept_price}
-        accepting_price={@accepting_price}
-        shared_products={@shared_products}
-      />
-    </div>
-    """
-  end
-
-  attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :hint, :string, default: nil
-  attr :issues, :list, required: true
-  attr :branch, :map, required: true
-  attr :can_accept_price, :boolean, required: true
-  attr :accepting_price, :string, default: nil
-  attr :shared_products, :any, required: true
-
-  defp issue_list(assigns) do
-    ~H"""
-    <section id={@id} class="card bg-base-100 border border-base-300">
-      <div class="card-body gap-3 p-4 sm:p-6">
-        <div>
-          <h2 class="font-bold">{@title} ({length(@issues)})</h2>
-          <p :if={@hint} class="text-sm text-base-content/60">{@hint}</p>
-        </div>
-        <ul class="divide-y divide-base-300">
-          <li
-            :for={issue <- @issues}
-            class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-          >
-            <.link
-              navigate={~p"/staff/b/#{@branch}/products/#{issue.product_id}/edit"}
-              class="link link-hover"
-            >
-              {issue.name}
-            </.link>
-            <span class="flex items-center gap-3 text-base-content/60">
-              <span :if={issue.external_id not in [nil, ""]}>CRM ID {issue.external_id}</span>
-              <span
-                :if={issue.type == :price_mismatch}
-                id={"frontpad-price-#{issue.product_id}"}
-                class="tabular-nums"
-              >
-                {OrderHelpers.money(issue.app_price)} → {OrderHelpers.money(issue.crm_price)}
-              </span>
-            </span>
-            <div
-              :if={issue.type == :price_mismatch and @can_accept_price}
-              class="flex items-center gap-2"
-            >
-              <span
-                :if={MapSet.member?(@shared_products, issue.product_id)}
-                class="text-xs text-warning"
-              >
-                {gettext("Shared product: price affects other branches")}
-              </span>
-              <button
-                id={"frontpad-accept-price-#{issue.product_id}"}
-                type="button"
-                class="btn btn-sm btn-primary"
-                phx-click="accept_price"
-                phx-value-product_id={issue.product_id}
-                disabled={
-                  @accepting_price != nil or MapSet.member?(@shared_products, issue.product_id)
-                }
-              >
-                {if @accepting_price == issue.product_id,
-                  do: gettext("Loading..."),
-                  else: gettext("Accept price from CRM")}
-              </button>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
-    """
-  end
-
-  attr :products, :list, required: true
-  attr :query, :string, required: true
-
-  defp crm_products(assigns) do
-    ~H"""
-    <div class="space-y-3">
-      <form id="frontpad-search" phx-change="search" phx-submit="search">
-        <input
-          type="text"
-          name="q"
-          value={@query}
-          placeholder={gettext("Search by name or CRM ID...")}
-          class="input input-bordered w-full sm:max-w-sm"
-          phx-debounce="300"
-        />
-      </form>
-
-      <.card class="overflow-x-auto">
-        <table id="frontpad-products" class="table">
-          <thead>
-            <tr>
-              <th>{gettext("CRM ID")}</th>
-              <th>{gettext("Name")}</th>
-              <th class="text-right">{gettext("Price")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={product <- @products}>
-              <td class="tabular-nums">{product["external_id"]}</td>
-              <td>{product["name"]}</td>
-              <td class="text-right tabular-nums">{OrderHelpers.money(product["price"])}</td>
-            </tr>
-            <tr :if={@products == []}>
-              <td colspan="3" class="text-center text-base-content/60">{gettext("Nothing found")}</td>
-            </tr>
-          </tbody>
-        </table>
-      </.card>
-    </div>
-    """
-  end
+  defp certificate_result_label(%{"type" => "product", "name" => name, "price" => price}),
+    do: "Товар: #{name}, цена #{Delivest.Money.format(price)}"
 end

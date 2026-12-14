@@ -2,12 +2,15 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
   use DelivestWeb, :live_view
 
   alias Delivest.Identity
+  alias DelivestWeb.Staff.BranchLive.Sections
+
+  import DelivestWeb.Staff.FoundationComponents, only: [status_badge: 1]
 
   @impl true
   def mount(_params, _session, socket) do
     staff = socket.assigns.current_staff
 
-    if Identity.can?(staff, "branches.read") or Identity.can?(staff, "delivery.read") do
+    if Sections.list_access?(staff) do
       branches = Identity.list_branch_for_staff(staff, preload: [:info])
 
       {:ok,
@@ -25,25 +28,25 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header
+    <.page_toolbar
+      compact={assigns[:compact_settings_header] || false}
+      id="branches-toolbar"
       title={gettext("Settings for branches")}
-      subtitle={gettext("List of available company branches")}
       back={~p"/staff/settings"}
     >
-      <:actions>
+      <:primary_action :if={
+        Identity.can?(@current_staff, "branches.read") and
+          Identity.can?(@current_staff, "branches.create")
+      }>
         <.link
-          :if={
-            Identity.can?(@current_staff, "branches.read") and
-              Identity.can?(@current_staff, "branches.create")
-          }
           id="create-branch"
           navigate={~p"/staff/branches/new"}
-          class="btn btn-primary"
+          class="staff-button staff-button-primary staff-button-sm"
         >
           {gettext("Create Branch")}
         </.link>
-      </:actions>
-    </.page_header>
+      </:primary_action>
+    </.page_toolbar>
     """
   end
 
@@ -51,36 +54,49 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
   def render(assigns) do
     ~H"""
     <div id="branch-settings-list" class="space-y-6">
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div
-          :for={branch <- @branches}
-          id={"branch-card-#{branch.id}"}
-          class="card bg-base-100 border border-base-300"
+      <.table
+        id="branch-settings"
+        rows={@branches}
+        row_id={&"branch-card-#{&1.id}"}
+        show_column_chooser={false}
+      >
+        <:col :let={branch} label={gettext("Branch")}>
+          <span class="font-medium">{branch.name}</span>
+          <.status_badge
+            :if={Identity.can?(@current_staff, "branches.read") and !branch.is_active}
+            id={"branch-status-#{branch.id}"}
+            tone={:error}
+            label={gettext("Branch is not active")}
+            class="ml-2"
+          />
+        </:col>
+        <:col
+          :let={branch}
+          :if={Identity.can?(@current_staff, "branches.read")}
+          label={gettext("Address")}
         >
-          <div class="card-body gap-3">
-            <h2 class="card-title">{branch.name}</h2>
-            <p
-              :if={Identity.can?(@current_staff, "branches.read") and branch.is_active == false}
-              class="text-xs text-error"
-            >
-              {gettext("Branch is not active")}
-            </p>
-            <div class="flex flex-wrap gap-2">
-              <.link
-                :if={
-                  (Identity.can?(@current_staff, "branches.read") and
-                     Identity.can?(@current_staff, "branches.update")) or
-                    Identity.authorize(@current_staff, "delivery.read", branch.id) == :ok
-                }
-                id={"branch-edit-#{branch.id}"}
-                navigate={~p"/staff/branches/#{branch.slug}/edit"}
-                class="btn btn-sm btn-outline"
-              >{gettext("Settings")}</.link>
-            </div>
-          </div>
-        </div>
-      </div>
+          {branch_address(branch.info)}
+        </:col>
+        <:action :let={branch}>
+          <.link
+            :if={Sections.overview_access?(@current_staff)}
+            id={"branch-edit-#{branch.id}"}
+            navigate={~p"/staff/branches/#{branch.slug}/edit"}
+            class="staff-button staff-button-sm staff-button-outline"
+          >{gettext("Settings")}</.link>
+        </:action>
+      </.table>
+      <.empty_state :if={@branches == []} title={gettext("No results")} />
     </div>
     """
+  end
+
+  defp branch_address(nil), do: "—"
+
+  defp branch_address(info) do
+    case Enum.reject([info.city, info.address], &(&1 in [nil, ""])) do
+      [] -> "—"
+      address -> Enum.join(address, ", ")
+    end
   end
 end

@@ -5,6 +5,7 @@ defmodule Delivest.Oms.Orders.Create do
   alias Delivest.Analytics.OrderReceipts
   alias Delivest.Oms.{Carts, Order, OrderEvents}
   alias Delivest.Oms.Order.OrderNumber
+  alias Delivest.Oms.OrderTiming
 
   alias Delivest.Oms.Orders.{
     Assembler,
@@ -21,6 +22,7 @@ defmodule Delivest.Oms.Orders.Create do
   }
 
   alias Delivest.{Loyalty, Payments, Promo, Repo}
+  alias Delivest.Promo.CertificateReward
   alias Ecto.Multi
 
   def run(attrs, opts \\ []) do
@@ -29,6 +31,10 @@ defmodule Delivest.Oms.Orders.Create do
     client_opts = [update_existing: Keyword.get(opts, :update_client, true)]
     pricing = Keyword.get(opts, :pricing, &Pricing.run/3)
 
+    transact(attrs, opts, client_opts, pricing, nil)
+  end
+
+  defp transact(attrs, opts, client_opts, pricing, proof) do
     multi =
       if idempotency = opts[:idempotency] do
         Multi.new()
@@ -38,11 +44,11 @@ defmodule Delivest.Oms.Orders.Create do
         |> Multi.merge(fn %{idempotency: result} ->
           case result do
             {:replay, _order} -> Multi.new()
-            :fresh -> create_multi(attrs, opts, client_opts, pricing)
+            :fresh -> create_multi(attrs, opts, client_opts, pricing, proof)
           end
         end)
       else
-        create_multi(attrs, opts, client_opts, pricing)
+        create_multi(attrs, opts, client_opts, pricing, proof)
       end
 
     multi
@@ -58,16 +64,32 @@ defmodule Delivest.Oms.Orders.Create do
         ])
         |> track(opts)
 
+      # Roll back before waiting for Frontpad. Replay and cart ownership are
+      # checked again when we take the locks for the final write.
+      {:error, :certificate, {:check, promotion}, _} when is_nil(proof) ->
+        case CertificateReward.check_promotion(promotion) do
+          {:ok, verified} -> transact(attrs, opts, client_opts, pricing, verified)
+          {:error, reason} -> {:error, :certificate, reason} |> track(opts)
+        end
+
       {:error, step, reason, _} ->
         {:error, step, reason} |> track(opts)
     end
   end
 
-  defp create_multi(attrs, opts, client_opts, pricing) do
+  defp create_multi(attrs, opts, client_opts, pricing, proof) do
     Multi.new()
+    |> Multi.run(:storefront_maintenance, fn repo, _ ->
+      if opts[:public_checkout],
+        do: Delivest.Storefront.Maintenance.ensure_available(repo, attrs["branch_id"]),
+        else: {:ok, :not_public}
+    end)
     |> Multi.run(:client_id, fn _, _ -> ClientResolver.resolve(attrs, client_opts) end)
     |> Multi.run(:cart, fn _, _ ->
       CartGuard.acquire(attrs["cart_id"], attrs["branch_id"], nil, opts)
+    end)
+    |> Multi.run(:certificate, fn _, %{cart: cart} ->
+      CertificateReward.prepare(cart, proof)
     end)
     |> Multi.run(:fulfillment, fn _, %{cart: cart} ->
       if opts[:channel] || opts[:crm] do
@@ -77,12 +99,6 @@ defmodule Delivest.Oms.Orders.Create do
           :ok -> {:ok, :enabled}
           error -> error
         end
-      end
-    end)
-    |> Multi.run(:schedule, fn _, %{cart: cart} ->
-      case ScheduleGuard.check(cart.branch_id, attrs["cook_by"], opts) do
-        :ok -> {:ok, :ok}
-        error -> error
       end
     end)
     |> Multi.run(:client_order_lock, fn repo, %{cart: cart, client_id: id} ->
@@ -101,26 +117,47 @@ defmodule Delivest.Oms.Orders.Create do
         cart,
         attrs
         |> Map.put("source", Keyword.get(opts, :source, "app"))
+        |> Map.put("_checkout_platform", checkout_platform(opts))
         |> Map.put("_authenticated_client_id", Keyword.get(opts, :authenticated_client_id)),
         id
       )
     end)
     |> Multi.run(:stops, fn _, %{pricing: pricing, cart: cart} ->
-      StopGuard.check(cart.branch_id, pricing)
+      StopGuard.check(cart.branch_id, pricing, opts)
     end)
     |> Multi.run(:delivery, fn _, %{pricing: pricing, cart: cart} ->
-      DeliveryFee.run(cart.branch_id, attrs, pricing, opts)
+      DeliveryFee.run_with_quote(cart.branch_id, attrs, pricing, opts)
     end)
+    |> Multi.run(:timing, fn _, changes -> check_timing(changes, attrs, opts) end)
     |> Multi.run(:lines, fn _, %{pricing: pricing} -> Lines.from_pricing(pricing) end)
+    |> Multi.run(:payable, fn _, %{lines: lines, delivery: delivery} ->
+      if opts[:online] && lines.total_amount + delivery.price <= 0,
+        do: {:error, :payment_amount_changed},
+        else: {:ok, :payable}
+    end)
     |> Multi.run(:number, fn repo, %{cart: cart} -> OrderNumber.next(repo, cart.branch_id) end)
     |> Multi.run(:analytics_cutoff, fn _, _ -> {:ok, OrderReceipts.cutoff()} end)
     |> Multi.insert(:order, &build(attrs, &1, opts))
+    |> Multi.run(:certificate_export, fn _, %{order: order} ->
+      CertificateReward.verify_order(order, proof)
+    end)
+    |> Multi.run(:confirmed_payment_total, fn _, %{order: order} ->
+      if is_nil(opts[:confirmed_payment_total]) or
+           opts[:confirmed_payment_total] == order.total_amount or
+           opts[:confirmed_payment_total] == to_string(order.total_amount),
+         do: {:ok, :confirmed},
+         else: {:error, :payment_amount_changed}
+    end)
     |> Multi.run(:analytics_receipts, fn _, %{order: order, analytics_cutoff: as_of_at} ->
       OrderReceipts.capture(order, opts, as_of_at)
     end)
     |> Multi.run(:points, fn _, %{order: order} -> Loyalty.spend(order) end)
     |> Multi.run(:payments, fn repo, %{order: order} ->
-      Payments.open(repo, order, paid_online: opts[:paid_online], cash_given: cash_given(attrs))
+      Payments.open(repo, order,
+        paid_online: opts[:paid_online],
+        cash_given: cash_given(attrs),
+        payment_context: opts[:payment_context]
+      )
     end)
     |> Multi.run(:collected, fn repo, %{order: order} -> collect(repo, order, opts[:collect]) end)
     |> Multi.run(:created, fn repo, %{order: order} ->
@@ -131,6 +168,35 @@ defmodule Delivest.Oms.Orders.Create do
       Promo.redeem(order, pricing)
     end)
     |> Multi.run(:detached_cart, fn _, %{cart: cart} -> Carts.detach_after_checkout(cart) end)
+  end
+
+  defp check_timing(%{pricing: pricing, cart: cart, delivery: delivery}, attrs, opts) do
+    cook_by = attrs["cook_by"]
+    scheduled? = cook_by not in [nil, ""]
+
+    if opts[:crm] || opts[:channel] || (scheduled? && opts[:source] not in [nil, "app"]) do
+      {:ok, nil}
+    else
+      items =
+        Enum.map(pricing.lines, fn line ->
+          product = Map.get(pricing.products, line.product_id)
+
+          %{
+            product_id: line.product_id,
+            category_id: product && product.category_id,
+            quantity: line.quantity
+          }
+        end)
+
+      now = DateTime.utc_now(:second)
+      fulfillment = if attrs["fulfillment_type"] == "delivery", do: :delivery, else: :pickup
+      timing = OrderTiming.estimate(cart.branch_id, fulfillment, items, delivery.minutes, now)
+      schedule_opts = Keyword.merge(opts, now: now, lead_minutes: timing.total_minutes)
+
+      with {:ok, accepted} <- ScheduleGuard.validate(cart.branch_id, cook_by, schedule_opts) do
+        {:ok, %{cook_by: accepted, estimate: if(scheduled?, do: nil, else: timing)}}
+      end
+    end
   end
 
   defp check_idempotency(repo, attrs, %{owner: owner, key: key, fingerprint: fingerprint}, opts) do
@@ -195,6 +261,8 @@ defmodule Delivest.Oms.Orders.Create do
     %Order{guest_session_access: opts[:guest_session_access] == true}
     |> Assembler.changeset(own_attrs(attrs, changes), changes)
     |> Order.source_changeset(Keyword.get(opts, :source, "app"))
+    |> Order.checkout_platform_changeset(opts[:mobile_session], opts[:public_checkout])
+    |> Ecto.Changeset.put_change(:mobile_campaign_notification_id, mobile_campaign(changes, opts))
     |> then(&if(opts[:customer], do: Order.customer_changeset(&1, opts[:customer]), else: &1))
     |> then(&if(opts[:channel], do: Order.channel_changeset(&1, opts[:channel]), else: &1))
     |> then(&if(opts[:crm], do: Order.crm_changeset(&1, opts[:crm]), else: &1))
@@ -203,6 +271,20 @@ defmodule Delivest.Oms.Orders.Create do
     |> then(
       &if(opts[:idempotency], do: Order.idempotency_changeset(&1, opts[:idempotency]), else: &1)
     )
+  end
+
+  defp mobile_campaign(%{cart: cart, analytics_cutoff: at}, opts) do
+    if opts[:public_checkout] do
+      Delivest.Mobile.Campaigns.recent_open(opts[:authenticated_client_id], cart.branch_id, at)
+    end
+  end
+
+  defp checkout_platform(opts) do
+    cond do
+      match?(%Delivest.Mobile.Session{}, opts[:mobile_session]) -> :android
+      opts[:public_checkout] -> :web
+      true -> nil
+    end
   end
 
   defp cash_given(%{"cash_given" => value}) when is_integer(value) and value > 0, do: value

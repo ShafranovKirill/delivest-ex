@@ -28,14 +28,26 @@ defmodule DelivestWeb.Schemas.BranchSchemas do
         delivery_time: %Schema{
           type: :integer,
           example: "30",
-          nullable: true,
-          description: "Минуты до готовности вместе с добавкой на загрузку"
+          description:
+            "Общий срок доставки до выбора адреса: фиксированное время или базовый расчёт"
         },
+        preorder_enabled: %Schema{type: :boolean},
+        preorder_when_closed: %Schema{type: :boolean},
+        preorder_days: %Schema{type: :integer, minimum: 0, maximum: 30},
+        timing_mode: %Schema{type: :string, enum: ["fixed", "calculated"]},
+        fixed_delivery_minutes: %Schema{type: :integer},
+        kitchen_minutes: %Schema{type: :integer},
+        packing_minutes: %Schema{type: :integer},
+        travel_minutes: %Schema{type: :integer},
         manual_rating: %Schema{type: :number, format: :float, nullable: true},
         notifications_enabled: %Schema{
           type: :boolean,
           description: "Customer notification capability for this branch"
         },
+        stocks_enabled: %Schema{type: :boolean},
+        promotions_enabled: %Schema{type: :boolean},
+        couriers_enabled: %Schema{type: :boolean},
+        yandex_delivery_enabled: %Schema{type: :boolean},
         analytics_funnel_enabled: %Schema{
           type: :boolean,
           description: "Funnel event capture is enabled for this branch"
@@ -54,6 +66,15 @@ defmodule DelivestWeb.Schemas.BranchSchemas do
             until: %Schema{type: :string, format: :"date-time", nullable: true},
             reason: %Schema{type: :string, nullable: true}
           }
+        },
+        maintenance: %Schema{
+          type: :object,
+          description: "Эффективный режим технических работ витрины",
+          properties: %{
+            enabled: %Schema{type: :boolean},
+            reason: %Schema{type: :string, nullable: true, enum: ["franchise", "branch"]}
+          },
+          required: [:enabled, :reason]
         },
         loyalty: %Schema{
           type: :object,
@@ -136,6 +157,13 @@ defmodule DelivestWeb.Schemas.BranchSchemas do
           },
           additionalProperties: true,
           nullable: true
+        },
+        vk_ads: %Schema{
+          type: :object,
+          properties: %{
+            enabled: %Schema{type: :boolean},
+            counter_id: %Schema{type: :string, nullable: true}
+          }
         }
       },
       required: [:id]

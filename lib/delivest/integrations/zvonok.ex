@@ -1,5 +1,8 @@
 defmodule Delivest.Integrations.Zvonok do
+  use Gettext, backend: DelivestWeb.Gettext
+
   alias Delivest.{Identity, Repo}
+  alias Delivest.Franchise.{CheckoutSignIn, SettingsStore}
   alias Delivest.Integrations.Health
   alias Delivest.Integrations.Zvonok.{Api, Settings}
 
@@ -50,23 +53,41 @@ defmodule Delivest.Integrations.Zvonok do
     do: Settings.changeset(settings, attrs)
 
   def update_settings(staff, attrs) do
-    if Identity.can?(staff, "admin") do
-      previous = get_settings()
+    if Identity.can?(Identity.fresh_staff(staff), "admin") do
+      result =
+        Repo.transaction(fn ->
+          CheckoutSignIn.lock!()
+          previous = get_settings()
+          changeset = Settings.changeset(previous, attrs)
+          enabled? = Ecto.Changeset.get_field(changeset, :enabled)
 
-      case previous |> Settings.changeset(attrs) |> Repo.insert_or_update() do
-        {:ok, settings} = result ->
-          Health.invalidate_on_change(
-            :zvonok,
-            nil,
-            previous,
-            settings,
-            [:public_key, :campaign_id]
-          )
+          if enabled? != true and SettingsStore.get_uncached().client_auth_required do
+            Repo.rollback(
+              Ecto.Changeset.add_error(
+                changeset,
+                :enabled,
+                gettext("Allow guest checkout before disabling phone sign-in.")
+              )
+            )
+          end
 
-          result
+          case Repo.insert_or_update(changeset) do
+            {:ok, settings} -> {previous, settings}
+            {:error, changeset} -> Repo.rollback(changeset)
+          end
+        end)
 
-        other ->
-          other
+      case result do
+        {:ok, {previous, settings}} ->
+          Health.invalidate_on_change(:zvonok, nil, previous, settings, [
+            :public_key,
+            :campaign_id
+          ])
+
+          {:ok, settings}
+
+        error ->
+          error
       end
     else
       {:error, :forbidden}

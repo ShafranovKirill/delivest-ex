@@ -26,16 +26,22 @@ defmodule Delivest.Oms.OrderEvents do
     )
   end
 
-  def status_changed(_repo, _order, [], _by, _reason), do: {:ok, nil}
+  def status_changed(_repo, _order, [], _by, _reason, _settle_on_completion), do: {:ok, nil}
 
-  def status_changed(repo, %Order{} = order, steps, by, reason) do
+  def status_changed(repo, %Order{} = order, steps, by, reason, settle_on_completion) do
     {from, _} = List.first(steps)
     {_, to} = List.last(steps)
     :ok = Delivest.Integrations.YandexAds.record_transition(order, from, to)
     actor = actor(by, order)
 
     payload =
-      %{from: from, to: to, source: OrderFlow.source(by), reason: reason}
+      %{
+        from: from,
+        to: to,
+        source: OrderFlow.source(by),
+        reason: reason,
+        settle_on_completion: if(to == :completed and not settle_on_completion, do: false)
+      }
       |> Map.reject(fn {_key, value} -> is_nil(value) end)
 
     with {:ok, event} <- Events.record(repo, "order.status_changed", order, payload, actor) do

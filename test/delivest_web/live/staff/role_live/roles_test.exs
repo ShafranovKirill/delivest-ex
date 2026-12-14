@@ -5,22 +5,22 @@ defmodule DelivestWeb.Staff.RoleLive.RolesTest do
   import Delivest.Factory
   alias Delivest.Features
 
-  test "role card opens a full page and returns to its list position", %{conn: conn} do
+  test "role row opens a sheet and returns to its list position", %{conn: conn} do
     actor = insert(:staff, role: insert(:role, permissions: ["admin"]))
     role = insert(:role, name: "Operations", permissions: ["roles.read"])
     conn = init_test_session(conn, %{"staff_id" => actor.id})
 
     {:ok, list, _} = live(conn, ~p"/staff/roles")
     assert has_element?(list, "#role-card-#{role.id}")
-    list |> element("#role-card-#{role.id} a.cursor-pointer") |> render_click()
-    {edit_url, _flash} = assert_redirect(list)
-    assert URI.parse(edit_url).path == ~p"/staff/roles/#{role.id}/edit"
+    list |> element("#role-card-#{role.id} td:first-child a[href*='/edit']") |> render_click()
+    assert URI.parse(assert_patch(list)).path == ~p"/staff/roles/#{role.id}/edit"
 
-    {:ok, edit, _} = live(conn, edit_url)
-    assert has_element?(edit, "#role-edit-page #role-form")
-    edit |> element("#role-back-to-list") |> render_click()
-    {return_url, _flash} = assert_redirect(edit)
-    assert URI.parse(return_url).fragment == "role-card-#{role.id}"
+    assert has_element?(list, "#role-editor-sheet #role-edit-page #role-form")
+    assert has_element?(list, "#role-back-to-list[href$='#role-card-#{role.id}']")
+    list |> element("#role-back-to-list") |> render_click()
+    assert_patch(list, ~p"/staff/roles")
+    assert has_element?(list, "#role-edit-#{role.id}")
+    refute has_element?(list, "#role-editor-sheet")
   end
 
   test "disabled feature permissions stay hidden and forged additions are ignored", %{conn: conn} do
@@ -28,6 +28,13 @@ defmodule DelivestWeb.Staff.RoleLive.RolesTest do
     role = insert(:role, permissions: ["roles.read", "segments.read", "marketing.read"])
     conn = init_test_session(conn, %{"staff_id" => admin.id})
     {:ok, view, _} = live(conn, ~p"/staff/roles/#{role.id}/edit")
+
+    assert has_element?(
+             view,
+             ~s(input[id="checkbox-roles.read"][name="role[permissions][]"][value="roles.read"][checked])
+           )
+
+    refute has_element?(view, ~s(input[type=hidden][name="role[permissions][]"][value="false"]))
     refute has_element?(view, ~s([id="checkbox-segments.read"]))
     refute has_element?(view, ~s([id="checkbox-segments.manage"]))
     refute has_element?(view, ~s([id="checkbox-marketing.read"]))
@@ -100,7 +107,7 @@ defmodule DelivestWeb.Staff.RoleLive.RolesTest do
     {:ok, view, _html} =
       live(init_test_session(conn, %{"staff_id" => staff.id}), ~p"/staff/roles")
 
-    assert has_element?(view, "#staff-page-header-actions #seed-roles")
+    assert has_element?(view, "#roles-toolbar #seed-roles")
 
     assert render_click(view, "seed_roles") =~ "Base roles created"
     assert render(view) =~ "Управляющий франшизой"
@@ -115,7 +122,7 @@ defmodule DelivestWeb.Staff.RoleLive.RolesTest do
     conn = init_test_session(conn, %{"staff_id" => actor.id})
 
     {:ok, view, _} = live(conn, ~p"/staff/roles/#{target.id}/edit")
-    assert has_element?(view, "#role-edit-page #role-form")
+    assert has_element?(view, "#role-editor-sheet #role-edit-page #role-form")
     Delivest.Repo.update!(Ecto.Changeset.change(actor_role, permissions: ["roles.read"]))
     view |> form("#role-form", role: %{name: "Draft after revoke"}) |> render_submit()
 
@@ -144,7 +151,7 @@ defmodule DelivestWeb.Staff.RoleLive.RolesTest do
     {:ok, view, _html} =
       live(init_test_session(conn, %{"staff_id" => staff.id}), ~p"/staff/roles")
 
-    refute has_element?(view, "#staff-page-header-actions #seed-roles")
+    refute has_element?(view, "#roles-toolbar #seed-roles")
 
     assert render_click(view, "seed_roles") =~ "Only administrators can create base roles"
     refute render(view) =~ "Управляющий франшизой"

@@ -32,6 +32,25 @@ defmodule Delivest.Identity.PhoneConfirmationsTest do
     assert {:error, :not_found} = PhoneConfirmations.consume(confirmation.id, "s")
   end
 
+  test "inbound calls expire after five minutes and Flash Call keeps its longer window" do
+    at = DateTime.add(DateTime.utc_now(:second), -6, :minute)
+
+    inbound = confirmation(0) |> Ecto.Changeset.change(inserted_at: at) |> Repo.update!()
+
+    flash =
+      confirmation(0)
+      |> Ecto.Changeset.change(inserted_at: at, mode: :flash, code: "1234")
+      |> Repo.update!()
+
+    assert PhoneConfirmations.expires_in(inbound) == 0
+    assert {:error, :not_found} = PhoneConfirmations.confirm(inbound.call_id, inbound.phone)
+    refute PhoneConfirmations.pending?(inbound.id, "s")
+
+    assert PhoneConfirmations.expires_in(flash) in 1..240
+    assert {:ok, flash_id} = PhoneConfirmations.verify_code(flash.id, "s", "1234")
+    assert flash_id == flash.id
+  end
+
   test "the daily prune removes old confirmations and keeps fresh ones" do
     old = confirmation(8)
     fresh = confirmation(1)

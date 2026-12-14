@@ -18,6 +18,44 @@ defmodule Delivest.FeaturesTest do
     assert Repo.aggregate(Schedule, :count) == 0
   end
 
+  test "rolling back a host change restores the gate generation and its schedule together" do
+    assert {:ok, _} = Features.configure("segments", :franchise, true, actor: "host")
+    assert {:ok, token} = Features.snapshot("segments", :franchise)
+    schedule = Repo.one!(Schedule)
+
+    assert {:error, :cancelled} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = Features.configure("segments", :franchise, false, actor: "host")
+               refute Features.enabled?("segments", :franchise)
+               refute Repo.get(Schedule, schedule.id)
+               Repo.rollback(:cancelled)
+             end)
+
+    assert {:ok, ^token} = Features.snapshot("segments", :franchise)
+    assert Repo.get(Schedule, schedule.id) == schedule
+  end
+
+  test "batch gate snapshot preserves independent closures and unknown feature behavior" do
+    branch = insert(:branch)
+    other = insert(:branch)
+    features = ["notifications", "analytics_funnel", "analytics_links", "unknown"]
+    ids = [branch.id, other.id]
+
+    assert {:ok, _} = Features.configure("notifications", :franchise, true, actor: "host")
+
+    assert {:ok, _} =
+             Features.configure("notifications", {:branch, branch.id}, true, actor: "host")
+
+    many = Features.enabled_branches_many(features, ids)
+
+    for feature <- features do
+      assert many[feature] == Features.enabled_branches(feature, ids)
+    end
+
+    assert many["notifications"] == MapSet.new([branch.id])
+    assert many["unknown"] == MapSet.new()
+  end
+
   test "parent and branch gates, repeat configuration, and stale publish fence" do
     branch = insert(:branch)
     assert {:ok, parent} = Features.configure("segments", :franchise, true, actor: "host")
@@ -41,7 +79,18 @@ defmodule Delivest.FeaturesTest do
     assert {:ok, _} = Features.configure("segments", :franchise, false, actor: "host")
     refute Features.enabled?("segments", {:branch, branch.id})
     assert Repo.aggregate(Schedule, :count) == 0
-    assert {:ok, _} = Features.configure("segments", :franchise, true, actor: "host")
+
+    assert {:error, {:activation_required, preview}} =
+             Features.configure("segments", :franchise, true, actor: "host")
+
+    assert Enum.any?(preview.branches, &(&1.id == branch.id))
+
+    assert {:ok, _} =
+             Features.configure("segments", :franchise, true,
+               actor: "host",
+               confirm_activation: preview
+             )
+
     assert Features.enabled?("segments", {:branch, branch.id})
 
     assert {:error, :disabled} =

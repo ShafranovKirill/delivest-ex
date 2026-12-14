@@ -43,6 +43,12 @@ defmodule DelivestWeb.Schemas.CartSchemas do
       type: :object,
       properties: %{
         id: %Schema{type: :string, format: :uuid, nullable: true},
+        modifier_id: %Schema{
+          type: :string,
+          format: :uuid,
+          nullable: true,
+          description: "Идентификатор модификатора в каталоге для позиции заказа"
+        },
         group_name: %Schema{type: :string, nullable: true, example: "Размер"},
         name: %Schema{type: :string, example: "35 см"},
         price: %Schema{type: :integer, example: 20_000, description: "Цена за единицу, копейки"},
@@ -392,6 +398,11 @@ defmodule DelivestWeb.Schemas.CartSchemas do
             base_stars: %Schema{type: :integer},
             product_stars: %Schema{type: :integer},
             total_amount: %Schema{type: :integer, example: 150_000, description: "К оплате"},
+            prep_minutes: %Schema{
+              type: :integer,
+              nullable: true,
+              description: "Оценка готовности корзины в расчётном режиме"
+            },
             promo_code: PromoCodeState,
             promotions: %Schema{type: :array, items: AppliedPromotion},
             hints: %Schema{type: :array, items: PromoHint}

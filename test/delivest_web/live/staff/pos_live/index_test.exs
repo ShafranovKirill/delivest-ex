@@ -6,6 +6,7 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
   import Delivest.YandexEdaFixtures, only: [menu_category: 1, menu_product: 3]
 
   alias Delivest.{Payments, Pos, Repo}
+  alias Delivest.Features.{Gate, Registry}
   alias Delivest.Oms.Order
 
   setup %{conn: conn} do
@@ -25,10 +26,6 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
     }
   end
 
-  defp header_action?(view, selector) do
-    has_element?(view, "#staff-page-header-actions #{selector}")
-  end
-
   test "the cashier sells for cash with change and the order goes to the kitchen", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
 
@@ -40,12 +37,10 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
            )
 
     assert has_element?(lv, "#staff-context-navigation #section-nav-pos[aria-current='page']")
-    assert has_element?(lv, "#staff-page-header")
-    assert header_action?(lv, "#pos-tab-sale")
-    assert header_action?(lv, "#pos-tab-handout")
-    assert header_action?(lv, "a[href='/staff/b/#{ctx.branch.slug}/orders']")
-
-    refute has_element?(lv, "#pos header")
+    assert has_element?(lv, "#pos header #pos-tab-sale")
+    assert has_element?(lv, "#pos header #pos-tab-handout")
+    assert has_element?(lv, "#pos header #pos-fullscreen")
+    assert has_element?(lv, "#pos header a[href='/staff/b/#{ctx.branch.slug}/orders']")
 
     lv |> element("#pos-product-#{ctx.product.id}") |> render_click()
     lv |> element("#pos-product-#{ctx.product.id}") |> render_click()
@@ -86,6 +81,62 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
 
     assert [%Order{fulfillment_type: :dine_in} = order] = Repo.all(Order)
     assert [%{method: :card, status: :paid}] = Payments.list(order.id)
+  end
+
+  test "zero cash blocks payment and another tab can recover the committed sale", ctx do
+    {:ok, first, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
+    first |> element("#pos-product-#{ctx.product.id}") |> render_click()
+
+    {:ok, second, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
+    first |> element("#pos-pay") |> render_click()
+    second |> element("#pos-pay") |> render_click()
+
+    first |> form("#pos-cash", %{cash: "0"}) |> render_change()
+    assert has_element?(first, "#pos-confirm[disabled]")
+    assert has_element?(first, "#pos-change", "Not enough")
+    {:ok, original_cart} = Pos.cart(ctx.cashier, ctx.branch.id)
+    render_click(first, "confirm", %{"cart" => original_cart.id})
+    assert Repo.all(Order) == []
+
+    first |> form("#pos-cash", %{cash: "300,50"}) |> render_change()
+    first |> element("#pos-confirm") |> render_click()
+    second |> element("#pos-confirm") |> render_click()
+
+    assert has_element?(first, "#pos-done-change", "50,50")
+    assert has_element?(second, "#pos-done-change", "50,50")
+    assert [order] = Repo.all(Order)
+    assert [%{cash_given: 30_050}] = Payments.list(order.id)
+  end
+
+  test "cashier can create a cash order with every optional capability disabled", ctx do
+    now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
+
+    for feature <- Registry.features(), scope_key <- ["franchise", "branch:" <> ctx.branch.id] do
+      Repo.insert_all(
+        Gate,
+        [
+          %{
+            feature: feature,
+            scope_key: scope_key,
+            enabled: false,
+            generation: 2,
+            inserted_at: now,
+            updated_at: now
+          }
+        ],
+        on_conflict: [set: [enabled: false, generation: 2]],
+        conflict_target: [:feature, :scope_key]
+      )
+    end
+
+    {:ok, lv, _} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
+    lv |> element("#pos-product-#{ctx.product.id}") |> render_click()
+    lv |> element("#pos-pay") |> render_click()
+    lv |> form("#pos-cash", %{cash: "500"}) |> render_change()
+    lv |> element("#pos-confirm") |> render_click()
+
+    assert [%Order{source: "pos", status: :accepted} = order] = Repo.all(Order)
+    assert [%{method: :cash, status: :paid}] = Payments.list(order.id)
   end
 
   test "staff without the pos permission is turned away", ctx do

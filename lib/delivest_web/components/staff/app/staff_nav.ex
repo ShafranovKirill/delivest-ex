@@ -3,7 +3,9 @@ defmodule DelivestWeb.StaffNav do
 
   import Delivest.Identity.Acl
 
-  alias Delivest.{Features, Gateway, Identity, Segments}
+  alias Delivest.{Couriers, Features, Gateway, Identity, Segments}
+  alias Delivest.Features.Registry
+  alias Delivest.Oms.Kitchen
 
   def pages(staff, branch) do
     staff
@@ -13,7 +15,10 @@ defmodule DelivestWeb.StaffNav do
   def active_setting(path) when is_binary(path) do
     cond do
       path == "/staff/settings" ->
-        :features
+        :settings
+
+      path in ["/staff/settings/system", "/staff/settings/features"] ->
+        :system
 
       path in ["/staff/settings/data-transfer", "/staff/settings/data-system"] ->
         :data_system
@@ -23,6 +28,9 @@ defmodule DelivestWeb.StaffNav do
 
       String.contains?(path, "/integrations") ->
         :integrations
+
+      String.ends_with?(path, "/finance/payments") ->
+        :branches
 
       String.contains?(path, "/delivery/zones") ->
         :branches
@@ -34,12 +42,12 @@ defmodule DelivestWeb.StaffNav do
         :branches
 
       String.contains?(path, "/branches/") and String.ends_with?(path, "/snapshot") ->
-        :data_system
+        :branches
 
       String.contains?(path, "/branches/") and String.contains?(path, "/edit") ->
         :branches
 
-      path == "/staff/branches" ->
+      path in ["/staff/branches", "/staff/branches/new"] ->
         :branches
 
       path == "/staff/franchise/snapshot" ->
@@ -61,16 +69,34 @@ defmodule DelivestWeb.StaffNav do
 
   def active_setting(_), do: nil
 
-  def feature_entry(key, staff) do
+  def feature_name(key), do: elem(feature_description(key), 0)
+
+  def feature_entry(key, staff), do: feature_entry(key, staff, catalog(staff, nil))
+
+  def feature_entry(key, staff, pages) do
     {label, id} = feature_description(key)
 
     path =
-      staff |> catalog(nil) |> Enum.find_value(fn entry -> if entry.id == id, do: entry.path end)
+      Enum.find_value(pages, fn entry -> if entry.id == id, do: entry.path end)
+
+    path =
+      if key == "yandex_costs" and can?(staff, "statistics.read") and
+           can?(staff, "statistics.network"),
+         do: ~p"/staff/analytics/advertising",
+         else: path
 
     %{label: label, path: path}
   end
 
   defp feature_description("segments"), do: {gettext("Segments"), :segments}
+  defp feature_description("couriers"), do: {gettext("Own couriers"), :delivery_settings}
+  defp feature_description("product_import"), do: {gettext("Product import"), :products}
+  defp feature_description("event_log"), do: {gettext("Event log"), :logs}
+  defp feature_description("analytics_basic"), do: {gettext("Sales statistics"), :statistics}
+  defp feature_description("stocks"), do: {gettext("Banners"), :stocks}
+  defp feature_description("promotions"), do: {gettext("Promotions"), :promotions}
+  defp feature_description("loyalty"), do: {gettext("Loyalty"), :loyalty}
+  defp feature_description("kitchen"), do: {gettext("Kitchen display"), :kitchen}
   defp feature_description("notifications"), do: {gettext("Notifications"), nil}
 
   defp feature_description("marketing_policies"),
@@ -106,17 +132,21 @@ defmodule DelivestWeb.StaffNav do
         not can?(staff, "integrations.read") ->
           nil
 
-        provider in [:zvonok, :dadata, :yookassa, :yandex_eda] and can?(staff, "admin") ->
+        provider in [:zvonok, :dadata, :yookassa, :yandex_eda, :yandex_ads] and
+            can?(staff, "admin") ->
           "/staff/integrations/#{provider_slug(provider)}"
 
-        provider in [:zvonok, :dadata, :yookassa, :yandex_eda] ->
+        provider in [:zvonok, :dadata, :yookassa, :yandex_eda, :yandex_ads] ->
           nil
 
         is_nil(branch) ->
           nil
 
-        true ->
+        provider in [:frontpad, :iiko, :rkeeper, :vk_ads, :yandex_delivery, :ycart, :atol] ->
           "/staff/b/#{branch.slug}/integrations/#{provider_slug(provider)}"
+
+        true ->
+          nil
       end
 
     %{
@@ -124,11 +154,16 @@ defmodule DelivestWeb.StaffNav do
       label: label,
       path: path,
       scope:
-        if(provider in [:zvonok, :dadata, :yookassa, :yandex_eda], do: :network, else: :branch)
+        if(provider in [:zvonok, :dadata, :yookassa, :yandex_eda, :yandex_ads],
+          do: :network,
+          else: :branch
+        )
     }
   end
 
   defp provider_slug(:yandex_eda), do: "yandex-eda"
+  defp provider_slug(:yandex_ads), do: "yandex-ads"
+  defp provider_slug(:vk_ads), do: "vk-ads"
   defp provider_slug(:yandex_delivery), do: "yandex-delivery"
   defp provider_slug(:atol), do: "fiscal"
   defp provider_slug(provider), do: Atom.to_string(provider)
@@ -140,13 +175,19 @@ defmodule DelivestWeb.StaffNav do
   defp integration_label(:dadata), do: gettext("Address suggestions")
   defp integration_label(:yookassa), do: gettext("Online payment")
   defp integration_label(:yandex_eda), do: gettext("Yandex Eda")
+  defp integration_label(:yandex_ads), do: gettext("Yandex Direct and Metrika")
+  defp integration_label(:vk_ads), do: gettext("VK Реклама / Top.Mail.Ru")
   defp integration_label(:yandex_delivery), do: gettext("Yandex Delivery")
+  defp integration_label(:ycart), do: gettext("Yandex Cart")
   defp integration_label(:atol), do: gettext("Fiscal receipts")
+  defp integration_label(provider), do: provider |> Atom.to_string() |> String.replace("_", " ")
 
   def catalog(staff, branch) do
+    features = navigation_features(branch)
+
     legacy =
       staff
-      |> legacy_entries(branch)
+      |> legacy_entries(branch, branch, features)
       |> Enum.flat_map(& &1.entries)
       |> Enum.flat_map(fn
         %{kind: :group, items: items} -> items
@@ -171,6 +212,7 @@ defmodule DelivestWeb.StaffNav do
       end
 
     (settings_entries(staff, branch) ++ frontpad ++ menu_items(staff, branch) ++ legacy)
+    |> Enum.filter(&visible_capability?(&1, features))
     |> Enum.uniq_by(& &1.id)
   end
 
@@ -196,6 +238,7 @@ defmodule DelivestWeb.StaffNav do
         label: gettext("Errors")
       }
     ]
+    |> Enum.filter(fn _ -> Features.enabled?("event_log", :franchise) end)
   end
 
   def menu_items(staff, branch) do
@@ -218,17 +261,12 @@ defmodule DelivestWeb.StaffNav do
             ),
             item(:tags, "/staff/b/#{branch.slug}/products/tags", "hero-tag", gettext("Tags")),
             item(
-              :suggested,
-              "/staff/b/#{branch.slug}/products/suggested",
-              "hero-sparkles",
-              gettext("Recommended")
-            ),
-            item(
-              :popular,
-              "/staff/b/#{branch.slug}/menu/popular",
-              "hero-fire",
-              gettext("Popular products")
+              :collections,
+              "/staff/b/#{branch.slug}/products/collections",
+              "hero-squares-2x2",
+              gettext("Collections")
             )
+            |> Map.put(:pages, [:collections, :popular, :suggested])
           ]
           |> Enum.map(&%{&1 | read_permissions: ["products.read"]})
         else
@@ -264,18 +302,7 @@ defmodule DelivestWeb.StaffNav do
 
   def network_analytics_path?(_), do: false
 
-  attr :staff, :map, required: true
-  attr :branch, :any, default: nil
-  attr :navigation_branch, :any, default: nil
-  attr :scope_branch, :any, default: nil
-  attr :return_source, :string, default: nil
-  attr :current_page, :any, default: nil
-  attr :current_path, :string, default: nil
-  attr :id_prefix, :string, default: ""
-  attr :items_override, :any, default: nil
-  attr :group_id, :any, default: nil
-
-  def local_navigation(assigns) do
+  def local_navigation_entries(assigns) do
     navigation_branch =
       if network_analytics_path?(assigns.current_path),
         do: nil,
@@ -287,9 +314,10 @@ defmodule DelivestWeb.StaffNav do
       if is_nil(assigns.items_override) do
         current_page = assigns.current_page
 
+        entries = assigns[:prepared_entries] || entries(assigns.staff, navigation_branch)
+
         group =
-          assigns.staff
-          |> entries(navigation_branch, navigation_branch)
+          entries
           |> Enum.flat_map(& &1.entries)
           |> Enum.find(fn
             %{kind: :group, id: :marketing} when current_page == :marketing -> true
@@ -345,76 +373,27 @@ defmodule DelivestWeb.StaffNav do
         assigns.items_override
       end
 
-    assigns = assign(assigns, items: items)
+    entries =
+      Enum.map(items, fn item ->
+        %{
+          id:
+            assigns.id_prefix <>
+              if(item.parent == :menu,
+                do: "product-section-tab-#{item.id}",
+                else: "section-nav-#{item.id}"
+              ),
+          path:
+            DelivestWeb.StaffBranchPath.contextual_navigation_path(
+              item.path,
+              assigns.scope_branch,
+              assigns.return_source
+            ),
+          label: item.label,
+          active: active_local?(item, assigns.current_page, assigns.current_path)
+        }
+      end)
 
-    ~H"""
-    <ul
-      :if={@items != [] and @id_prefix == "sidebar-"}
-      id={"#{@id_prefix}staff-section-navigation#{if @group_id, do: "-#{@group_id}"}"}
-      phx-hook="ActiveSectionNav"
-      aria-label={gettext("Page sections")}
-    >
-      <li :for={item <- @items}>
-        <.local_link
-          item={item}
-          id_prefix={@id_prefix}
-          scope_branch={@scope_branch}
-          return_source={@return_source}
-          current_page={@current_page}
-          current_path={@current_path}
-        />
-      </li>
-    </ul>
-    <nav
-      :if={@items != [] and @id_prefix == ""}
-      id={"#{@id_prefix}staff-section-navigation#{if @group_id, do: "-#{@group_id}"}"}
-      phx-hook="ActiveSectionNav"
-      aria-label={gettext("Page sections")}
-      class="flex gap-1 overflow-x-auto whitespace-nowrap border-b border-base-300 px-4 py-2 sm:px-6"
-    >
-      <.local_link
-        :for={item <- @items}
-        item={item}
-        id_prefix={@id_prefix}
-        scope_branch={@scope_branch}
-        return_source={@return_source}
-        current_page={@current_page}
-        current_path={@current_path}
-      />
-    </nav>
-    """
-  end
-
-  attr :item, :map, required: true
-  attr :id_prefix, :string, required: true
-  attr :scope_branch, :any, default: nil
-  attr :return_source, :string, default: nil
-  attr :current_page, :any, default: nil
-  attr :current_path, :string, default: nil
-
-  defp local_link(assigns) do
-    ~H"""
-    <.link
-      id={@id_prefix <> if(@item.parent == :menu, do: "product-section-tab-#{@item.id}", else: "section-nav-#{@item.id}")}
-      navigate={
-        DelivestWeb.StaffBranchPath.contextual_navigation_path(
-          @item.path,
-          @scope_branch,
-          @return_source
-        )
-      }
-      aria-current={active_local?(@item, @current_page, @current_path) && "page"}
-      class={
-        if(@id_prefix == "sidebar-",
-          do: active_local?(@item, @current_page, @current_path) && "menu-active",
-          else: [
-            "whitespace-nowrap rounded-field px-3 py-2 text-sm hover:bg-base-200",
-            active_local?(@item, @current_page, @current_path) && "bg-base-200 font-semibold"
-          ]
-        )
-      }
-    >{@item.label}</.link>
-    """
+    entries
   end
 
   defp active_local?(%{page_type: :settings} = item, _page, path),
@@ -427,8 +406,73 @@ defmodule DelivestWeb.StaffNav do
 
   defp active_local?(item, page, _path), do: page in item.pages
 
+  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source, prepared \\ nil)
+
+  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source, prepared)
+      when is_binary(path) do
+    ancestors =
+      if active_setting(path) do
+        settings = settings_entries(staff, scope_branch)
+        parent_ids = setting_parents(active_setting(path), scope_branch)
+
+        parents =
+          for id <- parent_ids, item <- settings, item.id == id do
+            if id == :branch_settings && scope_branch,
+              do: %{item | label: scope_branch.name},
+              else: item
+          end
+
+        parents ++ breadcrumb_prefixes(settings, path)
+      else
+        (prepared || entries(staff, branch))
+        |> Enum.flat_map(& &1.entries)
+        |> Enum.flat_map(fn
+          %{kind: :group, items: items} -> items
+          item -> [item]
+        end)
+        |> breadcrumb_prefixes(path)
+      end
+
+    ancestors
+    |> Enum.reject(&(URI.parse(&1.path).path == path))
+    |> Enum.uniq_by(&URI.parse(&1.path).path)
+    |> Enum.map(fn item ->
+      %{
+        label: item.label,
+        path:
+          DelivestWeb.StaffBranchPath.contextual_navigation_path(
+            item.path,
+            scope_branch,
+            return_source
+          )
+      }
+    end)
+  end
+
+  def breadcrumb_ancestors(_staff, _branch, _path, _scope_branch, _return_source, _prepared),
+    do: []
+
+  defp setting_parents(:branches, nil), do: [:settings, :branches]
+  defp setting_parents(:branches, _), do: [:settings, :branches, :branch_settings]
+  defp setting_parents(:integrations, nil), do: [:settings, :franchise, :integrations]
+
+  defp setting_parents(:integrations, _),
+    do: [:settings, :branches, :branch_settings, :integrations]
+
+  defp setting_parents(:data_system, _), do: [:settings, :system, :data_system]
+  defp setting_parents(id, _), do: [:settings, id]
+
+  defp breadcrumb_prefixes(items, path) do
+    items
+    |> Enum.filter(
+      &(is_binary(&1[:path]) && String.starts_with?(path, URI.parse(&1.path).path <> "/"))
+    )
+    |> Enum.sort_by(&String.length(&1.path))
+  end
+
   def entries(staff, branch, marketing_branch) do
-    raw = legacy_entries(staff, branch, marketing_branch)
+    features = navigation_features(branch)
+    raw = legacy_entries(staff, branch, marketing_branch, features)
 
     items =
       raw
@@ -437,6 +481,7 @@ defmodule DelivestWeb.StaffNav do
         %{kind: :group, items: children} -> children
         item -> [item]
       end)
+      |> Enum.filter(&visible_capability?(&1, features))
 
     find = fn id -> Enum.find(items, &(&1.id == id)) end
 
@@ -495,18 +540,7 @@ defmodule DelivestWeb.StaffNav do
           :analytics,
           gettext("Analytics"),
           "hero-chart-bar",
-          Enum.map(
-            [
-              :statistics,
-              :network_sales,
-              :analytics_channels,
-              :analytics_sources,
-              :analytics_funnel,
-              :analytics_customers,
-              :analytics_comparison
-            ],
-            find
-          )
+          [find.(:statistics) | analytics_entries(staff, branch)]
         )
       ]
       |> Enum.reject(&is_nil/1)
@@ -518,18 +552,18 @@ defmodule DelivestWeb.StaffNav do
     |> Enum.reject(&(&1.entries == []))
   end
 
-  defp legacy_entries(staff, branch), do: legacy_entries(staff, branch, branch)
-
   defp primary_label(nil, _label), do: nil
   defp primary_label(item, label), do: %{item | label: label}
 
-  defp legacy_entries(staff, branch, marketing_branch) do
+  defp legacy_entries(staff, branch, marketing_branch, features) do
+    marketing_features = if branch && branch == marketing_branch, do: features
+
     [
-      section(:branch, branch && branch.name, branch_entries(staff, branch)),
+      section(:branch, branch && branch.name, branch_entries(staff, branch, features)),
       section(
         :network,
         gettext("Network"),
-        common_entries(staff, marketing_branch) ++ network_entries(staff)
+        common_entries(staff, marketing_branch, marketing_features) ++ network_entries(staff)
       )
     ]
     |> Enum.reject(&(&1.entries == []))
@@ -542,13 +576,23 @@ defmodule DelivestWeb.StaffNav do
            has_available_branch?(staff))
 
     [
-      setting(:settings, gettext("Settings"), "/staff/settings", "hero-cog-6-tooth", :network, [
-        "franchise.update",
-        "branches.read",
-        "delivery.read",
-        "integrations.read",
-        "logs.read"
-      ]),
+      setting(
+        :settings,
+        gettext("Settings"),
+        "/staff/settings",
+        "hero-cog-6-tooth",
+        :network,
+        [
+          "franchise.update",
+          "branches.read",
+          "delivery.read",
+          "orders.update",
+          "finance.read",
+          "promotions.read",
+          "integrations.read",
+          "logs.read"
+        ]
+      ),
       setting(
         :data_transfer,
         gettext("Data transfer"),
@@ -559,16 +603,20 @@ defmodule DelivestWeb.StaffNav do
       ),
       setting(
         :franchise,
-        gettext("Franchise"),
+        gettext("Network"),
         "/staff/franchise",
         "hero-building-storefront",
         :network,
         ["franchise.update"],
-        [gettext("brand"), gettext("logo"), "бренд"]
+        [gettext("brand"), gettext("logo"), "бренд", "франшиза"]
       ),
       setting(:branches, gettext("Branches"), "/staff/branches", "hero-map-pin", :network, [
         "branches.read",
-        "delivery.read"
+        "delivery.read",
+        "orders.update",
+        "finance.read",
+        "integrations.read",
+        "promotions.read"
       ]),
       setting(
         :branch_settings,
@@ -576,7 +624,7 @@ defmodule DelivestWeb.StaffNav do
         branch && "/staff/branches/#{branch.slug}/edit",
         "hero-building-storefront",
         :branch,
-        ["branches.read", "delivery.read"],
+        ~w(branches.read delivery.read orders.update finance.read integrations.read promotions.read),
         [gettext("schedule"), "график", "часы работы"]
       ),
       setting(
@@ -589,12 +637,55 @@ defmodule DelivestWeb.StaffNav do
         ["зоны", "зоны доставки"]
       ),
       setting(
+        :checkout_sign_in,
+        gettext("Customer sign-in"),
+        "/staff/franchise/auth",
+        "hero-user-circle",
+        :network,
+        ["franchise.update"],
+        ["авторизация", "вход клиента", "гостевой заказ"]
+      ),
+      setting(
+        :address_selection,
+        gettext("Customer address selection"),
+        setting_path(:address_selection, branch),
+        "hero-map-pin",
+        :branch,
+        ["delivery.read"],
+        ["карта", "ввод адреса"]
+      ),
+      setting(
+        :payment_methods,
+        gettext("Payment methods"),
+        setting_path(:payment_methods, branch),
+        "hero-credit-card",
+        :branch,
+        ["finance.read"],
+        ["эквайринг", "способы оплаты"]
+      ),
+      setting(
         :integrations,
         gettext("Integrations"),
         if(branch, do: "/staff/b/#{branch.slug}/integrations", else: "/staff/integrations"),
         "hero-puzzle-piece",
         :mixed,
         ["integrations.read"]
+      ),
+      setting(
+        :system,
+        gettext("System"),
+        setting_path(:system, branch),
+        "hero-beaker",
+        :mixed,
+        ~w(franchise.update branches.read delivery.read integrations.read logs.read)
+      ),
+      setting(
+        :features,
+        gettext("Capabilities"),
+        setting_path(:features, branch),
+        "hero-adjustments-horizontal",
+        :mixed,
+        ["franchise.update", "branches.read", "delivery.read", "integrations.read", "logs.read"]
       ),
       setting(
         :data_system,
@@ -626,6 +717,12 @@ defmodule DelivestWeb.StaffNav do
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.filter(fn
+      %{id: :branch_settings} ->
+        DelivestWeb.Staff.BranchLive.Sections.overview_access?(staff)
+
+      %{id: :site_snapshot} ->
+        DelivestWeb.Staff.BranchLive.Sections.profile_access?(staff)
+
       %{id: :data_transfer} ->
         transfer_access?
 
@@ -663,6 +760,11 @@ defmodule DelivestWeb.StaffNav do
   end
 
   defp setting_path(:settings, _), do: "/staff/settings"
+  defp setting_path(:checkout_sign_in, _), do: "/staff/franchise/auth"
+  defp setting_path(:system, nil), do: "/staff/settings/system"
+  defp setting_path(:system, branch), do: "/staff/settings/system?branch=#{branch.slug}"
+  defp setting_path(:features, nil), do: "/staff/settings/features"
+  defp setting_path(:features, branch), do: "/staff/settings/features?branch=#{branch.slug}"
   defp setting_path(:data_transfer, nil), do: "/staff/settings/data-transfer"
 
   defp setting_path(:data_transfer, branch),
@@ -678,6 +780,8 @@ defmodule DelivestWeb.StaffNav do
   defp setting_path(_id, nil), do: nil
   defp setting_path(:branch_settings, branch), do: "/staff/branches/#{branch.slug}/edit"
   defp setting_path(:delivery_settings, branch), do: "/staff/b/#{branch.slug}/delivery"
+  defp setting_path(:address_selection, branch), do: "/staff/b/#{branch.slug}/delivery/address"
+  defp setting_path(:payment_methods, branch), do: "/staff/b/#{branch.slug}/finance/payments"
   defp setting_path(:frontpad, branch), do: "/staff/b/#{branch.slug}/integrations/frontpad"
   defp setting_path(:site_snapshot, branch), do: "/staff/branches/#{branch.slug}/edit/snapshot"
 
@@ -689,7 +793,7 @@ defmodule DelivestWeb.StaffNav do
     end
   end
 
-  defp branch_entries(staff, branch) do
+  defp branch_entries(staff, branch, features) do
     [
       item(
         :dashboard,
@@ -727,7 +831,8 @@ defmodule DelivestWeb.StaffNav do
           gettext("Kitchen")
         )
         |> allowed(staff, "orders.cook")
-        |> operating(branch),
+        |> with_feature("kitchen")
+        |> operating(branch, feature_enabled?(features, "kitchen")),
         item(
           :deliveries,
           branch && ~p"/staff/b/#{branch}/deliveries",
@@ -735,7 +840,9 @@ defmodule DelivestWeb.StaffNav do
           gettext("Deliveries")
         )
         |> allowed(staff, "orders.deliver")
-        |> owned(branch, :couriers),
+        |> with_feature("couriers")
+        |> owned(branch, :couriers)
+        |> courier_available(staff, branch, :own, feature_enabled?(features, "couriers")),
         item(
           :couriers,
           branch && ~p"/staff/b/#{branch}/couriers",
@@ -743,7 +850,9 @@ defmodule DelivestWeb.StaffNav do
           gettext("Couriers")
         )
         |> allowed(staff, "orders.update")
+        |> with_feature("couriers")
         |> owned(branch, :couriers)
+        |> courier_available(staff, branch, :dispatch, feature_enabled?(features, "couriers"))
       ]),
       group(:finance, "hero-banknotes", gettext("Finance"), [
         item(
@@ -775,80 +884,84 @@ defmodule DelivestWeb.StaffNav do
           "hero-cube",
           gettext("Products")
         )
-        |> covering([:tags, :suggested, :popular, :stops])
+        |> covering([:tags, :collections, :suggested, :popular, :stops])
         |> allowed(staff, "products.read")
       ])
     ]
     |> compact_all()
   end
 
-  defp common_entries(staff, branch) do
+  defp common_entries(staff, branch, features) do
     [
-      if(branch,
-        do:
-          item(
-            :network_sales,
-            ~p"/staff/statistics",
-            "hero-globe-alt",
-            gettext("Sales across the network")
-          )
-      )
-      |> allowed(staff, "statistics.read")
-      |> allowed(staff, "statistics.network"),
       item(
         :statistics,
         if(branch, do: ~p"/staff/b/#{branch}/statistics", else: ~p"/staff/statistics"),
         "hero-chart-bar",
-        if(branch, do: gettext("Sales statistics"), else: gettext("Sales across the network"))
+        gettext("Sales")
       )
+      |> covering([:analytics_channels, :analytics_comparison])
       |> allowed(staff, "statistics.read")
+      |> with_feature("analytics_basic")
       |> then(fn entry -> if branch || can?(staff, "statistics.network"), do: entry end),
-      analytics_placeholder(
-        :analytics_channels,
-        "channels",
-        gettext("Sales channels"),
-        staff,
-        branch
-      ),
-      analytics_placeholder(
-        :analytics_advertising,
-        "advertising",
-        gettext("Advertising analytics"),
-        staff
-      ),
-      analytics_placeholder(
-        :analytics_sources,
-        "sources",
-        gettext("Sources and advertising"),
-        staff,
-        branch
-      ),
-      analytics_placeholder(:analytics_funnel, "funnel", gettext("Order funnel"), staff, branch),
-      analytics_placeholder(:analytics_customers, "customers", gettext("Buyers"), staff, branch),
-      analytics_placeholder(
-        :analytics_comparison,
-        "comparison",
-        gettext("Branch comparison"),
-        staff
-      ),
-      group(:marketing, "hero-megaphone", gettext("Marketing"), marketing_entries(staff, branch))
+      group(
+        :marketing,
+        "hero-megaphone",
+        gettext("Marketing"),
+        marketing_entries(staff, branch, features)
+      )
     ]
     |> compact_all()
   end
 
-  defp analytics_placeholder(id, section, label, staff, branch \\ nil) do
+  defp analytics_entries(staff, branch) do
     if can?(staff, "statistics.read") and (branch || can?(staff, "statistics.network")) do
-      prefix = if branch, do: "/staff/b/#{branch.slug}", else: "/staff"
+      branch_ids =
+        if(branch,
+          do: [branch.id],
+          else: Enum.map(Identity.list_branch_for_staff(staff), & &1.id)
+        )
 
-      item(id, "#{prefix}/analytics/#{section}", "hero-chart-bar", label)
-      |> Map.put(
-        :read_permissions,
-        if(branch, do: ["statistics.read"], else: ["statistics.read", "statistics.network"])
-      )
+      enabled =
+        Features.enabled_branches_many(
+          ~w(analytics_links analytics_funnel analytics_extended),
+          branch_ids
+        )
+
+      available? = fn feature -> MapSet.size(Map.get(enabled, feature, MapSet.new())) > 0 end
+
+      acquisition =
+        cond do
+          available?.("analytics_links") -> "sources"
+          available?.("analytics_funnel") -> "funnel"
+          is_nil(branch) and Features.enabled?("yandex_costs", :franchise) -> "advertising"
+          true -> nil
+        end
+
+      acquisition_path =
+        case {branch, acquisition} do
+          {_, nil} -> nil
+          {nil, section} -> "/staff/analytics/#{section}"
+          {branch, section} -> "/staff/b/#{branch.slug}/analytics/#{section}"
+        end
+
+      buyers_path =
+        if available?.("analytics_extended") do
+          if branch,
+            do: ~p"/staff/b/#{branch}/analytics/customers",
+            else: ~p"/staff/analytics/customers"
+        end
+
+      [
+        item(:analytics_acquisition, acquisition_path, "hero-megaphone", gettext("Acquisition"))
+        |> covering([:analytics_sources, :analytics_funnel]),
+        item(:analytics_customers, buyers_path, "hero-users", gettext("Buyers"))
+      ]
+    else
+      []
     end
   end
 
-  defp marketing_entries(staff, branch) do
+  defp marketing_entries(staff, branch, features \\ nil) do
     available_branches =
       if(branch, do: [branch], else: Identity.list_branch_for_staff(staff))
       |> Delivest.Repo.preload(:info)
@@ -868,6 +981,7 @@ defmodule DelivestWeb.StaffNav do
       end),
       item(:stocks, marketing_path(branch, "stocks"), "hero-photo", gettext("Banners"))
       |> allowed(staff, "stocks.read")
+      |> with_feature("stocks")
       |> available_in(available_branches, fn _ -> true end),
       item(
         :promotions,
@@ -876,8 +990,10 @@ defmodule DelivestWeb.StaffNav do
         gettext("Discounts & promo codes")
       )
       |> allowed(staff, "promotions.read")
+      |> with_feature("promotions")
       |> available_in(available_branches, fn _ -> true end),
       item(:loyalty, global_marketing_path(:bonuses, branch), "hero-star", gettext("Bonuses"))
+      |> with_feature("loyalty")
       |> then(fn item ->
         if can?(staff, "franchise.update") or
              Enum.any?(bonus_branches, fn branch ->
@@ -894,7 +1010,11 @@ defmodule DelivestWeb.StaffNav do
       )
       |> allowed(staff, "statistics.read")
       |> with_feature("analytics_links")
-      |> available_in(available_branches, &Features.enabled?("analytics_links", {:branch, &1.id}))
+      |> available_in(available_branches, fn branch ->
+        if features,
+          do: feature_enabled?(features, "analytics_links"),
+          else: Features.enabled?("analytics_links", {:branch, branch.id})
+      end)
     ]
     |> Enum.reject(&is_nil/1)
   end
@@ -936,14 +1056,16 @@ defmodule DelivestWeb.StaffNav do
       ]),
       group(:diagnostics, "hero-beaker", gettext("Diagnostics"), [
         item(:logs, ~p"/staff/logs", "hero-document-magnifying-glass", gettext("Logs"))
-        |> allowed(staff, "logs.read"),
+        |> allowed(staff, "logs.read")
+        |> with_feature("event_log"),
         item(:metrics, ~p"/staff/diagnostics", "hero-chart-bar", gettext("Metrics"))
         |> allowed(staff, "logs.read")
+        |> with_feature("event_log")
       ]),
       item(:settings, ~p"/staff/settings", "hero-cog-6-tooth", gettext("Settings"))
       |> then(fn item ->
         if Enum.any?(
-             ~w(franchise.update branches.read delivery.read integrations.read logs.read),
+             ~w(franchise.update branches.read delivery.read orders.update finance.read promotions.read integrations.read logs.read),
              &can?(staff, &1)
            ),
            do: covering(item, [:branches, :integrations, :delivery])
@@ -1007,9 +1129,28 @@ defmodule DelivestWeb.StaffNav do
   defp owned(item, branch, area),
     do: if(Gateway.own?(branch, area), do: %{item | feature: {:gateway, area}})
 
-  defp operating(nil, _branch), do: nil
-  defp operating(item, nil), do: item
-  defp operating(item, branch), do: if(Delivest.Oms.Kitchen.working?(branch), do: item)
+  defp courier_available(nil, _staff, _branch, _kind, _enabled?), do: nil
+  defp courier_available(item, _staff, nil, _kind, _enabled?), do: item
+
+  defp courier_available(item, staff, branch, kind, enabled?) do
+    available? =
+      enabled? or can?(staff, "admin") or
+        case kind do
+          :own ->
+            Couriers.active_for_staff?(staff, branch.id) or
+              Couriers.unsettled_for_staff?(staff, branch.id)
+
+          :dispatch ->
+            Couriers.active_any_in_branch?(branch.id) or
+              Couriers.unsettled_any_in_branch?(branch.id)
+        end
+
+    if available?, do: item
+  end
+
+  defp operating(nil, _branch, _enabled?), do: nil
+  defp operating(item, nil, _enabled?), do: item
+  defp operating(item, branch, enabled?), do: if(Kitchen.working?(branch, enabled?), do: item)
 
   defp allowed(nil, _staff, _permission), do: nil
 
@@ -1018,6 +1159,21 @@ defmodule DelivestWeb.StaffNav do
 
   defp with_feature(nil, _feature), do: nil
   defp with_feature(item, feature), do: %{item | feature: feature}
+
+  defp navigation_features(branch) do
+    scope = if branch, do: {:branch, branch.id}, else: :franchise
+    Features.snapshots(Registry.features(), scope)
+  end
+
+  defp feature_enabled?(features, key), do: match?({:ok, _}, Map.get(features, key))
+
+  defp visible_capability?(%{feature: feature}, features) when is_binary(feature),
+    do: feature_enabled?(features, feature)
+
+  defp visible_capability?(%{id: :frontpad}, _features),
+    do: Delivest.Integrations.StaffAccess.allowed?(:frontpad)
+
+  defp visible_capability?(_, _features), do: true
 
   defp route_for(path, nil) do
     case DelivestWeb.StaffBranchPath.transition(path, :network) do

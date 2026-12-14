@@ -1,8 +1,9 @@
 defmodule Delivest.Integrations.Frontpad.OrderPayloadTest do
   use Delivest.DataCase, async: true
 
-  alias Delivest.Integrations.Frontpad.{OrderPayload, Settings}
+  alias Delivest.Integrations.Frontpad.{OrderPayload, Settings, Warnings}
   alias Delivest.Oms.{Order, OrderItem}
+  alias Delivest.Oms.Order.AppliedPromotion
 
   test "maps cook_by to Frontpad datetime using the required format" do
     order = %Order{
@@ -45,6 +46,18 @@ defmodule Delivest.Integrations.Frontpad.OrderPayloadTest do
     assert {"name", "Иван"} in params
     assert {"person", "3"} in params
     assert {"descr", "Добавочный 123"} in params
+  end
+
+  test "sends explicit zero persons to Frontpad" do
+    assert {:ok, view} =
+             OrderPayload.build(
+               %Order{items: [], persons: 0, comment: "Без лука"},
+               %Settings{api_key: "secret"},
+               %{}
+             )
+
+    assert {"person", "0"} in OrderPayload.to_form_params(view)
+    assert {"descr", "Без лука"} in OrderPayload.to_form_params(view)
   end
 
   test "omits the order number but keeps the customer comment" do
@@ -166,6 +179,25 @@ defmodule Delivest.Integrations.Frontpad.OrderPayloadTest do
       refute Enum.any?(params, fn {key, _} -> key == "sale_amount" end)
     end
 
+    test "manual rewards keep multiple free products and a discounted price", ctx do
+      second = %OrderItem{product_id: "p4", price: 0, quantity: 2, base_price: 4000, gift: true}
+      order = %{ctx.order | items: ctx.order.items ++ [second]}
+      products = Map.put(ctx.products, "p4", %{external_id: "a4"})
+
+      assert {:ok, view} =
+               OrderPayload.build(
+                 order,
+                 %Settings{api_key: "secret", price_override: true},
+                 products
+               )
+
+      params = OrderPayload.to_form_params(view)
+      assert {"product_price[0]", "79.5"} in params
+      assert {"product_price[2]", "0"} in params
+      assert {"product_price[3]", "0"} in params
+      refute Enum.any?(params, fn {key, _} -> key in ["certificate", "sale_amount"] end)
+    end
+
     test "sends the whole discount as sale_amount otherwise", ctx do
       assert {:ok, view} =
                OrderPayload.build(ctx.order, %Settings{api_key: "secret"}, ctx.products)
@@ -174,6 +206,211 @@ defmodule Delivest.Integrations.Frontpad.OrderPayloadTest do
 
       assert {"sale_amount", "131"} in params
       refute Enum.any?(params, fn {key, _} -> String.starts_with?(key, "product_price") end)
+    end
+  end
+
+  describe "CRM certificates" do
+    defp order(certificate, mode, attrs \\ %{}) do
+      promotion = %AppliedPromotion{
+        promotion_id: Ecto.UUID.generate(),
+        promo_code_id: Ecto.UUID.generate(),
+        code: "SITE20",
+        name: "Promo",
+        discount: 2_000,
+        crm_certificate: certificate,
+        certificate_export_mode: mode
+      }
+
+      struct!(
+        %Order{
+          items: [
+            %OrderItem{
+              product_id: "p1",
+              quantity: 1,
+              base_price: 10_000,
+              price: 8_000,
+              modifiers: []
+            }
+          ],
+          subtotal_amount: 10_000,
+          discount_amount: 2_000,
+          total_amount: 8_000,
+          promotions: [promotion]
+        },
+        attrs
+      )
+    end
+
+    defp form(
+           order,
+           settings \\ %Settings{api_key: "secret"},
+           products \\ %{"p1" => %{external_id: "a1"}}
+         ) do
+      assert {:ok, payload} = OrderPayload.build(order, settings, products)
+      {payload, OrderPayload.to_form_params(payload)}
+    end
+
+    test "sends matching amount once instead of the website discount" do
+      cert = %{
+        "provider" => "frontpad",
+        "code" => "CERT20",
+        "type" => "amount",
+        "amount" => 2_000
+      }
+
+      {_payload, params} = form(order(cert, "cart_amount"))
+
+      assert {"certificate", "CERT20"} in params
+      refute Enum.any?(params, fn {key, _} -> key == "sale_amount" end)
+
+      {_payload, params} =
+        form(order(cert, "cart_amount"), %Settings{api_key: "secret", price_override: true})
+
+      assert {"certificate", "CERT20"} in params
+      assert {"product_price[0]", "100"} in params
+      refute {"product_price[0]", "80"} in params
+    end
+
+    test "paid certificate article is added once by Frontpad, preserving delivery" do
+      cert = %{
+        "reward" => true,
+        "provider" => "frontpad",
+        "code" => "CERT20",
+        "type" => "product",
+        "product_id" => "a1",
+        "price" => 8000
+      }
+
+      base = order(cert, "single_price")
+
+      other = %OrderItem{
+        product_id: "p2",
+        quantity: 1,
+        price: 3000,
+        base_price: 3000,
+        modifiers: []
+      }
+
+      checked = %{
+        base
+        | items: base.items ++ [other],
+          total_amount: 12_000,
+          delivery_amount: 1000
+      }
+
+      {payload, _} =
+        form(checked, %Settings{api_key: "secret", delivery_article: "ship"}, %{
+          "p1" => %{external_id: "a1"},
+          "p2" => %{external_id: "a2"}
+        })
+
+      assert payload.certificate == "CERT20"
+      assert Enum.map(payload.products, & &1.external_id) == ["a2", "ship"]
+      assert is_nil(payload.sale_amount)
+    end
+
+    test "keeps website discount for percent, mismatch, points and a second promotion" do
+      percent = %{"provider" => "frontpad", "code" => "CERT20", "type" => "percent", "sale" => 20}
+
+      amount = %{
+        "provider" => "frontpad",
+        "code" => "CERT20",
+        "type" => "amount",
+        "amount" => 2_000
+      }
+
+      for checked <- [
+            order(percent, nil),
+            order(%{amount | "amount" => 1_000}, "cart_amount"),
+            order(amount, "cart_amount", %{points_spent: 1}),
+            order(amount, "cart_amount", %{
+              promotions: [
+                hd(order(amount, "cart_amount").promotions),
+                %AppliedPromotion{name: "Other"}
+              ]
+            })
+          ] do
+        {payload, params} = form(checked)
+        assert {"sale_amount", "20"} in params
+        refute Enum.any?(params, fn {key, _} -> key == "certificate" end)
+        assert payload.certificate_alert
+        assert String.contains?(Warnings.apply(%{}, payload, checked).alert, "CERT20")
+      end
+    end
+
+    test "sends a single free gift as certificate without duplicating its product" do
+      cert = %{
+        "provider" => "frontpad",
+        "code" => "GIFT01",
+        "type" => "product",
+        "product_id" => "gift",
+        "price" => 0
+      }
+
+      gift = %OrderItem{
+        product_id: "p2",
+        quantity: 1,
+        base_price: 5_000,
+        price: 0,
+        gift: true,
+        modifiers: []
+      }
+
+      checked =
+        order(cert, "single_gift", %{
+          items: [
+            %OrderItem{
+              product_id: "p1",
+              quantity: 1,
+              base_price: 10_000,
+              price: 10_000,
+              modifiers: []
+            },
+            gift
+          ],
+          discount_amount: 0,
+          total_amount: 10_000
+        })
+
+      checked = %{checked | promotions: [%{hd(checked.promotions) | discount: 0}]}
+
+      {_payload, params} =
+        form(checked, %Settings{api_key: "secret"}, %{
+          "p1" => %{external_id: "a1"},
+          "p2" => %{external_id: "gift"}
+        })
+
+      assert {"certificate", "GIFT01"} in params
+      assert {"product[0]", "a1"} in params
+      refute Enum.any?(params, fn {key, _} -> key == "product[1]" end)
+      refute Enum.any?(params, fn {key, _} -> key == "sale_amount" end)
+    end
+
+    test "keeps old behavior without a binding and falls back on malformed binding" do
+      cert = %{"provider" => "frontpad", "code" => nil, "type" => "amount", "amount" => 2_000}
+      {_payload, params} = form(order(cert, "cart_amount"))
+      assert {"sale_amount", "20"} in params
+      refute Enum.any?(params, fn {key, _} -> key == "certificate" end)
+
+      {_payload, params} = form(%{order(cert, "cart_amount") | promotions: []})
+      assert {"sale_amount", "20"} in params
+      refute Enum.any?(params, fn {key, _} -> key == "certificate" end)
+    end
+
+    test "warns when Frontpad accepts an order but rejects its certificate" do
+      cert = %{
+        "provider" => "frontpad",
+        "code" => "CERT20",
+        "type" => "amount",
+        "amount" => 2_000
+      }
+
+      checked = order(cert, "cart_amount")
+      {payload, _params} = form(checked)
+
+      delivery = Warnings.apply(%{warnings: %{"invalid_certificate" => true}}, payload, checked)
+      assert String.contains?(delivery.alert, "CERT20")
+      assert String.contains?(delivery.alert, "не применил")
     end
   end
 

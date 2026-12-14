@@ -236,7 +236,7 @@ defmodule Delivest.Integrations.YandexEda.OrderIntakeTest do
     test_pid = self()
 
     Req.Test.stub(Delivest.HTTP.Client, fn conn ->
-      send(test_pid, {:geolocation_started, self()})
+      send(test_pid, {:geolocation_started, self(), System.monotonic_time(:millisecond)})
 
       receive do
         :release -> Req.Test.json(conn, %{"suggestions" => []})
@@ -245,17 +245,70 @@ defmodule Delivest.Integrations.YandexEda.OrderIntakeTest do
       end
     end)
 
-    started = System.monotonic_time(:millisecond)
+    handler = {__MODULE__, test_pid}
 
-    assert {:ok, %Order{} = order} =
-             branch |> order_params([soup]) |> marketplace() |> YandexEda.create_order()
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        &__MODULE__.observe_order_sql/4,
+        test_pid
+      )
 
-    assert System.monotonic_time(:millisecond) - started < 1_500
-    assert_received {:geolocation_started, provider_pid}
+    {order, started, elapsed} =
+      try do
+        params = branch |> order_params([soup]) |> marketplace()
+        started = System.monotonic_time(:millisecond)
+        assert {:ok, %Order{} = order} = YandexEda.create_order(params)
+        {order, started, System.monotonic_time(:millisecond) - started}
+      after
+        :telemetry.detach(handler)
+      end
+
+    assert_received {:geolocation_started, provider_pid, geolocation_started}
     send(provider_pid, :release)
+    queries = collect_order_sql([])
+    assert [{inserted, _, insert_time, true}] = Enum.filter(queries, &elem(&1, 3))
+
+    queue_ms =
+      Enum.sum_by(queries, &elem(&1, 1))
+      |> System.convert_time_unit(:native, :millisecond)
+
+    insert_ms = System.convert_time_unit(insert_time, :native, :millisecond)
+
+    assert elapsed < 1_500,
+           "intake took #{elapsed} ms, SQL queue #{queue_ms} ms, " <>
+             "before geolocation #{geolocation_started - started} ms, " <>
+             "geolocation start to order insert #{inserted - geolocation_started} ms, " <>
+             "order insert SQL #{insert_ms} ms"
+
     assert order.address.formatted == "Москва, Тверская улица, 1"
     assert order.address.latitude == 55.757
     assert order.address.longitude == 37.613
+  end
+
+  @doc false
+  def observe_order_sql(_event, measurements, metadata, owner) when owner == self() do
+    insert? = String.starts_with?(metadata.query || "", ~s(INSERT INTO "orders"))
+
+    send(owner, {
+      :order_intake_sql,
+      System.monotonic_time(:millisecond),
+      Map.get(measurements, :queue_time, 0) || 0,
+      measurements.query_time,
+      insert?
+    })
+  end
+
+  def observe_order_sql(_event, _measurements, _metadata, _owner), do: :ok
+
+  defp collect_order_sql(queries) do
+    receive do
+      {:order_intake_sql, at, queue_time, query_time, insert?} ->
+        collect_order_sql([{at, queue_time, query_time, insert?} | queries])
+    after
+      0 -> Enum.reverse(queries)
+    end
   end
 
   test "the order goes to the crm when yandex is one of its sources", %{soup: soup} do

@@ -52,16 +52,23 @@ defmodule DelivestWeb.Staff.IntegrationLive.IndexTest do
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/integrations")
 
     assert has_element?(lv, "#integration-frontpad", "Frontpad")
-    assert has_element?(lv, "#integration-zvonok")
+    assert has_element?(lv, "#integration-zvonok", "Zvonok")
+    assert has_element?(lv, "#integration-dadata", "DaData")
+    assert has_element?(lv, "#integration-yookassa", "ЮKassa")
+    assert has_element?(lv, "#integration-fiscal", "АТОЛ Онлайн")
     refute has_element?(lv, "a#integration-zvonok")
+
+    assert has_element?(lv, "#integration-frontpad-state", "Not connected")
+    refute has_element?(lv, "#integration-frontpad-details")
+    refute has_element?(lv, "#integration-frontpad-credentials")
 
     assert has_element?(
              lv,
-             "#sidebar-group-settings[open] #sidebar-settings-nav-integrations[aria-current='page']"
+             "#sidebar-group-settings[open] #sidebar-settings-nav-branches[aria-current='page']"
            )
 
     refute has_element?(lv, "#nav-section-main a[href='/staff/integrations']")
-    assert has_element?(lv, "#nav-section-main a[href='/staff/b/#{branch.slug}/integrations']")
+    assert has_element?(lv, "#sidebar-settings-nav-branches[href='/staff/branches']")
   end
 
   test "global integrations use the header scope and preserve legacy branch links", %{
@@ -71,6 +78,9 @@ defmodule DelivestWeb.Staff.IntegrationLive.IndexTest do
     {:ok, lv, _html} = live(conn, ~p"/staff/integrations")
 
     refute has_element?(lv, "a#integration-zvonok")
+
+    assert has_element?(lv, "#integration-zvonok-state", "Not connected")
+    refute has_element?(lv, "#integration-zvonok-details")
     assert has_element?(lv, "#header-branch-#{branch.id}")
     refute has_element?(lv, "#integration-branch-selector")
     refute has_element?(lv, "#integration-frontpad")
@@ -86,6 +96,49 @@ defmodule DelivestWeb.Staff.IntegrationLive.IndexTest do
            )
   end
 
+  test "recovery link requires a selected authorized branch in global scope", %{branch: branch} do
+    staff =
+      insert(:staff,
+        role: insert(:role, permissions: ["integrations.read", "orders.update"])
+      )
+
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(build_conn(), %{"staff_id" => staff.id})
+
+    {:ok, global, _html} = live(conn, ~p"/staff/integrations")
+    refute has_element?(global, "#integration-recovery")
+
+    {:ok, selected, _html} = live(conn, ~p"/staff/integrations?branch=#{branch.slug}")
+
+    assert has_element?(
+             selected,
+             "#integration-recovery[href='/staff/b/#{branch.slug}/integrations/recovery']"
+           )
+  end
+
+  test "overview links to settings without showing connection details or credentials", %{
+    conn: conn,
+    branch: branch
+  } do
+    secret = "frontpad-private-api-token-20261119"
+
+    Repo.insert!(%BranchInfo{
+      branch_id: branch.id,
+      crm: %BranchSettings{provider: :frontpad, frontpad: %Frontpad.Settings{api_key: secret}}
+    })
+
+    {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/integrations")
+
+    assert has_element?(
+             lv,
+             "a#integration-frontpad[href='/staff/b/#{branch.slug}/integrations/frontpad']"
+           )
+
+    refute has_element?(lv, "#integration-frontpad-details")
+    refute has_element?(lv, "#integration-frontpad-credentials")
+    refute render(lv) =~ secret
+  end
+
   test "global branch query exits explicitly when access is revoked", %{conn: conn} do
     foreign = insert(:branch)
 
@@ -95,7 +148,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.IndexTest do
     assert flash["error"] == "Permission denied"
   end
 
-  test "global branch selection shows gateway ownership from the selected branch", %{
+  test "global branch selection keeps provider navigation without gateway diagnostics", %{
     conn: conn,
     branch: branch
   } do
@@ -106,14 +159,51 @@ defmodule DelivestWeb.Staff.IntegrationLive.IndexTest do
 
     {:ok, lv, _html} = live(conn, ~p"/staff/integrations?branch=#{branch.slug}")
 
-    assert has_element?(lv, "#gateway-area-kitchen", "iiko")
-    assert has_element?(lv, "#gateway-area-menu", "Delivest")
+    assert has_element?(
+             lv,
+             "a#integration-iiko[href='/staff/b/#{branch.slug}/integrations/iiko']"
+           )
+
+    refute has_element?(lv, "#gateway-area-kitchen")
+    refute has_element?(lv, "#gateway-area-menu")
+  end
+
+  test "network permission hides the integration and blocks configuration", %{
+    conn: conn,
+    branch: branch
+  } do
+    alias Delivest.Features.Settings
+
+    admin = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    editor = sign_in_editor(conn, branch)
+    overview = ~p"/staff/b/#{branch}/integrations"
+    provider = ~p"/staff/b/#{branch}/integrations/frontpad"
+
+    {:ok, open_provider, _html} = live(editor, provider)
+
+    assert {:error, :forbidden} =
+             Settings.preview(admin, "integration_frontpad", {:branch, branch.id})
+
+    assert {:ok, preview} = Settings.preview(admin, "integration_frontpad", :franchise)
+
+    assert {:ok, _} =
+             Settings.configure(admin, "integration_frontpad", :franchise, false, preview)
+
+    {:ok, index, _html} = live(editor, overview)
+    refute has_element?(index, "#integration-frontpad")
+    assert has_element?(index, "#integration-iiko")
+    assert {:error, {:redirect, %{to: ^overview}}} = live(editor, provider)
+    assert_redirect(open_provider, overview)
+
+    assert {:ok, _} = Settings.configure(admin, "integration_frontpad", :franchise, true)
+    assert {:ok, _index, html} = live(editor, overview)
+    assert html =~ "integration-frontpad"
   end
 
   test "opens settings when frontpad is not set up", %{conn: conn, branch: branch} do
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/integrations/frontpad")
 
-    assert has_element?(lv, "#sidebar-settings-nav-integrations[aria-current='page']")
+    assert has_element?(lv, "#sidebar-settings-nav-branches[aria-current='page']")
     refute has_element?(lv, "#sidebar-settings-nav-frontpad")
     refute has_element?(lv, "#settings-nav-frontpad")
 

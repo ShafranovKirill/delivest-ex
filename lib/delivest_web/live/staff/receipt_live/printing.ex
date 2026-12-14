@@ -1,0 +1,662 @@
+defmodule DelivestWeb.Staff.ReceiptLive.Printing do
+  use DelivestWeb, :live_view
+
+  alias Delivest.{Identity, Printing}
+  alias Delivest.Printing.Preset
+
+  import DelivestWeb.Staff.ReceiptLive.PrintingLayout
+  import DelivestWeb.Staff.ReceiptLive.PrintingPreview
+
+  on_mount {DelivestWeb.Hooks.Permission, "franchise.update"}
+
+  @impl true
+  def mount(_, _, socket) do
+    {:ok,
+     socket
+     |> assign(
+       page_title: gettext("Print templates"),
+       can_edit: Identity.can?(socket.assigns.current_staff, "franchise.update"),
+       legacy_conflict: Printing.legacy_conflict?(),
+       sample_branch_id: Map.get(List.first(socket.assigns.staff_branches) || %{}, :id),
+       selected: nil,
+       dirty: false
+     )
+     |> assign_settings(Printing.settings())}
+  end
+
+  @impl true
+  def handle_params(%{"type" => type}, _, socket) when type in ["kitchen", "customer"] do
+    kind = String.to_existing_atom(type)
+    {:noreply, assign(socket, page: kind, page_title: title(kind), selected: nil)}
+  end
+
+  def handle_params(%{"type" => "fiscal"}, _, socket),
+    do: {:noreply, push_navigate(socket, to: ~p"/staff/franchise/fiscal")}
+
+  def handle_params(_, _, socket),
+    do: {:noreply, assign(socket, page: :index, page_title: gettext("Print templates"))}
+
+  @impl true
+  def handle_event("toggle_enabled", %{"type" => type}, socket)
+      when type in ["kitchen", "customer"] do
+    if socket.assigns.can_edit and not socket.assigns.legacy_conflict do
+      key = if type == "kitchen", do: :kitchen_enabled, else: :customer_enabled
+      enabled = !Map.fetch!(socket.assigns.settings, key)
+      attrs = settings_attrs(%{socket.assigns.settings | key => enabled})
+
+      case Printing.update_settings(socket.assigns.current_staff, attrs) do
+        {:ok, saved} ->
+          {:noreply,
+           socket
+           |> assign_settings(saved)
+           |> put_flash(:info, "Настройки сохранены")}
+
+        _ ->
+          {:noreply, put_flash(socket, :error, "Не удалось сохранить настройки")}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("load_branch_template", %{"branch_id" => branch_id}, socket) do
+    branch = Enum.find(socket.assigns.staff_branches, &(to_string(&1.id) == branch_id))
+
+    if socket.assigns.can_edit and socket.assigns.legacy_conflict and branch do
+      {:noreply,
+       socket
+       |> assign(sample_branch_id: branch.id, dirty: true)
+       |> assign_settings(Printing.settings(branch.id))}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("select_block", %{"row" => r, "column" => c, "block" => b}, socket) do
+    kind = socket.assigns.page
+    indexes = Enum.map([r, c, b], &parse_int(&1, -1))
+
+    with true <- kind in [:kitchen, :customer],
+         [r, c, b] when r >= 0 and c >= 0 and b >= 0 <- indexes,
+         %{} <-
+           get_in(layout(socket.assigns.settings, kind), [
+             "rows",
+             Access.at(r),
+             "columns",
+             Access.at(c),
+             "blocks",
+             Access.at(b)
+           ]) do
+      {:noreply, assign(socket, selected: {r, c, b})}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("layout_action", %{"action" => action} = params, socket) do
+    kind = socket.assigns.page
+
+    if socket.assigns.can_edit and kind in [:kitchen, :customer] do
+      layout = layout(socket.assigns.settings, kind)
+      {updated, selected} = change_layout(layout, action, params, socket.assigns.selected, kind)
+      {:noreply, put_layout(socket, kind, updated, selected)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("layout_reorder", %{"rows" => rows}, socket) when is_list(rows) do
+    kind = socket.assigns.page
+
+    if socket.assigns.can_edit and kind in [:kitchen, :customer] do
+      old = layout(socket.assigns.settings, kind)
+
+      case reorder_blocks(old, rows) do
+        {:ok, updated} -> {:noreply, put_layout(socket, kind, updated, nil)}
+        :error -> {:noreply, socket}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("layout_reorder_rows", %{"rows" => order}, socket) when is_list(order) do
+    kind = socket.assigns.page
+
+    if socket.assigns.can_edit and kind in [:kitchen, :customer] do
+      layout = layout(socket.assigns.settings, kind)
+
+      case reorder_rows(layout, order) do
+        {:ok, updated} -> {:noreply, put_layout(socket, kind, updated, nil)}
+        :error -> {:noreply, socket}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("editor_change", %{"editor" => attrs}, socket) when is_map(attrs) do
+    kind = socket.assigns.page
+
+    if socket.assigns.can_edit and kind in [:kitchen, :customer] do
+      settings = socket.assigns.settings
+      preset = Map.fetch!(settings, kind)
+      fields = Map.take(attrs, ["paper", "free_text", "qr_kind", "qr_url"])
+      fields = if fields["qr_kind"] == "menu", do: Map.put(fields, "qr_url", nil), else: fields
+      changeset = preset_changeset(kind, preset, fields)
+      updated = Ecto.Changeset.apply_changes(changeset)
+      layout = layout(settings, kind)
+
+      layout =
+        case socket.assigns.selected do
+          {r, c, b} ->
+            block =
+              get_in(layout, [
+                "rows",
+                Access.at(r),
+                "columns",
+                Access.at(c),
+                "blocks",
+                Access.at(b)
+              ])
+
+            block_attrs =
+              Map.take(attrs, ["align", "font_size", "width", "qr_size", "logo_width", "text"])
+
+            block =
+              Enum.reduce(block_attrs, block, fn {key, value}, acc ->
+                update_block_attr(acc, key, value)
+              end)
+
+            put_in(
+              layout,
+              ["rows", Access.at(r), "columns", Access.at(c), "blocks", Access.at(b)],
+              block
+            )
+
+          _ ->
+            layout
+        end
+
+      updated = %{updated | layout: layout}
+      {:noreply, assign_settings(socket, Map.put(settings, kind, updated)) |> assign(dirty: true)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("save", _, socket) do
+    if socket.assigns.can_edit do
+      case Printing.update_settings(
+             socket.assigns.current_staff,
+             settings_attrs(socket.assigns.settings)
+           ) do
+        {:ok, saved} ->
+          {:noreply,
+           socket
+           |> assign_settings(saved)
+           |> assign(legacy_conflict: false, dirty: false)
+           |> put_flash(:info, "Настройки сохранены")}
+
+        {:error, %Ecto.Changeset{}} ->
+          {:noreply, put_flash(socket, :error, "Проверьте параметры макета")}
+
+        _ ->
+          {:noreply, put_flash(socket, :error, "Не удалось сохранить настройки")}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("preview_pdf", _, socket) do
+    kind = socket.assigns.page
+
+    case Printing.render_sample(kind, socket.assigns.settings, socket.assigns.sample_branch_id) do
+      {:ok, pdf, _paper} ->
+        {:noreply,
+         push_event(socket, "printing_pdf", %{
+           base64: Base.encode64(pdf),
+           filename: "#{kind}-sample.pdf"
+         })}
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "Не удалось подготовить PDF")}
+    end
+  end
+
+  defp put_layout(socket, kind, layout, selected) do
+    settings = socket.assigns.settings
+    preset = Map.fetch!(settings, kind)
+    preset = %{preset | layout: layout, blocks: Enum.uniq(block_types(layout))}
+
+    socket
+    |> assign_settings(Map.put(settings, kind, preset))
+    |> assign(selected: selected, dirty: true)
+  end
+
+  defp preset_changeset(:kitchen, preset, attrs), do: Preset.kitchen_changeset(preset, attrs)
+  defp preset_changeset(:customer, preset, attrs), do: Preset.customer_changeset(preset, attrs)
+
+  defp settings_attrs(settings) do
+    %{
+      "kitchen_enabled" => settings.kitchen_enabled,
+      "customer_enabled" => settings.customer_enabled,
+      "kitchen" => preset_attrs(settings.kitchen),
+      "customer" => preset_attrs(settings.customer)
+    }
+  end
+
+  defp preset_attrs(preset) do
+    %{
+      "blocks" => preset.blocks,
+      "layout" => preset.layout,
+      "paper" => preset.paper,
+      "free_text" => preset.free_text,
+      "qr_kind" => preset.qr_kind,
+      "qr_url" => preset.qr_url
+    }
+  end
+
+  defp assign_settings(socket, settings) do
+    settings = %{
+      settings
+      | kitchen: settings.kitchen || Preset.default(:kitchen),
+        customer: settings.customer || Preset.default(:customer)
+    }
+
+    assign(socket, settings: settings)
+  end
+
+  defp label("number"), do: "Номер заказа"
+  defp label("readiness"), do: "Время готовности"
+  defp label("items"), do: "Позиции и модификаторы"
+  defp label("kitchen_comments"), do: "Комментарий для кухни"
+  defp label("logo"), do: "Логотип"
+  defp label("prices"), do: "Цены"
+  defp label("contacts"), do: "Контакты"
+  defp label("free_text"), do: "Свободный текст"
+  defp label("qr"), do: "QR-код"
+  defp label("date"), do: "Дата и время"
+  defp label("reference"), do: "Номер и источник"
+  defp label("customer_name"), do: "Имя клиента"
+  defp label("staff_name"), do: "Сотрудник"
+  defp label("address"), do: "Адрес"
+  defp label("note"), do: "Примечание"
+  defp label("fulfillment"), do: "Тип получения"
+  defp label("persons"), do: "Число персон"
+  defp label("text"), do: "Текст"
+  defp label(_), do: "Блок"
+
+  defp paper_label(:roll58), do: "58 мм"
+  defp paper_label(:roll80), do: "80 мм"
+  defp paper_label(:a5), do: "A5"
+  defp paper_label(_), do: "A4"
+
+  defp title(:kitchen), do: "Кухонный талон"
+  defp title(:customer), do: "Лист заказа"
+
+  defp kind_enabled?(settings, kind),
+    do: Map.fetch!(settings, if(kind == :kitchen, do: :kitchen_enabled, else: :customer_enabled))
+
+  def staff_page_header(assigns) do
+    ~H"""
+    <.page_header
+      compact={assigns[:compact_settings_header] || false}
+      title={@page_title}
+      back={if @page == :index, do: ~p"/staff/franchise", else: ~p"/staff/franchise/printing"}
+    >
+      <:actions :if={@page in [:kitchen, :customer]}>
+        <button
+          type="button"
+          phx-click="preview_pdf"
+          class="staff-button staff-button-outline staff-button-sm"
+        >Пробный PDF</button>
+        <button
+          :if={@can_edit}
+          id="save-printing"
+          type="button"
+          phx-click="save"
+          phx-disable-with={gettext("Saving...")}
+          class="staff-button staff-button-primary staff-button-sm"
+        >Сохранить</button>
+      </:actions>
+    </.page_header>
+    """
+  end
+
+  @impl true
+  def render(assigns) do
+    assigns =
+      if assigns[:page] in [:kitchen, :customer] do
+        kind = assigns.page
+        preset = Map.fetch!(assigns.settings, kind)
+        layout = layout(assigns.settings, kind)
+
+        samples =
+          Printing.sample_blocks(kind, assigns.settings, assigns.sample_branch_id) |> Map.new()
+
+        selected =
+          case assigns.selected do
+            {r, c, b} ->
+              get_in(layout, [
+                "rows",
+                Access.at(r),
+                "columns",
+                Access.at(c),
+                "blocks",
+                Access.at(b)
+              ])
+
+            _ ->
+              nil
+          end
+
+        assign(assigns,
+          kind: kind,
+          preset: preset,
+          layout: layout,
+          samples: samples,
+          selected_block: selected
+        )
+      else
+        assigns
+      end
+
+    ~H"""
+    <div id="printing-settings-page" phx-hook="PrintingPdf" class="space-y-6">
+      <div :if={@legacy_conflict} role="alert" class="staff-alert staff-alert-warning">
+        <div>
+          В филиалах разные шаблоны. Выберите основу: после сохранения шаблон станет общим для всей франшизы.
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button
+              :for={branch <- @staff_branches}
+              type="button"
+              phx-click="load_branch_template"
+              phx-value-branch_id={branch.id}
+              class="staff-button staff-button-sm staff-button-outline"
+            >{branch.name}</button>
+          </div>
+        </div>
+      </div>
+      <%= if @page == :index do %>
+        <.table id="printing-presets" rows={[:kitchen, :customer]} row_id={&"preset-#{&1}"}>
+          <:col :let={kind} label={gettext("Name")}>
+            <.link navigate={~p"/staff/franchise/printing/#{kind}"}>
+              {title(kind)}
+            </.link>
+          </:col>
+          <:col :let={kind} label={gettext("Description")}>
+            {if kind == :kitchen,
+              do: "Состав и порядок печати для кухни",
+              else: "Макет документа для клиента"}
+          </:col>
+          <:col :let={kind} label={gettext("Status")}>
+            <span class="staff-badge staff-badge-outline">
+              {if kind_enabled?(@settings, kind), do: "Включён", else: "Выключен"}
+            </span>
+          </:col>
+          <:action :let={kind}>
+            <input
+              :if={@can_edit}
+              type="checkbox"
+              role="switch"
+              aria-label={title(kind)}
+              checked={kind_enabled?(@settings, kind)}
+              phx-click="toggle_enabled"
+              phx-value-type={kind}
+              disabled={@legacy_conflict}
+              class="staff-switch staff-switch-sm self-center"
+            />
+            <.link
+              navigate={~p"/staff/franchise/printing/#{kind}"}
+              class="staff-button staff-button-outline staff-button-sm"
+            >Настроить</.link>
+          </:action>
+        </.table>
+      <% else %>
+        <div
+          id="printing-editor-workspace"
+          class="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[175px_minmax(0,1fr)_220px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_280px]"
+        >
+          <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
+            <div class="staff-card-body p-4">
+              <h2 class="font-semibold">Блоки</h2>
+              <button
+                :for={block <- available_blocks(@layout, @kind)}
+                type="button"
+                phx-click="layout_action"
+                phx-value-action="add_block"
+                phx-value-block={block}
+                disabled={not @can_edit}
+                class="staff-button staff-button-outline staff-button-sm justify-start"
+              >+ {label(block)}</button>
+            </div>
+          </aside>
+          <div
+            class="min-w-0 rounded-2xl bg-base-200/60 p-4 lg:overflow-auto lg:overscroll-contain xl:p-8"
+            role="region"
+            aria-label="Предпросмотр документа"
+            tabindex="0"
+          >
+            <div
+              id={"preview-#{@kind}"}
+              class={[
+                "mx-auto min-h-[550px] bg-white text-black shadow-xl ring-1 ring-black/10 transition-all",
+                if(@preset.paper in [:roll58, :roll80],
+                  do: "max-w-[330px] p-4",
+                  else: "max-w-[620px] p-8"
+                )
+              ]}
+            >
+              <div class="mb-5 flex justify-between border-b pb-3 text-xs text-gray-400">
+                <span>ОБРАЗЕЦ</span><span>{paper_label(@preset.paper)}</span>
+              </div>
+              <div
+                id="print-layout"
+                phx-hook="SortablePrintLayout"
+                data-type={@kind}
+                class="space-y-3"
+              >
+                <div
+                  :for={{row, r} <- Enum.with_index(@layout["rows"])}
+                  class="print-row space-y-2"
+                  data-row={r}
+                >
+                  <button
+                    :if={@can_edit}
+                    type="button"
+                    class="row-handle cursor-grab text-xs text-gray-400"
+                  >☰ Строка {r + 1}</button>
+                  <div class="grid grid-cols-12 gap-2">
+                    <div
+                      :for={{column, c} <- Enum.with_index(row["columns"])}
+                      class="min-w-0"
+                      style={"grid-column: span #{column["width"]} / span #{column["width"]}"}
+                    >
+                      <div
+                        class="print-column min-h-20 space-y-2 rounded border border-dashed border-gray-300 p-2"
+                        data-column={c}
+                        data-row={r}
+                      >
+                        <button
+                          :for={{block, b} <- Enum.with_index(column["blocks"])}
+                          type="button"
+                          data-id={block["id"]}
+                          phx-click="select_block"
+                          phx-value-row={r}
+                          phx-value-column={c}
+                          phx-value-block={b}
+                          class={[
+                            "print-block group block w-full cursor-grab rounded border p-2 text-left hover:border-blue-500",
+                            if(@selected == {r, c, b},
+                              do: "border-blue-500 bg-blue-50",
+                              else: "border-transparent"
+                            )
+                          ]}
+                        >
+                          <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-400">☰ {label(
+                            block["type"]
+                          )}</span>
+                          <span
+                            class="block overflow-hidden"
+                            style={"text-align: #{block["align"] || "left"}; font-size: #{block["font_size"] || 14}px; width: #{round((block["width"] || 12) * 100 / 12)}%"}
+                          >{Phoenix.HTML.raw(
+                            sample_preview(Map.get(@samples, block["type"], ""), block)
+                          )}</span>
+                        </button>
+                        <span
+                          :if={column["blocks"] == []}
+                          class="block py-5 text-center text-xs text-gray-400"
+                        >Перетащите блок сюда</span>
+                      </div>
+                      <button
+                        :if={@can_edit and length(row["columns"]) > 1 and column["blocks"] == []}
+                        type="button"
+                        phx-click="layout_action"
+                        phx-value-action="remove_column"
+                        phx-value-row={r}
+                        phx-value-column={c}
+                        class="mt-1 text-xs text-gray-400 hover:text-red-600"
+                      >Удалить колонку</button>
+                    </div>
+                  </div>
+                  <button
+                    :if={@can_edit and length(row["columns"]) < 3}
+                    type="button"
+                    phx-click="layout_action"
+                    phx-value-action="add_column"
+                    phx-value-row={r}
+                    class="text-xs text-blue-600"
+                  >+ Колонка</button>
+                </div>
+              </div>
+              <button
+                :if={@can_edit}
+                type="button"
+                phx-click="layout_action"
+                phx-value-action="add_row"
+                class="mt-5 w-full rounded border border-dashed border-gray-300 py-3 text-xs text-gray-500 hover:border-blue-500"
+              >+ Строка</button>
+            </div>
+          </div>
+          <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
+            <div class="staff-card-body p-4">
+              <h3 class="font-semibold">Настройки</h3>
+              <form id="editor-settings" phx-change="editor_change" class="space-y-4">
+                <.input
+                  id="print-editor-paper"
+                  type="select"
+                  name="editor[paper]"
+                  label="Формат бумаги"
+                  options={[{"58 мм", "roll58"}, {"80 мм", "roll80"}, {"A4", "a4"}, {"A5", "a5"}]}
+                  value={to_string(@preset.paper)}
+                  disabled={not @can_edit}
+                  class="staff-select-sm"
+                />
+                <div :if={@selected_block} class="space-y-3 border-t border-base-300 pt-4">
+                  <div class="flex items-center justify-between">
+                    <h4 class="font-medium">{label(@selected_block["type"])}</h4><button
+                      :if={@can_edit}
+                      type="button"
+                      phx-click="layout_action"
+                      phx-value-action="remove_block"
+                      class="text-xs text-red-600"
+                    >Удалить</button>
+                  </div>
+                  <.input
+                    id="print-editor-align"
+                    type="select"
+                    name="editor[align]"
+                    label="Выравнивание"
+                    options={[{"Слева", "left"}, {"По центру", "center"}, {"Справа", "right"}]}
+                    value={@selected_block["align"]}
+                    disabled={not @can_edit}
+                    class="staff-select-sm"
+                  />
+                  <label class="form-control block"><span class="staff-label-text">Размер текста, px</span><input
+                    name="editor[font_size]"
+                    type="number"
+                    min="8"
+                    max="48"
+                    value={@selected_block["font_size"]}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                  <label class="form-control block"><span class="staff-label-text">Ширина блока, доли из 12</span><input
+                    name="editor[width]"
+                    type="number"
+                    min="1"
+                    max="12"
+                    value={@selected_block["width"]}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                  <label :if={@selected_block["type"] == "qr"} class="form-control block"><span class="staff-label-text">Размер QR, мм</span><input
+                    name="editor[qr_size]"
+                    type="number"
+                    min="10"
+                    max="100"
+                    value={@selected_block["qr_size"] || 35}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                  <label :if={@selected_block["type"] == "logo"} class="form-control block"><span class="staff-label-text">Ширина логотипа, мм</span><input
+                    name="editor[logo_width]"
+                    type="number"
+                    min="10"
+                    max="150"
+                    value={@selected_block["logo_width"] || 55}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                  <label :if={@selected_block["type"] == "text"} class="form-control block"><span class="staff-label-text">Текст блока</span><textarea
+                    name="editor[text]"
+                    maxlength="1000"
+                    class="staff-textarea w-full"
+                    disabled={not @can_edit}
+                  >{@selected_block["text"]}</textarea></label>
+                </div>
+                <div :if={"free_text" in block_types(@layout)} class="border-t border-base-300 pt-4">
+                  <label class="form-control block"><span class="staff-label-text">Свободный текст</span><textarea
+                    name="editor[free_text]"
+                    class="staff-textarea w-full"
+                    disabled={not @can_edit}
+                  >{@preset.free_text}</textarea></label>
+                </div>
+                <div
+                  :if={"qr" in block_types(@layout)}
+                  class="space-y-3 border-t border-base-300 pt-4"
+                >
+                  <.input
+                    id="print-editor-qr_kind"
+                    type="select"
+                    name="editor[qr_kind]"
+                    label="Ссылка QR"
+                    options={[
+                      {"Меню филиала", "menu"},
+                      {"Отзывы", "review"},
+                      {"Своя ссылка", "custom"}
+                    ]}
+                    value={to_string(@preset.qr_kind)}
+                    disabled={not @can_edit}
+                    class="staff-select-sm"
+                  />
+                  <label :if={@preset.qr_kind in [:review, :custom]} class="form-control block"><span class="staff-label-text">HTTPS ссылка</span><input
+                    name="editor[qr_url]"
+                    type="url"
+                    value={@preset.qr_url}
+                    class="staff-input staff-input-sm w-full"
+                    disabled={not @can_edit}
+                  /></label>
+                </div>
+              </form>
+              <p :if={@dirty} class="text-xs text-warning">Есть несохранённые изменения</p>
+            </div>
+          </aside>
+        </div>
+      <% end %>
+    </div>
+    """
+  end
+end

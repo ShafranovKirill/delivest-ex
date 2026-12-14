@@ -30,7 +30,32 @@ defmodule DelivestWeb.Staff.ReceiptLive.IndexTest do
     })
   end
 
-  test "failed receipts are listed and raise the alert on the orders page", %{
+  test "receipt configuration links respect their separate destinations and permissions", %{
+    conn: conn,
+    branch: branch
+  } do
+    {:ok, reader, _} = live(conn, ~p"/staff/b/#{branch}/finance/receipts")
+    refute has_element?(reader, "#receipts-fiscal-setup")
+    refute has_element?(reader, "#receipts-network-templates")
+    role = insert(:role, permissions: ["orders.read", "franchise.update", "integrations.read"])
+    manager = insert(:staff, role: role)
+    insert(:staff_branch, staff: manager, branch: branch)
+
+    {:ok, view, _} =
+      live(
+        init_test_session(conn, %{"staff_id" => manager.id}),
+        ~p"/staff/b/#{branch}/finance/receipts"
+      )
+
+    assert has_element?(
+             view,
+             "#receipts-fiscal-setup[href='/staff/b/#{branch.slug}/integrations/fiscal']"
+           )
+
+    assert has_element?(view, "#receipts-network-templates[href='/staff/franchise/printing']")
+  end
+
+  test "failed receipts remain available in the receipt list", %{
     conn: conn,
     branch: branch,
     order: order
@@ -44,7 +69,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.IndexTest do
     refute has_element?(lv, "#receipt-row-#{failed.id}")
 
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/orders")
-    assert has_element?(lv, "#receipt-alerts")
+    refute has_element?(lv, "#receipt-alerts")
   end
 
   test "order search and branch-local dates preserve the receipt list URL", %{

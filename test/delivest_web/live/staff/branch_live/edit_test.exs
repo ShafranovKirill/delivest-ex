@@ -19,7 +19,8 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     refute html =~ "branch-form"
     assert has_element?(lv, "#branch-delivery-card[href='/staff/b/split/delivery']")
 
-    for section <- ~w(general fulfillment location hours kitchen board links) do
+    for section <-
+          ~w(general status rating cancellation fulfillment location hours preorders kitchen board links) do
       assert has_element?(
                lv,
                ~s(#branch-section-#{section}[href="/staff/branches/split/edit/#{section}"])
@@ -71,9 +72,8 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     {:ok, lv, _html} = live(conn, ~p"/staff/branches/old-name/edit/general")
     refute has_element?(lv, "#branch-form input[name='branch_form[vk_url]']")
 
-    assert has_element?(lv, "#staff-page-header-actions button[form='branch-form']")
-
-    refute has_element?(lv, "#branch-form button[type='submit']")
+    assert has_element?(lv, "#branch-form [data-staff-settings-panel][hidden] #branch-save")
+    refute has_element?(lv, "#staff-page-header-actions button[form='branch-form']")
 
     assert {:error, {:live_redirect, %{to: "/staff/branches/new-name/edit"}}} =
              lv
@@ -81,6 +81,69 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
              |> render_submit()
 
     assert Repo.reload!(branch).name == "New name"
+  end
+
+  test "a rejected draft remains in the branch editor until discarded", %{conn: conn} do
+    branch = insert(:branch, name: "Original", slug: "discard-draft")
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+
+    view
+    |> form("#branch-form",
+      branch_form: %{name: "New draft", phone_number: "wrong"}
+    )
+    |> render_submit()
+
+    assert_push_event(view, "staff:form-failed", %{id: "branch-form"})
+    assert has_element?(view, "#branch_form_phone_number[aria-invalid=true][value=wrong]")
+    assert has_element?(view, "#branch_form_name[value='New draft']")
+    assert Repo.reload!(branch).name == "Original"
+
+    view |> element("#branch-form-discard") |> render_click()
+    assert_push_event(view, "staff:settings-reset", %{id: "branch-form"})
+    assert has_element?(view, "#branch_form_name[value=Original]")
+    refute has_element?(view, "#branch_form_phone_number[aria-invalid]")
+  end
+
+  test "preorder settings preserve hours and other fulfillment fields", %{conn: conn} do
+    branch = insert(:branch, slug: "preorder-hours")
+    hours = %{"monday" => %{"enabled" => true, "open" => "10:00", "close" => "22:00"}}
+    Repo.insert!(%Branch.BranchInfo{branch_id: branch.id, working_hours: hours})
+    path = ~p"/staff/branches/#{branch.slug}/edit/preorders"
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#branch-preorders input[type=number][value='2']")
+
+    for days <- ["-1", "31"] do
+      view
+      |> form("#branch-form", branch_form: %{fulfillment: %{preorder_days: days}})
+      |> render_submit()
+
+      assert Repo.get_by!(Branch.BranchInfo, branch_id: branch.id).fulfillment.preorder_days == 2
+    end
+
+    assert {:error, {:live_redirect, _}} =
+             render_submit(element(view, "#branch-form"), %{
+               "branch_form" => %{
+                 "fulfillment" => %{
+                   "preorder_days" => "0",
+                   "preorder_when_closed" => "false",
+                   "delivery" => "false"
+                 }
+               }
+             })
+
+    info = Repo.get_by!(Branch.BranchInfo, branch_id: branch.id)
+    assert info.working_hours == hours
+    assert info.fulfillment.delivery
+    assert info.fulfillment.preorder_days == 0
+    refute info.fulfillment.preorder_when_closed
+    {:ok, view, _} = live(conn, path)
+
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> form("#branch-form", branch_form: %{fulfillment: %{preorder_enabled: "false"}})
+             |> render_submit()
+
+    refute Repo.get_by!(Branch.BranchInfo, branch_id: branch.id).fulfillment.preorder_enabled
   end
 
   test "working day can be turned off and back on without losing its hours", %{conn: conn} do
@@ -158,19 +221,33 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
   test "a new branch is created from the page", %{conn: conn} do
     {:ok, lv, _html} = live(conn, ~p"/staff/branches/new")
     refute has_element?(lv, "#branch-delete-section")
+    assert has_element?(lv, "#branch-form #branch_form_address")
+    assert has_element?(lv, "#staff-page-header-actions #branch-save[form=branch-form]")
+    assert has_element?(lv, "#branch-form a[href='/staff/branches']", "Cancel")
+    refute has_element?(lv, "#branch-form[data-staff-settings], [data-staff-settings-panel]")
 
     assert {:error, {:live_redirect, %{to: "/staff/branches/fresh/edit"}}} =
              lv
-             |> form("#branch-form", branch_form: %{name: "Fresh", slug: "fresh"})
+             |> form("#branch-form",
+               branch_form: %{name: "Fresh", slug: "fresh", city: "Tyumen", address: "Lena 10"}
+             )
              |> render_submit()
 
-    assert Repo.get_by(Branch, slug: "fresh")
+    assert %{city: "Tyumen", address: "Lena 10"} =
+             Repo.get_by!(Branch, slug: "fresh") |> Repo.preload(:info) |> Map.fetch!(:info)
   end
 
   test "branch deletion stays collapsed, requires exact name, and resets on cancel", %{
     conn: conn
   } do
     branch = insert(:branch, name: "Delete me", slug: "delete-me")
+
+    Repo.insert!(%Branch.BranchInfo{
+      branch_id: branch.id,
+      city: "Moscow",
+      address: "Long Street 10"
+    })
+
     {:ok, overview, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit")
     refute has_element?(overview, "#branch-delete-section")
 
@@ -181,6 +258,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     lv |> element("#branch-delete-open") |> render_click()
     assert has_element?(lv, "#branch-delete-open[aria-expanded='true']")
     assert has_element?(lv, "#branch-delete-confirm[disabled]")
+    assert has_element?(lv, "#branch-delete-form p", "Moscow, Long Street 10")
 
     lv |> form("#branch-delete-form", confirmation: %{name: "wrong"}) |> render_change()
     assert has_element?(lv, "#branch-delete-confirm[disabled]")
@@ -213,10 +291,31 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     assert is_nil(Repo.reload!(branch).deleted_at)
   end
 
+  test "a forged cancellation field on the fulfillment form cannot change cancellation policy", %{
+    conn: conn
+  } do
+    branch = insert(:branch)
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/fulfillment")
+    refute has_element?(view, "[name='branch_form[fulfillment][client_cancellation]']")
+
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> element("#branch-form")
+             |> render_submit(%{
+               "branch_form" => %{
+                 "fulfillment" => %{"delivery" => "false", "client_cancellation" => "false"}
+               }
+             })
+
+    settings = Repo.preload(branch, :info, force: true).info.fulfillment
+    refute settings.delivery
+    assert settings.client_cancellation
+  end
+
   test "manual rating can be saved and cleared", %{conn: conn} do
     branch = insert(:branch, slug: "rated")
 
-    {:ok, lv, _html} = live(conn, ~p"/staff/branches/rated/edit/general")
+    {:ok, lv, _html} = live(conn, ~p"/staff/branches/rated/edit/rating")
 
     assert {:error, {:live_redirect, _}} =
              lv
@@ -225,7 +324,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
 
     assert %{manual_rating: 4.5} = Repo.preload(branch, :info, force: true).info
 
-    {:ok, lv, _html} = live(conn, ~p"/staff/branches/rated/edit/general")
+    {:ok, lv, _html} = live(conn, ~p"/staff/branches/rated/edit/rating")
     lv |> element("button[phx-click='clear_rating']") |> render_click()
 
     assert {:error, {:live_redirect, _}} = lv |> form("#branch-form") |> render_submit()
@@ -384,15 +483,38 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
              Repo.get_by!(Branch, slug: "typed") |> Repo.preload(:info) |> Map.get(:info)
   end
 
-  test "the pickup board link is created in its section", %{conn: conn} do
-    insert(:branch, slug: "board")
+  test "creating a pickup board link and confirming its replacement", %{conn: conn} do
+    branch =
+      insert(:branch,
+        slug: "board",
+        name: "Family restaurant in the North-West pavilion with a very long branch name"
+      )
+
+    Repo.insert!(%Branch.BranchInfo{
+      branch_id: branch.id,
+      city: "Moscow",
+      address: "Moscow, Long Street 12, entrance 4"
+    })
 
     {:ok, lv, _html} = live(conn, ~p"/staff/branches/board/edit/board")
     refute has_element?(lv, "#board-url")
 
     lv |> element("#board-reset") |> render_click()
 
-    assert lv |> element("#board-url") |> render() =~ "/board/"
+    first_link = lv |> element("#board-url") |> render()
+    assert first_link =~ "/board/"
+
+    lv |> element("#board-reset") |> render_click()
+    assert has_element?(lv, "#board-reset-dialog p", branch.name)
+    assert has_element?(lv, "#board-reset-dialog p", "Moscow, Long Street 12, entrance 4")
+    refute has_element?(lv, "#board-reset-dialog p", "Moscow, Moscow")
+    lv |> element("#board-reset-dialog button[phx-click='cancel_board_reset']") |> render_click()
+    assert lv |> element("#board-url") |> render() == first_link
+
+    lv |> element("#board-reset") |> render_click()
+    lv |> element("#board-reset-dialog button[phx-click='reset_board_token']") |> render_click()
+    refute has_element?(lv, "#board-reset-dialog")
+    refute lv |> element("#board-url") |> render() == first_link
   end
 
   test "unknown branch goes back to the list", %{conn: conn} do
@@ -444,7 +566,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     Repo.insert!(%Delivest.Identity.Branch.BranchInfo{branch_id: other.id})
 
     for {value, expected} <- [{"false", false}, {"true", true}] do
-      {:ok, lv, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/fulfillment")
+      {:ok, lv, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/cancellation")
       assert has_element?(lv, "input[name='branch_form[fulfillment][client_cancellation]']")
 
       assert {:error, {:live_redirect, _}} =
@@ -452,7 +574,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
                |> form("#branch-form", branch_form: %{fulfillment: %{client_cancellation: value}})
                |> render_submit()
 
-      {:ok, reloaded, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/fulfillment")
+      {:ok, reloaded, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/cancellation")
 
       assert has_element?(
                reloaded,

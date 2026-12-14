@@ -5,7 +5,7 @@ defmodule Delivest.Push.StaffPushTest do
   import Delivest.Factory
   import Delivest.OrderFixtures
 
-  alias Delivest.{Couriers, Push, PushClient}
+  alias Delivest.{Couriers, Features, Push, PushClient}
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Oms.{Kitchen, Orders}
   alias Delivest.Push.{StaffSubscription, StaffWorker}
@@ -13,6 +13,8 @@ defmodule Delivest.Push.StaffPushTest do
   setup do
     branch = insert(:branch)
     Repo.insert!(%BranchInfo{branch_id: branch.id, couriers: %{}, kitchen: %{enabled: true}})
+    {:ok, _} = Features.configure("couriers", :franchise, true, actor: "test")
+    {:ok, _} = Features.configure("couriers", {:branch, branch.id}, true, actor: "test")
     test_pid = self()
 
     Req.Test.stub(Delivest.Push.Sender, fn conn ->
@@ -58,6 +60,24 @@ defmodule Delivest.Push.StaffPushTest do
   defp run_jobs do
     deliver_events()
     for job <- all_enqueued(worker: StaffWorker), do: perform_job(StaffWorker, job.args)
+  end
+
+  test "the worker accepts exactly the five documented events" do
+    assert StaffWorker.events() ==
+             ~w(order_created order_ready channel_cancelled delivery_requested delivery_assigned)
+
+    for event <- StaffWorker.events() do
+      assert :ok =
+               StaffWorker.perform(%Oban.Job{
+                 args: %{"event" => event, "id" => Ecto.UUID.generate()}
+               })
+    end
+
+    assert_raise FunctionClauseError, fn ->
+      StaffWorker.perform(%Oban.Job{
+        args: %{"event" => "unsupported", "id" => Ecto.UUID.generate()}
+      })
+    end
   end
 
   test "operators of the branch hear about a new order", ctx do

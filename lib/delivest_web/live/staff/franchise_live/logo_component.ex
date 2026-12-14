@@ -43,6 +43,9 @@ defmodule DelivestWeb.Staff.FranchiseLive.LogoComponent do
   def handle_event("validate", _params, socket),
     do: {:noreply, ImageUploads.drop_invalid(socket, Map.keys(@variants), &notify({:error, &1}))}
 
+  def handle_event("cancel_upload", %{"image" => image, "ref" => ref}, socket),
+    do: {:noreply, ImageUploads.cancel(socket, Map.keys(@variants), image, ref)}
+
   def handle_event("remove", %{"image" => image}, socket) do
     result =
       Franchise.remove_logo(

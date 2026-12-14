@@ -52,15 +52,21 @@ defmodule DelivestWeb.StaffPushToggle do
 
       export default {
         async mounted() {
-          this.el.addEventListener("click", () => this.toggle())
-          window.addEventListener("staff-push:changed", () => this.refresh())
+          this.onToggle = () => this.toggle()
+          this.onChanged = () => this.refresh()
+          this.el.addEventListener("click", this.onToggle)
+          window.addEventListener("staff-push:changed", this.onChanged)
           await this.refresh()
+        },
+        destroyed() {
+          this.el.removeEventListener("click", this.onToggle)
+          window.removeEventListener("staff-push:changed", this.onChanged)
         },
         async registration() {
           return navigator.serviceWorker.register("/staff/sw.js", { scope: "/staff/" })
         },
         async refresh() {
-          this.el.dataset.state = await this.state()
+          this.el.dataset.state = await this.state().catch(() => "unsupported")
         },
         async state() {
           const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
@@ -72,9 +78,13 @@ defmodule DelivestWeb.StaffPushToggle do
         },
         async toggle() {
           const state = this.el.dataset.state
-          if (state === "on") await this.unsubscribe()
-          if (state === "off") await this.subscribe()
-          window.dispatchEvent(new Event("staff-push:changed"))
+          try {
+            if (state === "on") await this.unsubscribe()
+            if (state === "off") await this.subscribe()
+            window.dispatchEvent(new Event("staff-push:changed"))
+          } catch {
+            this.el.dataset.state = "unsupported"
+          }
         },
         async subscribe() {
           if ((await Notification.requestPermission()) !== "granted") return

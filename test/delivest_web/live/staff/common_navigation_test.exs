@@ -8,6 +8,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.Crm.BranchSettings
   alias Delivest.Repo
+  alias DelivestWeb.StaffNav
 
   defp login(conn, permissions, branches, active_branch_id \\ nil) do
     staff = insert(:staff, role: insert(:role, permissions: permissions))
@@ -23,7 +24,53 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     init_test_session(conn, session)
   end
 
-  test "network sales navigation remains available with an active branch and requires both permissions" do
+  test "orders section links keep the branch and mark the current page", %{conn: conn} do
+    branch = insert(:branch)
+    admin_conn = login(conn, ["admin"], [branch], branch.id)
+
+    {:ok, orders, _} = live(admin_conn, ~p"/staff/b/#{branch}/orders")
+
+    assert has_element?(
+             orders,
+             "#staff-context-navigation #section-nav-orders[href='/staff/b/#{branch.slug}/orders'][aria-current='page']"
+           )
+
+    assert has_element?(
+             orders,
+             "#staff-context-navigation #section-nav-orders_new[href='/staff/b/#{branch.slug}/orders/new']"
+           )
+
+    {:ok, new_order, _} = live(admin_conn, ~p"/staff/b/#{branch}/orders/new")
+
+    assert has_element?(
+             new_order,
+             "#staff-context-navigation #section-nav-orders_new[aria-current='page']"
+           )
+
+    {:ok, reader, _} =
+      live(
+        login(build_conn(), ["orders.read"], [branch], branch.id),
+        ~p"/staff/b/#{branch}/orders"
+      )
+
+    refute has_element?(reader, "#staff-context-navigation #staff-section-navigation")
+    assert has_element?(reader, "#main-sidebar a[href='/staff/b/#{branch.slug}/orders']")
+    refute has_element?(reader, "#main-sidebar a[href='/staff/b/#{branch.slug}/orders/new']")
+    refute has_element?(reader, "#main-sidebar a[href='/staff/b/#{branch.slug}/pos']")
+  end
+
+  test "VK pixel integration uses the selected branch route" do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["integrations.read"]))
+    entry = DelivestWeb.StaffNav.integration_entry(:vk_ads, staff, branch)
+
+    assert entry.label == "VK Реклама / Top.Mail.Ru"
+    assert entry.path == "/staff/b/#{branch.slug}/integrations/vk-ads"
+    assert entry.scope == :branch
+    assert DelivestWeb.StaffNav.integration_entry(:vk_ads, staff, nil).path == nil
+  end
+
+  test "analytics navigation has one statistics entry and limits network access" do
     branch = insert(:branch)
 
     for permissions <- [
@@ -35,20 +82,132 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
       insert(:staff_branch, staff: staff, branch: branch)
       staff = Repo.preload(staff, [:role, :branches])
       pages = DelivestWeb.StaffNav.pages(staff, branch)
-      network = Enum.find(pages, &(&1.id == :network_sales))
+
+      assert Enum.count(pages, &(&1.id == :statistics)) ==
+               if("statistics.read" in permissions, do: 1, else: 0)
+
+      refute Enum.any?(pages, &(&1.id == :network_sales))
 
       if length(permissions) == 2 do
-        assert network.path == "/staff/statistics"
-
         assert Enum.find(pages, &(&1.id == :statistics)).path ==
                  "/staff/b/#{branch.slug}/statistics"
 
         global = DelivestWeb.StaffNav.pages(staff, nil)
         assert Enum.count(global, &(&1.path == "/staff/statistics")) == 1
-      else
-        refute network
       end
     end
+  end
+
+  test "analytics sidebar shows reachable acquisition and buyers for the branch" do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["statistics.read"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+    staff = Repo.preload(staff, [:role, :branches])
+
+    assert {:ok, _} = Features.configure("analytics_funnel", :franchise, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("analytics_funnel", {:branch, branch.id}, true, actor: "test")
+
+    assert {:ok, _} = Features.configure("analytics_extended", :franchise, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("analytics_extended", {:branch, branch.id}, true, actor: "test")
+
+    entries = analytics_entries(staff, branch)
+
+    assert Enum.map(entries, & &1.id) == [
+             :statistics,
+             :analytics_acquisition,
+             :analytics_customers
+           ]
+
+    assert Enum.at(entries, 0).label == "Sales"
+    assert Enum.at(entries, 1).path == "/staff/b/#{branch.slug}/analytics/funnel"
+    assert Enum.at(entries, 2).path == "/staff/b/#{branch.slug}/analytics/customers"
+
+    assert {:ok, _} = Features.configure("analytics_links", :franchise, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("analytics_links", {:branch, branch.id}, true, actor: "test")
+
+    assert Enum.at(analytics_entries(staff, branch), 1).path ==
+             "/staff/b/#{branch.slug}/analytics/sources"
+
+    assert {:ok, _} =
+             Features.configure("analytics_links", {:branch, branch.id}, false, actor: "test")
+
+    assert Enum.at(analytics_entries(staff, branch), 1).path ==
+             "/staff/b/#{branch.slug}/analytics/funnel"
+
+    assert {:ok, _} =
+             Features.configure("analytics_extended", {:branch, branch.id}, false, actor: "test")
+
+    assert Enum.map(analytics_entries(staff, branch), & &1.id) ==
+             [:statistics, :analytics_acquisition]
+  end
+
+  test "network analytics uses only allowed branches and network permission" do
+    allowed = insert(:branch)
+    other = insert(:branch)
+
+    assert {:ok, _} = Features.configure("analytics_links", :franchise, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("analytics_links", {:branch, other.id}, true, actor: "test")
+
+    staff =
+      insert(:staff, role: insert(:role, permissions: ~w(statistics.read statistics.network)))
+
+    insert(:staff_branch, staff: staff, branch: allowed)
+    staff = Repo.preload(staff, [:role, :branches])
+
+    assert Enum.map(analytics_entries(staff, nil), & &1.id) == [:statistics]
+
+    assert {:ok, _} = Features.configure("yandex_ads", :franchise, true, actor: "test")
+    assert {:ok, _} = Features.configure("yandex_costs", :franchise, true, actor: "test")
+    assert Enum.at(analytics_entries(staff, nil), 1).path == "/staff/analytics/advertising"
+
+    assert {:ok, _} =
+             Features.configure("analytics_links", {:branch, allowed.id}, true, actor: "test")
+
+    assert Enum.at(analytics_entries(staff, nil), 1).path == "/staff/analytics/sources"
+
+    assert {:ok, _} = Features.configure("analytics_extended", :franchise, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("analytics_extended", {:branch, allowed.id}, true, actor: "test")
+
+    assert Enum.at(analytics_entries(staff, nil), 2).path == "/staff/analytics/customers"
+
+    limited = insert(:staff, role: insert(:role, permissions: ["statistics.read"]))
+    insert(:staff_branch, staff: limited, branch: allowed)
+    limited = Repo.preload(limited, [:role, :branches])
+    assert analytics_entries(limited, nil) == []
+  end
+
+  defp analytics_entries(staff, branch) do
+    DelivestWeb.StaffNav.entries(staff, branch)
+    |> Enum.flat_map(& &1.entries)
+    |> Enum.find(&(&1.id == :analytics))
+    |> then(fn group -> if group, do: group.items, else: [] end)
+  end
+
+  test "advertising feature link requires both statistics permissions" do
+    network_only =
+      insert(:staff, role: insert(:role, permissions: ["statistics.network"]))
+      |> Repo.preload([:role, :branches])
+
+    authorized =
+      insert(:staff,
+        role: insert(:role, permissions: ["statistics.read", "statistics.network"])
+      )
+      |> Repo.preload([:role, :branches])
+
+    assert DelivestWeb.StaffNav.feature_entry("yandex_costs", network_only).path == nil
+
+    assert DelivestWeb.StaffNav.feature_entry("yandex_costs", authorized).path ==
+             "/staff/analytics/advertising"
   end
 
   test "global statistics renders franchise report without an active branch", %{conn: conn} do
@@ -57,8 +216,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     {:ok, view, _} = live(conn, ~p"/staff/statistics?period=today")
 
-    for tab <- ~w(sales products categories),
-        do: assert(has_element?(view, "#statistics-tab-#{tab}"))
+    assert has_element?(view, "#statistics-sales-detail")
 
     assert has_element?(view, "#header-branch")
     refute has_element?(view, "#statistics-scope")
@@ -71,7 +229,8 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     conn = login(conn, ["statistics.read"], [branch])
     assert {:error, {:redirect, _}} = live(conn, ~p"/staff/statistics")
     {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/statistics")
-    assert has_element?(view, "#statistics-tab-sales")
+    assert has_element?(view, "#statistics-sales-detail")
+    assert has_element?(view, "#header-branch-static")
     refute has_element?(view, "#statistics-scope")
     refute has_element?(view, "#sidebar-section-nav-analytics_comparison")
   end
@@ -103,6 +262,115 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     query = URI.decode_query(URI.parse(path).query)
     assert query["from"] == "2026-11-01" and query["to"] == "2026-11-07"
     refute query["link_id"]
+  end
+
+  test "analytics sidebar keeps section active and carries the selected period", %{conn: conn} do
+    branch = insert(:branch)
+    conn = login(conn, ~w(statistics.read statistics.network), [branch], branch.id)
+
+    assert {:ok, _} = Features.configure("analytics_links", :franchise, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("analytics_links", {:branch, branch.id}, true, actor: "test")
+
+    assert {:ok, _} = Features.configure("analytics_extended", :franchise, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("analytics_extended", {:branch, branch.id}, true, actor: "test")
+
+    period = "period=custom&from=2026-11-01&to=2026-11-07"
+    {:ok, sources, _} = live(conn, "/staff/b/#{branch.slug}/analytics/sources?#{period}")
+
+    assert has_element?(sources, "#sidebar-group-analytics[open]")
+
+    assert has_element?(
+             sources,
+             "#sidebar-section-nav-analytics_acquisition[aria-current='page'][href^='/staff/b/#{branch.slug}/analytics/sources?']"
+           )
+
+    assert has_element?(
+             sources,
+             "#sidebar-section-nav-analytics_customers[href^='/staff/b/#{branch.slug}/analytics/customers?']"
+           )
+
+    assert_sidebar_period(sources, "#sidebar-section-nav-analytics_customers")
+
+    {:ok, channels, _} = live(conn, "/staff/analytics/channels?#{period}")
+
+    assert has_element?(
+             channels,
+             "#sidebar-section-nav-statistics[aria-current='page'][href^='/staff/statistics?']"
+           )
+
+    assert has_element?(
+             channels,
+             "#sidebar-section-nav-analytics_acquisition[href^='/staff/analytics/sources?']"
+           )
+
+    assert_sidebar_period(channels, "#sidebar-section-nav-analytics_acquisition")
+  end
+
+  defp assert_sidebar_period(view, selector) do
+    assert [href] =
+             view
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query(selector)
+             |> LazyHTML.attribute("href")
+
+    assert URI.decode_query(URI.parse(href).query) == %{
+             "period" => "custom",
+             "from" => "2026-11-01",
+             "to" => "2026-11-07"
+           }
+  end
+
+  test "analytics period links and scope transition preserve compatible filters" do
+    source =
+      "/staff/b/first/analytics/sources?period=custom&from=2026-11-01&to=2026-11-07&link_id=123"
+
+    path =
+      DelivestWeb.StaffBranchPath.contextual_navigation_path(
+        "/staff/analytics/comparison",
+        nil,
+        source
+      )
+
+    assert URI.parse(path).path == "/staff/analytics/comparison"
+
+    assert URI.decode_query(URI.parse(path).query) == %{
+             "period" => "custom",
+             "from" => "2026-11-01",
+             "to" => "2026-11-07"
+           }
+
+    path =
+      DelivestWeb.StaffBranchPath.contextual_navigation_path(
+        "/staff/b/first/analytics/customers?channel=web",
+        nil,
+        source
+      )
+
+    assert URI.decode_query(URI.parse(path).query) == %{
+             "period" => "custom",
+             "from" => "2026-11-01",
+             "to" => "2026-11-07",
+             "channel" => "web"
+           }
+
+    assert {:ok, %{path: transitioned}} =
+             DelivestWeb.StaffBranchPath.transition(
+               "/staff/b/first/statistics?tab=sales&period=month&granularity=month",
+               {:branch, "second"}
+             )
+
+    assert URI.parse(transitioned).path == "/staff/b/second/statistics"
+
+    assert URI.decode_query(URI.parse(transitioned).query) == %{
+             "tab" => "sales",
+             "period" => "month",
+             "granularity" => "month"
+           }
   end
 
   test "marketing hub requires explicit allowed branch selection", %{conn: conn} do
@@ -142,11 +410,71 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            )
   end
 
+  test "marketing hub keeps stocks available without notifications and closes a disabled section",
+       %{
+         conn: conn
+       } do
+    branch = insert(:branch)
+    conn = login(conn, ["stocks.read", "promotions.read"], [branch])
+
+    refute Features.enabled?("notifications", :franchise)
+    assert Features.enabled?("stocks", {:branch, branch.id})
+    assert Features.enabled?("promotions", {:branch, branch.id})
+
+    {:ok, hub, _} = live(conn, ~p"/staff/marketing?section=stocks&branch=#{branch.slug}")
+    assert has_element?(hub, "#marketing-hub")
+
+    {:ok, _} = Features.configure("stocks", {:branch, branch.id}, false, actor: "test")
+    Phoenix.PubSub.broadcast(Delivest.PubSub, "features:changed", :features_changed)
+    assert_redirect(hub, ~p"/staff/dashboard")
+
+    {:ok, remaining, _} = live(conn, ~p"/staff/marketing")
+    assert has_element?(remaining, "#marketing-hub")
+  end
+
+  test "marketing policies stay available in navigation and search for enabled scopes" do
+    enabled = insert(:branch)
+    disabled = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["marketing.read"]))
+
+    for branch <- [enabled, disabled] do
+      insert(:staff_branch, staff: staff, branch: branch)
+    end
+
+    staff = Repo.preload(staff, [:role, :branches])
+
+    for scope <- [:franchise, {:branch, enabled.id}] do
+      assert {:ok, _} = Features.configure("marketing_policies", scope, true, actor: "test")
+
+      for dependency <- ~w(segments notifications) do
+        assert Features.enabled?(dependency, scope)
+      end
+    end
+
+    for {branch, path} <- [
+          {enabled, "/staff/marketing/policies?branch=#{enabled.slug}"},
+          {nil, "/staff/marketing/policies"}
+        ] do
+      assert %{path: ^path} =
+               Enum.find(StaffNav.catalog(staff, branch), &(&1.id == :marketing_policies))
+
+      navigation = StaffNav.entries(staff, branch) |> Enum.flat_map(& &1.entries)
+
+      assert Enum.any?(navigation, fn item ->
+               Enum.any?(Map.get(item, :items, [item]), &(&1.path == path))
+             end)
+    end
+
+    refute Enum.any?(StaffNav.catalog(staff, disabled), &(&1.id == :marketing_policies))
+    refute inspect(StaffNav.entries(staff, disabled)) =~ "/staff/marketing/policies"
+  end
+
   test "network marketing keeps permitted branch areas and segments live under clients", %{
     conn: conn
   } do
     branch = insert(:branch)
     {:ok, _} = Features.configure("marketing_policies", :franchise, true, actor: "test")
+    {:ok, _} = Features.configure("marketing_policies", {:branch, branch.id}, true, actor: "test")
     {:ok, _} = Features.configure("analytics_links", :franchise, true, actor: "test")
     {:ok, _} = Features.configure("analytics_links", {:branch, branch.id}, true, actor: "test")
     {:ok, _} = Features.configure("segments", :franchise, true, actor: "test")
@@ -194,6 +522,13 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
              "#staff-section-navigation a[href='/staff/clients'][aria-current='page']"
            )
 
+    assert has_element?(
+             clients,
+             "#staff-section-navigation.staff-tabs-box.rounded-none .staff-tab-active"
+           )
+
+    assert has_element?(clients, "#sidebar-staff-section-navigation .staff-menu-active")
+
     assert has_element?(clients, "#staff-section-navigation a[href='/staff/segments']")
 
     {:ok, segments, _} = live(conn, ~p"/staff/segments")
@@ -210,6 +545,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
   test "policy list has its own route and branch screen has common marketing nav", %{conn: conn} do
     branch = insert(:branch)
     {:ok, _} = Features.configure("marketing_policies", :franchise, true, actor: "test")
+    {:ok, _} = Features.configure("marketing_policies", {:branch, branch.id}, true, actor: "test")
     conn = login(conn, ["marketing.read", "stocks.read"], [branch])
 
     {:ok, policies, _} = live(conn, ~p"/staff/marketing/policies")
@@ -260,6 +596,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
   test "marketing sidebar group exposes all authorized areas in the current branch", %{conn: conn} do
     branch = insert(:branch)
     {:ok, _} = Features.configure("marketing_policies", :franchise, true, actor: "test")
+    {:ok, _} = Features.configure("marketing_policies", {:branch, branch.id}, true, actor: "test")
     {:ok, _} = Features.configure("analytics_links", :franchise, true, actor: "test")
     {:ok, _} = Features.configure("analytics_links", {:branch, branch.id}, true, actor: "test")
 
@@ -315,11 +652,11 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     {:ok, settings, _} = live(conn, ~p"/staff/settings")
 
     assert has_element?(settings, "#sidebar-group-settings[open]")
-    refute has_element?(settings, "#sidebar-settings-nav-features")
+    assert has_element?(settings, "#settings-home-branches")
 
     assert has_element?(
              settings,
-             "#sidebar-settings-nav-data_system"
+             "#sidebar-settings-nav-system"
            )
 
     refute has_element?(settings, "#sidebar-group-data-system")
@@ -350,17 +687,54 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     assert has_element?(delivery, "#settings-nav-branches[aria-current='page']")
     refute has_element?(delivery, "#settings-nav-delivery_settings")
 
-    assert has_element?(
-             delivery,
-             "#staff-page-header a[href='/staff/branches/#{branch.slug}/edit']"
-           )
+    assert has_element?(delivery, "#staff-header h1", "Delivery")
+    refute has_element?(delivery, "#staff-page-header")
 
     {:ok, integrations, _} = live(conn, ~p"/staff/integrations")
 
     assert has_element?(
              integrations,
-             "#sidebar-group-settings[open] #sidebar-settings-nav-integrations[aria-current='page']"
+             "#sidebar-group-settings[open] #sidebar-settings-nav-branches"
            )
+  end
+
+  test "settings show one heading in the fixed header and keep page actions", %{conn: conn} do
+    branch = insert(:branch, name: "Central branch")
+    conn = login(conn, ["admin"], [branch], branch.id)
+
+    for {path, title} <- [
+          {~p"/staff/settings", "Settings"},
+          {~p"/staff/settings/system", "System"},
+          {~p"/staff/settings/features", "Capabilities"},
+          {~p"/staff/settings/data-transfer", "Data transfer"},
+          {~p"/staff/branches", "Settings for branches"},
+          {~p"/staff/branches/new", "Create branch"},
+          {~p"/staff/branches/#{branch}/edit", "Branch settings"},
+          {~p"/staff/branches/#{branch}/edit/preorders", "Preorders"},
+          {~p"/staff/franchise/printing", "Print templates"}
+        ] do
+      {:ok, view, html} = live(conn, path)
+
+      assert has_element?(view, "#staff-header h1", title)
+      assert html |> LazyHTML.from_fragment() |> LazyHTML.query("h1") |> Enum.count() == 1
+      refute has_element?(view, "#staff-main [data-slot='breadcrumb']")
+      refute has_element?(view, "#staff-main a[aria-label='Back']")
+      assert has_element?(view, "#settings-navigation")
+    end
+
+    {:ok, list, _html} = live(conn, ~p"/staff/branches")
+    assert has_element?(list, "#branches-toolbar #create-branch[href='/staff/branches/new']")
+
+    {:ok, new, _html} = live(conn, ~p"/staff/branches/new")
+    assert has_element?(new, "#staff-page-header #branch-save[form='branch-form']")
+  end
+
+  test "branch list without create permission has no empty toolbar", %{conn: conn} do
+    branch = insert(:branch)
+    {:ok, list, _html} = live(login(conn, ["branches.read"], [branch]), ~p"/staff/branches")
+
+    assert has_element?(list, "#staff-header h1", "Settings for branches")
+    refute has_element?(list, "#branches-toolbar")
   end
 
   test "employees follow finance and respect staff and roles permissions", %{conn: conn} do
@@ -398,15 +772,21 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              scoped_settings,
-             "#settings-nav-data_system[href='/staff/settings/data-system?branch=#{branch.slug}']"
+             "#settings-nav-system[href='/staff/settings/system?branch=#{branch.slug}']"
            )
 
     refute has_element?(scoped_settings, "#group-data-system")
     refute has_element?(scoped_settings, "#sidebar-group-data-system")
 
     {:ok, admin, _} = live(admin_conn, "/staff/settings/data-system?branch=#{branch.slug}")
-    assert has_element?(admin, "#sidebar-settings-nav-data_system[aria-current='page']")
-    assert has_element?(admin, "#settings-nav-data_system[aria-current='page']")
+    assert has_element?(admin, "#sidebar-settings-nav-system[aria-current='page']")
+    assert has_element?(admin, "#settings-nav-system[aria-current='page']")
+
+    assert has_element?(
+             admin,
+             "#settings-navigation.staff-tabs-box.rounded-none .staff-tab-active"
+           )
+
     assert has_element?(admin, "#data-system-content #audit-events")
     assert has_element?(admin, "#data-system-action-events[aria-current='page']")
 
@@ -447,14 +827,14 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              branch_snapshot,
-             "#settings-nav-data_system[href='/staff/settings/data-system?branch=#{branch.slug}'][aria-current='page']"
+             "#settings-nav-branches[href='/staff/branches'][aria-current='page']"
            )
 
     {:ok, franchise_snapshot, _} = live(admin_conn, "/staff/franchise/snapshot")
 
     assert has_element?(
              franchise_snapshot,
-             "#settings-nav-data_system[href='/staff/settings/data-system'][aria-current='page']"
+             "#settings-nav-system[href='/staff/settings/system'][aria-current='page']"
            )
 
     {:ok, network_transfer, _} = live(admin_conn, "/staff/settings/data-transfer")
@@ -564,10 +944,10 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              logs,
-             "#settings-nav-data_system[href='/staff/settings/data-system'][aria-current='page']"
+             "#settings-nav-system[href='/staff/settings/system'][aria-current='page']"
            )
 
-    assert has_element?(logs, "#sidebar-settings-nav-data_system[aria-current='page']")
+    assert has_element?(logs, "#sidebar-settings-nav-system[aria-current='page']")
     assert has_element?(logs, "main #data-system-action-events[aria-current='page']")
     refute has_element?(logs, "#data-system-action-data_transfer")
     refute has_element?(logs, "#sidebar-group-data-system")
@@ -584,7 +964,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
       assert has_element?(view, "#nav-section-main")
 
       assert has_element?(view, "#nav-section-main a[href='/staff/b/#{branch.slug}/products']")
-      active = if String.ends_with?(path, "/stops"), do: "stops", else: "popular"
+      active = if String.ends_with?(path, "/stops"), do: "stops", else: "collections"
 
       assert has_element?(
                view,
@@ -592,7 +972,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
              )
 
       assert has_element?(view, "#sidebar-group-menu #sidebar-product-section-tab-stops")
-      assert has_element?(view, "#sidebar-group-menu #sidebar-product-section-tab-popular")
+      assert has_element?(view, "#sidebar-group-menu #sidebar-product-section-tab-collections")
 
       refute has_element?(
                view,
@@ -604,7 +984,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
                "#nav-section-main > ul > li > a[href='/staff/b/#{branch.slug}/menu/popular']"
              )
 
-      assert has_element?(view, "#staff-section-navigation #product-section-tab-popular")
+      assert has_element?(view, "#staff-section-navigation #product-section-tab-collections")
       assert has_element?(view, "#staff-section-navigation #product-section-tab-stops")
 
       assert Enum.count(

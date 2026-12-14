@@ -6,11 +6,19 @@ defmodule DelivestWeb.Layouts do
   attr :flash, :map, required: true, doc: "the map of flash messages"
   attr :id, :string, default: "flash-group", doc: "the optional id of flash container"
 
+  attr :staff, :boolean, default: false
+
   def flash_group(assigns) do
     ~H"""
-    <div id={@id} aria-live="polite">
-      <.flash kind={:info} flash={@flash} />
-      <.flash kind={:error} flash={@flash} />
+    <div
+      id={@id}
+      aria-live="polite"
+      phx-hook={@staff && "StaffToast"}
+      data-module={@staff && "/assets/js/shadcn_staff.js"}
+    >
+      <div :if={@staff} id="staff-toast-root" phx-update="ignore" data-toast-root />
+      <.flash kind={:info} flash={@flash} staff_notice={@staff} />
+      <.flash kind={:error} flash={@flash} staff_notice={@staff} />
 
       <.flash
         id="client-error"

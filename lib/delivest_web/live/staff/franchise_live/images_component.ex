@@ -42,6 +42,9 @@ defmodule DelivestWeb.Staff.FranchiseLive.ImagesComponent do
   def handle_event("validate", _params, socket),
     do: {:noreply, ImageUploads.drop_invalid(socket, @images, &notify({:error, &1}))}
 
+  def handle_event("cancel_upload", %{"image" => image, "ref" => ref}, socket),
+    do: {:noreply, ImageUploads.cancel(socket, @images, image, ref)}
+
   def handle_event("remove", %{"image" => "icon"}, socket),
     do:
       {:noreply,

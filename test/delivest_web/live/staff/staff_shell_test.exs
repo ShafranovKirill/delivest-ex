@@ -4,6 +4,8 @@ defmodule DelivestWeb.Staff.StaffShellTest do
   import Phoenix.LiveViewTest
   import Delivest.Factory
 
+  alias Delivest.Features
+
   test "global header owns scope, search and mobile toggle; sidebar owns tasks and profile", %{
     conn: conn
   } do
@@ -15,9 +17,11 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
 
     assert has_element?(lv, "#main-sidebar #sidebar-home[href='/staff']")
-    assert has_element?(lv, "#main-sidebar #sidebar-toggle[aria-controls='main-sidebar']")
+    assert has_element?(lv, "#main-sidebar:not(.border-r)")
+    refute has_element?(lv, "#main-sidebar #sidebar-toggle")
     assert has_element?(lv, "#nav-section-main")
     assert has_element?(lv, "#sidebar-group-settings-toggle")
+    assert has_element?(lv, "#sidebar-group-settings-toggle .staff-sidebar-disclosure")
     assert has_element?(lv, "#nav-section-main > #nav-section-settings")
 
     assert has_element?(
@@ -27,13 +31,22 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     assert has_element?(lv, "#staff-header #command-palette-trigger")
     assert has_element?(lv, "#staff-header #header-sidebar-toggle[data-sidebar-toggle]")
+    assert has_element?(lv, "#staff-header:not(.border-b)")
+    assert has_element?(lv, "#staff-header #header-sidebar-toggle[aria-controls=main-sidebar]")
+    assert has_element?(lv, "#staff-header #staff-header-separator[aria-hidden='true']")
+    assert has_element?(lv, "#staff-header #header-branch .staff-branch-trigger")
     refute has_element?(lv, "#main-sidebar #header-branch")
     refute has_element?(lv, "#main-sidebar #command-palette-trigger")
     assert has_element?(lv, "#staff-profile-trigger[aria-expanded='false']")
-    assert has_element?(lv, "#staff-profile-menu[hidden] #orders-sound-toggle")
+    assert has_element?(lv, "#staff-profile-menu[popover=auto] #orders-sound-toggle")
     assert has_element?(lv, "#staff-profile-menu #header-push-toggle")
     assert has_element?(lv, "#staff-profile-menu a[href='/staff/auth/log_out']")
     assert has_element?(lv, "#staff-profile-menu #app-version")
+
+    assert has_element?(
+             lv,
+             "#staff-alert-tracker[hidden][data-branch-id='#{branch.id}'][data-overdue-ids=''][data-kitchen-late-ids=''][data-channel-cancelled-ids='']"
+           )
   end
 
   test "limited staff keeps profile controls without order sound or settings", %{conn: conn} do
@@ -56,7 +69,30 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     refute has_element?(lv, "#sidebar-group-menu #sidebar-product-section-tab-categories")
   end
 
-  test "analytics group is expandable away from reports and exposes six destinations", %{
+  test "courier navigation follows the branch capability", %{conn: conn} do
+    branch = insert(:branch)
+
+    staff =
+      insert(:staff,
+        role: insert(:role, permissions: ["orders.read", "orders.deliver", "orders.update"])
+      )
+
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+    {:ok, off, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
+    refute has_element?(off, "#sidebar-section-nav-deliveries")
+    refute has_element?(off, "#sidebar-section-nav-couriers")
+    GenServer.stop(off.pid)
+
+    {:ok, _} = Features.configure("couriers", :franchise, true, actor: "host")
+    {:ok, _} = Features.configure("couriers", {:branch, branch.id}, true, actor: "host")
+    {:ok, on, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
+    assert has_element?(on, "#sidebar-section-nav-deliveries")
+    assert has_element?(on, "#sidebar-section-nav-couriers")
+  end
+
+  test "analytics group is expandable away from reports and links to statistics", %{
     conn: conn
   } do
     branch = insert(:branch)
@@ -71,16 +107,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     assert has_element?(view, "#sidebar-group-analytics:not([open])")
     assert has_element?(view, "#sidebar-group-analytics-toggle")
 
-    for id <- [
-          "statistics",
-          "analytics_channels",
-          "analytics_sources",
-          "analytics_funnel",
-          "analytics_customers",
-          "analytics_comparison"
-        ] do
-      assert has_element?(view, "#sidebar-section-nav-#{id}")
-    end
+    assert has_element?(view, "#sidebar-section-nav-statistics")
   end
 
   test "active product and settings sections expand in the main sidebar with unique links", %{
@@ -100,15 +127,15 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     assert has_element?(
              products,
-             "#nav-section-main ul.menu > li > #sidebar-group-menu > summary#sidebar-group-menu-toggle"
+             "#nav-section-main [data-sidebar=menu] > li > #sidebar-group-menu > summary#sidebar-group-menu-toggle"
            )
 
     assert has_element?(
              products,
-             "#sidebar-group-menu > ul > li > #sidebar-product-section-tab-tags"
+             "#sidebar-group-menu ul > li > #sidebar-product-section-tab-tags"
            )
 
-    refute has_element?(products, "#sidebar-group-menu > .staff-sidebar-nav-link")
+    refute has_element?(products, "#sidebar-group-menu > a[data-sidebar=menu-button]")
 
     assert has_element?(
              products,
@@ -175,7 +202,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     assert has_element?(
              logs,
-             "#sidebar-group-settings[open] #sidebar-settings-nav-data_system[aria-current='page']"
+             "#sidebar-group-settings[open] #sidebar-settings-nav-system[aria-current='page']"
            )
 
     assert has_element?(
@@ -184,17 +211,18 @@ defmodule DelivestWeb.Staff.StaffShellTest do
            )
   end
 
-  test "page title and actions remain in page content", %{conn: conn} do
+  test "settings title moves to the fixed header while actions remain in page content", %{
+    conn: conn
+  } do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     insert(:staff_branch, staff: staff, branch: branch)
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
     {:ok, lv, _} = live(conn, ~p"/staff/branches")
-    assert has_element?(lv, "main #staff-page-header h1", "Settings for branches")
-    assert has_element?(lv, "main #staff-page-header-actions #create-branch")
-    refute has_element?(lv, "#staff-header h1")
-    refute has_element?(lv, "#branch-settings-list h1")
+    assert has_element?(lv, "#staff-header h1", "Settings for branches")
+    assert has_element?(lv, "main #branches-toolbar .staff-page-toolbar-actions #create-branch")
+    refute has_element?(lv, "main h1")
   end
 
   test "header scope follows URL rather than a saved branch", %{conn: conn} do
@@ -228,11 +256,11 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
     pages = [
-      {"/staff/settings?branch=#{branch.slug}", nil, "#settings-feature-filter"},
+      {"/staff/settings/features?branch=#{branch.slug}", "system", "#settings-features"},
       {"/staff/franchise/brand", "franchise", "#franchise-settings-form"},
       {"/staff/branches/#{branch.slug}/edit", "branches", "#branch-section-hours"},
       {"/staff/branches/#{branch.slug}/edit/hours", "branches", "#branch-form"},
-      {"/staff/b/#{branch.slug}/integrations", "integrations", "#integration-frontpad"},
+      {"/staff/b/#{branch.slug}/integrations", "branches", "#integration-frontpad"},
       {"/staff/b/#{branch.slug}/delivery", "branches", "#delivery-couriers-card"}
     ]
 

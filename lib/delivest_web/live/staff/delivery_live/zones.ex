@@ -1,9 +1,10 @@
 defmodule DelivestWeb.Staff.DeliveryLive.Zones do
   use DelivestWeb, :live_view
+  import DelivestWeb.Staff.FoundationComponents, only: [form_section: 1]
 
-  alias Delivest.{Delivery, Identity, Money}
+  alias Delivest.{Delivery, Identity}
   alias Delivest.Delivery.Conditions
-  alias DelivestWeb.Staff.DeliveryLive.ZonePanel
+  alias DelivestWeb.Staff.DeliveryLive.{ZoneFields, ZonePanel}
 
   on_mount {DelivestWeb.Hooks.Permission, "delivery.read"}
 
@@ -48,13 +49,14 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
          socket
          |> assign_settings(settings)
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "delivery-settings"})}
 
       {:error, reason} ->
         {:noreply,
          socket
          |> assign_settings_form(params)
-         |> put_flash(:error, error_message(reason))}
+         |> put_flash(:error, error_message(reason))
+         |> push_event("staff:form-failed", %{id: "delivery-settings"})}
     end
   end
 
@@ -157,13 +159,19 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
          |> reload_zones(zone.id)
          |> push_zones()
          |> put_flash(:info, gettext("Zone saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "delivery-zone-form"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply, assign(socket, zone_form: to_form(changeset, as: "zone"))}
+        {:noreply,
+         socket
+         |> assign(zone_form: to_form(changeset, as: "zone"))
+         |> push_event("staff:form-failed", %{id: "delivery-zone-form"})}
 
       {:error, reason} ->
-        {:noreply, put_flash(socket, :error, error_message(reason))}
+        {:noreply,
+         socket
+         |> put_flash(:error, error_message(reason))
+         |> push_event("staff:form-failed", %{id: "delivery-zone-form"})}
     end
   end
 
@@ -271,6 +279,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       title={gettext("Delivery zones")}
       subtitle={gettext("Delivery price for the site and Yandex Eda.")}
       back={~p"/staff/b/#{@current_branch}/delivery"}
@@ -280,7 +289,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
           type="submit"
           form="delivery-settings"
           data-staff-save="edit"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -292,94 +301,104 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
+      <.link
+        id="delivery-time-section"
+        navigate={~p"/staff/branches/#{@current_branch.slug}/edit/timing"}
+        class="staff-link staff-link-primary"
+      >
+        {gettext("Order timing")}
+      </.link>
       <.form
         for={@settings_form}
         id="delivery-settings"
         phx-change="mode"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save_settings"
-        class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
+        class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6 [&_fieldset]:min-w-0 [&_.staff-field-label]:whitespace-normal [&_.staff-label-text]:whitespace-normal"
       >
-        <div class="flex flex-wrap gap-2">
-          <label
-            :for={{value, label} <- mode_options()}
-            class="flex cursor-pointer items-center gap-2"
-          >
-            <input
-              type="radio"
-              name="delivery[mode]"
-              value={value}
-              checked={to_string(@mode) == value}
-              class="radio radio-primary radio-sm"
+        <.form_section id="delivery-price-section" title={gettext("Settings")}>
+          <div class="flex flex-wrap gap-2">
+            <label
+              :for={{value, label} <- mode_options()}
+              class="flex cursor-pointer items-center gap-2"
+            >
+              <input
+                type="radio"
+                name="delivery[mode]"
+                value={value}
+                checked={to_string(@mode) == value}
+                data-slot="radio-group-item"
+                class="size-4 accent-primary"
+                disabled={not @can_edit}
+              />
+              <span>{label}</span>
+            </label>
+          </div>
+
+          <p :if={@manual_address and @mode == :zones} class="text-sm text-base-content/70">
+            {gettext(
+              "Manual addresses use the branch's flat delivery price. Your zones stay saved for map mode."
+            )}
+          </p>
+          <div :if={@mode == :flat or @manual_address} class="space-y-2">
+            <p class="text-sm text-base-content/60">
+              {gettext(
+                "One price for any address. Leave the price empty for free delivery, set «free from» for free delivery from a sum."
+              )}
+            </p>
+            <ZoneFields.conditions form={@settings_form} disabled={not @can_edit} />
+          </div>
+
+          <div :if={@mode == :zones and not @manual_address} class="space-y-3">
+            <p class="text-sm text-base-content/60">
+              {gettext(
+                "The price depends on the zone of the address. Draw the zones on the map below or add a zone by radius around the branch."
+              )}
+            </p>
+            <.input
+              field={@settings_form[:show_zones]}
+              type="checkbox"
+              label={gettext("Show the delivery zones to customers on the address map")}
               disabled={not @can_edit}
             />
-            <span>{label}</span>
-          </label>
-        </div>
-
-        <p :if={@manual_address and @mode == :zones} class="text-sm text-base-content/70">
-          {gettext(
-            "Manual addresses use the branch's flat delivery price. Your zones stay saved for map mode."
-          )}
-        </p>
-        <div :if={@mode == :flat or @manual_address} class="space-y-2">
-          <p class="text-sm text-base-content/60">
-            {gettext(
-              "One price for any address. Leave the price empty for free delivery, set «free from» for free delivery from a sum."
-            )}
-          </p>
-          <.conditions form={@settings_form} disabled={not @can_edit} />
-        </div>
-
-        <div :if={@mode == :zones and not @manual_address} class="space-y-3">
-          <p class="text-sm text-base-content/60">
-            {gettext(
-              "The price depends on the zone of the address. Draw the zones on the map below or add a zone by radius around the branch."
-            )}
-          </p>
-          <.input
-            field={@settings_form[:show_zones]}
-            type="checkbox"
-            label={gettext("Show the delivery zones to customers on the address map")}
-            disabled={not @can_edit}
-          />
-          <.input
-            field={@settings_form[:outside_zones]}
-            type="checkbox"
-            label={gettext("Deliver outside the zones")}
-            disabled={not @can_edit}
-          />
-          <div :if={@outside_zones} class="space-y-2 pl-7">
-            <p class="text-sm text-base-content/60">
-              {gettext("Conditions for addresses outside every zone.")}
+            <.input
+              field={@settings_form[:outside_zones]}
+              type="checkbox"
+              label={gettext("Deliver outside the zones")}
+              disabled={not @can_edit}
+            />
+            <div :if={@outside_zones} class="space-y-2 pl-7">
+              <p class="text-sm text-base-content/60">
+                {gettext("Conditions for addresses outside every zone.")}
+              </p>
+              <ZoneFields.conditions form={@settings_form} disabled={not @can_edit} />
+            </div>
+            <p :if={not @outside_zones} class="text-sm text-base-content/60 pl-7">
+              {gettext(
+                "Addresses outside the zones are refused, the customer sees «Sorry, we do not deliver here»."
+              )}
             </p>
-            <.conditions form={@settings_form} disabled={not @can_edit} />
           </div>
-          <p :if={not @outside_zones} class="text-sm text-base-content/60 pl-7">
-            {gettext(
-              "Addresses outside the zones are refused, the customer sees «Sorry, we do not deliver here»."
-            )}
-          </p>
-        </div>
 
-        <div
-          :if={@mode == :zones and not @manual_address and not @address_map}
-          role="alert"
-          class="alert alert-warning text-sm"
-        >
-          <.icon name="hero-exclamation-triangle" class="size-5" />
-          <span>
-            {gettext(
-              "Zones need DaData: without it the site has no address map, addresses have no point and delivery orders are refused."
-            )}
-          </span>
-        </div>
+          <div
+            :if={@mode == :zones and not @manual_address and not @address_map}
+            role="alert"
+            class="staff-alert staff-alert-warning text-sm"
+          >
+            <.icon name="hero-exclamation-triangle" class="size-5" />
+            <span>
+              {gettext(
+                "Zones need DaData: without it the site has no address map, addresses have no point and delivery orders are refused."
+              )}
+            </span>
+          </div>
+        </.form_section>
       </.form>
 
       <section
         :if={@mode == :zones}
         id="delivery-zones"
-        class="grid gap-4 lg:grid-cols-[1fr_22rem]"
+        class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(30rem,1fr)]"
       >
         <div class="space-y-2">
           <div
@@ -393,6 +412,9 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
             data-zones={Jason.encode!(Enum.map(@zones, &zone_json/1))}
             class="h-[32rem] overflow-hidden rounded-box border border-base-300"
           />
+          <p data-zone-map-fallback hidden role="status" class="text-xs text-base-content/70">
+            {gettext("Map tiles are unavailable. You can still view and edit zone boundaries.")}
+          </p>
           <p :if={@can_edit} class="text-xs text-base-content/60">
             {gettext(
               "Click a zone to edit its points: drag a point, drag a midpoint to add one, right click a point to delete it."
@@ -414,41 +436,4 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
 
   defp mode_options,
     do: [{"flat", gettext("Without zones")}, {"zones", gettext("By zones on the map")}]
-
-  attr :form, Phoenix.HTML.Form, required: true
-  attr :disabled, :boolean, default: false
-  attr :stacked, :boolean, default: false
-
-  def conditions(assigns) do
-    ~H"""
-    <div class={["grid gap-3", not @stacked && "sm:grid-cols-3"]}>
-      <.input
-        field={@form[:min_order]}
-        type="text"
-        inputmode="decimal"
-        value={Money.input(@form[:min_order].value)}
-        label={gettext("Minimum order, ₽")}
-        placeholder="0"
-        disabled={@disabled}
-      />
-      <.input
-        field={@form[:price]}
-        type="text"
-        inputmode="decimal"
-        value={Money.input(@form[:price].value)}
-        label={gettext("Delivery price, ₽")}
-        placeholder="0"
-        disabled={@disabled}
-      />
-      <.input
-        field={@form[:free_from]}
-        type="text"
-        inputmode="decimal"
-        value={Money.input(@form[:free_from].value)}
-        label={gettext("Free from, ₽")}
-        disabled={@disabled}
-      />
-    </div>
-    """
-  end
 end

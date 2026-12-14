@@ -6661,6 +6661,11 @@ msgstr ""
 msgid "Express, up to 20 kg"
 msgstr ""
 
+#: lib/delivest_web/live/staff/order_live/components/order_delivery.ex:214
+#, elixir-autogen, elixir-format
+msgid "Check the request in Yandex Delivery"
+msgstr ""
+
 #: lib/delivest_web/live/staff/order_live/components/order_card_component.ex:979
 #, elixir-autogen, elixir-format
 msgid "Looking for a Yandex courier"
@@ -8103,6 +8108,15 @@ msgstr ""
 msgid "Order intake"
 msgstr ""
 
+msgid "Pause new orders or add preparation time when the branch is busy."
+msgstr ""
+
+msgid "Pause new orders"
+msgstr ""
+
+msgid "Additional preparation time"
+msgstr ""
+
 #: lib/delivest_web/live/staff/order_live/components/intake_controls.ex:21
 #, elixir-autogen, elixir-format
 msgid "Orders are paused until %{time}"
@@ -8442,6 +8456,9 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "The order is waiting for the online payment"
 msgstr ""
+
+msgid "Wait for YooKassa to confirm payment, then try again."
+msgstr "Wait for YooKassa to confirm payment, then try again."
 
 #: lib/delivest_web/live/staff/integration_live/presentation.ex:392
 #, elixir-autogen, elixir-format
@@ -12975,3 +12992,303 @@ msgstr "Not collected or disabled"
 #, elixir-autogen, elixir-format
 msgid "Configure menu and checkout goals"
 msgstr "Configure menu and checkout goals"
+
+msgid "Legacy funnel days are excluded until refreshed."
+msgstr "Legacy funnel days are excluded until refreshed."
+
+msgid "From previous step"
+msgstr "From previous step"
+
+msgid "From start"
+msgstr "From start"
+
+msgid "Lost before next step"
+msgstr "Lost before next step"
+
+msgid "Stage"
+msgstr "Stage"
+
+msgid "Sessions"
+msgstr "Sessions"
+
+msgid "Delivery quality"
+msgstr "Delivery quality"
+
+msgid "On-time rate"
+msgstr "On-time rate"
+
+msgid "Measurement coverage"
+msgstr "Measurement coverage"
+
+msgid "Measured deliveries"
+msgstr "Measured deliveries"
+
+msgid "Late deliveries"
+msgstr "Late deliveries"
+
+msgid "Completed deliveries by local order creation date. On-time rate uses only deliveries with a confirmed staff promise and a verified actual delivery event. The original promise is used for revised orders."
+msgstr "Completed deliveries by local order creation date. On-time rate uses only deliveries with a confirmed staff promise and a verified actual delivery event. The original promise is used for revised orders."
+
+msgid "No confirmed delivery measurements in this period"
+msgstr "No confirmed delivery measurements in this period"
+
+msgid "Delivery quality by day"
+msgstr "Delivery quality by day"
+
+msgid "Completed deliveries"
+msgstr "Completed deliveries"
+
+msgid "On time"
+msgstr "On time"
+
+msgid "Missing measurements"
+msgstr "Missing measurements"
+
+msgid "Customize"
+msgstr "Customize"
+
+msgid "Save layout"
+msgstr "Save layout"
+
+msgid "Restore the default dashboard layout?"
+msgstr "Restore the default dashboard layout?"
+
+msgid "Reset to default"
+msgstr "Reset to default"
+
+msgid "Could not save dashboard layout"
+msgstr "Could not save dashboard layout"
+
+msgid "Could not reset dashboard layout"
+msgstr "Could not reset dashboard layout"
+
+msgid "yesterday by this time %{amount}"
+msgstr "yesterday by this time %{amount}"
+
+msgid "yesterday by this time %{count}"
+msgstr "yesterday by this time %{count}"
+
+msgid "Revenue through the day"
+msgstr "Revenue through the day"
+
+msgid "Widget catalog"
+msgstr "Widget catalog"
+
+msgid "Choose what appears on your dashboard, then drag or resize the cards."
+msgstr "Choose what appears on your dashboard, then drag or resize the cards."
+
+msgid "Quick actions"
+msgstr "Quick actions"
+
+msgid "Drag widget"
+msgstr "Drag widget"
+
+msgid "Hide widget"
+msgstr "Hide widget"
+
+msgid "Your dashboard is empty. Customize it to add widgets."
+msgstr "Your dashboard is empty. Customize it to add widgets."
+
+msgid "Everything is under control"
+msgstr "Everything is under control"
+
+msgid "Problem orders"
+msgstr "Problem orders"
+
+
+msgid "Choose actions in the catalog"
+msgstr "Choose actions in the catalog"
+
+msgid "To confirm"
+msgstr "To confirm"
+
+msgid "Collections"
+msgstr "Collections"
+
+msgid "Build a popular selection manually or from sales over the last 30 days. Choose where customers see it."
+msgstr "Build a popular selection manually or from sales over the last 30 days. Choose where customers see it."
+
+msgid "Choose products to recommend to customers."
+msgstr "Choose products to recommend to customers."
+
+msgid "Collection settings"
+msgstr "Collection settings"
+
+msgid "How to choose products"
+msgstr "How to choose products"
+
+msgid "Unsaved settings"
+msgstr "Unsaved settings"
+
+msgid "Where to show"
+msgstr "Where to show"
+
+msgid "In a separate category in the menu."
+msgstr "In a separate category in the menu."
+
+msgid "As additional offers in the cart."
+msgstr "As additional offers in the cart."
+
+msgid "Products in collection"
+msgstr "Products in collection"
+
+msgid "%{count} products"
+msgstr "%{count} products"
+
+msgid "Save settings to apply the selected mode."
+msgstr "Save settings to apply the selected mode."
+
+msgid "Choose how to build the collection, then save settings."
+msgstr "Choose how to build the collection, then save settings."
+
+msgid "Based on sales over the last 30 days."
+msgstr "Based on sales over the last 30 days."
+
+msgid "Last calculated: %{date}"
+msgstr "Last calculated: %{date}"
+
+msgid "Set the order with the arrow buttons."
+msgstr "Set the order with the arrow buttons."
+
+msgid "By sales"
+msgstr "By sales"
+
+msgid "Product limit"
+msgstr "Product limit"
+
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:269
+#, elixir-autogen, elixir-format
+msgid "Branches today"
+msgstr "Branches today"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:20
+#, elixir-autogen, elixir-format
+msgid "Widgets"
+msgstr "Widgets"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:22
+#, elixir-autogen, elixir-format
+msgid "Drag a card by its handle. Resize it from the lower corner."
+msgstr "Drag a card by its handle. Resize it from the lower corner."
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:25
+#, elixir-autogen, elixir-format
+msgid "Use the arrows on cards to change their order."
+msgstr "Use the arrows on cards to change their order."
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:28
+#, elixir-autogen, elixir-format
+msgid "This layout is shared across all branches. Changes take effect after you save."
+msgstr "This layout is shared across all branches. Changes take effect after you save."
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:32
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:34
+#, elixir-autogen, elixir-format
+msgid "Visible widgets"
+msgstr "Visible widgets"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:63
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:65
+#, elixir-autogen, elixir-format
+msgid "Hidden widgets"
+msgstr "Hidden widgets"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:59
+#, elixir-autogen, elixir-format
+msgid "No visible widgets"
+msgstr "No visible widgets"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:90
+#, elixir-autogen, elixir-format
+msgid "All widgets are visible"
+msgstr "All widgets are visible"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:51
+#, elixir-autogen, elixir-format
+msgid "Hide"
+msgstr "Hide"
+
+#: lib/delivest_web/live/staff/dashboard_live/editor.ex:101
+#, elixir-autogen, elixir-format
+msgid "Choose which shortcuts appear on the overview."
+msgstr "Choose which shortcuts appear on the overview."
+
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:23
+#, elixir-autogen, elixir-format
+msgid "No orders need attention"
+msgstr "No orders need attention"
+
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:44
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:311
+#, elixir-autogen, elixir-format
+msgid "Awaiting confirmation"
+msgstr "Awaiting confirmation"
+
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:50
+#: lib/delivest_web/live/staff/dashboard_live/widgets.ex:318
+#, elixir-autogen, elixir-format
+msgid "Ready for handoff"
+msgstr "Ready for handoff"
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:77
+#: lib/delivest_web/live/staff/franchise_live/settings_form_component.ex:169
+#, elixir-autogen, elixir-format
+msgid "Cutlery with orders"
+msgstr "Cutlery with orders"
+
+#: lib/delivest_web/live/staff/franchise_live/sections.ex:78
+#, elixir-autogen, elixir-format
+msgid "Free cutlery for orders placed on the site."
+msgstr "Free cutlery for orders placed on the site."
+
+#: lib/delivest_web/live/staff/franchise_live/settings_form_component.ex:172
+#, elixir-autogen, elixir-format
+msgid "Free: one set per started 1,000 ₽ of food after discounts, excluding delivery. Customers can change the quantity, including to 0."
+msgstr "Free: one set per started 1,000 ₽ of food after discounts, excluding delivery. Customers can change the quantity, including to 0."
+
+#: lib/delivest_web/live/staff/order_live/orders.ex
+msgid "Refund the YooKassa payment first. The receipt is issued after confirmation."
+msgstr "Refund the YooKassa payment first. The receipt is issued after confirmation."
+
+#: lib/delivest_web/live/staff/order_live/status_errors.ex
+msgid "The YooKassa payment amount differs from the order total. Check the payment and refunds in the order."
+msgstr "The YooKassa payment amount differs from the order total. Check the payment and refunds in the order."
+
+msgid "Accept orders until"
+msgstr ""
+
+msgid "If set, the order deadline takes precedence over closing and delivery time."
+msgstr ""
+
+msgid "Enter the order deadline as HH:MM"
+msgstr ""
+
+msgid "Opening time"
+msgstr ""
+
+msgid "Closing time"
+msgstr ""
+
+msgid "Web"
+msgstr "Web"
+
+msgid "Gift from %{promotion}"
+msgstr "Gift from %{promotion}"
+
+msgid "Choose a gift"
+msgstr "Choose a gift"
+
+msgid "Select exactly %{count} gifts"
+msgstr "Select exactly %{count} gifts"
+
+msgid "Remove gift"
+msgstr "Remove gift"
+
+msgid "Check the number of selected gifts"
+msgstr "Check the number of selected gifts"
+
+msgid "Gift"
+msgstr "Gift"
+
+msgid "Choose a promo code"
+msgstr "Choose a promo code"

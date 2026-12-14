@@ -17,7 +17,14 @@ defmodule Delivest.Media do
   @spec generate_public_url(String.t(), String.t()) :: {:ok, String.t()}
   def generate_public_url(bucket, key) do
     public_config = get_public_config()
-    port = if public_config.port in [nil, ""], do: "", else: ":#{public_config.port}"
+
+    default_port =
+      (public_config.scheme == "https://" and public_config.port == 443) or
+        (public_config.scheme == "http://" and public_config.port == 80)
+
+    port =
+      if public_config.port in [nil, ""] or default_port, do: "", else: ":#{public_config.port}"
+
     url = "#{public_config.scheme}#{public_config.host}#{port}/#{bucket}/#{key}"
 
     {:ok, url}
@@ -85,6 +92,21 @@ defmodule Delivest.Media do
 
   def thumb_url_from_file(file), do: get_url_from_file(file)
 
+  @spec photo_variants_from_file(File.t() | term()) :: [map()]
+  def photo_variants_from_file(
+        %File{context: :product, is_private: false, variant_keys: variants} = file
+      ) do
+    for {_size, %{"key" => key, "width" => width}} <- variants || %{},
+        is_binary(key) and key != "" and is_integer(width) and width > 0,
+        {:ok, url} <- [generate_url_by_flag(file.bucket, key, file.is_private)] do
+      %{url: url, width: width}
+    end
+    |> Enum.sort_by(& &1.width)
+    |> Enum.uniq_by(& &1.width)
+  end
+
+  def photo_variants_from_file(_), do: []
+
   defp generate_url_by_flag(bucket, key, true = _is_private),
     do: generate_download_url(bucket, key)
 
@@ -106,13 +128,18 @@ defmodule Delivest.Media do
     host = media_conf[:public_host] || config.host
 
     port =
-      case media_conf[:public_port] do
-        nil -> config.port
-        p when is_binary(p) -> String.to_integer(p)
-        p -> p
-      end
+      if Keyword.has_key?(media_conf, :public_port),
+        do: media_conf[:public_port],
+        else: config.port
 
-    %{config | host: host, port: port}
+    scheme = media_conf[:public_scheme] || config.scheme
+
+    port =
+      if (scheme == "https://" and port == 443) or (scheme == "http://" and port == 80),
+        do: nil,
+        else: port
+
+    %{config | scheme: scheme, host: host, port: port}
   end
 
   @spec create_file(map()) :: {:ok, File.t()} | {:error, Ecto.Changeset.t()}

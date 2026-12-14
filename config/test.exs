@@ -3,6 +3,7 @@ import Config
 config :delivest, yandex_rating_stub: true
 config :delivest, Oban, testing: :manual
 config :delivest, Delivest.Logs, enabled: false
+config :delivest, Delivest.Storefront.Revisions, automatic_refresh: false
 
 config :delivest, Delivest.Integrations.Frontpad, request_interval_ms: 0
 

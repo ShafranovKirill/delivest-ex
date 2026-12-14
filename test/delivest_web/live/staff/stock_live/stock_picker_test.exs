@@ -34,7 +34,11 @@ defmodule DelivestWeb.Staff.StockLive.StockPickerTest do
     lv |> form("#stock-form", stock: %{text: "Draft banner"}) |> render_change()
     lv |> element("#stock-open-product-picker") |> render_click()
     assert has_element?(lv, "#stock-product-picker")
-    lv |> element("#stock-product-picker button.btn-outline[phx-click=cancel]") |> render_click()
+
+    lv
+    |> element("#stock-product-picker button.staff-button-outline[phx-click=cancel]")
+    |> render_click()
+
     assert has_element?(lv, ~s(#stock-form textarea[name="stock[text]"]), "Draft banner")
     refute has_element?(lv, "#stock-product-picker")
 
@@ -61,7 +65,12 @@ defmodule DelivestWeb.Staff.StockLive.StockPickerTest do
 
     Repo.update!(Ecto.Changeset.change(product, is_active: false))
     {:ok, list, _} = live(conn, ~p"/staff/b/#{branch}/stocks")
-    assert has_element?(list, "#stocks-list .badge-warning", "Linked product is unpublished")
+
+    assert has_element?(
+             list,
+             "#stocks-list .staff-badge-warning",
+             "Linked product is unpublished"
+           )
   end
 
   test "banner editor keeps draft when write permission is revoked", %{conn: conn} do

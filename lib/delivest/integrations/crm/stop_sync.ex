@@ -75,25 +75,19 @@ defmodule Delivest.Integrations.Crm.StopSync do
   end
 
   defp fetch(branch_id, provider, module, settings, generation) do
+    request_id = next_request_id(provider)
+
     with {:ok, external_ids} <- module.fetch_stops(settings) do
       Repo.transaction(fn ->
-        Repo.one(from(i in BranchInfo, where: i.branch_id == ^branch_id, lock: "FOR SHARE"))
+        info = lock_settings(branch_id, provider)
 
-        with :ok <- current_source(branch_id, provider, settings, generation) do
-          index = ProductCrmIds.by_external_id(branch_id, provider)
-          {linked, unlinked} = Enum.split_with(external_ids, &Map.has_key?(index, &1))
-
-          {:ok, _changed?} =
-            Stops.replace_external(branch_id, provider, Enum.map(linked, &index[&1]))
-
-          remember(branch_id, %{
-            provider: provider,
-            stopped: length(linked),
-            unlinked: unlinked,
-            synced_at: DateTime.utc_now(:second)
-          })
+        with :ok <- current_source(branch_id, provider, settings, generation),
+             :ok <- check_freshness(info, request_id),
+             {:ok, result} <- apply_snapshot(branch_id, provider, external_ids) do
+          record_applied_request(info, request_id)
+          remember(branch_id, result)
         else
-          {:ok, :disabled} -> {:ok, :disabled}
+          {:ok, status} when status in [:disabled, :superseded] -> {:ok, status}
           error -> Repo.rollback(error)
         end
       end)
@@ -102,6 +96,53 @@ defmodule Delivest.Integrations.Crm.StopSync do
         {:error, result} -> result
       end
     end
+  end
+
+  # Assign a request ID before HTTP. Only a committed, valid stop list advances the
+  # branch's last applied request, even if it matches the previous list.
+  defp next_request_id(:frontpad) do
+    %{rows: [[id]]} = Repo.query!("SELECT nextval('frontpad_stop_request_seq')")
+    id
+  end
+
+  defp next_request_id(_provider), do: nil
+
+  defp lock_settings(branch_id, :frontpad) do
+    Repo.one(from(i in BranchInfo, where: i.branch_id == ^branch_id, lock: "FOR NO KEY UPDATE"))
+  end
+
+  defp lock_settings(branch_id, _provider) do
+    Repo.one(from(i in BranchInfo, where: i.branch_id == ^branch_id, lock: "FOR SHARE"))
+  end
+
+  defp check_freshness(%BranchInfo{frontpad_stop_request_id: applied}, request_id)
+       when is_integer(applied) and is_integer(request_id) and applied >= request_id,
+       do: {:ok, :superseded}
+
+  defp check_freshness(_info, _request_id), do: :ok
+
+  defp apply_snapshot(branch_id, provider, external_ids) do
+    index = ProductCrmIds.by_external_id(branch_id, provider)
+    {linked, unlinked} = Enum.split_with(external_ids, &Map.has_key?(index, &1))
+
+    with {:ok, _changed?} <-
+           Stops.replace_external(branch_id, provider, Enum.map(linked, &Map.fetch!(index, &1))) do
+      {:ok,
+       %{
+         provider: provider,
+         stopped: length(linked),
+         unlinked: unlinked,
+         synced_at: DateTime.utc_now()
+       }}
+    end
+  end
+
+  defp record_applied_request(_info, nil), do: :ok
+
+  defp record_applied_request(info, request_id) do
+    Repo.update_all(from(i in BranchInfo, where: i.id == ^info.id),
+      set: [frontpad_stop_request_id: request_id]
+    )
   end
 
   defp current_source(branch_id, :frontpad, settings, generation) do

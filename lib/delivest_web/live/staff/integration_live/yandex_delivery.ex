@@ -46,7 +46,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
          |> assign_settings(settings)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "yandex-delivery-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply,
@@ -79,6 +79,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={~p"/staff/b/#{@current_branch}/integrations"}
       title={gettext("Yandex Delivery")}
       subtitle={
@@ -91,7 +92,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
         <button
           type="submit"
           form="yandex-delivery-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >{gettext("Save")}</button>
       </:actions>
@@ -106,18 +107,20 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
       <div
         :if={match?(%CourierSettings{source: :staff}, @couriers)}
         id="yandex-delivery-source"
-        class="alert alert-warning text-sm"
+        data-slot="alert"
+        role="alert"
+        class="staff-alert staff-alert-warning text-sm"
       >
         <.icon name="hero-exclamation-triangle" class="size-5" />
         <span>
           {gettext("The branch uses its own couriers. Choose Yandex Delivery in the branch couriers.")}
-          <.link navigate={~p"/staff/b/#{@current_branch}/delivery/couriers"} class="link">
+          <.link navigate={~p"/staff/b/#{@current_branch}/delivery/couriers"} class="staff-link">
             {gettext("Branch couriers")}
           </.link>
         </span>
       </div>
 
-      <div :if={not @automatic} id="yandex-delivery-crm" class="alert alert-info text-sm">
+      <div :if={not @automatic} id="yandex-delivery-crm" class="staff-alert staff-alert-info text-sm">
         <.icon name="hero-information-circle" class="size-5" />
         <span>
           {gettext(
@@ -139,7 +142,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
         for={@form}
         id="yandex-delivery-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
@@ -147,6 +150,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
           field={@form[:token]}
           type="password"
           value=""
+          autocomplete="new-password"
           label={gettext("OAuth token")}
           placeholder={if @settings.token, do: gettext("Saved, enter a new one to replace it")}
           disabled={not @can_edit}

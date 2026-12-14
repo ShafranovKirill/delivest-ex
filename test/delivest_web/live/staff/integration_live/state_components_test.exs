@@ -26,5 +26,16 @@ defmodule DelivestWeb.Staff.IntegrationLive.StateComponentsTest do
     assert document |> LazyHTML.query("#crm-state-unsent") |> LazyHTML.text() =~ "1"
     assert document |> LazyHTML.query("#crm-state-uncertain") |> LazyHTML.text() =~ "2"
     assert document |> LazyHTML.query("#crm-state-accepted") |> LazyHTML.text() =~ "3"
+    refute LazyHTML.to_html(document) =~ "recovery-syncs-title"
+
+    html =
+      render_component(&StateComponents.summary/1,
+        id: "crm-state",
+        state: state,
+        branch: %{slug: "north"},
+        can_recover: true
+      )
+
+    assert html =~ "/staff/b/north/integrations/recovery#recovery-syncs-title"
   end
 end

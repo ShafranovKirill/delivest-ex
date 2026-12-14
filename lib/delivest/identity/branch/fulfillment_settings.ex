@@ -7,13 +7,19 @@ defmodule Delivest.Identity.Branch.FulfillmentSettings do
     field :pickup, :boolean, default: true
     field :dine_in, :boolean, default: true
     field :client_cancellation, :boolean, default: true
+    field :preorder_enabled, :boolean, default: true
+    field :preorder_when_closed, :boolean, default: true
+    field :preorder_days, :integer, default: 2
   end
 
-  def changeset(settings, attrs),
-    do:
-      settings
-      |> cast(attrs, [:delivery, :pickup, :dine_in, :client_cancellation])
-      |> validate_required([:delivery, :pickup, :dine_in, :client_cancellation])
+  @fields ~w(delivery pickup dine_in client_cancellation preorder_enabled preorder_when_closed preorder_days)a
+
+  def changeset(settings, attrs) do
+    settings
+    |> cast(attrs, @fields)
+    |> validate_required(@fields)
+    |> validate_number(:preorder_days, greater_than_or_equal_to: 0, less_than_or_equal_to: 30)
+  end
 
   def enabled(settings \\ nil) do
     settings = settings || %__MODULE__{}

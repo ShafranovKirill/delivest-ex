@@ -13,17 +13,20 @@ defmodule DelivestWeb.StaffSidebar do
   attr :current_uri, :string, default: nil
   attr :new_orders_count, :integer, default: 0
   attr :page_navigation, :any, default: nil
+  attr :capability_revision, :integer, default: 0
+  attr :prepared_entries, :any, default: nil
 
   def staff_sidebar(assigns) do
     navigation_branch = assigns.navigation_branch || assigns.current_branch
     navigation_branch = navigation_branch && Delivest.Repo.preload(navigation_branch, :info)
 
     entries =
-      DelivestWeb.StaffNav.entries(
-        assigns.current_staff,
-        navigation_branch,
-        assigns.current_branch
-      )
+      assigns.prepared_entries ||
+        DelivestWeb.StaffNav.entries(
+          assigns.current_staff,
+          navigation_branch,
+          assigns.current_branch
+        )
 
     entries =
       if assigns.scope_branch do
@@ -85,99 +88,66 @@ defmodule DelivestWeb.StaffSidebar do
 
     ~H"""
     <aside
+      data-capability-revision={@capability_revision}
       id="main-sidebar"
-      class="staff-sidebar fixed inset-y-0 left-0 z-50 flex flex-col border-r border-base-300 bg-base-100 transition-[width] duration-300"
+      data-slot="sidebar"
+      data-sidebar="sidebar"
+      aria-label={gettext("Menu")}
+      class="staff-sidebar fixed z-50 flex flex-col transition-[width] duration-300"
     >
-      <div class="shrink-0 space-y-3 p-2">
-        <div
-          id="sidebar-top-row"
-          class="staff-sidebar-top-row flex items-center justify-between gap-1"
-        >
+      <div data-slot="sidebar-header" data-sidebar="header" class="staff-sidebar-header">
+        <div id="sidebar-top-row" class="staff-sidebar-top-row">
           <.link
             id="sidebar-home"
             href={~p"/staff"}
-            class="staff-sidebar-top-link flex shrink-0 items-center rounded-field p-1 hover:bg-base-200"
+            data-sidebar="menu-button"
+            class="staff-sidebar-brand"
             title="Delivest"
             aria-label="Delivest"
           >
-            <img
-              src={~p"/images/logo-dark.png"}
-              alt=""
-              class="size-6 shrink-0 object-contain dark:hidden"
-            />
-            <img
-              src={~p"/images/logo-white.png"}
-              alt=""
-              class="hidden size-6 shrink-0 object-contain dark:block"
-            />
+            <span class="staff-sidebar-brand-icon">
+              <img src={~p"/images/logo-dark.png"} alt="" class="size-5 object-contain dark:hidden" />
+              <img
+                src={~p"/images/logo-white.png"}
+                alt=""
+                class="hidden size-5 object-contain dark:block"
+              />
+            </span>
+            <span class="staff-sidebar-label min-w-0 flex-1 truncate font-semibold tracking-tight">
+              Delivest
+            </span>
           </.link>
-          <div class="staff-sidebar-top-actions flex items-center gap-1">
-            <DelivestWeb.NewOrdersBell.new_orders_bell
-              :if={@scope_branch && can?(@current_staff, "orders.read")}
-              count={@new_orders_count}
-              branch={@scope_branch}
-            />
-            <button
-              id="sidebar-toggle"
-              type="button"
-              data-sidebar-toggle
-              phx-click={JS.dispatch("sidebar:toggle")}
-              data-expand-label={gettext("Expand menu")}
-              data-collapse-label={gettext("Collapse menu")}
-              aria-controls="main-sidebar"
-              aria-expanded="false"
-              aria-label={gettext("Expand menu")}
-              title={gettext("Expand menu")}
-              class="staff-sidebar-toggle btn btn-ghost btn-square btn-sm shrink-0"
-            >
-              <.icon name="panel-left" class="size-5" />
-            </button>
-          </div>
+          <DelivestWeb.NewOrdersBell.new_orders_bell
+            :if={@scope_branch && can?(@current_staff, "orders.read")}
+            count={@new_orders_count}
+            branch={@scope_branch}
+          />
         </div>
       </div>
 
-      <nav class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3 [scrollbar-width:thin]">
+      <nav data-slot="sidebar-content" data-sidebar="content" class="staff-sidebar-content">
         <div
           :for={section <- Enum.filter(@entries, &(&1.id == :main))}
           id={"nav-section-#{section.id}"}
-          class="flex flex-col gap-1 pb-3"
+          data-slot="sidebar-group"
+          data-sidebar="group"
         >
-          <p
-            :if={section.label && section.id != :branch}
-            class="staff-sidebar-label truncate px-3 pt-1 pb-1 text-xs font-semibold uppercase tracking-wider text-base-content/50"
-            title={section.label}
-          >
-            {section.label}
-          </p>
-          <div
-            :if={section.id != :branch}
-            class="hidden h-px bg-base-300 mx-2 mb-1 lg:sidebar-collapsed:block"
-          >
-          </div>
-          <%= for entry <- section.entries do %>
-            <ul :if={entry.kind == :item} class="menu w-full p-0">
-              <li>
-                <%= if @page_navigation && @current_page in entry.pages do %>
-                  <.sidebar_details id={"sidebar-group-#{entry.id}"} item={entry} open>
-                    {@page_navigation}
-                  </.sidebar_details>
-                <% else %>
-                  <.nav_link item={entry} current_page={@current_page} />
-                <% end %>
-              </li>
-            </ul>
-            <ul :if={entry.kind == :group} class="menu w-full p-0">
-              <li>
+          <ul data-slot="sidebar-menu" data-sidebar="menu" class="staff-sidebar-menu">
+            <li
+              :for={entry <- section.entries}
+              data-slot="sidebar-menu-item"
+              data-sidebar="menu-item"
+            >
+              <%= if entry.kind == :group do %>
+                <% active = group_active?(entry, @current_page, @current_path) %>
                 <.sidebar_details
                   id={"sidebar-group-#{entry.id}"}
                   item={primary_item(entry)}
-                  open={group_active?(entry, @current_page, @current_path)}
+                  open={active}
                 >
-                  <DelivestWeb.StaffNav.local_navigation
+                  <DelivestWeb.Staff.LocalNavigation.local_navigation
                     id_prefix="sidebar-"
-                    group_id={
-                      if(group_active?(entry, @current_page, @current_path), do: nil, else: entry.id)
-                    }
+                    group_id={if active, do: nil, else: entry.id}
                     items_override={group_items(entry, @current_staff, @navigation_branch)}
                     staff={@current_staff}
                     branch={@current_branch}
@@ -187,24 +157,30 @@ defmodule DelivestWeb.StaffSidebar do
                     scope_branch={@scope_branch}
                     return_source={@current_uri || @current_path}
                   />
-                  <%= if @page_navigation && group_active?(entry, @current_page, @current_path) do %>
-                    {@page_navigation}
-                  <% end %>
+                  {if active, do: @page_navigation}
                 </.sidebar_details>
-              </li>
-            </ul>
-          <% end %>
+              <% else %>
+                <%= if @page_navigation && @current_page in entry.pages do %>
+                  <.sidebar_details id={"sidebar-group-#{entry.id}"} item={entry} open>
+                    {@page_navigation}
+                  </.sidebar_details>
+                <% else %>
+                  <.nav_link item={entry} current_page={@current_page} />
+                <% end %>
+              <% end %>
+            </li>
+          </ul>
+
           <ul
             :for={section <- Enum.filter(@entries, &(&1.id == :settings))}
             id="nav-section-settings"
-            class="menu w-full p-0"
+            data-slot="sidebar-menu"
+            data-sidebar="menu"
+            class="staff-sidebar-menu staff-sidebar-settings"
           >
-            <li :for={entry <- section.entries}>
-              <.sidebar_details
-                id="sidebar-group-settings"
-                item={entry}
-                open={not is_nil(DelivestWeb.StaffNav.active_setting(@current_path))}
-              >
+            <li :for={entry <- section.entries} data-slot="sidebar-menu-item" data-sidebar="menu-item">
+              <% active = not is_nil(DelivestWeb.StaffNav.active_setting(@current_path)) %>
+              <.sidebar_details id="sidebar-group-settings" item={entry} open={active}>
                 <DelivestWeb.Staff.SettingsComponents.settings_navigation
                   variant={:sidebar}
                   id_prefix="sidebar-"
@@ -215,19 +191,15 @@ defmodule DelivestWeb.StaffSidebar do
                   scope_branch={@scope_branch}
                   return_source={@current_uri || @current_path}
                 />
-                <%= if @page_navigation && DelivestWeb.StaffNav.active_setting(@current_path) do %>
-                  {@page_navigation}
-                <% end %>
+                {if active, do: @page_navigation}
               </.sidebar_details>
             </li>
           </ul>
         </div>
       </nav>
 
-      <div class="staff-sidebar-footer shrink-0 border-t border-base-300 p-1">
-        <div class="flex min-w-0 items-center gap-1">
-          <DelivestWeb.StaffProfileMenu.staff_profile_menu current_staff={@current_staff} />
-        </div>
+      <div data-slot="sidebar-footer" data-sidebar="footer" class="staff-sidebar-footer">
+        <DelivestWeb.StaffProfileMenu.staff_profile_menu current_staff={@current_staff} />
       </div>
     </aside>
 
@@ -285,17 +257,40 @@ defmodule DelivestWeb.StaffSidebar do
 
   defp sidebar_details(assigns) do
     ~H"""
-    <details id={@id} open={@open} phx-mounted={JS.ignore_attributes("open")}>
+    <details
+      id={@id}
+      open={@open}
+      data-current-group={to_string(@open)}
+      phx-hook=".SidebarGroup"
+      phx-mounted={JS.ignore_attributes("open")}
+    >
       <summary
         id={"#{@id}-toggle"}
+        data-slot="sidebar-menu-button"
+        data-sidebar="menu-button"
+        data-active={to_string(@open)}
         title={@item.label}
         aria-label={@item.label}
+        class="staff-sidebar-button"
       >
-        <.icon name={@item.icon} class="size-5 shrink-0" />
+        <.icon name={@item.icon} class="staff-sidebar-menu-icon" />
         <span>{@item.label}</span>
+        <.icon name="chevron-right" class="staff-sidebar-disclosure" />
       </summary>
       {render_slot(@inner_block)}
     </details>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".SidebarGroup">
+      export default {
+        mounted() {
+          this.current = this.el.dataset.currentGroup === "true"
+        },
+        updated() {
+          const current = this.el.dataset.currentGroup === "true"
+          if (current && !this.current) this.el.open = true
+          this.current = current
+        }
+      }
+    </script>
     """
   end
 
@@ -307,13 +302,15 @@ defmodule DelivestWeb.StaffSidebar do
     <.link
       navigate={@item.path}
       title={@item.label}
-      class={[
-        "staff-sidebar-nav-link flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-field px-2.5 py-2 text-[13px] font-medium text-base-content/70 hover:bg-base-200/70 hover:text-base-content",
-        @current_page in @item.pages && "menu-active"
-      ]}
+      aria-label={@item.label}
+      data-slot="sidebar-menu-button"
+      data-sidebar="menu-button"
+      data-active={to_string(@current_page in @item.pages)}
+      aria-current={@current_page in @item.pages && "page"}
+      class="staff-sidebar-button"
     >
-      <.icon name={@item.icon} class="size-5 shrink-0" />
-      <span class="staff-sidebar-label min-w-0 flex-1 truncate">{@item.label}</span>
+      <.icon name={@item.icon} class="staff-sidebar-menu-icon" />
+      <span>{@item.label}</span>
     </.link>
     """
   end

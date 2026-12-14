@@ -10,38 +10,268 @@ defmodule Delivest.Payments.Online do
   alias Delivest.Oms.{Order, OrderEvents, OrderFlow, Orders}
   alias Delivest.Oms.Orders.Notifier
   alias Delivest.Payments
-  alias Delivest.Payments.{Payment, Refund}
+  alias Delivest.Payments.Online.Lookup
+  alias Delivest.Payments.{Payment, Refund, SavedMethods}
   alias Delivest.Repo
 
   def start(%Order{awaiting_payment: true} = order) do
     with %Payment{} = payment <- pending(order.id) do
       case payment.details do
-        %{"confirmation_url" => url} when is_binary(url) -> {:ok, url}
-        _details -> create(order, payment)
+        %{"confirmation_url" => url} when is_binary(url) ->
+          {:ok, url}
+
+        _details when is_binary(payment.external_id) ->
+          with {:ok, _changed} <- sync(payment.external_id), do: {:ok, nil}
+
+        _details ->
+          create(order, payment)
       end
     else
-      nil -> {:error, :no_payment}
+      nil ->
+        if SavedMethods.fallback_available?(order.id) or retry_available?(order),
+          do: {:ok, nil},
+          else: {:error, :no_payment}
     end
   end
 
   def start(%Order{}), do: {:error, :not_awaiting}
+
+  def fallback(%Order{awaiting_payment: true, status: :created, client_id: client_id} = order)
+      when not is_nil(client_id) do
+    with true <- Yookassa.ready?() || {:error, :online_unavailable},
+         {:ok, branch} <- Delivest.Identity.get_branch(order.branch_id),
+         true <- :online in Payments.enabled_methods(branch) || {:error, :payment_method_disabled},
+         %Payment{} = previous <- last_saved_payment(order.id),
+         true <- previous.status == :cancelled || {:error, :payment_outcome_unknown},
+         :ok <- verify_previous_attempt(previous),
+         {:ok, payment} <- new_fallback_payment(order) do
+      create(order, payment)
+    else
+      nil -> {:error, :fallback_unavailable}
+      false -> {:error, :fallback_unavailable}
+      error -> error
+    end
+  end
+
+  def fallback(_order), do: {:error, :fallback_unavailable}
+
+  def retry_available?(
+        %Order{checkout_platform: :android, awaiting_payment: true, status: :created} = order
+      ) do
+    not is_nil(retryable_payment(order.id)) and is_nil(pending(order.id))
+  end
+
+  def retry_available?(_order), do: false
+
+  def retry(%Order{checkout_platform: :android, client_id: client_id} = order)
+      when not is_nil(client_id) do
+    with true <- Yookassa.ready?() || {:error, :online_unavailable},
+         {:ok, branch} <- Delivest.Identity.get_branch(order.branch_id),
+         true <- :online in Payments.enabled_methods(branch) || {:error, :payment_method_disabled},
+         %Payment{} = previous <- retryable_payment(order.id),
+         :ok <- verify_previous_attempt(previous),
+         {:ok, payment} <- new_retry_payment(order, previous.id) do
+      create(order, payment)
+    else
+      nil -> {:error, :payment_retry_unavailable}
+      error -> error
+    end
+  end
+
+  def retry(_order), do: {:error, :payment_retry_unavailable}
+
+  defp retryable_payment(order_id) do
+    Repo.one(
+      from p in Payment,
+        where:
+          p.order_id == ^order_id and p.method == :online and not is_nil(p.external_id) and
+            p.status == :cancelled and
+            fragment("(?->>'saved_payment_method_id') IS NULL", p.details),
+        order_by: [desc: p.inserted_at, desc: p.id],
+        limit: 1
+    )
+  end
+
+  defp new_retry_payment(order, previous_id) do
+    Repo.transaction(fn ->
+      current = locked_order(order.id) || Repo.rollback(:not_awaiting)
+
+      unless current.awaiting_payment and current.status == :created do
+        Repo.rollback(:not_awaiting)
+      end
+
+      case pending(order.id) do
+        %Payment{} = payment ->
+          payment
+
+        nil ->
+          unless match?(%Payment{id: ^previous_id}, retryable_payment(order.id)) do
+            Repo.rollback(:payment_outcome_unknown)
+          end
+
+          %Payment{
+            order_id: current.id,
+            branch_id: current.branch_id,
+            method: :online,
+            amount: current.total_amount,
+            status: :pending,
+            provider: "yookassa",
+            details: %{"android_retry" => true}
+          }
+          |> Payment.changeset(%{})
+          |> Repo.insert!()
+      end
+    end)
+  end
+
+  defp verify_previous_attempt(%Payment{
+         external_id: nil,
+         details: %{"no_remote_attempt" => true}
+       }),
+       do: :ok
+
+  defp verify_previous_attempt(%Payment{external_id: id, details: details}) when is_binary(id) do
+    case Api.get_payment(Yookassa.get_settings(), id) do
+      {:ok, %{"status" => "canceled"} = remote} ->
+        check_create_recipient(remote, details, details["shop_id"])
+
+      {:ok, _other} ->
+        {:error, :payment_outcome_unknown}
+
+      error ->
+        error
+    end
+  end
+
+  defp verify_previous_attempt(_payment), do: {:error, :payment_outcome_unknown}
+
+  defp last_saved_payment(order_id) do
+    Repo.one(
+      from(p in Payment,
+        where:
+          p.order_id == ^order_id and
+            fragment("(?->>'saved_payment_method_id') IS NOT NULL", p.details),
+        order_by: [desc: p.inserted_at],
+        limit: 1
+      )
+    )
+  end
+
+  defp new_fallback_payment(order) do
+    Repo.transaction(fn ->
+      current = locked_order(order.id) || Repo.rollback(:not_awaiting)
+
+      if not (current.awaiting_payment and current.status == :created),
+        do: Repo.rollback(:not_awaiting)
+
+      if pending(order.id), do: Repo.rollback(:payment_outcome_unknown)
+      if not SavedMethods.fallback_available?(order.id), do: Repo.rollback(:fallback_unavailable)
+
+      %Payment{
+        order_id: current.id,
+        branch_id: current.branch_id,
+        method: :online,
+        amount: current.total_amount,
+        status: :pending,
+        provider: "yookassa",
+        details: %{"saved_method_fallback" => true, "shop_id" => Yookassa.get_settings().shop_id}
+      }
+      |> Payment.changeset(%{})
+      |> Repo.insert!()
+    end)
+  end
 
   def abandon(%Order{} = order) do
     Orders.advance_order(order, :cancelled, :system, attrs: %{cancel_reason: :not_paid})
   end
 
   def sync(external_id) when is_binary(external_id) do
-    with {:ok, remote} <- Api.get_payment(Yookassa.get_settings(), external_id) do
+    case Api.get_payment(Yookassa.get_settings(), external_id) do
+      {:ok, %{"id" => ^external_id} = remote} ->
+        case apply_remote(remote) do
+          {:error, :payment_not_found} -> recover_payment(remote)
+          result -> result
+        end
+
+      {:error, _} = error ->
+        error
+
+      _ ->
+        {:error, :bad_response}
+    end
+  end
+
+  defp recover_payment(%{"metadata" => %{"payment_id" => id, "order_id" => order_id}} = remote) do
+    with {:ok, id} <- Ecto.UUID.cast(id),
+         %Payment{order_id: ^order_id, provider: "yookassa", external_id: nil} = payment <-
+           Repo.get(Payment, id),
+         true <- is_binary(payment.details["provider_attempted_at"]) do
+      bind_payment(payment, remote, Yookassa.get_settings())
+    else
+      _ -> {:error, :payment_not_found}
+    end
+  end
+
+  defp recover_payment(_remote), do: {:error, :payment_not_found}
+
+  def reconcile_payment(payment) do
+    settings = Yookassa.get_settings()
+    metadata = %{"payment_id" => payment.id, "order_id" => payment.order_id}
+
+    params = [
+      "created_at.gte": DateTime.to_iso8601(DateTime.add(payment.inserted_at, -60)),
+      limit: 100
+    ]
+
+    with :ok <- verify_shop(settings, payment),
+         {:ok, remote} <- Lookup.unique(&Api.list_payments(settings, &1), params, metadata) do
+      bind_payment(payment, remote, settings)
+    else
+      _ -> {:error, :payment_outcome_unknown}
+    end
+  end
+
+  defp bind_payment(payment, remote, settings) do
+    with {:ok, id, url} <- confirmation(remote),
+         true <- remote["status"] in ["pending", "waiting_for_capture", "succeeded", "canceled"],
+         {:ok, _} <-
+           Repo.transaction(fn ->
+             locked_order(payment.order_id) || Repo.rollback(:payment_not_found)
+
+             current =
+               Repo.one!(from(p in Payment, where: p.id == ^payment.id, lock: "FOR UPDATE"))
+
+             unless current.external_id in [nil, id] and current.status in [:pending, :cancelled] and
+                      current.details["provider_attempted_at"] ==
+                        payment.details["provider_attempted_at"] and
+                      verify_shop(settings, current) == :ok and
+                      Api.parse_amount(remote["amount"]) == {:ok, current.amount} and
+                      check_create_recipient(remote, current.details, settings.shop_id) == :ok do
+               Repo.rollback(:payment_outcome_unknown)
+             end
+
+             current
+             |> Payment.link_changeset(id, %{
+               "confirmation_url" => url,
+               "hold_amount" => current.amount
+             })
+             |> Repo.update!()
+           end) do
       apply_remote(remote)
+    else
+      _ -> {:error, :payment_outcome_unknown}
     end
   end
 
   def apply_remote(%{"id" => id, "status" => status} = remote) when is_binary(id) do
     Repo.transaction(fn ->
-      with %Payment{} = payment <- locked(id),
-           :ok <- check_amount(payment, remote),
-           %Order{} = order <- Repo.get!(Order, payment.order_id),
-           {:ok, changed} <- move(order, payment, status) do
+      with %Payment{} = found <- Repo.get_by(Payment, provider: "yookassa", external_id: id),
+           %Order{} = order <- locked_order(found.order_id),
+           %Payment{} = payment <- locked(id),
+           {:ok, amount} <- check_amount(payment, remote),
+           :ok <- check_payment_recipient(payment, remote),
+           :ok <- maybe_save_method(payment, remote),
+           {:ok, changed} <- move(order, payment, status, amount) do
         {order, changed}
       else
         nil -> Repo.rollback(:payment_not_found)
@@ -62,104 +292,247 @@ defmodule Delivest.Payments.Online do
 
   def send_refund(%Refund{payment: %Payment{external_id: payment_id}} = refund)
       when is_binary(payment_id) do
-    body = %{
-      payment_id: payment_id,
-      amount: Api.amount(refund.amount),
-      description: refund.reason
-    }
+    settings = Yookassa.get_settings()
 
-    with {:ok, remote} <- Api.create_refund(Yookassa.get_settings(), refund.id, body),
+    with :ok <- verify_shop(settings, refund.payment),
+         {:ok, remote} <- fetch_or_create_refund(refund, settings),
          {:ok, _refund} <- apply_refund(refund, remote) do
       :ok
+    else
+      error -> record_refund_error(refund, error)
     end
   end
 
   def send_refund(_refund), do: {:cancel, :no_payment}
 
   def sync_refund(external_id) when is_binary(external_id) do
-    with {:ok, remote} <- Api.get_refund(Yookassa.get_settings(), external_id) do
-      case Repo.get_by(Refund, provider: "yookassa", external_id: external_id) do
-        %Refund{} = refund -> apply_refund(refund, remote)
-        nil -> {:error, :refund_not_found}
-      end
+    settings = Yookassa.get_settings()
+
+    case Api.get_refund(settings, external_id) do
+      {:ok, %{"id" => ^external_id} = remote} ->
+        case Repo.get_by(Refund, provider: "yookassa", external_id: external_id) do
+          %Refund{} = refund -> apply_refund(refund, remote)
+          nil -> recover_refund(remote)
+        end
+
+      {:error, _} = error ->
+        error
+
+      _ ->
+        {:error, :refund_id_mismatch}
     end
+  end
+
+  defp recover_refund(%{"metadata" => %{"refund_id" => id}, "id" => external_id}) do
+    with {:ok, id} <- Ecto.UUID.cast(id),
+         %Refund{status: :pending, external_id: nil} = refund <-
+           Repo.get_by(Refund, provider: "yookassa", id: id) do
+      reconcile_refund(Repo.preload(refund, :payment), external_id)
+    else
+      _ -> {:error, :refund_not_found}
+    end
+  end
+
+  defp recover_refund(_), do: {:error, :refund_not_found}
+
+  defp fetch_or_create_refund(%Refund{external_id: id}, settings) when is_binary(id),
+    do: Api.get_refund(settings, id)
+
+  defp fetch_or_create_refund(refund, settings) do
+    # Reserve the one allowed POST before leaving the database. A worker
+    # crash, timeout or lost response can only be followed by a GET.
+    now = DateTime.utc_now(:second)
+    cutoff = DateTime.add(now, -86_400)
+
+    claim =
+      from(r in Refund,
+        where:
+          r.id == ^refund.id and r.status == :pending and
+            is_nil(r.external_id) and is_nil(r.provider_attempted_at) and r.inserted_at > ^cutoff
+      )
+
+    case Repo.update_all(claim, set: [provider_attempted_at: now]) do
+      {1, _} ->
+        Api.create_refund(settings, refund.id, %{
+          payment_id: refund.payment.external_id,
+          amount: Api.amount(refund.amount),
+          description: refund.reason,
+          metadata: %{refund_id: refund.id}
+        })
+
+      _ ->
+        lookup_refund(refund, settings)
+    end
+  end
+
+  def reconcile_refund(refund, expected_id \\ nil) do
+    settings = Yookassa.get_settings()
+
+    with :ok <- verify_shop(settings, refund.payment),
+         {:ok, remote} <- lookup_refund(refund, settings),
+         true <-
+           is_nil(expected_id) or remote["id"] == expected_id or {:error, :refund_id_mismatch},
+         {:ok, _} = result <- apply_refund(refund, remote) do
+      result
+    else
+      error -> record_refund_error(refund, error)
+    end
+  end
+
+  defp lookup_refund(refund, settings) do
+    case Lookup.unique(
+           &Api.list_refunds(settings, &1),
+           [payment_id: refund.payment.external_id],
+           %{"refund_id" => refund.id}
+         ) do
+      {:error, :not_found} -> {:error, :refund_outcome_unknown}
+      other -> other
+    end
+  end
+
+  defp record_refund_error(refund, {:error, reason} = error) do
+    signal = if is_atom(reason), do: Atom.to_string(reason), else: "refund_outcome_unknown"
+
+    from(r in Refund,
+      where: r.id == ^refund.id and r.status == :pending and is_nil(r.external_id)
+    )
+    |> Repo.update_all(set: [reconciliation_error: signal, updated_at: DateTime.utc_now(:second)])
+
+    Logger.warning("YooKassa refund #{refund.id} needs verification: #{signal}")
+    error
+  end
+
+  defp verify_shop(settings, payment) do
+    shop = payment.details["shop_id"] || payment.details["provider_shop_id"]
+    if shop && shop != settings.shop_id, do: {:error, :shop_mismatch}, else: :ok
   end
 
   defp apply_refund(
-         %Refund{status: :pending} = refund,
+         %Refund{} = refund,
          %{"id" => id, "status" => status} = remote
-       ) do
-    case status do
-      "succeeded" ->
-        with :ok <- check_refund_amount(refund, remote) do
-          refund
-          |> Refund.move_changeset(:succeeded, %{
-            external_id: id,
-            refunded_at: DateTime.utc_now(:second)
-          })
-          |> Ecto.Changeset.put_change(:provider, "yookassa")
-          |> Repo.update()
-          |> tap(&refund_receipt/1)
-        end
+       )
+       when is_binary(id) and status in ["pending", "succeeded", "canceled"] do
+    Repo.transaction(fn ->
+      _order = locked_order(refund.order_id) || Repo.rollback(:order_not_found)
 
-      "canceled" ->
-        refund
-        |> Refund.move_changeset(:failed, %{external_id: id})
-        |> Ecto.Changeset.put_change(:provider, "yookassa")
-        |> Repo.update()
+      payment =
+        Repo.one!(from(p in Payment, where: p.id == ^refund.payment_id, lock: "FOR UPDATE"))
 
-      _pending ->
-        refund
-        |> Ecto.Changeset.change(external_id: id, provider: "yookassa")
-        |> Repo.update()
+      locked = Repo.one!(from(r in Refund, where: r.id == ^refund.id, lock: "FOR UPDATE"))
+
+      with :ok <- check_refund_identity(locked, payment, remote),
+           {:ok, changed} <- move_refund(locked, id, status) do
+        changed
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp apply_refund(_refund, _remote), do: {:error, :bad_response}
+
+  defp move_refund(%Refund{status: status} = refund, _id, _remote_status)
+       when status != :pending,
+       do: {:ok, refund}
+
+  defp move_refund(refund, id, "succeeded") do
+    with {:ok, refund} <-
+           refund
+           |> Refund.move_changeset(:succeeded, %{
+             external_id: id,
+             refunded_at: DateTime.utc_now(:second)
+           })
+           |> Ecto.Changeset.change(provider: "yookassa", reconciliation_error: nil)
+           |> Repo.update(),
+         :ok <- Fiscal.enqueue_online_refund(refund) do
+      {:ok, refund}
     end
   end
 
-  defp apply_refund(%Refund{} = refund, _remote), do: {:ok, refund}
-
-  defp refund_receipt({:ok, %Refund{} = refund}) do
-    payment = Repo.get!(Payment, refund.payment_id)
-    order = Repo.get!(Order, refund.order_id)
-
-    case Fiscal.refund_online(order, payment, refund.amount) do
-      {:ok, _receipt} ->
-        :ok
-
-      {:error, :not_own} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.error("refund receipt of order #{order.number} failed: #{inspect(reason)}")
-    end
+  defp move_refund(refund, id, "canceled") do
+    refund
+    |> Refund.move_changeset(:failed, %{external_id: id})
+    |> Ecto.Changeset.change(provider: "yookassa", reconciliation_error: nil)
+    |> Repo.update()
   end
 
-  defp refund_receipt(_result), do: :ok
+  defp move_refund(refund, id, "pending") do
+    refund
+    |> Ecto.Changeset.change(external_id: id, provider: "yookassa", reconciliation_error: nil)
+    |> Ecto.Changeset.force_change(:updated_at, DateTime.utc_now(:second))
+    |> Repo.update()
+  end
 
-  defp check_refund_amount(refund, remote) do
-    case Api.parse_amount(remote["amount"]) do
-      {:ok, amount} when amount == refund.amount -> :ok
-      _other -> {:error, :amount_mismatch}
+  defp check_refund_identity(refund, payment, remote) do
+    settings = Yookassa.get_settings()
+
+    cond do
+      payment.provider != "yookassa" or payment.order_id != refund.order_id or
+          not is_binary(payment.external_id) ->
+        {:error, :payment_mismatch}
+
+      verify_shop(settings, payment) != :ok or check_recipient(remote, settings.shop_id) != :ok ->
+        {:error, :shop_mismatch}
+
+      match?(%{"refund_id" => id} when id != refund.id, remote["metadata"]) ->
+        {:error, :refund_id_mismatch}
+
+      refund.external_id && refund.external_id != remote["id"] ->
+        {:error, :refund_id_mismatch}
+
+      remote["payment_id"] != payment.external_id ->
+        {:error, :payment_mismatch}
+
+      Api.parse_amount(remote["amount"]) != {:ok, refund.amount} ->
+        {:error, :amount_mismatch}
+
+      true ->
+        :ok
     end
   end
 
   def capture(%Order{} = order, %Payment{status: :authorized, external_id: id} = payment)
       when is_binary(id) do
     with {:ok, remote} <-
-           Api.capture(Yookassa.get_settings(), key(payment, "capture"), id, payment.amount),
-         {:ok, _changed} <- apply_remote(remote) do
+           request_capture(Yookassa.get_settings(), capture_key(payment), id, payment.amount) do
+      confirm_capture(order, id, remote)
+    end
+  end
+
+  def capture(_order, _payment), do: :ok
+
+  def capture_key(payment), do: key(payment, "capture")
+
+  def request_capture(settings, key, id, amount) do
+    case Api.capture(settings, key, id, amount) do
+      {:ok, _remote} = result ->
+        result
+
+      {:error, reason} ->
+        case Api.get_payment(settings, id) do
+          {:ok, %{"status" => "succeeded"}} = result -> result
+          _ -> {:error, reason}
+        end
+    end
+  end
+
+  def confirm_capture(order, id, %{"id" => id, "status" => "succeeded"} = remote) do
+    with {:ok, _changed} <- apply_remote(remote) do
       Logger.info("yookassa payment #{id} of order #{order.number} was captured")
       :ok
     end
   end
 
-  def capture(_order, _payment), do: :ok
+  def confirm_capture(_order, _id, _remote), do: {:error, :capture_not_confirmed}
 
   def release(%Payment{external_id: id, details: details} = payment) when is_binary(id) do
     if details["released"] do
       :ok
     else
       with {:ok, remote} <- Api.get_payment(Yookassa.get_settings(), id) do
-        release(payment, remote["status"])
+        if remote["status"] == "succeeded",
+          do: apply_remote(remote) |> release_result(),
+          else: release(payment, remote["status"])
       end
     end
   end
@@ -184,6 +557,9 @@ defmodule Delivest.Payments.Online do
     :ok
   end
 
+  defp release_result({:ok, _changed}), do: :ok
+  defp release_result(error), do: error
+
   defp mark_released(payment) do
     with {:ok, _payment} <-
            payment
@@ -195,16 +571,42 @@ defmodule Delivest.Payments.Online do
 
   defp key(%Payment{id: id}, action), do: id <> ":" <> action
 
-  defp move(order, %Payment{status: :pending} = payment, "waiting_for_capture") do
+  defp move(order, %Payment{status: :pending} = payment, "waiting_for_capture", _amount) do
     with {:ok, _payment} <- Payments.advance(Repo, order, payment, :authorized, :system),
          {:ok, _order} <- open_to_work(order) do
       {:ok, :authorized}
     end
   end
 
-  defp move(order, %Payment{status: status} = payment, "succeeded")
+  defp move(
+         %Order{status: :cancelled} = order,
+         %Payment{status: status} = payment,
+         "succeeded",
+         amount
+       )
+       when status in [:pending, :authorized, :cancelled, :paid] do
+    with {:ok, payment} <- record_capture(order, payment, amount),
+         {:ok, _refund} <- refund_cancelled(payment) do
+      {:ok, :refunded_paid}
+    end
+  end
+
+  defp move(
+         %Order{checkout_platform: :android} = order,
+         %Payment{status: :cancelled} = payment,
+         "succeeded",
+         amount
+       ) do
+    with {:ok, payment} <- record_capture(order, payment, amount),
+         {:ok, _refund} <- refund_cancelled(payment) do
+      {:ok, :refunded_paid}
+    end
+  end
+
+  defp move(order, %Payment{status: status} = payment, "succeeded", amount)
        when status in [:pending, :authorized] do
-    with {:ok, _payment} <-
+    with {:ok, payment} <- payment |> Ecto.Changeset.change(amount: amount) |> Repo.update(),
+         {:ok, _payment} <-
            Payments.advance(Repo, order, payment, :paid, :system, %{
              paid_at: DateTime.utc_now(:second),
              fiscalized_by: if(order.crm, do: :crm)
@@ -214,18 +616,59 @@ defmodule Delivest.Payments.Online do
     end
   end
 
-  defp move(order, %Payment{status: status} = payment, "canceled")
+  defp move(order, %Payment{status: status} = payment, "canceled", _amount)
        when status in [:pending, :authorized] do
     with {:ok, _payment} <- Payments.advance(Repo, order, payment, :cancelled, :system) do
-      {:ok, if(order.awaiting_payment, do: :abandoned, else: :cancelled)}
+      result =
+        cond do
+          order.awaiting_payment and payment.details["saved_payment_method_id"] ->
+            :saved_method_canceled
+
+          order.awaiting_payment and order.checkout_platform == :android ->
+            :attempt_declined
+
+          order.awaiting_payment ->
+            :abandoned
+
+          true ->
+            :cancelled
+        end
+
+      {:ok, result}
     end
   end
 
-  defp move(_order, %Payment{status: status} = payment, "waiting_for_capture")
+  defp move(_order, %Payment{status: status} = payment, "waiting_for_capture", _amount)
        when status in [:cancelled, :failed],
        do: {:ok, {:late_hold, payment}}
 
-  defp move(_order, _payment, _status), do: {:ok, :unchanged}
+  defp move(_order, _payment, _status, _amount), do: {:ok, :unchanged}
+
+  defp record_capture(_order, %Payment{status: :paid} = payment, amount) do
+    if payment.amount == amount,
+      do: {:ok, payment},
+      else: {:error, :amount_mismatch}
+  end
+
+  defp record_capture(order, payment, amount) do
+    case payment |> Ecto.Changeset.change(amount: amount) |> Repo.update() do
+      {:ok, payment} ->
+        Payments.advance(Repo, order, payment, :paid, :system, %{
+          paid_at: DateTime.utc_now(:second),
+          fiscalized_by: if(order.crm, do: :crm)
+        })
+
+      error ->
+        error
+    end
+  end
+
+  defp refund_cancelled(payment) do
+    case Payments.refund_left(payment) do
+      left when left > 0 -> Payments.refund(payment, left, %{reason: "order cancelled"})
+      _ -> {:ok, nil}
+    end
+  end
 
   defp open_to_work(%Order{awaiting_payment: true} = order) do
     with {:ok, order} <- order |> Ecto.Changeset.change(awaiting_payment: false) |> Repo.update(),
@@ -266,8 +709,18 @@ defmodule Delivest.Payments.Online do
         else: get_in(payment.details, ["hold_amount"]) || payment.amount
 
     case Api.parse_amount(remote["amount"]) do
-      {:ok, ^expected} ->
-        :ok
+      {:ok, amount} when amount > 0 ->
+        if remote["status"] == "succeeded" do
+          if amount != expected,
+            do:
+              Logger.warning(
+                "yookassa payment #{payment.external_id} captured #{amount}, expected #{expected}"
+              )
+
+          {:ok, amount}
+        else
+          if amount == expected, do: {:ok, amount}, else: {:error, :amount_mismatch}
+        end
 
       other ->
         Logger.error(
@@ -287,44 +740,303 @@ defmodule Delivest.Payments.Online do
     )
   end
 
+  defp locked_order(order_id) do
+    Repo.one(from(o in Order, where: o.id == ^order_id, lock: "FOR UPDATE"))
+  end
+
   defp create(order, payment) do
+    if Yookassa.ready?(), do: create_enabled(order, payment), else: {:error, :online_unavailable}
+  end
+
+  defp create_enabled(order, payment) do
     settings = Yookassa.get_settings()
 
-    with {:ok, body} <- Api.create_payment(settings, payment.id, body(order, payment)),
-         {:ok, id, url} <- confirmation(body),
-         {:ok, _payment} <-
-           payment
-           |> Payment.link_changeset(id, %{
-             "confirmation_url" => url,
-             "hold_amount" => payment.amount
-           })
-           |> Repo.update() do
-      {:ok, url}
-    else
-      {:error, reason} -> {:error, reason}
-      :error -> {:error, :bad_response}
+    with :ok <- same_shop?(settings, payment.details),
+         {:ok, attempt} <- mark_provider_attempt(order, payment, settings) do
+      case attempt do
+        {:previous, current} ->
+          with {:ok, _} <- reconcile_payment(current) do
+            {:ok, Repo.reload!(current).details["confirmation_url"]}
+          end
+
+        _ ->
+          create_attempt(order, payment, settings, attempt)
+      end
     end
   end
 
-  defp body(order, payment) do
-    %{
+  defp mark_provider_attempt(order, payment, settings) do
+    Repo.transaction(fn ->
+      current = locked_order(order.id) || Repo.rollback(:not_awaiting)
+
+      if not (current.awaiting_payment and current.status == :created),
+        do: Repo.rollback(:not_awaiting)
+
+      locked = Repo.one!(from(p in Payment, where: p.id == ^payment.id, lock: "FOR UPDATE"))
+
+      if locked.status != :pending or pending(order.id).id != locked.id,
+        do: Repo.rollback(:payment_outcome_unknown)
+
+      cond do
+        locked.external_id ->
+          :existing
+
+        locked.details["provider_attempted_at"] ->
+          {:previous, locked}
+
+        true ->
+          locked
+          |> Ecto.Changeset.change(
+            details:
+              (locked.details || %{})
+              |> Map.put(
+                "provider_attempted_at",
+                DateTime.utc_now(:second) |> DateTime.to_iso8601()
+              )
+              |> Map.put("provider_shop_id", settings.shop_id)
+              |> Map.put("attempt_generation", 1)
+          )
+          |> Repo.update!()
+
+          {:fresh, 1}
+      end
+    end)
+  end
+
+  defp create_attempt(order, payment, settings, attempt) do
+    case Repo.transaction(fn ->
+           current = locked_order(order.id) || Repo.rollback(:not_awaiting)
+
+           if not (current.awaiting_payment and current.status == :created),
+             do: Repo.rollback(:not_awaiting)
+
+           locked_payment =
+             Repo.one!(from(p in Payment, where: p.id == ^payment.id, lock: "FOR UPDATE"))
+
+           if locked_payment.status != :pending or pending(order.id).id != locked_payment.id,
+             do: Repo.rollback(:payment_outcome_unknown)
+
+           context = locked_payment.details || %{}
+
+           if locked_payment.external_id do
+             {:existing, locked_payment}
+           else
+             with :ok <- same_shop?(settings, context),
+                  :ok <- saved_method_gate(context),
+                  :ok <- retry_window(locked_payment, context, order.checkout_platform),
+                  {:ok, provider_method_id} <- provider_method(order, context) do
+               create_with_method(
+                 order,
+                 payment,
+                 settings,
+                 locked_payment,
+                 context,
+                 provider_method_id
+               )
+             else
+               {:error, :saved_payment_method_not_found} ->
+                 if attempt == {:fresh, 1} and context["attempt_generation"] == 1 do
+                   locked_payment
+                   |> Ecto.Changeset.change(
+                     status: :cancelled,
+                     details: Map.put(context, "no_remote_attempt", true)
+                   )
+                   |> Repo.update!()
+
+                   {:no_remote_attempt}
+                 else
+                   Repo.rollback(:payment_outcome_unknown)
+                 end
+
+               {:error, reason} ->
+                 Repo.rollback(reason)
+             end
+           end
+         end) do
+      {:ok, {:existing, existing}} ->
+        {:ok, existing.details["confirmation_url"]}
+
+      {:ok, {:rejected, reason}} ->
+        {:error, reason}
+
+      {:ok, {:no_remote_attempt}} ->
+        {:ok, nil}
+
+      {:ok, {:created, remote, url}} ->
+        with {:ok, _changed} <- apply_created_remote(remote), do: {:ok, url}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp create_with_method(order, payment, settings, locked_payment, context, provider_method_id) do
+    with {:ok, remote} <-
+           Api.create_payment(
+             settings,
+             payment.id,
+             body(order, locked_payment, context, provider_method_id)
+           ),
+         {:ok, id, url} <- confirmation(remote),
+         :ok <- check_create_recipient(remote, context, settings.shop_id),
+         {:ok, _payment} <-
+           locked_payment
+           |> Payment.link_changeset(id, %{
+             "confirmation_url" => url,
+             "hold_amount" => locked_payment.amount
+           })
+           |> Repo.update() do
+      {:created, remote, url}
+    else
+      {:error, {:http_error, code, _} = reason}
+      when code in 400..499 and code not in [408, 409] ->
+        # A definite rejection did not create an object. A keyed checkout can
+        # retry the same payment and otherwise age out like any unpaid order.
+        locked_payment
+        |> Ecto.Changeset.change(
+          details:
+            Map.drop(context, ["provider_attempted_at", "attempt_generation", "provider_shop_id"])
+        )
+        |> Repo.update!()
+
+        {:rejected, reason}
+
+      _ ->
+        Repo.rollback(:payment_outcome_unknown)
+    end
+  end
+
+  defp body(order, payment, context, provider_method_id) do
+    base = %{
       amount: Api.amount(payment.amount),
       capture: false,
       confirmation: %{type: "redirect", return_url: return_url(order)},
       description: "Заказ #{Order.short_number(order)}",
       metadata: %{order_id: order.id, payment_id: payment.id}
     }
+
+    cond do
+      provider_method_id ->
+        Map.put(base, :payment_method_id, provider_method_id)
+
+      context["save_payment_method"] ->
+        Map.put(base, :save_payment_method, true)
+
+      true ->
+        base
+    end
   end
 
   defp confirmation(%{"id" => id, "confirmation" => %{"confirmation_url" => url}})
        when is_binary(id) and is_binary(url),
        do: {:ok, id, url}
 
+  defp confirmation(%{"id" => id, "status" => status})
+       when is_binary(id) and status in ["waiting_for_capture", "succeeded", "canceled"],
+       do: {:ok, id, nil}
+
   defp confirmation(_body), do: :error
+
+  defp same_shop?(settings, %{"shop_id" => shop_id}) do
+    if settings.shop_id == shop_id, do: :ok, else: {:error, :saved_payment_shop_changed}
+  end
+
+  defp same_shop?(_settings, _context), do: :ok
+
+  defp saved_method_gate(%{"save_payment_method" => true}) do
+    if SavedMethods.enabled?(), do: :ok, else: {:error, :saved_payment_methods_disabled}
+  end
+
+  defp saved_method_gate(%{"saved_payment_method_id" => _id}) do
+    if SavedMethods.enabled?(), do: :ok, else: {:error, :saved_payment_methods_disabled}
+  end
+
+  defp saved_method_gate(_context), do: :ok
+
+  defp provider_method(_order, %{
+         "saved_payment_method_id" => id,
+         "client_id" => client_id,
+         "shop_id" => shop_id
+       }) do
+    case SavedMethods.active(client_id, shop_id, id, "FOR UPDATE") do
+      nil -> {:error, :saved_payment_method_not_found}
+      method -> {:ok, method.provider_method_id}
+    end
+  end
+
+  defp provider_method(_order, _context), do: {:ok, nil}
+
+  defp check_recipient(%{"recipient" => %{"account_id" => id}}, shop_id)
+       when is_binary(shop_id) do
+    if to_string(id) == shop_id, do: :ok, else: {:error, :saved_payment_shop_changed}
+  end
+
+  defp check_recipient(_remote, _shop_id), do: :ok
+
+  defp check_create_recipient(remote, %{"shop_id" => shop_id}, _current_shop_id) do
+    case remote["recipient"] do
+      %{"account_id" => ^shop_id} -> :ok
+      _ -> {:error, :saved_payment_shop_changed}
+    end
+  end
+
+  defp check_create_recipient(remote, _context, shop_id), do: check_recipient(remote, shop_id)
+
+  defp retry_window(payment, context, platform) do
+    if platform == :android or context["save_payment_method"] == true or
+         not is_nil(context["saved_payment_method_id"]) or
+         context["saved_method_fallback"] == true do
+      if DateTime.diff(DateTime.utc_now(), payment.inserted_at, :second) < 82_800,
+        do: :ok,
+        else: {:error, :payment_outcome_unknown}
+    else
+      :ok
+    end
+  end
+
+  defp apply_created_remote(remote) do
+    case Api.parse_amount(remote["amount"]) do
+      {:ok, _amount} -> apply_remote(remote)
+      :error -> {:ok, :unchanged}
+    end
+  end
+
+  defp check_payment_recipient(%Payment{details: %{"shop_id" => shop_id}}, remote),
+    do: check_create_recipient(remote, %{"shop_id" => shop_id}, shop_id)
+
+  defp check_payment_recipient(_payment, _remote), do: :ok
+
+  defp maybe_save_method(
+         %Payment{
+           details: %{
+             "save_payment_method" => true,
+             "client_id" => client_id,
+             "shop_id" => shop_id,
+             "consented_at" => consented_at
+           }
+         },
+         remote
+       ) do
+    with %{"account_id" => ^shop_id} <- remote["recipient"],
+         %{"saved" => true} = method <- remote["payment_method"] do
+      SavedMethods.save_from_provider(client_id, shop_id, method, consented_at)
+    else
+      _ -> :ok
+    end
+  end
+
+  defp maybe_save_method(_payment, _remote), do: :ok
 
   defp return_url(order) do
     slug = Repo.one(from(b in Branch, where: b.id == ^order.branch_id, select: b.slug))
-    Application.fetch_env!(:delivest, :client_origin) <> "/#{slug}?order=" <> order.id
+
+    case order.mobile_app_id && Repo.get(Delivest.Mobile.Application, order.mobile_app_id) do
+      %Delivest.Mobile.Application{active: true} = app ->
+        "https://#{app.links_domain}/mobile/orders/#{slug}/#{order.id}"
+
+      _ ->
+        Delivest.PublicSite.primary_url() <> "/#{slug}?order=" <> order.id
+    end
   end
 
   defp pending(order_id) do

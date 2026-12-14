@@ -45,9 +45,10 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     branch = insert(:branch)
     conn = login(conn, ["statistics.read"], branch)
 
-    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/analytics/funnel")
-    refute has_element?(view, "#statistics-report")
-    refute has_element?(view, ~s{a[href*="tab=funnel"]})
+    assert {:error, {:redirect, %{to: destination}}} =
+             live(conn, ~p"/staff/b/#{branch}/analytics/funnel")
+
+    assert destination == "/staff/dashboard"
   end
 
   test "enabled funnel shows collection state without manual calculation controls", %{conn: conn} do
@@ -88,6 +89,41 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     refute has_element?(manager, "select[name=branch_id]")
   end
 
+  test "franchise ranking and exact table use filtered report branch rows", %{conn: conn} do
+    branch = insert(:branch)
+    assert {:ok, _} = Features.configure("analytics_franchise", :franchise, true, actor: "host")
+
+    assert {:ok, _} =
+             Features.configure("analytics_franchise", {:branch, branch.id}, true, actor: "host")
+
+    published(branch, "analytics_extended", [
+      {"extended", "channel", "app", %{"completed" => 42, "revenue" => 1400}},
+      {"extended", "channel", "staff", %{"completed" => 2, "revenue" => 300}}
+    ])
+
+    conn = login(conn, ["statistics.read", "statistics.network"], branch)
+    {:ok, view, _} = live(conn, ~p"/staff/analytics/comparison?period=today&channel=app")
+    row = "#statistics-branch-#{branch.id}"
+
+    assert has_element?(view, "#statistics-ranking-chart[data-chart]")
+
+    assert has_element?(
+             view,
+             "#{row} td[data-column=branch]",
+             ~r/^\s*#{Regex.escape(branch.name)}\s*$/
+           )
+
+    assert has_element?(view, "#{row} td[data-column=completed]", ~r/^\s*42\s*$/)
+    refute has_element?(view, "#{row} td[data-column=completed]", ~r/^\s*44\s*$/)
+
+    view
+    |> element("#statistics-ranking-metric")
+    |> render_change(%{"metric" => "orders_per_day"})
+
+    assert_patch(view)
+    assert has_element?(view, "#{row} td[data-column=per_day]", ~r/^\s*42\.00\s*$/)
+  end
+
   test "branch franchise link stays hidden while the global feature is off", %{conn: conn} do
     branch = insert(:branch)
     conn = login(conn, ["statistics.read", "statistics.network"], branch)
@@ -119,7 +155,10 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
       )
 
     assert has_element?(view, "#statistics-funnel-path", "Sessions started")
-    assert has_element?(view, "#statistics-funnel-path", "Visits")
+    assert has_element?(view, "#statistics-funnel-path", "Menu views")
+
+    assert has_element?(view, "#statistics-funnel-chart[data-chart]")
+    assert has_element?(view, "#statistics-funnel-data")
     assert has_element?(view, "#statistics-funnel-sources", "Direct visit")
     assert has_element?(view, "#statistics-funnel-sources", "Unknown source")
     assert has_element?(view, "#statistics-funnel-sources", "unverified observations")
@@ -160,13 +199,19 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     refute has_element?(view, "#statistics-report-state", "Last successful check")
     refute has_element?(view, "#statistics-report-state", "Oldest successful bucket")
     assert has_element?(view, "#statistics-report-summary", "Average check")
+
+    assert has_element?(
+             view,
+             "#statistics-report-summary .statistics-metric-card .statistics-metric-icon"
+           )
+
     assert has_element?(view, "#statistics-report-summary", OrderHelpers.money(750))
     assert has_element?(view, "#statistics-report-summary", "Cancelled")
     assert has_element?(view, "#statistics-report-summary", "Refunded")
-    assert has_element?(view, "#statistics-report-table", "App")
-    assert has_element?(view, ~s{select[name="channel"] option}, "App")
+    assert has_element?(view, "#statistics-report-rows-table", "Storefront")
+    assert has_element?(view, ~s{select[name="channel"] option}, "Storefront")
     refute has_element?(view, ~s{input[name="channel"]})
-    refute has_element?(view, "#statistics-report-table td", "channel")
+    refute has_element?(view, "#statistics-report-rows-table td", "channel")
   end
 
   test "network channel totals include only authorized feature-enabled branches" do
@@ -268,8 +313,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     admin_conn = login(conn, ["admin"], branch)
     {:ok, view, _} = live(admin_conn, ~p"/staff/b/#{branch}/analytics/funnel?period=today")
     assert {:ok, _} = Features.configure("analytics_funnel", :franchise, false, actor: "host")
-    refute has_element?(view, "#statistics-rebuild")
-    render_patch(view, ~p"/staff/b/#{branch}/analytics/funnel?period=today")
-    refute has_element?(view, "#statistics-report")
+    assert_redirect(view, ~p"/staff/b/#{branch}/statistics?period=today")
   end
 end

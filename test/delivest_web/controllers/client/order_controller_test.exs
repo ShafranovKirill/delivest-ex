@@ -1,5 +1,6 @@
 defmodule DelivestWeb.Client.OrderControllerTest do
-  use DelivestWeb.ConnCase, async: true
+  # The epoch restore test updates a shared singleton inside its sandbox transaction.
+  use DelivestWeb.ConnCase, async: false
 
   import Delivest.Factory
 
@@ -7,12 +8,13 @@ defmodule DelivestWeb.Client.OrderControllerTest do
   alias Delivest.Integrations.Crm.BranchSettings
   alias Delivest.Integrations.Frontpad
   alias Delivest.Media
-  alias Delivest.Oms.Order
+  alias Delivest.Oms.{Order, OrderItem, OrderItemModifier}
   alias Delivest.OrderFixtures
   alias Delivest.Repo
   alias DelivestWeb.ClientToken
 
   setup %{conn: conn} do
+    Cachex.clear(:franchise_cache)
     branch = insert(:branch, is_active: true)
 
     Repo.insert!(%BranchInfo{
@@ -68,6 +70,237 @@ defmodule DelivestWeb.Client.OrderControllerTest do
 
   defp keyed(conn, key), do: put_req_header(conn, "idempotency-key", key)
 
+  test "public cutlery count is ignored when disabled and accepts zero when enabled", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+    params = order_params(branch, cart_id, %{"persons" => 5})
+    first = conn |> post(~p"/client/orders", params) |> json_response(200)
+    assert first["data"]["persons"] == nil
+
+    assert {:ok, _} = Delivest.Franchise.SettingsStore.save(%{cutlery_enabled: true})
+    {conn, cart_id} = cart_with_product(recycle_with_headers(conn), branch, product)
+
+    zero =
+      conn
+      |> post(~p"/client/orders", order_params(branch, cart_id, %{"persons" => 0}))
+      |> json_response(200)
+
+    assert zero["data"]["persons"] == 0
+  end
+
+  test "keyed retry survives a cutlery setting change", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+    params = order_params(branch, cart_id, %{"persons" => 3})
+    key = Ecto.UUID.generate()
+    first = conn |> keyed(key) |> post(~p"/client/orders", params) |> json_response(200)
+    assert first["data"]["persons"] == nil
+
+    assert {:ok, _} = Delivest.Franchise.SettingsStore.save(%{cutlery_enabled: true})
+
+    replay =
+      conn
+      |> recycle_with_headers()
+      |> keyed(key)
+      |> post(~p"/client/orders", params)
+      |> json_response(200)
+
+    assert replay["data"]["id"] == first["data"]["id"]
+    assert replay["data"]["persons"] == nil
+  end
+
+  test "checkout saves a fixed or calculated ready estimate for immediate pickup", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+
+    fixed = conn |> post(~p"/client/orders", order_params(branch, cart_id)) |> json_response(200)
+    fixed_ready = DateTime.from_iso8601(fixed["data"]["estimated_ready_at"]) |> elem(1)
+    fixed_created = DateTime.from_iso8601(fixed["data"]["inserted_at"]) |> elem(1)
+    assert DateTime.diff(fixed_ready, fixed_created, :minute) in 29..31
+    assert fixed["data"]["estimated_delivery_at"] == nil
+
+    staff = insert(:staff, role: insert(:role, permissions: ["branches.update"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+
+    assert {:ok, _} =
+             Delivest.Oms.OrderTiming.update(staff, branch.id, %{
+               mode: "calculated",
+               kitchen_minutes: "25",
+               packing_minutes: "3"
+             })
+
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+
+    calculated =
+      conn |> post(~p"/client/orders", order_params(branch, cart_id)) |> json_response(200)
+
+    ready = DateTime.from_iso8601(calculated["data"]["estimated_ready_at"]) |> elem(1)
+    created = DateTime.from_iso8601(calculated["data"]["inserted_at"]) |> elem(1)
+    assert DateTime.diff(ready, created, :minute) in 27..29
+    assert calculated["data"]["estimated_delivery_at"] == nil
+  end
+
+  test "calculated cart preview and checkout ETA agree for several portions", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    staff = insert(:staff, role: insert(:role, permissions: ["branches.update"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+
+    assert {:ok, _} =
+             Delivest.Oms.OrderTiming.update(staff, branch.id, %{
+               mode: "calculated",
+               kitchen_minutes: "30",
+               product_minutes: %{product.id => "30"}
+             })
+
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+
+    conn =
+      Enum.reduce(1..4, conn, fn _, conn ->
+        post(conn, ~p"/client/cart/#{cart_id}/items/#{product.id}")
+        |> recycle_with_headers()
+      end)
+
+    preview = conn |> get(~p"/client/cart?branch_id=#{branch.id}") |> json_response(200)
+    assert preview["data"]["prep_minutes"] == 42
+
+    data =
+      conn
+      |> post(~p"/client/orders", order_params(branch, cart_id))
+      |> json_response(200)
+      |> Map.fetch!("data")
+
+    ready = DateTime.from_iso8601(data["estimated_ready_at"]) |> elem(1)
+    created = DateTime.from_iso8601(data["inserted_at"]) |> elem(1)
+    assert DateTime.diff(ready, created, :minute) in 41..43
+  end
+
+  test "fixed delivery ETA is exactly the configured total", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    staff = insert(:staff, role: insert(:role, permissions: ["branches.update"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+
+    assert {:ok, _} =
+             Delivest.Oms.OrderTiming.update(staff, branch.id, %{fixed_delivery_minutes: "47"})
+
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+
+    params =
+      order_params(branch, cart_id, %{
+        "fulfillment_type" => "delivery",
+        "address" => %{"street" => "Ленина", "house" => "1"}
+      })
+
+    data = conn |> post(~p"/client/orders", params) |> json_response(200) |> Map.fetch!("data")
+    delivered = DateTime.from_iso8601(data["estimated_delivery_at"]) |> elem(1)
+    created = DateTime.from_iso8601(data["inserted_at"]) |> elem(1)
+
+    assert DateTime.diff(delivered, created, :minute) in 46..48
+    assert data["estimated_ready_at"] == nil
+  end
+
+  test "a rejected preparation slot leaves the cart available for a new checkout", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+    now = DateTime.utc_now(:second)
+    too_soon = now |> DateTime.add(2, :minute) |> DateTime.to_iso8601()
+    retry_at = now |> DateTime.add(3, :hour) |> DateTime.to_iso8601()
+
+    rejection =
+      conn
+      |> keyed(Ecto.UUID.generate())
+      |> post(~p"/client/orders", order_params(branch, cart_id, %{"cook_by" => too_soon}))
+
+    assert %{"error" => "preorder_unavailable"} = json_response(rejection, 422)
+    refute Repo.get_by(Order, cart_id: cart_id)
+
+    retry =
+      rejection
+      |> recycle_with_headers()
+      |> keyed(Ecto.UUID.generate())
+      |> post(~p"/client/orders", order_params(branch, cart_id, %{"cook_by" => retry_at}))
+
+    assert %{"data" => %{"id" => id}} = json_response(retry, 200)
+    assert Repo.get!(Order, id).cook_by == DateTime.from_iso8601(retry_at) |> elem(1)
+  end
+
+  test "a delivery preorder uses the current road time for the quoted zone", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    branch_id = branch.id
+
+    BranchInfo
+    |> Repo.get_by!(branch_id: branch_id)
+    |> BranchInfo.changeset(%{
+      timing: %{mode: :calculated, kitchen_minutes: 25, travel_minutes: 35}
+    })
+    |> Repo.update!()
+
+    Repo.insert!(%Delivest.Delivery.Settings{branch_id: branch_id, mode: :zones})
+
+    %Delivest.Delivery.Zone{branch_id: branch_id, name: "Outer zone", delivery_minutes: 45}
+    |> Delivest.Delivery.Zone.radius_changeset({55.5, 37.5}, 2)
+    |> Repo.insert!()
+
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+    now = DateTime.utc_now(:second)
+
+    params =
+      order_params(branch, cart_id, %{
+        "fulfillment_type" => "delivery",
+        "address" => %{
+          "street" => "Ленина",
+          "house" => "1",
+          "latitude" => 55.5,
+          "longitude" => 37.5
+        }
+      })
+
+    too_soon = DateTime.add(now, 65, :minute) |> DateTime.to_iso8601()
+    accepted = DateTime.add(now, 72, :minute) |> DateTime.to_iso8601()
+
+    rejected = post(conn, ~p"/client/orders", Map.put(params, "cook_by", too_soon))
+    assert %{"error" => "preorder_unavailable"} = json_response(rejected, 422)
+    refute Repo.get_by(Order, cart_id: cart_id)
+
+    data =
+      rejected
+      |> recycle_with_headers()
+      |> post(~p"/client/orders", Map.put(params, "cook_by", accepted))
+      |> json_response(200)
+      |> Map.fetch!("data")
+
+    assert data["cook_by"] == accepted
+    assert data["estimated_delivery_at"] == nil
+    assert data["promised_delivery_at"] == nil
+  end
+
   test "keyed retry returns the original order after cart detach and branch pause", %{
     conn: conn,
     branch: branch,
@@ -94,6 +327,70 @@ defmodule DelivestWeb.Client.OrderControllerTest do
              |> json_response(200)
 
     assert Repo.aggregate(Order, :count) == 1
+  end
+
+  test "franchise maintenance rejects new public orders but preserves a keyed retry and order status",
+       %{
+         conn: conn,
+         branch: branch,
+         product: product
+       } do
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+    key = Ecto.UUID.generate()
+    params = order_params(branch, cart_id)
+    first = conn |> keyed(key) |> post(~p"/client/orders", params) |> json_response(200)
+    id = first["data"]["id"]
+
+    staff = insert(:staff, role: insert(:role, permissions: ["franchise.update"]))
+
+    assert {:ok, _} =
+             Delivest.Franchise.update_settings(staff, %{"maintenance_enabled" => "true"})
+
+    assert %{"error" => "storefront_maintenance"} =
+             conn
+             |> recycle_with_headers()
+             |> post(~p"/client/orders", params)
+             |> json_response(503)
+
+    assert %{"data" => %{"id" => ^id}} =
+             conn
+             |> recycle_with_headers()
+             |> keyed(key)
+             |> post(~p"/client/orders", params)
+             |> json_response(200)
+
+    assert %{"data" => %{"id" => ^id}} =
+             conn |> recycle_with_headers() |> get(~p"/client/orders/#{id}") |> json_response(200)
+
+    assert Repo.aggregate(Order, :count) == 1
+  end
+
+  test "branch maintenance rejects fresh public checkout and resumes after disabling", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+    staff = insert(:staff, role: insert(:role, permissions: ["branches.update"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+
+    assert {:ok, _} =
+             Delivest.Identity.update_branch(staff, branch, %{}, %{"maintenance_enabled" => true})
+
+    response = conn |> post(~p"/client/orders", order_params(branch, cart_id))
+    assert get_resp_header(response, "retry-after") == ["60"]
+    assert json_response(response, 503)["error"] == "storefront_maintenance"
+
+    assert {:ok, _} =
+             Delivest.Identity.update_branch(staff, branch, %{}, %{"maintenance_enabled" => false})
+
+    assert %{"data" => %{"id" => _}} =
+             conn
+             |> recycle_with_headers()
+             |> post(~p"/client/orders", order_params(branch, cart_id))
+             |> json_response(200)
   end
 
   test "keyed retry with changed accepted payload conflicts, ignored fields do not", %{
@@ -228,6 +525,49 @@ defmodule DelivestWeb.Client.OrderControllerTest do
              |> json_response(200)
   end
 
+  test "restored epoch invalidates an old revision even when catalog version is reused", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+
+    old_revision =
+      conn
+      |> get(~p"/client/cart?branch_id=#{branch.id}")
+      |> json_response(200)
+      |> get_in(["data", "revision"])
+
+    catalog_version = Repo.get!(Delivest.Identity.Branch, branch.id).catalog_version
+
+    Repo.query!(
+      "UPDATE storefront_epoch SET epoch = md5(random()::text || clock_timestamp()::text)"
+    )
+
+    product |> Ecto.Changeset.change(price: 500) |> Repo.update!()
+    assert Repo.get!(Delivest.Identity.Branch, branch.id).catalog_version == catalog_version
+
+    assert %{"error" => "cart_changed"} =
+             conn
+             |> recycle_with_headers()
+             |> post(
+               ~p"/client/orders",
+               order_params(branch, cart_id, %{"cart_revision" => old_revision})
+             )
+             |> json_response(409)
+
+    refreshed =
+      conn
+      |> recycle_with_headers()
+      |> get(~p"/client/cart?branch_id=#{branch.id}")
+      |> json_response(200)
+      |> Map.fetch!("data")
+
+    assert refreshed["total_amount"] == 500
+    refute refreshed["revision"] == old_revision
+  end
+
   test "branch payload does not expose CRM credentials", %{conn: conn, branch: branch} do
     body = conn |> post(~p"/client/branches/#{branch.id}/select") |> json_response(200)
 
@@ -273,7 +613,7 @@ defmodule DelivestWeb.Client.OrderControllerTest do
     params = Map.put(order_params(branch, cart_id), "payment_method", "cash")
 
     assert %{"error" => "payment_method_disabled"} =
-             conn |> post(~p"/client/orders", params) |> json_response(422)
+             conn |> post(~p"/client/orders", params) |> contract_json_response(422)
   end
 
   test "the customer cancels an unaccepted order once", %{
@@ -382,11 +722,26 @@ defmodule DelivestWeb.Client.OrderControllerTest do
     id = order["data"]["id"]
     assert [%{"image_url" => ^image_url}] = order["data"]["items"]
 
+    item = Repo.get_by!(OrderItem, order_id: id)
+    modifier_id = Ecto.UUID.generate()
+
+    %{id: snapshot_id} =
+      Repo.insert!(%OrderItemModifier{
+        order_item_id: item.id,
+        modifier_id: modifier_id,
+        name: "Стандартный"
+      })
+
     assert %{
              "data" => %{
                "id" => ^id,
                "total_amount" => 300,
-               "items" => [%{"image_url" => ^image_url}],
+               "items" => [
+                 %{
+                   "image_url" => ^image_url,
+                   "modifiers" => [%{"id" => ^snapshot_id, "modifier_id" => ^modifier_id}]
+                 }
+               ],
                "inserted_at" => inserted_at
              }
            } =
@@ -500,10 +855,10 @@ defmodule DelivestWeb.Client.OrderControllerTest do
     body =
       conn
       |> post(~p"/client/orders", order_params(branch, cart_id, %{"customer_phone" => "123"}))
-      |> json_response(422)
+      |> contract_json_response(422)
 
-    assert body["error"] == "validation_failed"
-    assert body["details"]["customer_phone"]
+    assert %{"error" => "validation_failed", "details" => %{"customer_phone" => [message]}} = body
+    assert is_binary(message)
   end
 
   test "blocked clients cannot order", %{conn: conn, branch: branch, product: product} do
@@ -520,6 +875,32 @@ defmodule DelivestWeb.Client.OrderControllerTest do
   end
 
   describe "active orders" do
+    test "all scope pages old active orders without changing the web response", %{
+      conn: conn,
+      branch: branch,
+      product: product
+    } do
+      conn = start_session(conn, branch)
+      {conn, cart_id} = cart_with_product(conn, branch, product)
+      conn = post(conn, ~p"/client/orders", order_params(branch, cart_id))
+      order = Repo.get!(Order, json_response(conn, 200)["data"]["id"])
+      stale = DateTime.add(DateTime.utc_now(:second), -8, :hour)
+      order |> Ecto.Changeset.change(inserted_at: stale) |> Repo.update!()
+
+      web = conn |> recycle_with_headers() |> get(~p"/client/orders/active") |> json_response(200)
+      assert web == %{"data" => []}
+
+      mobile =
+        conn
+        |> recycle_with_headers()
+        |> get(~p"/client/orders/active?scope=all&limit=1")
+        |> json_response(200)
+
+      assert [%{"id" => id}] = mobile["data"]
+      assert id == order.id
+      assert mobile["next_cursor"] == nil
+    end
+
     test "lists orders of the current session only", %{
       conn: conn,
       branch: branch,
@@ -628,7 +1009,7 @@ defmodule DelivestWeb.Client.OrderControllerTest do
             "/client/orders?limit=6&cursor=abc"
           ] do
         assert %{"error" => "invalid_pagination"} =
-                 actor |> get(path) |> json_response(400)
+                 actor |> get(path) |> contract_json_response(400)
       end
     end
 
@@ -771,10 +1152,12 @@ defmodule DelivestWeb.Client.OrderControllerTest do
     } do
       client = insert(:client, phone: "+79995556678")
       retired = insert_branch_product(branch.id, price: 100)
+      stopped = insert_branch_product(branch.id, price: 100)
       conn = start_session(conn, branch)
       {conn, cart_id} = cart_with_product(conn, branch, product)
       conn = post(conn, ~p"/client/cart/#{cart_id}/items/#{product.id}")
       conn = post(recycle_with_headers(conn), ~p"/client/cart/#{cart_id}/items/#{retired.id}")
+      conn = post(recycle_with_headers(conn), ~p"/client/cart/#{cart_id}/items/#{stopped.id}")
 
       order_id =
         conn
@@ -785,6 +1168,11 @@ defmodule DelivestWeb.Client.OrderControllerTest do
         |> get_in(["data", "id"])
 
       retired |> Ecto.Changeset.change(is_active: false) |> Repo.update!()
+
+      staff =
+        insert(:staff, role: build(:role, permissions: ["stops.update"]), branches: [branch])
+
+      assert {:ok, _stop} = Delivest.Net.Stops.stop(staff, branch.id, stopped, :until_resumed)
 
       conn = conn |> recycle_with_headers() |> get(~p"/client/cart?branch_id=#{branch.id}")
       new_cart_id = json_response(conn, 200)["data"]["id"]

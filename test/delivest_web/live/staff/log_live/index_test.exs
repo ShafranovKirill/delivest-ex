@@ -191,11 +191,17 @@ defmodule DelivestWeb.Staff.LogLive.IndexTest do
     {conn, _staff} = login(conn, ["logs.read"])
     log("error", "database exploded")
     log("warning", "product.updated failed")
+    log("critical", "critical connection failure")
     log("info", "GET /staff/logs")
 
-    {:ok, _lv, errors} = live(conn, ~p"/staff/logs/errors")
+    {:ok, errors_view, errors} = live(conn, ~p"/staff/logs/errors")
     assert errors =~ "database exploded"
     refute errors =~ "product.updated failed"
+
+    errors_view |> form("#logs-filter", %{"level" => "critical"}) |> render_change()
+    assert_patch(errors_view, ~p"/staff/logs/errors?level=critical")
+    assert has_element?(errors_view, "#app-logs", "critical connection failure")
+    refute has_element?(errors_view, "#app-logs", "database exploded")
 
     {:ok, lv, raw} = live(conn, ~p"/staff/logs/raw")
     assert raw =~ "GET /staff/logs"

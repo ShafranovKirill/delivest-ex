@@ -1,6 +1,7 @@
 defmodule DelivestWeb.Staff.IntegrationLive.HealthComponent do
   use DelivestWeb, :live_component
 
+  alias Delivest.Identity
   alias Delivest.Integrations.Health
   alias Delivest.Integrations.Health.Status
   alias DelivestWeb.Staff.IntegrationLive.{Presentation, StateComponents}
@@ -49,13 +50,18 @@ defmodule DelivestWeb.Staff.IntegrationLive.HealthComponent do
   def render(assigns) do
     ~H"""
     <div id={@id}>
-      <StateComponents.summary id={"#{@id}-summary"} state={@state} branch={@context.branch}>
+      <StateComponents.summary
+        id={"#{@id}-summary"}
+        state={@state}
+        branch={@context.branch}
+        can_recover={Identity.can?(@staff, "orders.update")}
+      >
         <:action>
           <button
             :if={@checkable?}
             id={"#{@id}-check"}
             type="button"
-            class="btn btn-sm"
+            class="staff-button staff-button-sm"
             phx-click="check"
             phx-target={@myself}
             phx-disable-with={gettext("Checking...")}

@@ -3,6 +3,7 @@ defmodule Delivest.Integrations.YandexAds do
   import Ecto.Query
   alias Delivest.{Features, Repo}
   alias Delivest.Identity, as: Accounts
+  alias Delivest.Integrations.StaffAccess
 
   alias Delivest.Integrations.YandexAds.{
     Settings,
@@ -23,6 +24,7 @@ defmodule Delivest.Integrations.YandexAds do
     feed: {:feed_enabled, "yandex_feed"},
     costs: {:costs_enabled, "yandex_costs"}
   }
+  @public_streams [:browser, :conversions, :ecommerce]
   @identifiers ~w(client_id yclid campaign_id ad_id)
   # Fence collected identities and conversions only when their destination or
   # collection permissions change. Expense and feed preferences are independent.
@@ -80,8 +82,14 @@ defmodule Delivest.Integrations.YandexAds do
 
   def update_settings(staff, attrs), do: update_settings(staff, attrs, nil)
 
-  def update_settings(staff, attrs, expected_generation) do
-    if Accounts.can?(staff, "admin") do
+  def update_settings(staff, attrs, expected_generation),
+    do: save_settings(staff, attrs, expected_generation, false)
+
+  def update_collection_settings(staff, attrs), do: save_settings(staff, attrs, nil, true)
+
+  defp save_settings(staff, attrs, expected_generation, configure_streams?) do
+    if Accounts.can?(Accounts.fresh_staff(staff), "admin") and
+         Delivest.Integrations.StaffAccess.allowed?(:yandex_ads) do
       Repo.transaction(fn ->
         Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended('yandex-ads-settings',0))")
         previous = get_settings()
@@ -148,6 +156,8 @@ defmodule Delivest.Integrations.YandexAds do
              |> Ecto.Changeset.put_change(:generation, generation)
              |> Repo.insert_or_update(log: false) do
           {:ok, settings} ->
+            if configure_streams?, do: configure_streams(settings, "staff:" <> staff.id)
+
             Repo.update_all(
               from(c in Conversion,
                 where: c.generation != ^settings.generation and c.status in ["pending", "sending"]
@@ -170,6 +180,32 @@ defmodule Delivest.Integrations.YandexAds do
     end
   end
 
+  # Stream settings are authoritative for collection. The grants retain existing generation
+  # fences for jobs and event publication and are staged with the selected branches.
+  defp configure_streams(%Settings{enabled: true, branch_ids: [_ | _]} = settings, actor) do
+    for {field, feature} <- Enum.sort(Map.values(@streams)), Map.get(settings, field) do
+      grant_stream(feature, :franchise, actor)
+
+      for branch_id <- Enum.sort(settings.branch_ids) do
+        grant_stream(feature, {:branch, branch_id}, actor)
+      end
+    end
+
+    :ok
+  end
+
+  defp configure_streams(_settings, _actor), do: :ok
+
+  defp grant_stream(feature, scope, actor) do
+    case Features.configure(feature, scope, true,
+           actor: actor,
+           selected_integration_branches: true
+         ) do
+      {:ok, _} -> :ok
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
   def enabled?(stream, branch_id), do: enabled?(get_settings(), stream, branch_id)
 
   def account_key(settings), do: settings.account_scope || "unconfigured"
@@ -177,9 +213,13 @@ defmodule Delivest.Integrations.YandexAds do
   def feature_token(stream, branch_id) do
     {_flag, feature} = Map.fetch!(@streams, stream)
 
-    case Features.snapshot(feature, {:branch, branch_id}) do
-      {:ok, token} -> %{"franchise" => token.franchise, "branch" => token.branch}
-      _ -> nil
+    if StaffAccess.allowed?(:yandex_ads) do
+      case Features.snapshot(feature, {:branch, branch_id}) do
+        {:ok, token} -> %{"franchise" => token.franchise, "branch" => token.branch}
+        _ -> nil
+      end
+    else
+      nil
     end
   end
 
@@ -204,16 +244,21 @@ defmodule Delivest.Integrations.YandexAds do
 
   def enabled?(%Settings{} = settings, stream, branch_id) do
     case @streams[stream] do
-      {flag, feature} ->
-        credential_available?(settings, stream) and settings.enabled and
-          Map.get(settings, flag) == true and
-          branch_id in settings.branch_ids and
-          (stream in [:feed, :costs] or settings.privacy_approved) and
+      {_flag, feature} ->
+        StaffAccess.allowed?(:yandex_ads) and stream_allowed?(settings, stream, branch_id) and
           Features.enabled?(feature, {:branch, branch_id})
 
       _ ->
         false
     end
+  end
+
+  defp stream_allowed?(settings, stream, branch_id) do
+    {flag, _feature} = Map.fetch!(@streams, stream)
+
+    credential_available?(settings, stream) and settings.enabled and
+      Map.get(settings, flag) == true and branch_id in settings.branch_ids and
+      (stream in [:feed, :costs] or settings.privacy_approved)
   end
 
   defp credential_available?(settings, :conversions),
@@ -229,26 +274,48 @@ defmodule Delivest.Integrations.YandexAds do
 
   def public_config(branch_id) do
     settings = get_settings()
+    integration_allowed? = StaffAccess.allowed?(:yandex_ads)
+
+    snapshots =
+      @public_streams
+      |> Enum.map(fn stream -> elem(Map.fetch!(@streams, stream), 1) end)
+      |> Features.snapshots({:branch, branch_id})
+
+    tokens =
+      Map.new(@public_streams, fn stream ->
+        {_flag, feature} = Map.fetch!(@streams, stream)
+
+        token =
+          case snapshots[feature] do
+            {:ok, value} -> %{"franchise" => value.franchise, "branch" => value.branch}
+            _ -> nil
+          end
+
+        {stream, token}
+      end)
 
     feature_version =
-      {settings.generation,
-       Enum.map([:browser, :conversions, :ecommerce], &feature_token(&1, branch_id))}
+      {settings.generation, Enum.map(@public_streams, &tokens[&1])}
       |> :erlang.term_to_binary()
       |> then(&:crypto.hash(:sha256, &1))
       |> Base.url_encode64(padding: false)
 
-    browser = enabled?(settings, :browser, branch_id)
+    allowed =
+      Map.new(@public_streams, fn stream ->
+        {stream,
+         integration_allowed? and stream_allowed?(settings, stream, branch_id) and
+           not is_nil(tokens[stream])}
+      end)
 
-    capture =
-      browser or enabled?(settings, :conversions, branch_id) or
-        enabled?(settings, :ecommerce, branch_id)
+    browser = allowed.browser
+    capture = browser or allowed.conversions or allowed.ecommerce
 
     %{
       enabled: browser,
       counter_id: if(browser, do: settings.counter_id),
       generation: settings.generation,
       feature_version: feature_version,
-      ecommerce: browser and enabled?(settings, :ecommerce, branch_id),
+      ecommerce: browser and allowed.ecommerce,
       capture: capture,
       collection_basis: if(capture, do: "admin_approved", else: "disabled"),
       webvisor: false

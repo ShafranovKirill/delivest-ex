@@ -41,7 +41,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
          |> assign_settings(settings)
          |> assign_context()
          |> put_flash(:info, gettext("Settings saved"))
-         |> push_event("staff:form-saved", %{})}
+         |> push_event("staff:form-saved", %{id: "fiscal-settings"})}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply,
@@ -98,6 +98,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
+      compact={assigns[:compact_settings_header] || false}
       back={~p"/staff/b/#{@current_branch}/integrations"}
       title={gettext("Receipts")}
       subtitle={
@@ -110,7 +111,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
         <button
           type="submit"
           form="fiscal-settings"
-          class="btn btn-primary"
+          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save")}
@@ -137,10 +138,26 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
         for={@form}
         id="fiscal-settings"
         phx-change="validate"
-        data-staff-dirty
+        data-staff-dirty="save"
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
+        <.input
+          field={@form[:enabled]}
+          type="checkbox"
+          role="switch"
+          class="staff-switch"
+          label="Выпуск новых фискальных чеков в этом филиале"
+          disabled={not @can_edit}
+        />
+        <p class="text-sm text-base-content/70">
+          Для выпуска чеков также должен быть включён общий переключатель франшизы.
+          <.link
+            :if={Identity.can?(@current_staff, "franchise.update")}
+            navigate={~p"/staff/franchise/fiscal"}
+            class="staff-link"
+          >{gettext("Network fiscal settings")}</.link>
+        </p>
         <.input
           field={@form[:mode]}
           type="select"
@@ -162,6 +179,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
                 field={atol[:password]}
                 type="password"
                 value=""
+                autocomplete="new-password"
                 label={gettext("Password")}
                 placeholder={
                   if @settings.atol.password, do: gettext("Saved, enter a new one to replace it")

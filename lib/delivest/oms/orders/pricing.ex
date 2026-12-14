@@ -19,6 +19,8 @@ defmodule Delivest.Oms.Orders.Pricing do
             else: attrs["_authenticated_client_id"]
           ),
         source: (order && order.source) || attrs["source"] || "app",
+        checkout_platform:
+          if(order, do: order.checkout_platform, else: attrs["_checkout_platform"]),
         fulfillment_type: fulfillment(attrs, order),
         code: cart.promo_code,
         promo_gifts: cart.promo_gifts,
@@ -36,7 +38,7 @@ defmodule Delivest.Oms.Orders.Pricing do
       cart.product_snapshot ||
         Net.list_branch_products_by_ids(cart.branch_id, product_ids, preload: [:category])
 
-    result = %{result | products: products}
+    result = %{result | products: products, total_before_stars: result.total}
 
     with :ok <- validate_products(products, product_ids),
          :ok <- validate_gifts(result, cart.promo_gifts),

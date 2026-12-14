@@ -7,6 +7,127 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
   alias Delivest.{Repo, Relations}
   alias DelivestWeb.Staff.ProductLive.ProductTags
 
+  test "the product editor saves a combo group with a branch dish and a surcharge", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    dish = insert_menu_dish(branch, name: "Burger", price: 35_000)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products/new")
+
+    lv
+    |> form("#product-form", product: %{name: "Lunch combo", price: "450", is_combo: true})
+    |> render_change()
+
+    assert has_element?(lv, "#product-combo-editor")
+    lv |> element("#product-combo-editor button[phx-click='add_combo_group']") |> render_click()
+
+    lv
+    |> element(
+      "#product-combo-editor button[phx-value-group='0'][phx-value-index='0'][phx-click*='pick_combo_option']"
+    )
+    |> render_click()
+
+    lv |> element("#combo-product-picker button[phx-click='collapse']") |> render_click()
+    lv |> element("#combo-product-picker-product-#{dish.id} input") |> render_click()
+    lv |> element("#combo-product-picker button[phx-click='save']") |> render_click()
+    assert has_element?(lv, "#product-combo-editor button", dish.name)
+
+    lv
+    |> form("#product-form",
+      product: %{name: "Lunch combo", price: "450", is_combo: true},
+      combo: %{
+        "groups" => %{
+          "0" => %{
+            "name" => "Main",
+            "required" => "true",
+            "options" => %{"0" => %{"component_product_id" => dish.id, "price" => "25"}}
+          }
+        }
+      }
+    )
+    |> render_submit()
+
+    saved = Repo.get_by!(Delivest.Net.Product, name: "Lunch combo")
+    assert saved.is_combo
+
+    assert [%{name: "Main", required: true, options: [%{component_product_id: id, price: "25"}]}] =
+             Delivest.Net.Combos.load(saved.id)
+
+    assert id == dish.id
+  end
+
+  test "the product editor rejects a combo component from another branch" do
+    branch = insert(:branch)
+    other = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    dish = insert_menu_dish(other, name: "Other branch dish")
+    combo = insert_branch_product(branch.id, name: "Combo", is_combo: true)
+    staff = Repo.preload(staff, [:role, :branches])
+
+    assert {:error, :invalid_combo} =
+             Delivest.Net.Combos.replace(staff, combo, branch.id, [
+               %{
+                 "name" => "Main",
+                 "required" => "true",
+                 "options" => [%{"component_product_id" => dish.id, "price" => "0"}]
+               }
+             ])
+
+    assert Delivest.Net.Combos.load(combo.id) == []
+  end
+
+  test "changing a combo to a dish removes its private groups", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    dish = insert_menu_dish(branch, name: "Burger")
+    combo = insert_branch_product(branch.id, name: "Lunch", is_combo: true)
+    actor = Repo.preload(staff, [:role, :branches])
+
+    assert {:ok, _} =
+             Delivest.Net.Combos.replace(actor, combo, branch.id, [
+               %{
+                 "name" => "Main",
+                 "required" => true,
+                 "options" => [%{"component_product_id" => dish.id, "price" => "0"}]
+               }
+             ])
+
+    [group_id] = Delivest.Net.Modifiers.group_ids(combo.id)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products/#{combo}/edit")
+
+    lv
+    |> form("#product-form", product: %{is_combo: false})
+    |> render_submit()
+
+    refute Repo.get!(Delivest.Net.Product, combo.id).is_combo
+    assert Delivest.Net.Modifiers.group_ids(combo.id) == []
+    assert Repo.get(Delivest.Net.ModifierGroup, group_id) == nil
+  end
+
+  test "malformed combo form indexes do not terminate the editor", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products/new")
+
+    lv
+    |> element("#product-form")
+    |> render_change(%{
+      "product" => %{"name" => "Lunch", "is_combo" => "true"},
+      "combo" => %{"groups" => %{"invalid" => %{"name" => "Main"}}}
+    })
+
+    assert has_element?(lv, "#product-combo-editor")
+  end
+
+  defp insert_menu_dish(branch, attrs) do
+    category = insert(:category)
+    {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+    insert_branch_product(branch.id, Keyword.put(attrs, :category, category))
+  end
+
   test "product section matches only the branch product namespace" do
     assert ProductTags.section("/staff/b/north/products") == :products
     assert ProductTags.section("/staff/b/north/products/123/edit") == :products
@@ -15,8 +136,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
     assert ProductTags.section("/staff/b/north/products/operations") == nil
     assert ProductTags.section("/staff/b/north/products-foo") == nil
     assert ProductTags.section("/staff/products") == :products
-    assert ProductTags.section("/staff/menu/popular") == :popular
-    assert ProductTags.section("/staff/b/north/menu/popular") == :popular
+    assert ProductTags.section("/staff/menu/popular") == :collections
+    assert ProductTags.section("/staff/b/north/menu/popular") == :collections
     assert ProductTags.section("/staff/b/north/menu/popular/other") == nil
     assert ProductTags.section("/staff/b/north/menu/popular-other") == nil
   end
@@ -38,8 +159,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
            )
 
     assert Enum.empty?(LazyHTML.query(document, "#staff-header #staff-header-context"))
-    assert Enum.any?(LazyHTML.query(document, "main #staff-page-header h1"))
-    assert Enum.any?(LazyHTML.query(document, "main #staff-page-header-actions"))
+    assert Enum.any?(LazyHTML.query(document, "main .staff-page-toolbar h1"))
+    assert Enum.any?(LazyHTML.query(document, "main .staff-page-toolbar-actions"))
   end
 
   test "branch editor sees a refusal when editing a shared product", %{conn: conn} do
@@ -236,22 +357,15 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
     {:ok, lv, _} = live(conn, list)
     assert has_element?(lv, "#products a", "Read only")
     lv |> element("#products a", "Read only") |> render_click()
-    {show_url, _flash} = assert_redirect(lv)
+    show_url = assert_patch(lv)
     assert URI.parse(show_url).path == ~p"/staff/b/#{branch}/products/#{product.id}"
-    {:ok, show, _} = live(conn, show_url)
-
-    assert has_element?(
-             show,
-             "#product-edit-page #product-form.product-readonly-form fieldset[disabled]"
-           )
-
-    assert has_element?(show, "#product-dish-section")
-    refute has_element?(show, "#product-edit-link")
-    refute has_element?(show, "#product-form button[type=submit]")
-    refute has_element?(show, "#product-form button[phx-click='open_upload_modal']")
-    show |> element("#product-back-to-list") |> render_click()
-    {return_url, _flash} = assert_redirect(show)
-    assert URI.parse(return_url).fragment == "product-row-#{product.id}"
+    assert has_element?(lv, "#product-details-sheet[data-open=true]", "Read only")
+    assert has_element?(lv, "#product-details-content", "44.0")
+    refute has_element?(lv, "#product-edit-link")
+    refute has_element?(lv, "#product-form")
+    assert has_element?(lv, "#product-back-to-list[href$='#product-row-#{product.id}']")
+    lv |> element("#product-back-to-list") |> render_click()
+    return_url = assert_patch(lv)
 
     assert return_url
            |> URI.parse()
@@ -259,8 +373,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
            |> URI.decode_query()
            |> Map.fetch!("search") == "Read"
 
-    {:ok, back, _} = live(conn, return_url)
-    assert has_element?(back, "#products a", "Read only")
+    assert has_element?(lv, "#products a", "Read only")
+    refute has_element?(lv, "#product-details-sheet")
   end
 
   test "CRM owned product rejects forged changes to name price and weight", %{conn: conn} do
@@ -357,7 +471,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
         lv
         |> render()
         |> LazyHTML.from_fragment()
-        |> LazyHTML.query(".join a:last-child")
+        |> LazyHTML.query("[data-slot=pagination] a[rel='next']")
         |> LazyHTML.attribute("href")
         |> List.first()
 
@@ -366,7 +480,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       assert query["search"] == "Match"
       refute String.contains?(next_href, "filters[")
 
-      lv |> element(".join a:last-child") |> render_click()
+      lv |> element("[data-slot=pagination] a[rel='next']") |> render_click()
       assert_patch(lv, next_href)
       assert length(product_row_ids(lv)) == 1
       assert product_row_ids(lv) -- first_page_ids == product_row_ids(lv)
@@ -402,7 +516,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
       {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products")
 
-      actions = render(element(lv, "#staff-page-header-actions"))
+      actions = render(element(lv, ".staff-page-toolbar-actions"))
 
       assert has_element?(
                lv,
@@ -414,57 +528,116 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
                  LazyHTML.from_fragment(render(lv)),
                  "#staff-context-navigation #staff-section-navigation a"
                )
-             ) == 7
+             ) == 6
 
       refute has_element?(lv, "#staff-header-context")
-      assert has_element?(lv, "main #staff-page-header h1", "Products")
-      assert has_element?(lv, "main #staff-page-header-actions")
+      assert has_element?(lv, "main #products-toolbar h1.sr-only", "Products")
+      assert has_element?(lv, "#products-toolbar #products-filter")
+      refute has_element?(lv, "#products-filter button[type='submit']")
+      assert has_element?(lv, "#products-toolbar #create-product")
+      assert has_element?(lv, "#products-toolbar #product-more-actions")
+      assert has_element?(lv, "main .staff-page-toolbar-actions")
       refute actions =~ ~s(id="copy-products-trigger")
       assert has_element?(lv, "#product-more-actions > summary", "More")
       assert has_element?(lv, "#product-more-actions #product-operations-link")
-      assert has_element?(lv, "#product-toggle-selection")
-      refute has_element?(lv, "#products input[form='product-selection']")
+      refute has_element?(lv, "#product-select-page")
       assert has_element?(lv, "#product-more-actions #bulk-add-products")
       assert actions =~ ~s(id="product-operations-link")
       assert actions =~ ~s(id="bulk-add-products")
       assert actions =~ ~s(id="create-product")
       assert has_element?(lv, "main #products-filter")
       refute has_element?(lv, "main #products-filter [role='tablist']")
+
+      assert has_element?(
+               lv,
+               "#product-more-actions #products-columns[phx-hook='FoundationColumns']"
+             )
+
+      refute has_element?(lv, ".staff-column-chooser")
+
+      for key <- ~w(column-4 column-5 column-8 column-9 column-10 inserted_at) do
+        assert has_element?(lv, "#products-columns input[data-column='#{key}']")
+        assert has_element?(lv, "#products-table th[data-column='#{key}']")
+      end
     end
 
-    test "multiple selection is opt-in and cancellation clears it", %{conn: conn} do
+    test "filters products immediately when the search changes", %{conn: conn} do
+      branch = insert(:branch)
+      staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+      conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+      matching = insert_branch_product(branch.id, name: "Маргарита")
+      other = insert_branch_product(branch.id, name: "Пепперони")
+
+      {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products")
+      assert has_element?(lv, "#product-row-#{matching.id}")
+      assert has_element?(lv, "#product-row-#{other.id}")
+
+      lv |> form("#products-filter", %{search: "Маргарита"}) |> render_change()
+
+      assert has_element?(lv, "#product-row-#{matching.id}")
+      refute has_element?(lv, "#product-row-#{other.id}")
+    end
+
+    test "multiple selection is visible and clearing keeps the current page", %{conn: conn} do
       branch = insert(:branch)
       staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
       conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
       product = insert_branch_product(branch.id, name: "Selectable product")
+      hidden = insert_branch_product(branch.id, name: "Outside current result")
 
-      {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products")
+      {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products?search=Selectable")
 
-      assert has_element?(lv, "#product-toggle-selection[aria-pressed='false']")
-
-      refute has_element?(lv, "#products input[form='product-selection']")
-
-      render_hook(lv, "select_products", %{"ids" => [product.id]})
-      refute has_element?(lv, "#product-selection-bar")
-
-      lv |> element("#product-toggle-selection") |> render_click()
-
-      assert has_element?(lv, "#product-toggle-selection[aria-pressed='true']")
+      assert has_element?(lv, "#product-select-page")
 
       assert has_element?(lv, "#products input[form='product-selection'][value='#{product.id}']")
+      refute has_element?(lv, "#products input[form='product-selection'][value='#{hidden.id}']")
 
-      render_hook(lv, "select_products", %{"ids" => [product.id, "not-on-this-page"]})
-      assert has_element?(lv, "#product-selection-bar", "Selected: 1")
+      lv |> element("#product-select-page") |> render_click()
+      assert has_element?(lv, "#products input[value='#{product.id}']:checked")
+
+      render_hook(lv, "select_products", %{"ids" => [product.id, hidden.id]})
+      assert has_element?(lv, "#product-selection-bar", "Selected 1 on this page")
+      assert has_element?(lv, "#product-selection-bar-clear")
+      render_hook(lv, "confirm_bulk_delete", %{})
+      assert is_nil(Repo.reload!(product).deleted_at)
+      assert has_element?(lv, "#product-selection-bar")
       render_hook(lv, "bulk_delete_click", %{})
-      assert has_element?(lv, "#bulk-delete-products-modal.modal-open")
+      assert has_element?(lv, "#bulk-delete-products-modal [data-dialog-confirm]")
 
-      lv |> element("#product-toggle-selection") |> render_click()
+      lv |> element("#product-selection-bar-clear") |> render_click()
       refute has_element?(lv, "#product-selection-bar")
-      refute has_element?(lv, "#bulk-delete-products-modal.modal-open")
-      refute has_element?(lv, "#products input[form='product-selection']")
+      refute has_element?(lv, "#bulk-delete-products-modal [data-dialog-confirm]")
 
-      lv |> element("#product-toggle-selection") |> render_click()
+      refute has_element?(lv, "#product-selection-bar")
+      refute has_element?(lv, "#bulk-delete-products-modal [data-dialog-confirm]")
       assert has_element?(lv, "#products input[form='product-selection']:not(:checked)")
+      render_hook(lv, "select_products", %{"ids" => %{"invalid" => product.id}})
+      refute has_element?(lv, "#product-selection-bar")
+    end
+
+    test "bulk deletion requires an open confirmation and still deletes the selected page", %{
+      conn: conn
+    } do
+      branch = insert(:branch)
+      staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+      product = insert_branch_product(branch.id, name: "Delete with confirmation")
+      conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+      {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products")
+      render_hook(lv, "select_products", %{"ids" => [product.id]})
+
+      render_hook(lv, "confirm_bulk_delete", %{})
+      assert is_nil(Repo.reload!(product).deleted_at)
+
+      lv
+      |> element("#product-selection-bar button[phx-click='bulk_delete_click']")
+      |> render_click()
+
+      assert has_element?(lv, "#bulk-delete-products-modal [data-dialog-confirm]")
+      render_hook(lv, "confirm_bulk_delete", %{})
+
+      assert Repo.reload!(product).deleted_at
+      refute has_element?(lv, "#product-selection-bar")
     end
 
     test "each product section selects one local entry", %{conn: conn} do
@@ -474,10 +647,11 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
       for {path, key, title, actions?} <- [
             {"", "products", "Products", true},
-            {"/stops", "stops", "Stop list", false},
+            {"/stops", "stops", "Stop list", true},
             {"/modifiers", "modifiers", "Modifiers", true},
             {"/tags", "tags", "Tags", true},
-            {"/suggested", "suggested", "Recommended", true},
+            {"/collections", "collections", "Collections", false},
+            {"/suggested", "collections", "Recommended", true},
             {"/bulk", "products", "Bulk add products", true}
           ] do
         {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products" <> path)
@@ -487,7 +661,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
                  "#staff-context-navigation #staff-section-navigation #product-section-tab-#{key}[aria-current='page']"
                )
 
-        for other <- ~w(products stops modifiers tags suggested) do
+        for other <- ~w(products stops modifiers tags collections) do
           assert has_element?(
                    lv,
                    "#staff-context-navigation #staff-section-navigation #product-section-tab-#{other}"
@@ -503,13 +677,21 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
               )
         end
 
-        assert has_element?(lv, "main #staff-page-header h1", title)
+        if path == "/bulk" do
+          assert has_element?(lv, "main #staff-page-header h1", title)
+        else
+          assert has_element?(lv, "main .staff-page-toolbar h1", title)
+        end
+
         refute has_element?(lv, "#staff-header-context")
 
         if actions? do
-          assert has_element?(lv, "main #staff-page-header-actions > *")
+          assert has_element?(
+                   lv,
+                   "main :is(.staff-page-toolbar-actions, #staff-page-header-actions) > *"
+                 )
         else
-          refute has_element?(lv, "#staff-page-header-actions")
+          refute has_element?(lv, ".staff-page-toolbar-actions")
         end
       end
     end
@@ -528,7 +710,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
                  "#staff-context-navigation #staff-section-navigation [aria-current='page']"
                )
 
-        refute has_element?(lv, "#staff-page-header-actions > *")
+        refute has_element?(lv, ".staff-page-toolbar-actions > *")
       end
     end
 
@@ -540,9 +722,9 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
       {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products")
 
-      actions = render(element(lv, "#staff-page-header-actions"))
+      actions = render(element(lv, ".staff-page-toolbar-actions"))
       assert has_element?(lv, "#product-more-actions #product-operations-link")
-      refute has_element?(lv, "#product-toggle-selection")
+      refute has_element?(lv, "#product-select-page")
       refute has_element?(lv, "#products input[form='product-selection']")
       assert actions =~ ~s(id="product-operations-link")
       refute actions =~ ~s(id="copy-products-trigger")
@@ -559,6 +741,12 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products?search=Menu")
       edit = "#product-edit-#{product.id}"
       delete = "#product-delete-#{product.id}"
+
+      assert has_element?(
+               lv,
+               "#product-row-more-#{product.id}[popovertarget='product-row-actions-#{product.id}']"
+             )
+
       assert has_element?(lv, "#{edit}[aria-label='Edit Menu target']")
       assert has_element?(lv, "#{delete}[aria-label='Delete Menu target']")
 
@@ -574,8 +762,12 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
       {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products?search=Menu")
       lv |> element(delete) |> render_click()
-      assert has_element?(lv, "#delete-product-modal.modal-open", "Menu target")
-      lv |> element("#delete-product-modal .modal-action button.btn-error") |> render_click()
+      assert has_element?(lv, "#delete-product-modal", "Menu target")
+
+      lv
+      |> element("#delete-product-modal .staff-dialog-footer button.staff-button-danger")
+      |> render_click()
+
       assert Repo.reload!(product).deleted_at != nil
     end
 

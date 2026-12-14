@@ -4,9 +4,13 @@ defmodule DelivestWeb.Staff.BranchLive.SiteSnapshotTest do
   import Delivest.Factory
   import Phoenix.LiveViewTest
 
+  alias Delivest.Identity.Branch.BranchInfo
+  alias Delivest.Repo
+
   test "shows the snapshot controls and downloads an archive", %{conn: conn} do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     branch = insert(:branch, slug: "snapshot-branch")
+    Repo.insert!(%BranchInfo{branch_id: branch.id, city: "Moscow", address: "Long Street 14"})
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
     {:ok, view, _html} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/snapshot")
@@ -21,7 +25,16 @@ defmodule DelivestWeb.Staff.BranchLive.SiteSnapshotTest do
       ])
 
     assert render_upload(upload, "snapshot.zip") =~ "snapshot.zip"
-    assert has_element?(view, "#snapshot-import-confirm[data-confirm]")
+    assert has_element?(view, "#snapshot-import-confirm")
+    view |> element("#snapshot-import-confirm") |> render_click()
+    assert has_element?(view, "#branch-snapshot-dialog", branch.name)
+    assert has_element?(view, "#branch-snapshot-dialog p", "Moscow, Long Street 14")
+
+    view
+    |> element("#branch-snapshot-dialog button[phx-click='cancel_snapshot_import']")
+    |> render_click()
+
+    refute has_element?(view, "#branch-snapshot-dialog")
 
     download = get(conn, ~p"/staff/b/#{branch.slug}/site-snapshot")
     assert response(download, 200) |> String.starts_with?("PK")

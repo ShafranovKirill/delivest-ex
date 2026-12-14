@@ -1,7 +1,7 @@
 defmodule Delivest.Net.Products do
   import Ecto.Query
 
-  alias Delivest.Net.{Product, ProductCrmIds, SharedOwnership}
+  alias Delivest.Net.{Catalogs, Category, Product, ProductCrmIds, SharedOwnership}
   alias Ecto.Multi
   alias Delivest.{Repo, Identity, Relations}
   alias Delivest.Audit
@@ -45,6 +45,28 @@ defmodule Delivest.Net.Products do
     end
   end
 
+  @doc false
+  def lock_product(id) do
+    Product
+    |> where([p], p.id == ^id and is_nil(p.deleted_at))
+    |> lock("FOR UPDATE")
+    |> Repo.one()
+  end
+
+  @doc false
+  def lock_active_branch_products(branch_id) do
+    Product
+    |> join(:inner, [p], r in EntityRelation,
+      on:
+        r.to_id == p.id and r.to_entity_type == "Product" and
+          r.from_entity_type == "Branch" and r.from_id == ^branch_id
+    )
+    |> where([p], is_nil(p.deleted_at) and p.is_active == true)
+    |> order_by([p], p.id)
+    |> lock("FOR UPDATE OF p0")
+    |> Repo.all()
+  end
+
   def list_branch_products(branch_id) do
     product_ids = Relations.list_target_ids("Branch", branch_id, "Product")
 
@@ -81,6 +103,29 @@ defmodule Delivest.Net.Products do
     )
     |> where([p], p.id in ^ids and is_nil(p.deleted_at) and p.is_active == true)
     |> maybe_preload_query(opts)
+    |> Repo.all()
+    |> Map.new(&{&1.id, &1})
+  end
+
+  def list_branch_menu_products_by_ids(_branch_id, []), do: %{}
+
+  def list_branch_menu_products_by_ids(branch_id, ids) when is_list(ids) do
+    Product
+    |> join(:inner, [p], r in EntityRelation,
+      on:
+        r.to_id == p.id and r.to_entity_type == "Product" and
+          r.from_entity_type == "Branch" and r.from_id == ^branch_id
+    )
+    |> join(:inner, [p], c in Category, on: c.id == p.category_id)
+    |> join(:inner, [_p, _r, c], cr in EntityRelation,
+      on:
+        cr.to_id == c.id and cr.to_entity_type == "Category" and
+          cr.from_entity_type == "Branch" and cr.from_id == ^branch_id
+    )
+    |> where(
+      [p, _r, c],
+      p.id in ^ids and p.is_active and is_nil(p.deleted_at) and c.is_active
+    )
     |> Repo.all()
     |> Map.new(&{&1.id, &1})
   end
@@ -148,14 +193,18 @@ defmodule Delivest.Net.Products do
   end
 
   def create_product(staff, branch_id, attrs) do
-    staff
-    |> do_create_product(branch_id, attrs)
-    |> Audit.track(staff, "product.created", branch_id: branch_id)
+    result = persist_create(staff, branch_id, attrs)
+    with {:ok, product} <- result, do: publish_created(branch_id, product)
+    Audit.track(result, staff, "product.created", branch_id: branch_id)
   end
 
-  defp do_create_product(staff, branch_id, attrs) do
+  @doc false
+  def persist_create(staff, branch_id, attrs) do
     if Identity.authorize(staff, "products.create", branch_id) == :ok do
       Multi.new()
+      |> Multi.run(:tag_membership, fn _repo, _changes ->
+        {:ok, lock_tag_changes(attrs)}
+      end)
       |> Multi.insert(
         :product,
         %Product{}
@@ -183,8 +232,6 @@ defmodule Delivest.Net.Products do
       |> Repo.transaction()
       |> case do
         {:ok, %{product: created_product}} ->
-          invalidate_menu_cache(branch_id)
-          broadcast_change(branch_id, {:product_created, created_product})
           {:ok, created_product}
 
         {:error, _failed_operation, error, _changes_so_far} ->
@@ -196,8 +243,11 @@ defmodule Delivest.Net.Products do
   end
 
   def import_products(staff, branch_id, rows) do
-    if Identity.authorize(staff, "products.create", branch_id) == :ok do
+    if Delivest.Features.enabled?("product_import", {:branch, branch_id}) and
+         Identity.authorize(staff, "products.create", branch_id) == :ok do
       Repo.transaction(fn ->
+        Catalogs.lock_tag_membership(:assign)
+
         {products, _categories} =
           Enum.map_reduce(rows, %{}, &import_row(staff, branch_id, &1, &2))
 
@@ -261,9 +311,17 @@ defmodule Delivest.Net.Products do
   end
 
   def update_product(staff, %Product{} = updateble_product, attrs) do
-    staff
-    |> do_update_product(updateble_product, attrs)
-    |> Audit.track(staff, "product.updated")
+    result =
+      case persist_update(staff, updateble_product, attrs) do
+        {:ok, {product, branch_ids}} ->
+          publish_updated(branch_ids, product)
+          {:ok, product}
+
+        error ->
+          error
+      end
+
+    Audit.track(result, staff, "product.updated")
   end
 
   @doc "Atomically accepts a fresh CRM price for a product owned only by the selected branch."
@@ -329,7 +387,28 @@ defmodule Delivest.Net.Products do
     broadcast_change(branch_id, {:product_updated, product})
   end
 
-  defp do_update_product(staff, %Product{} = updateble_product, attrs) do
+  @doc false
+  def publish_created(branch_id, product) do
+    invalidate_menu_cache(branch_id)
+    broadcast_change(branch_id, {:product_created, product})
+  end
+
+  @doc false
+  def publish_updated(branch_ids, product), do: publish_updates([{product, branch_ids}])
+
+  @doc false
+  def publish_updates(updates) do
+    updates |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq() |> invalidate_menu_caches()
+
+    for {product, branch_ids} <- updates, branch_id <- branch_ids do
+      broadcast_change(branch_id, {:product_updated, product})
+    end
+
+    :ok
+  end
+
+  @doc false
+  def persist_update(staff, %Product{} = updateble_product, attrs) do
     branch_ids = SharedOwnership.branches("Product", updateble_product.id)
     crm_branch_id = Map.get(attrs, "branch_id") || Map.get(attrs, :branch_id)
     crm_ids? = Map.has_key?(attrs, "crm_ids") || Map.has_key?(attrs, :crm_ids)
@@ -355,15 +434,15 @@ defmodule Delivest.Net.Products do
       changeset
       |> maybe_put_crm_ids(crm_branch_id)
       |> then(&if(shared_change?, do: &1 |> put_slug() |> put_order(), else: &1))
-      |> then(&SharedOwnership.write(branch_ids, fn -> Repo.update(&1) end))
+      |> then(fn changeset ->
+        SharedOwnership.write(branch_ids, fn ->
+          lock_tag_changes(changeset.changes)
+          Repo.update(changeset)
+        end)
+      end)
       |> case do
         {:ok, updated_product} ->
-          Enum.each(branch_ids, fn branch_id ->
-            invalidate_menu_cache(branch_id)
-            broadcast_change(branch_id, {:product_updated, updated_product})
-          end)
-
-          {:ok, updated_product}
+          {:ok, {updated_product, branch_ids}}
 
         {:error, changeset} ->
           {:error, ProductCrmIds.lift_errors(changeset)}
@@ -371,6 +450,12 @@ defmodule Delivest.Net.Products do
     else
       {:error, :forbidden}
     end
+  end
+
+  defp lock_tag_changes(attrs) do
+    if Map.has_key?(attrs, :tags) or Map.has_key?(attrs, "tags"),
+      do: Catalogs.lock_tag_membership(:assign),
+      else: :ok
   end
 
   def get_branch_product_by_slug(branch_id, slug) when is_binary(slug) do
@@ -450,11 +535,7 @@ defmodule Delivest.Net.Products do
       |> then(&SharedOwnership.write(branch_ids, fn -> Repo.update(&1) end))
       |> case do
         {:ok, updated_product} ->
-          Enum.each(branch_ids, fn branch_id ->
-            invalidate_menu_cache(branch_id)
-            broadcast_change(branch_id, {:product_updated, updated_product})
-          end)
-
+          publish_updated(branch_ids, updated_product)
           {:ok, updated_product}
 
         {:error, changeset} ->
@@ -585,17 +666,21 @@ defmodule Delivest.Net.Products do
 
   defp maybe_put_crm_ids(changeset, branch_id), do: ProductCrmIds.put(changeset, branch_id)
 
-  defp invalidate_menu_cache(branch_id) when not is_nil(branch_id) do
-    Delivest.Net.Catalogs.invalidate_menu_cache(branch_id)
-    Cachex.del(:stock_cache, branch_id)
-    Cachex.del(:promo_cache, branch_id)
-    Cachex.clear(:cart_cache)
-  end
+  defp invalidate_menu_cache(branch_id) when not is_nil(branch_id),
+    do: invalidate_menu_caches([branch_id])
 
   defp invalidate_menu_cache(_) do
     Cachex.clear(:stock_cache)
     Cachex.clear(:promo_cache)
-    Cachex.clear(:cart_cache)
+  end
+
+  defp invalidate_menu_caches(branch_ids) do
+    Delivest.Net.Catalogs.invalidate_menu_caches(branch_ids)
+
+    Enum.each(branch_ids, fn branch_id ->
+      Cachex.del(:stock_cache, branch_id)
+      Cachex.del(:promo_cache, branch_id)
+    end)
   end
 
   defp only_ids(query, nil), do: query

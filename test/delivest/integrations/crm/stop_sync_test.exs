@@ -34,12 +34,12 @@ defmodule Delivest.Integrations.Crm.StopSyncTest do
   test "linked crm stops reach the branch and unlinked ones are reported" do
     {branch, _info} = branch(true)
     soup = insert_branch_product(branch.id, name: "Soup", external_id: "101")
-    insert_branch_product(branch.id, name: "Tea", external_id: "102")
+    tea = insert_branch_product(branch.id, name: "Tea", external_id: "tea-102")
 
-    stub_stops(stops(["101", "999"]))
+    stub_stops(stops([101, "tea-102", "999"]))
 
-    assert {:ok, %{stopped: 1, unlinked: ["999"]}} = StopSync.sync(branch.id)
-    assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id])
+    assert {:ok, %{stopped: 2, unlinked: ["999"]}} = StopSync.sync(branch.id)
+    assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id, tea.id])
     assert %{unlinked: ["999"]} = StopSync.last(branch.id)
   end
 
@@ -52,6 +52,114 @@ defmodule Delivest.Integrations.Crm.StopSyncTest do
 
     assert {:ok, %{stopped: 0}} = StopSync.sync(branch.id)
     assert Stops.stopped_ids(branch.id) == MapSet.new()
+  end
+
+  test "malformed stop responses preserve the last successful snapshot" do
+    {branch, _info} = branch(true)
+    soup = insert_branch_product(branch.id, external_id: "101")
+    stub_stops(stops(["101"]))
+    assert {:ok, last} = StopSync.sync(branch.id)
+
+    for malformed <- [
+          %{"result" => "success"},
+          %{"result" => "success", "product_id" => "101"},
+          %{"result" => "success", "product_id" => %{"0" => nil}},
+          %{"result" => "success", "product_id" => ["101", %{"bad" => true}]},
+          %{"result" => "success", "product_id" => ["101", " "]},
+          %{"result" => "success", "product_id" => ["101", "invalid\tcode"]},
+          %{"result" => "success", "product_id" => %{"error" => "101"}},
+          %{"result" => "success", "error" => "no_stops", "product_id" => ["101"]}
+        ] do
+      stub_stops(malformed)
+      assert {:error, {:unexpected_response, _}} = StopSync.sync(branch.id)
+      assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id])
+      assert StopSync.last(branch.id) == last
+    end
+
+    for explicitly_empty <- [[], %{}] do
+      stub_stops(stops(["101"]))
+      assert {:ok, %{stopped: 1}} = StopSync.sync(branch.id)
+      stub_stops(%{"result" => "success", "product_id" => explicitly_empty})
+      assert {:ok, %{stopped: 0}} = StopSync.sync(branch.id)
+      assert Enum.empty?(Stops.stopped_ids(branch.id))
+    end
+  end
+
+  test "a late snapshot cannot overwrite a more recent successful snapshot" do
+    {branch, _info} = branch(true)
+    soup = insert_branch_product(branch.id, external_id: "101")
+
+    older = start_sync(branch.id)
+    newer = start_sync(branch.id)
+
+    assert {:ok, last} = complete_sync(newer, stops(["101"]))
+    assert {:ok, _} = complete_sync(older, stops([]))
+    assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id])
+    assert StopSync.last(branch.id) == last
+  end
+
+  test "both snapshots can apply when responses arrive in request order" do
+    {branch, _info} = branch(true)
+    soup = insert_branch_product(branch.id, external_id: "101")
+    tea = insert_branch_product(branch.id, external_id: "102")
+
+    older = start_sync(branch.id)
+    newer = start_sync(branch.id)
+
+    assert {:ok, %{stopped: 1}} = complete_sync(older, stops(["101"]))
+    assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id])
+    assert {:ok, %{stopped: 1}} = complete_sync(newer, stops(["102"]))
+    assert Stops.stopped_ids(branch.id) == MapSet.new([tea.id])
+  end
+
+  test "a successful unchanged snapshot supersedes older requests, even after an invalid reply" do
+    {branch, _info} = branch(true)
+    soup = insert_branch_product(branch.id, external_id: "101")
+    {:ok, _} = Stops.replace_external(branch.id, :frontpad, [soup.id])
+
+    older = start_sync(branch.id)
+    newer = start_sync(branch.id)
+    invalid = start_sync(branch.id)
+
+    assert {:error, {:unexpected_response, _}} =
+             complete_sync(invalid, %{"result" => "success"})
+
+    assert {:ok, last} = complete_sync(newer, stops(["101"]))
+    assert {:ok, _} = complete_sync(older, stops([]))
+    assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id])
+    assert StopSync.last(branch.id) == last
+  end
+
+  defp start_sync(branch_id) do
+    owner = self()
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      send(owner, {:request_waiting, self()})
+
+      receive do
+        {:stop_response, response} -> Req.Test.json(conn, response)
+      after
+        5_000 -> flunk("test did not release Frontpad request")
+      end
+    end)
+
+    task =
+      Task.async(fn ->
+        receive do
+          :start -> StopSync.sync(branch_id)
+        end
+      end)
+
+    :ok = Req.Test.allow(Delivest.HTTP.Client, self(), task.pid)
+    send(task.pid, :start)
+    assert_receive {:request_waiting, pid}, 5_000
+    assert pid == task.pid
+    task
+  end
+
+  defp complete_sync(task, response) do
+    send(task.pid, {:stop_response, response})
+    Task.await(task)
   end
 
   test "a failing crm keeps the last known stops" do

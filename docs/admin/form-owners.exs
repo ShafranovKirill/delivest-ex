@@ -12,12 +12,18 @@
      "branch_live/branch_form_component.ex"},
   "branch_live/edit.ex" =>
     {"branch deletion confirmation parameter", "Settings / Branches", "branch_live/edit.ex"},
+  "branch_live/intake_controls.ex" =>
+    {"order intake pause/resume scope and duration", "Orders / Current shift",
+     "branch_live/intake_controls.ex"},
   "branch_live/location_fields.ex" =>
     {"lib/delivest_web/live/staff/branch_live/branch_form.ex",
      "Settings / Branch operations / Location", "branch_live/branch_form_component.ex"},
   "branch_live/special_hours_component.ex" =>
     {"branch special-hours operation", "Settings / Branch operations / Schedule",
      "branch_live/special_hours_component.ex"},
+  "branch_live/timing_component.ex" =>
+    {"Delivest.Oms.OrderTiming settings and branch delivery-time operation",
+     "Settings / Branch / Order timing", "branch_live/timing_component.ex"},
   "branch_live/working_hours_component.ex" =>
     {"lib/delivest_web/live/staff/branch_live/branch_form.ex",
      "Settings / Branch operations / Schedule", "branch_live/branch_form_component.ex"},
@@ -39,21 +45,29 @@
      "delivery_live/address.ex"},
   "delivery_live/couriers.ex" =>
     {"courier list search/source filters", "Delivery / Couriers", "delivery_live/couriers.ex"},
+  "delivery_live/zone_fields.ex" =>
+    {"Delivest.Delivery.Conditions", "Settings / Delivery / Zones", "delivery_live/zones.ex"},
   "delivery_live/zone_panel.ex" =>
     {"lib/delivest/delivery/zone.ex", "Settings / Delivery / Zones", "delivery_live/zones.ex"},
   "delivery_live/zones.ex" =>
     {"lib/delivest/delivery/settings.ex", "Settings / Delivery / Zones", "delivery_live/zones.ex"},
   "finance_live/payments.ex" =>
-    {"lib/delivest/identity/branch/payment_settings.ex", "Settings / Orders and payment",
+    {"lib/delivest/identity/branch/payment_settings.ex", "Settings / Branch / Payment methods",
      "finance_live/payments.ex"},
   "finance_live/transactions.ex" =>
     {"payment register filters", "Finance / Transactions", "finance_live/transactions.ex"},
+  "franchise_live/checkout_sign_in_component.ex" =>
+    {"lib/delivest/franchise/checkout_sign_in.ex", "Settings / Network / Checkout / Customer sign-in",
+     "franchise_live/checkout_sign_in_component.ex"},
   "franchise_live/settings_form_component.ex" =>
     {"lib/delivest/franchise/settings.ex", "Settings / Network and brand",
      "franchise_live/settings_form_component.ex"},
   "franchise_live/document_form_component.ex" =>
     {"Franchise document body operation", "Settings / Network and brand / Documents",
      "franchise_live/document_form_component.ex"},
+  "franchise_live/android.ex" =>
+    {"lib/delivest/mobile/application.ex", "Settings / Network and brand / Android",
+     "franchise_live/android.ex"},
   "franchise_live/index.ex" =>
     {"franchise dangerous-action confirmation parameter", "Settings / Network and brand",
      "franchise_live/index.ex"},
@@ -69,12 +83,15 @@
   "integration_live/frontpad.ex" =>
     {"lib/delivest/integrations/crm/branch_settings.ex", "Settings / Integrations / Frontpad",
      "integration_live/frontpad.ex"},
+  "integration_live/frontpad/catalog_components.ex" =>
+    {"Delivest.Integrations.Crm.Catalog", "Settings / Integrations / Frontpad / Catalog",
+     "integration_live/frontpad.ex"},
+  "integration_live/frontpad/setup.ex" =>
+    {"lib/delivest/integrations/crm/branch_settings.ex", "Settings / Integrations / Frontpad",
+     "integration_live/frontpad.ex"},
   "integration_live/iiko.ex" =>
     {"lib/delivest/integrations/crm/branch_settings.ex", "Settings / Integrations / Iiko",
      "integration_live/iiko.ex"},
-  "integration_live/index.ex" =>
-    {"integration capability toggle operations", "Settings / Features and connections",
-     "integration_live/index.ex"},
   "integration_live/rkeeper.ex" =>
     {"lib/delivest/integrations/crm/branch_settings.ex", "Settings / Integrations / Rkeeper",
      "integration_live/rkeeper.ex"},
@@ -99,6 +116,9 @@
   "integration_live/ycart.ex" =>
     {"lib/delivest/identity/branch/ycart_settings.ex", "Settings / Integrations / Ycart",
      "integration_live/ycart.ex"},
+  "integration_live/vk_ads.ex" =>
+    {"lib/delivest/identity/branch/vk_ads_settings.ex", "Settings / Integrations / VK Ads",
+     "integration_live/vk_ads.ex"},
   "integration_live/yookassa.ex" =>
     {"lib/delivest/integrations/yookassa/settings.ex", "Settings / Integrations / Yookassa",
      "integration_live/yookassa.ex"},
@@ -113,8 +133,12 @@
   "marketing_live/bonus_settings_component.ex" =>
     {"lib/delivest/franchise/settings.ex", "Settings / Loyalty / Network",
      "marketing_live/bonus_settings_component.ex"},
-  "marketing_live/index.ex" =>
-    {"lib/delivest/marketing/policy.ex", "Marketing / Policies", "marketing_live/index.ex"},
+  "marketing_live/policy_editor.ex" =>
+    {"lib/delivest/marketing/policy.ex", "Marketing / Policies",
+     "marketing_live/policy_editor.ex"},
+  "marketing_live/policy_report.ex" =>
+    {"Delivest.Marketing report filters", "Marketing / Policies / Report",
+     "marketing_live/policy_report.ex"},
   "menu_live/popular.ex" =>
     {"lib/delivest/popular/settings.ex", "Menu / Popular", "menu_live/popular.ex"},
   "order_live/components/client_panel.ex" =>
@@ -131,12 +155,12 @@
      "order_live/components/catalog_component.ex"},
   "order_live/components/details_component.ex" =>
     {"lib/delivest/oms/order.ex", "Orders / Order", "order_live/components/details_component.ex"},
-  "order_live/components/intake_controls.ex" =>
-    {"order intake pause/resume scope and duration", "Settings / Orders and payment",
-     "order_live/components/intake_controls.ex"},
   "order_live/components/order_card_component.ex" =>
     {"order card confirmation/payment operations", "Orders / Order",
      "order_live/components/order_card_component.ex"},
+  "order_live/components/order_delivery.ex" =>
+    {"Delivest.Couriers order assignment", "Orders / Order / Delivery",
+     "order_live/components/order_delivery.ex"},
   "order_live/components/orders_toolbar.ex" =>
     {"order queue search/date/status filters", "Orders / Queue",
      "order_live/components/orders_toolbar.ex"},
@@ -172,6 +196,9 @@
      "product_live/products.ex"},
   "product_live/stop_list.ex" =>
     {"stock stop list search filters", "Menu / Stock stops", "product_live/stop_list.ex"},
+  "product_live/suggested.ex" =>
+    {"recommended product list search", "Menu / Collections / Recommended",
+     "product_live/suggested.ex"},
   "product_live/tags.ex" =>
     {"lib/delivest/net/product_tag.ex", "Menu / Tags", "product_live/tags.ex"},
   "promotion_live/issued_codes_component.ex" =>
@@ -185,6 +212,9 @@
      "promotion_live/promotion_form_component.ex"},
   "receipt_live/index.ex" =>
     {"fiscal receipt register filters", "Finance / Receipts", "receipt_live/index.ex"},
+  "receipt_live/printing.ex" =>
+    {"lib/delivest/printing/settings.ex", "Franchise / Receipts and printing",
+     "receipt_live/printing.ex"},
   "role_live/role_form_component.ex" =>
     {"lib/delivest/identity/role.ex", "Settings / Team and access / Roles",
      "role_live/role_form_component.ex"},
@@ -196,6 +226,8 @@
   "staff_live/staffs.ex" =>
     {"staff list search filter", "Settings / Team and access / Staff", "staff_live/staffs.ex"},
   "statistics_live/index.ex" =>
+    {"Delivest.Analytics report filters", "Analytics", "statistics_live/index.ex"},
+  "statistics_live/report_components.ex" =>
     {"Delivest.Analytics report filters", "Analytics", "statistics_live/index.ex"},
   "stock_live/stock_form_component.ex" =>
     {"lib/delivest/net/stock.ex", "Marketing / Banners", "stock_live/stock_form_component.ex"}

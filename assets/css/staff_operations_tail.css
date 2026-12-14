@@ -1,0 +1,76 @@
+#products-table tbody tr {
+  background: var(--color-base-100);
+}
+
+#products-table tbody tr + tr {
+  border-top: 1px solid var(--color-base-300);
+}
+
+#products-table tbody tr:hover {
+  background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100));
+}
+
+#products-table tbody tr:has(input[form="product-selection"]:checked) {
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--color-base-100));
+}
+
+@media (min-width: 640px) {
+  #products-table thead th:last-child,
+  #products-table tbody tr td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    width: 3.5rem;
+    min-width: 3.5rem;
+    background: var(--color-base-100);
+    box-shadow: -1px 0 var(--color-base-300);
+  }
+
+  #products-table tbody tr:hover td:last-child {
+    background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100));
+  }
+
+  #products-table tbody tr:has(input[form="product-selection"]:checked) td:last-child {
+    background: color-mix(in srgb, var(--color-primary) 9%, var(--color-base-100));
+  }
+}
+
+#products-table .product-status {
+  border: 1px solid color-mix(in srgb, var(--color-success) 30%, var(--color-base-300));
+  background: color-mix(in srgb, var(--color-success) 13%, var(--color-base-100));
+  color: var(--color-base-content);
+}
+
+#products-table .product-status[data-active="false"] {
+  border-color: color-mix(in srgb, var(--color-error) 30%, var(--color-base-300));
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-base-100));
+}
+
+.statistics-metric-card {
+  height: 100%;
+  background: var(--staff-panel-surface, var(--color-base-100));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-base-content) 4%, transparent);
+}
+
+.statistics-metric-label,
+.statistics-metric-icon,
+.statistics-metric-detail {
+  color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+}
+
+.statistics-metric-value {
+  line-height: 1.2;
+}
+
+.statistics-surface :is(section, div).bg-base-100.border-base-300,
+.statistics-surface .statistics-panel {
+  border-radius: .75rem;
+  background: var(--staff-panel-surface, var(--color-base-100));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-base-content) 4%, transparent);
+}
+
+.statistics-surface :is(#statistics-top-products, #statistics-top-categories, #statistics-fulfillment,
+  #statistics-payment, #statistics-order-source, #statistics-transfer-destination) > div + div {
+  padding-top: .5rem;
+  border-top: 1px solid color-mix(in srgb, var(--color-base-content) 9%, transparent);
+}

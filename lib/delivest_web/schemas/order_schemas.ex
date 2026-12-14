@@ -96,8 +96,17 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         },
         cook_by: %Schema{
           type: :string,
-          format: :date_time,
-          example: "2026-10-05T18:30:00",
+          anyOf: [
+            %Schema{type: :string, format: :"date-time", nullable: true},
+            %Schema{
+              type: :string,
+              description:
+                "Местное время филиала без смещения для совместимости со старыми клиентами",
+              pattern:
+                ~S"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.,][0-9]+)?)?$"
+            }
+          ],
+          example: "2026-10-05T18:30:00+03:00",
           nullable: true,
           description:
             "Желаемое время приготовления. Если пусто — как можно скорее. Не более 30 дней от текущей даты"
@@ -121,6 +130,14 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
             "Сколько звёзд списать с суммы заказа (1 звезда = 1 ₽). Только для вошедшего клиента в филиале с включённым списанием"
         },
         address: AddressRequest,
+        save_payment_method: %Schema{type: :boolean, nullable: true},
+        saved_payment_method_id: %Schema{type: :string, format: :uuid, nullable: true},
+        confirmed_payment_total: %Schema{
+          type: :integer,
+          nullable: true,
+          description:
+            "Подтверждённая итоговая сумма с доставкой, в копейках. Проверяется при заказе из Android и при оплате сохранённым способом"
+        },
         expected_total: %Schema{
           type: :integer,
           nullable: true,
@@ -163,7 +180,10 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         },
         gift: %Schema{type: :boolean, example: false},
         quantity: %Schema{type: :integer, example: 2},
-        modifiers: %Schema{type: :array, items: DelivestWeb.Schemas.CartSchemas.ItemModifier}
+        modifiers: %Schema{
+          type: :array,
+          items: DelivestWeb.Schemas.CartSchemas.ItemModifier
+        }
       },
       required: [:product_id, :title, :price, :base_price, :gift, :quantity]
     })
@@ -181,6 +201,23 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         discount: %Schema{type: :integer, example: 15_000}
       },
       required: [:name, :discount]
+    })
+  end
+
+  defmodule OrderRecoveryResponse do
+    require OpenApiSpex
+
+    OpenApiSpex.schema(%{
+      title: "OrderRecoveryResponse",
+      type: :object,
+      properties: %{
+        data: %Schema{
+          type: :object,
+          properties: %{id: %Schema{type: :string, format: :uuid}},
+          required: [:id]
+        }
+      },
+      required: [:data]
     })
   end
 
@@ -217,15 +254,20 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
             },
             fulfillment_type: %Schema{type: :string, enum: ["dine_in", "delivery", "pickup"]},
             payment_method: %Schema{type: :string, enum: ["cash", "card_offline", "online"]},
+            cancellation_error_code: %Schema{type: :string, enum: ["promo_certificate_invalid"]},
+            payment_retry_available: %Schema{type: :boolean},
             awaiting_payment: %Schema{
               type: :boolean,
               description: "Заказ ждёт онлайн-оплаты и ещё не принят в работу"
             },
+            saved_payment_fallback_available: %Schema{type: :boolean},
             payment: %Schema{
               type: :object,
               nullable: true,
               description: "Только в ответе на создание онлайн-заказа",
-              properties: %{confirmation_url: %Schema{type: :string, format: :uri}}
+              properties: %{
+                confirmation_url: %Schema{type: :string, format: :uri}
+              }
             },
             points_earned: %Schema{
               type: :integer,
@@ -257,19 +299,27 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
               format: :uuid,
               example: "8f3b2c10-91ab-4cd2-81e2-123456789abc"
             },
-            inserted_at: %Schema{type: :string, format: :date_time},
+            inserted_at: %Schema{type: :string, format: :"date-time"},
             client_id: %Schema{
               type: :string,
               format: :uuid,
               nullable: true,
               example: "c4a3b8e0-1234-5678-9abc-def012345678"
             },
+            promised_delivery_at: %Schema{
+              type: :string,
+              format: :"date-time",
+              nullable: true,
+              description: "Подтверждённый крайний срок вручения (UTC), не желаемое cook_by"
+            },
             cook_by: %Schema{
               type: :string,
-              format: :date_time,
+              format: :"date-time",
               nullable: true,
-              example: "2026-10-05T18:30:00"
+              example: "2026-10-05T18:30:00+03:00"
             },
+            estimated_ready_at: %Schema{type: :string, format: :"date-time", nullable: true},
+            estimated_delivery_at: %Schema{type: :string, format: :"date-time", nullable: true},
             comment: %Schema{type: :string, nullable: true, example: "Без лука"},
             customer_phone: %Schema{type: :string, nullable: true, example: "+79990000000"},
             customer_phone_ext: %Schema{type: :string, nullable: true, example: "1234"},
@@ -310,6 +360,7 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
       nullable: true,
       description: "Курьер, который взял заказ. Есть с назначения курьера до вручения",
       properties: %{
+        provider: %Schema{type: :string, enum: ["staff", "yandex"]},
         name: %Schema{type: :string, nullable: true, example: "Иван"},
         phone: %Schema{
           type: :string,
@@ -353,10 +404,13 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         },
         fulfillment_type: %Schema{type: :string, enum: ["dine_in", "delivery", "pickup"]},
         payment_method: %Schema{type: :string, enum: ["cash", "card_offline", "online"]},
+        cancellation_error_code: %Schema{type: :string, enum: ["promo_certificate_invalid"]},
+        payment_retry_available: %Schema{type: :boolean},
         awaiting_payment: %Schema{
           type: :boolean,
           description: "Заказ ждёт онлайн-оплаты и ещё не принят в работу"
         },
+        saved_payment_fallback_available: %Schema{type: :boolean},
         points_earned: %Schema{
           type: :integer,
           description: "Звёзды после выполнения заказа, включая бонусы за товары"
@@ -375,10 +429,18 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
         },
         promotions: %Schema{type: :array, items: DelivestWeb.Schemas.OrderSchemas.OrderPromotion},
         branch_id: %Schema{type: :string, format: :uuid},
-        cook_by: %Schema{type: :string, format: :date_time, nullable: true},
+        cook_by: %Schema{type: :string, format: :"date-time", nullable: true},
+        estimated_ready_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        estimated_delivery_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        promised_delivery_at: %Schema{
+          type: :string,
+          format: :"date-time",
+          nullable: true,
+          description: "Подтверждённый крайний срок вручения (UTC)"
+        },
         comment: %Schema{type: :string, nullable: true},
         address: %Schema{type: :object, nullable: true, additionalProperties: true},
-        inserted_at: %Schema{type: :string, format: :date_time},
+        inserted_at: %Schema{type: :string, format: :"date-time"},
         courier: DelivestWeb.Schemas.OrderSchemas.OrderCourier,
         can_cancel: %Schema{
           type: :boolean,
@@ -413,7 +475,10 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
     OpenApiSpex.schema(%{
       title: "ActiveOrdersResponse",
       type: :object,
-      properties: %{data: %Schema{type: :array, items: ActiveOrder}},
+      properties: %{
+        data: %Schema{type: :array, items: ActiveOrder},
+        next_cursor: %Schema{type: :string, nullable: true}
+      },
       required: [:data]
     })
   end

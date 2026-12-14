@@ -12,12 +12,16 @@ defmodule Delivest.Identity.Branches do
     "channels",
     "yandex_delivery",
     "ycart_settings",
+    "vk_ads",
     "fiscal",
+    "printing",
     :crm,
     :channels,
     :yandex_delivery,
     :ycart_settings,
-    :fiscal
+    :vk_ads,
+    :fiscal,
+    :printing
   ]
   @own_settings @integrations ++ ["couriers", :couriers]
 
@@ -55,10 +59,24 @@ defmodule Delivest.Identity.Branches do
   def get_branch(id, opts \\ []) do
     preloads = Keyword.get(opts, :preload, [])
 
-    case Cachex.get(:branch_cache, id) do
-      {:ok, nil} -> fetch_from_db_and_cache(id, opts)
-      {:ok, %Branch{} = branch} -> ensure_preloaded_and_cached(branch, preloads, id, opts)
-      _ -> {:error, :not_found}
+    if Repo.in_transaction?() do
+      case Cachex.get(:branch_cache, id) do
+        {:ok, %Branch{} = branch} -> {:ok, maybe_preload_branch(branch, opts)}
+        _ -> fetch_from_db_without_cache(id, opts)
+      end
+    else
+      case Cachex.get(:branch_cache, id) do
+        {:ok, nil} -> fetch_from_db_and_cache(id, opts)
+        {:ok, %Branch{} = branch} -> ensure_preloaded_and_cached(branch, preloads, id, opts)
+        _ -> {:error, :not_found}
+      end
+    end
+  end
+
+  defp fetch_from_db_without_cache(id, opts) do
+    case fetch_not_deleted(id) do
+      nil -> {:error, :not_found}
+      branch -> {:ok, maybe_preload_branch(branch, opts)}
     end
   end
 
@@ -78,7 +96,7 @@ defmodule Delivest.Identity.Branches do
             {:error, :not_found}
 
           branch_id ->
-            Cachex.put(:branch_cache, slug_cache_key, branch_id, ttl: :timer.hours(24))
+            Cachex.put(:branch_cache, slug_cache_key, branch_id, expire: :timer.hours(24))
 
             get_branch(branch_id, opts)
         end
@@ -198,11 +216,18 @@ defmodule Delivest.Identity.Branches do
   defp special_day(%{"enabled" => false}),
     do: {:ok, %{"enabled" => false, "open" => nil, "close" => nil}}
 
-  defp special_day(%{"enabled" => true, "open" => open, "close" => close})
+  defp special_day(%{"enabled" => true, "open" => open, "close" => close} = attrs)
        when is_binary(open) and is_binary(close) do
-    if open =~ @time and close =~ @time,
-      do: {:ok, %{"enabled" => true, "open" => open, "close" => close}},
-      else: {:error, :invalid_time}
+    cutoff = attrs["order_until"]
+
+    if open =~ @time and close =~ @time and
+         (cutoff in [nil, ""] or BranchInfo.order_cutoff?(cutoff)) do
+      day = %{"enabled" => true, "open" => open, "close" => close}
+      day = if cutoff in [nil, ""], do: day, else: Map.put(day, "order_until", cutoff)
+      {:ok, day}
+    else
+      {:error, :invalid_time}
+    end
   end
 
   defp special_day(_attrs), do: {:error, :invalid_time}
@@ -264,17 +289,33 @@ defmodule Delivest.Identity.Branches do
       branch = Repo.preload(branch, :info)
 
       Ecto.Multi.new()
+      |> Ecto.Multi.run(:maintenance_lock, fn repo, _ ->
+        if Map.has_key?(info_attrs, :maintenance_enabled) or
+             Map.has_key?(info_attrs, "maintenance_enabled") do
+          Delivest.Storefront.Maintenance.lock_branch(repo, branch.id)
+        end
+
+        {:ok, :locked}
+      end)
       |> Ecto.Multi.run(:check_baseline, fn repo, _changes ->
         check_branch_baseline(repo, branch.id, opts[:expected])
       end)
-      |> Ecto.Multi.update(:branch, Branch.changeset(branch, branch_attrs))
-      |> Ecto.Multi.run(:info, fn repo, _changes ->
-        upsert_branch_info(repo, branch, info_attrs)
+      |> Ecto.Multi.run(:current_info, fn repo, _ ->
+        {:ok, repo.one(from i in BranchInfo, where: i.branch_id == ^branch.id)}
       end)
-      |> Ecto.Multi.run(:kitchen_replan, fn _repo, %{branch: updated_branch, info: info} ->
+      |> Ecto.Multi.update(:branch, Branch.changeset(branch, branch_attrs))
+      |> Ecto.Multi.run(:info, fn repo, %{current_info: current_info} ->
+        upsert_branch_info(repo, %{branch | info: current_info}, info_attrs)
+      end)
+      |> Ecto.Multi.run(:kitchen_replan, fn _repo,
+                                            %{
+                                              branch: updated_branch,
+                                              info: info,
+                                              current_info: current_info
+                                            } ->
         updated = %{updated_branch | info: info}
 
-        if kitchen_changed?(branch, updated) do
+        if kitchen_changed?(%{branch | info: current_info}, updated) do
           %{branch_id: updated.id}
           |> ReplanBranchWorker.new()
           |> Oban.insert()
@@ -284,10 +325,25 @@ defmodule Delivest.Identity.Branches do
       end)
       |> Repo.transaction()
       |> case do
-        {:ok, %{branch: updated_branch, info: updates_info}} ->
+        {:ok, %{branch: updated_branch, info: updates_info, current_info: current_info}} ->
           Cachex.clear(:branch_cache)
           updated = %{updated_branch | info: updates_info}
           Delivest.Oms.Kitchen.notify_availability(updated.id)
+
+          if ((current_info && current_info.maintenance_enabled) || false) !=
+               updates_info.maintenance_enabled do
+            Audit.record(staff, "storefront.maintenance_changed", updated,
+              branch_id: updated.id,
+              metadata: %{"scope" => "branch", "enabled" => updates_info.maintenance_enabled}
+            )
+          end
+
+          Phoenix.PubSub.broadcast(
+            Delivest.PubSub,
+            "analytics:visibility",
+            :analytics_visibility_changed
+          )
+
           {:ok, updated}
 
         {:error, :kitchen_replan, reason, _changes} ->
@@ -330,7 +386,8 @@ defmodule Delivest.Identity.Branches do
       :whatsapp_url,
       :instagram_url,
       :fulfillment,
-      :kitchen
+      :kitchen,
+      :maintenance_enabled
     ]
 
     if current_branch &&
@@ -523,6 +580,6 @@ defmodule Delivest.Identity.Branches do
   @spec cache_branch(integer(), Branch.t()) ::
           {:commit, true} | {:commit, false} | {:error, term()}
   defp cache_branch(id, branch) do
-    Cachex.put(:branch_cache, id, branch, ttl: :timer.hours(1))
+    Cachex.put(:branch_cache, id, branch, expire: :timer.hours(1))
   end
 end

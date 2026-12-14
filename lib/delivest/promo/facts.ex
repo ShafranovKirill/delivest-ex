@@ -6,6 +6,7 @@ defmodule Delivest.Promo.Facts do
           quantity: non_neg_integer(),
           quantities: %{binary() => pos_integer()},
           fulfillment: atom() | nil,
+          checkout_platform: :android | :web | nil,
           time: Time.t(),
           weekday: 1..7,
           first_order: boolean(),
@@ -17,6 +18,7 @@ defmodule Delivest.Promo.Facts do
     :quantity,
     :quantities,
     :fulfillment,
+    :checkout_platform,
     :time,
     :weekday,
     :first_order,
@@ -31,6 +33,7 @@ defmodule Delivest.Promo.Facts do
       quantity: Basket.quantity(basket),
       quantities: Basket.quantities(basket),
       fulfillment: context.fulfillment_type,
+      checkout_platform: context.checkout_platform,
       time: DateTime.to_time(local),
       weekday: local |> DateTime.to_date() |> Date.day_of_week(),
       authenticated_client?:

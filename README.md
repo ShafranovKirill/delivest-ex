@@ -17,5 +17,6 @@ Ready to run in production? Please [check our deployment guides](https://phoenix
 - Forum: https://elixirforum.com/c/phoenix-forum
 - Source: https://github.com/phoenixframework/phoenix
 
-mix delivest.create_admin
-mix delivest.create_branch
+Run `mix delivest.create_admin` to create the first administrator. Set `ADMIN_LOGIN` to choose the login and `ADMIN_PASSWORD` to supply a password. Without `ADMIN_PASSWORD`, the command prints a generated password once. An existing administrator keeps their password.
+
+Run `mix delivest.create_branch` to create a branch.

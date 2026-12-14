@@ -13,13 +13,41 @@ defmodule Delivest.Franchise.SettingsStore do
     end
   end
 
+  def get_uncached, do: load()
+
+  def invalidate_cache, do: Cachex.del(@cache, @key)
+
   def change(%Settings{} = settings, attrs \\ %{}), do: Settings.changeset(settings, attrs)
 
   def save(attrs) do
-    load()
-    |> Settings.changeset(attrs)
-    |> Repo.insert_or_update()
-    |> tap(fn _result -> Cachex.del(@cache, @key) end)
+    case save_with_previous(attrs) do
+      {:ok, {_previous, settings}} -> {:ok, settings}
+      error -> error
+    end
+  end
+
+  def save_with_previous(attrs) do
+    result =
+      Repo.transaction(fn ->
+        if Map.has_key?(attrs, :maintenance_enabled) or Map.has_key?(attrs, "maintenance_enabled") do
+          Delivest.Storefront.Maintenance.lock_franchise(Repo)
+        end
+
+        if Map.has_key?(attrs, :client_auth_required) or
+             Map.has_key?(attrs, "client_auth_required") do
+          Delivest.Franchise.CheckoutSignIn.lock!()
+        end
+
+        previous = load()
+
+        case previous |> Settings.changeset(attrs) |> Repo.insert_or_update() do
+          {:ok, settings} -> {previous, settings}
+          {:error, changeset} -> Repo.rollback(changeset)
+        end
+      end)
+
+    invalidate_cache()
+    result
   end
 
   def save_images(attrs) do
@@ -31,5 +59,18 @@ defmodule Delivest.Franchise.SettingsStore do
 
   def current(field), do: Map.fetch!(load(), field)
 
-  defp load, do: Repo.one(Settings) || %Settings{}
+  defp load do
+    Repo.one(Settings) || %Settings{fiscal_enabled: legacy_fiscal_active?()}
+  end
+
+  defp legacy_fiscal_active? do
+    case Ecto.Adapters.SQL.query(
+           Repo,
+           "SELECT EXISTS (SELECT 1 FROM branch_info WHERE fiscal->>'mode' = 'own' AND COALESCE((fiscal->>'enabled')::boolean, TRUE))",
+           []
+         ) do
+      {:ok, %{rows: [[active?]]}} -> active?
+      _ -> false
+    end
+  end
 end

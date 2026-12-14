@@ -9,12 +9,18 @@ defmodule Delivest.Oms.Orders.Assembler do
         attrs,
         %{cart: cart, lines: lines, client_id: client_id, pricing: pricing} = changes
       ) do
-    delivery = Map.get(changes, :delivery, 0)
+    delivery =
+      case Map.get(changes, :delivery, 0) do
+        %{price: price} -> price
+        price when is_integer(price) -> price
+      end
+
+    timing = Map.get(changes, :timing) || %{}
 
     params =
       attrs
       |> snapshot(client_id, order)
-      |> local_cook_by(cart.branch_id)
+      |> local_cook_by(cart.branch_id, timing)
       |> Map.merge(%{
         "cart_id" => cart.id,
         "branch_id" => cart.branch_id,
@@ -29,6 +35,15 @@ defmodule Delivest.Oms.Orders.Assembler do
 
     order
     |> Order.changeset(params)
+    |> then(fn changeset ->
+      if estimate = timing[:estimate] do
+        changeset
+        |> Ecto.Changeset.put_change(:estimated_ready_at, estimate.ready_at)
+        |> Ecto.Changeset.put_change(:estimated_delivery_at, estimate.delivered_at)
+      else
+        changeset
+      end
+    end)
     |> Ecto.Changeset.put_assoc(:items, lines.items)
     |> Ecto.Changeset.put_embed(:promotions, Enum.map(pricing.applied, &applied/1))
   end
@@ -48,10 +63,13 @@ defmodule Delivest.Oms.Orders.Assembler do
     end
   end
 
-  defp local_cook_by(%{"cook_by" => value} = attrs, branch_id),
+  defp local_cook_by(attrs, _branch_id, %{cook_by: %DateTime{} = value}),
+    do: Map.put(attrs, "cook_by", value)
+
+  defp local_cook_by(%{"cook_by" => value} = attrs, branch_id, _timing),
     do: Map.put(attrs, "cook_by", Delivest.LocalTime.parse(value, branch_id))
 
-  defp local_cook_by(attrs, _branch_id), do: attrs
+  defp local_cook_by(attrs, _branch_id, _timing), do: attrs
 
   defp put_blank(attrs, key, value) do
     if attrs[key] in [nil, ""], do: Map.put(attrs, key, value), else: attrs
@@ -64,6 +82,8 @@ defmodule Delivest.Oms.Orders.Assembler do
       name: applied.name,
       code: applied.code,
       discount: applied.discount,
+      crm_certificate: Map.get(applied, :crm_certificate),
+      certificate_export_mode: Map.get(applied, :certificate_export_mode),
       gift_product_ids:
         if(
           applied.gift_choice &&

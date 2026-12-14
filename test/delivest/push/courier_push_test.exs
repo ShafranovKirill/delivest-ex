@@ -5,15 +5,18 @@ defmodule Delivest.Push.CourierPushTest do
   import Delivest.Factory
   import Delivest.OrderFixtures
 
-  alias Delivest.{Couriers, Oms, Push, PushClient}
+  alias Delivest.{Couriers, Features, Oms, Push, PushClient}
+  alias Delivest.Couriers.Delivery
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Oms.Orders
-  alias Delivest.Push.Worker
+  alias Delivest.Push.{Subscription, Worker}
   alias DelivestWeb.Client.Order.OrderJSON
 
   setup do
     branch = insert(:branch)
     Repo.insert!(%BranchInfo{branch_id: branch.id, couriers: %{}})
+    {:ok, _} = Features.configure("couriers", :franchise, true, actor: "test")
+    {:ok, _} = Features.configure("couriers", {:branch, branch.id}, true, actor: "test")
 
     operator =
       insert(:staff, role: build(:role, permissions: ["orders.update"]), branches: [branch])
@@ -83,7 +86,7 @@ defmodule Delivest.Push.CourierPushTest do
 
     assert_receive {:client_order, published}
 
-    assert %{courier: %{name: "Иван", phone: "+79001112233", tracking_url: nil}} =
+    assert %{courier: %{provider: :staff, name: "Иван", phone: "+79001112233", tracking_url: nil}} =
              OrderJSON.active_order_data(published)
 
     assert pushed(ctx) == ["Courier Иван is heading to pick up order #{order.daily_number}"]
@@ -97,12 +100,104 @@ defmodule Delivest.Push.CourierPushTest do
     assert pushed(ctx) == ["Courier Иван is on the way with order #{order.daily_number}"]
   end
 
+  test "disabled courier providers are absent from active order JSON", ctx do
+    own_delivery = %Delivery{provider: :staff, status: :assigned, courier: ctx.courier}
+    own_order = %{ctx.order | deliveries: [own_delivery]}
+    assert %{courier: %{provider: :staff}} = OrderJSON.active_order_data(own_order)
+
+    {:ok, _} = Features.configure("couriers", {:branch, ctx.branch.id}, false, actor: "test")
+    assert %{courier: nil} = OrderJSON.active_order_data(own_order)
+
+    yandex_delivery = %Delivery{
+      provider: :yandex,
+      status: :assigned,
+      details: %{
+        "performer" => %{"name" => "Яндекс"},
+        "tracking_url" => "https://example.test/track"
+      }
+    }
+
+    yandex_order = %{ctx.order | deliveries: [yandex_delivery]}
+    assert %{courier: %{provider: :yandex}} = OrderJSON.active_order_data(yandex_order)
+
+    {:ok, _} =
+      Features.configure("integration_yandex_delivery", :franchise, false, actor: "test")
+
+    assert %{courier: nil} = OrderJSON.active_order_data(yandex_order)
+  end
+
   test "no courier is shown before one takes the order", ctx do
     order = advance(ctx.order, [:accepted, :preparing], ctx.operator)
     [order] = Oms.Orders.list_active_orders(order.session_id)
 
     assert %{courier: nil} = OrderJSON.active_order_data(order)
     assert pushed(ctx) == ["Order #{order.daily_number} is being prepared"]
+  end
+
+  test "the retry only sends the courier message if status was already accepted", ctx do
+    order = advance(ctx.order, [:accepted, :preparing], ctx.operator)
+    delivery = Couriers.active(order.id)
+    {:ok, _delivery} = Couriers.take(ctx.courier, ctx.branch.id, delivery.id)
+    test_pid = self()
+    statuses = :atomics.new(1, [])
+
+    Req.Test.stub(Delivest.Push.Sender, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      status = if :atomics.add_get(statuses, 1, 1) == 2, do: 503, else: 201
+      send(test_pid, {:push, body})
+      Plug.Conn.send_resp(conn, status, "")
+    end)
+
+    assert {:error, :push_failed} = perform_job(Worker, %{"order_id" => order.id})
+    courier = "Courier Иван is heading to pick up order #{order.daily_number}"
+    assert_receive {:push, status_body}
+    assert_receive {:push, failed_body}
+    status = PushClient.decrypt(ctx.client, status_body)
+    failed = PushClient.decrypt(ctx.client, failed_body)
+    assert status["body"] == "Order #{order.daily_number} is being prepared"
+    assert failed["body"] == courier
+    assert status["id"] != failed["id"]
+
+    assert :ok = perform_job(Worker, %{"order_id" => order.id})
+    assert_receive {:push, retry_body}
+    assert PushClient.decrypt(ctx.client, retry_body) == failed
+    refute_received {:push, _other}
+    assert pushed(ctx) == []
+  end
+
+  test "an active lease defers a competing job and an expired lease can be replaced", ctx do
+    order = advance(ctx.order, [:accepted, :preparing], ctx.operator)
+    test_pid = self()
+    subscription = Repo.get_by!(Subscription, order_id: order.id)
+    former_token = Ecto.UUID.generate()
+
+    subscription
+    |> Ecto.Changeset.change(
+      push_lease_token: former_token,
+      push_lease_until: DateTime.add(DateTime.utc_now(), -1, :second)
+    )
+    |> Repo.update!()
+
+    Req.Test.stub(Delivest.Push.Sender, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      assert Repo.reload!(subscription).push_lease_token != former_token
+      assert {:snooze, _} = perform_job(Worker, %{"order_id" => order.id})
+
+      case PushClient.decrypt(ctx.client, body)["body"] do
+        "Order " <> _ = text ->
+          if String.ends_with?(text, "is being prepared") do
+            order |> Repo.reload!() |> Ecto.Changeset.change(status: :ready) |> Repo.update!()
+          end
+      end
+
+      send(test_pid, {:push, body})
+      Plug.Conn.send_resp(conn, 201, "")
+    end)
+
+    assert pushed(ctx) == ["Order #{order.daily_number} is being prepared"]
+    assert Repo.reload!(subscription).push_lease_token == nil
+    assert pushed(ctx) == ["Order #{order.daily_number} is ready and will be on its way soon"]
+    assert pushed(ctx) == []
   end
 
   test "the client is told the Yandex courier takes only a card", ctx do

@@ -14,6 +14,8 @@ defmodule Delivest.Push.Subscription do
     field :locale, :string
     field :notified_status, :string
     field :notified_courier, :string
+    field :push_lease_token, :binary_id
+    field :push_lease_until, :utc_datetime_usec
 
     belongs_to :order, Delivest.Oms.Order
 
@@ -48,7 +50,4 @@ defmodule Delivest.Push.Subscription do
   end
 
   defp hosts, do: :delivest |> Application.get_env(__MODULE__, []) |> Keyword.get(:hosts, @hosts)
-
-  def notified_changeset(subscription, status, courier),
-    do: change(subscription, notified_status: to_string(status), notified_courier: courier)
 end

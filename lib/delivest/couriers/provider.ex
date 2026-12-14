@@ -11,5 +11,8 @@ defmodule Delivest.Couriers.Provider do
 
   @callback order_ready(Delivery.t()) :: :ok | {:error, term()}
 
-  @optional_callbacks health_check: 1, classify_error: 1, order_ready: 1
+  @doc "Compares provider reports using the details saved on the locked delivery."
+  @callback stale_report?(known :: map(), state :: atom(), incoming :: map()) :: boolean()
+
+  @optional_callbacks health_check: 1, classify_error: 1, order_ready: 1, stale_report?: 3
 end

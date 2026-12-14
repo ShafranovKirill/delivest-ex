@@ -4,18 +4,19 @@ defmodule DelivestWeb.StaffBranchPath do
 
   @branch_lists ~w(
     dashboard statistics analytics/channels analytics/sources analytics/funnel analytics/customers orders deliveries couriers delivery delivery/address delivery/zones
-    delivery/couriers finance/payments finance/transactions finance/receipts integrations integrations/frontpad
-    integrations/ycart integrations/iiko integrations/rkeeper integrations/routes
+    delivery/couriers finance/payments finance/transactions finance/receipts finance/printing integrations integrations/frontpad
+    integrations/ycart integrations/vk-ads integrations/iiko integrations/rkeeper integrations/routes
     integrations/zvonok integrations/dadata integrations/yookassa integrations/yandex-eda
     integrations/yandex-delivery integrations/fiscal categories products products/bulk
-    products/operations products/stops products/modifiers products/suggested products/tags
+    products/operations products/stops products/modifiers products/collections products/suggested products/tags
     menu/popular stocks loyalty promotions advertising-links pos kitchen
   )
   @network_routes ~w(
     dashboard statistics analytics/channels analytics/sources analytics/funnel analytics/customers
     analytics/comparison analytics/advertising integrations integrations/zvonok integrations/dadata integrations/yookassa
-    integrations/yandex-eda settings franchise branches employee roles clients segments marketing marketing/bonuses
-    marketing/policies diagnostics logs logs/raw logs/errors
+    integrations/yandex-eda integrations/yandex-ads settings franchise branches employee roles clients segments marketing marketing/bonuses
+    marketing/policies diagnostics logs logs/raw logs/errors franchise/android franchise/printing
+    franchise/printing/customer franchise/printing/kitchen franchise/printing/fiscal franchise/fiscal franchise/loyalty
   )
   @counterparts %{
     "dashboard" => "dashboard",
@@ -24,10 +25,18 @@ defmodule DelivestWeb.StaffBranchPath do
     "analytics/sources" => "analytics/sources",
     "analytics/funnel" => "analytics/funnel",
     "analytics/customers" => "analytics/customers",
+    "integrations/yandex-eda" => "integrations/yandex-eda",
     "integrations" => "integrations"
   }
-  @settings_filters ~w(all enabled disabled attention)
-  @data_settings_paths ~w(/staff/settings/data-transfer /staff/settings/data-system)
+  @scoped_settings %{
+    "/staff/settings/data-transfer" => :data_transfer,
+    "/staff/settings/data-system" => :data_system,
+    "/staff/settings/system" => :system,
+    "/staff/settings/features" => :features
+  }
+  @data_settings_paths Map.keys(@scoped_settings)
+  @analytics_routes ~w(statistics analytics/channels analytics/sources analytics/funnel analytics/customers analytics/comparison analytics/advertising)
+  @choosable_analytics_routes ~w(statistics analytics/channels analytics/sources analytics/funnel analytics/customers)
   @creation_routes ~w(
     orders/new products/new products/tags/new categories/new promotions/new promotions/new/full
     promotions/new/first-order promotions/sale stocks/new
@@ -36,7 +45,8 @@ defmodule DelivestWeb.StaffBranchPath do
     "products" => ~w(search is_active page_size order_by order_directions[]),
     "orders" =>
       ~w(status search period problem sort date_from date_to receiving payment source page_size),
-    "statistics" => ~w(tab period from to channel sort compare compare_from compare_to),
+    "statistics" =>
+      ~w(tab period from to channel sort compare compare_from compare_to granularity),
     "analytics/channels" => ~w(period from to channel page),
     "analytics/sources" => ~w(period from to channel page),
     "analytics/funnel" => ~w(period from to channel page),
@@ -62,7 +72,14 @@ defmodule DelivestWeb.StaffBranchPath do
   def transition(source, target) when is_binary(source) do
     with {:ok, route, query} <- classify(source),
          {:ok, target_path, mode} <- destination(route, target) do
-      result = %{path: target_path <> compatible_query(route, query), label: label(mode)}
+      suffix = compatible_query(route, query)
+
+      suffix =
+        if String.contains?(target_path, "?"),
+          do: String.replace_prefix(suffix, "?", "&"),
+          else: suffix
+
+      result = %{path: target_path <> suffix, label: label(mode)}
 
       case mode do
         :direct ->
@@ -86,8 +103,19 @@ defmodule DelivestWeb.StaffBranchPath do
     parsed_path = if is_binary(path), do: URI.parse(path).path
 
     cond do
-      path == "/staff/analytics/comparison" ->
-        comparison_period_path(path, return_source)
+      parsed_path == "/staff/settings" and is_binary(return_source) and
+          URI.parse(return_source).path == "/staff/settings" ->
+        settings_source_path(return_source)
+
+      parsed_path == "/staff/settings" and not is_nil(scope_branch) ->
+        settings_path(scope_branch.slug)
+
+      analytics_target?(path) ->
+        if analytics_target?(return_source) or not choosable_analytics_target?(path) do
+          analytics_period_path(path, return_source)
+        else
+          selection_path(path, return_source) || path
+        end
 
       parsed_path in @data_settings_paths ->
         case scope_branch do
@@ -103,25 +131,65 @@ defmodule DelivestWeb.StaffBranchPath do
     end
   end
 
-  defp comparison_period_path(path, source) when is_binary(source) do
+  defp settings_source_path(source) do
+    case classify(source) do
+      {:ok, {:settings_summary, branch}, _query} -> settings_path(branch)
+      _ -> "/staff/settings"
+    end
+  end
+
+  defp analytics_target?(path) when is_binary(path) do
+    case classify(path) do
+      {:ok, {:branch, _, route}, _} -> route in @analytics_routes
+      {:ok, {:network, route}, _} -> route in @analytics_routes
+      _ -> false
+    end
+  end
+
+  defp analytics_target?(_), do: false
+
+  defp choosable_analytics_target?(path) when is_binary(path) do
+    case classify(path) do
+      {:ok, {:branch, _, route}, _} -> route in @choosable_analytics_routes
+      {:ok, {:network, route}, _} -> route in @choosable_analytics_routes
+      _ -> false
+    end
+  end
+
+  defp choosable_analytics_target?(_), do: false
+
+  defp analytics_period_path(path, source) when is_binary(source) do
     case classify(source) do
       {:ok, {:branch, _slug, route}, query} ->
-        if route in ~w(statistics analytics/channels analytics/sources analytics/funnel analytics/customers),
-          do: path <> encode_query(query, ~w(period from to)),
-          else: path
+        if route in @analytics_routes, do: merge_period(path, query), else: path
+
+      {:ok, {:network, route}, query} ->
+        if route in @analytics_routes, do: merge_period(path, query), else: path
 
       _ ->
         path
     end
   end
 
-  defp comparison_period_path(path, _source), do: path
+  defp analytics_period_path(path, _source), do: path
+
+  defp merge_period(path, source_query) do
+    uri = URI.parse(path)
+
+    query =
+      Map.merge(Map.take(source_query, ~w(period from to)), URI.decode_query(uri.query || ""))
+
+    URI.to_string(%{
+      uri
+      | query: if(map_size(query) == 0, do: nil, else: URI.encode_query(query))
+    })
+  end
 
   def selection_path(target_path, return_source) do
     case selection_intent(target_path, return_source) do
       {:ok, %{source: source, return_to: return_to}} ->
         "/staff/branches/select?" <>
-          URI.encode_query(%{"modal" => "true", "from" => source, "return_to" => return_to})
+          URI.encode_query(%{"from" => source, "return_to" => return_to})
 
       :error ->
         nil
@@ -150,9 +218,32 @@ defmodule DelivestWeb.StaffBranchPath do
 
   def selection_intent(target_path, return_source) do
     with {:ok, source} <- selection_source(target_path) do
-      {:ok, %{source: source, return_to: safe_network_return(return_source)}}
+      return_to =
+        if choosable_analytics_target?(source),
+          do: safe_analytics_return(return_source),
+          else: safe_network_return(return_source)
+
+      {:ok, %{source: source, return_to: return_to}}
     end
   end
+
+  @doc "Optional report tab for branch feature filtering on the selection page."
+  def selection_report_section(source) when is_binary(source) do
+    case classify(source) do
+      {:ok, {:branch, _, "analytics/" <> tab}, _}
+      when tab in ~w(channels sources funnel customers) ->
+        tab
+
+      {:ok, {:network, "analytics/" <> tab}, _}
+      when tab in ~w(channels sources funnel customers) ->
+        tab
+
+      _ ->
+        nil
+    end
+  end
+
+  def selection_report_section(_), do: nil
 
   defp selection_source(source) when is_binary(source) do
     case classify(source) do
@@ -165,6 +256,12 @@ defmodule DelivestWeb.StaffBranchPath do
 
       {:ok, {:branch_settings, slug, _section}, _query} ->
         canonical_branch_source(source, slug)
+
+      {:ok, {:network, route}, _query} when route in @choosable_analytics_routes ->
+        case transition(source, :network) do
+          {:ok, %{path: path}} -> {:ok, path}
+          _ -> :error
+        end
 
       _ ->
         :error
@@ -195,15 +292,39 @@ defmodule DelivestWeb.StaffBranchPath do
 
   defp safe_network_return(source) when is_binary(source) do
     case classify(source) do
-      {:ok, {:network, _route}, _query} -> network_return(source)
-      {:ok, {:settings_summary, _slug, _filter}, _query} -> network_return(source)
-      {:ok, {:data_transfer, _slug}, _query} -> network_return(source)
-      {:ok, {:data_system, _slug}, _query} -> network_return(source)
-      _ -> "/staff/dashboard"
+      {:ok, {:network, _route}, _query} ->
+        network_return(source)
+
+      {:ok, {:settings_summary, _slug}, _query} ->
+        network_return(source)
+
+      {:ok, {:data_transfer, _slug}, _query} ->
+        network_return(source)
+
+      {:ok, {kind, _slug}, _query} when kind in [:data_system, :system, :features] ->
+        network_return(source)
+
+      _ ->
+        "/staff/dashboard"
     end
   end
 
   defp safe_network_return(_), do: "/staff/dashboard"
+
+  defp safe_analytics_return(source) when is_binary(source) do
+    case classify(source) do
+      {:ok, {:branch, slug, _route}, _query} ->
+        case canonical_branch_source(source, slug) do
+          {:ok, path} -> path
+          :error -> "/staff/dashboard"
+        end
+
+      _ ->
+        safe_network_return(source)
+    end
+  end
+
+  defp safe_analytics_return(_), do: "/staff/dashboard"
 
   defp network_return(source) do
     case transition(source, :network) do
@@ -251,14 +372,13 @@ defmodule DelivestWeb.StaffBranchPath do
       path in @data_settings_paths ->
         branch = query["branch"]
         branch = if is_binary(branch) and valid_slug?(branch), do: branch, else: nil
-        kind = if path == "/staff/settings/data-transfer", do: :data_transfer, else: :data_system
-        {:ok, {kind, branch}, %{}}
+        kind = Map.fetch!(@scoped_settings, path)
+        {:ok, {kind, branch}, if(kind == :features, do: Map.take(query, ["feature"]), else: %{})}
 
       path == "/staff/settings" ->
         branch = query["branch"]
         branch = if is_binary(branch) and valid_slug?(branch), do: branch, else: nil
-        filter = if query["filter"] in @settings_filters, do: query["filter"], else: nil
-        {:ok, {:settings_summary, branch, filter}, %{}}
+        {:ok, {:settings_summary, branch}, %{}}
 
       true ->
         classify_network(path, query)
@@ -343,7 +463,8 @@ defmodule DelivestWeb.StaffBranchPath do
       not valid_slug?(target_slug) ->
         :error
 
-      shared_integration?(route) ->
+      shared_integration?(route) or
+          route in ["integrations/yandex-eda", "integrations/yandex-ads"] ->
         {:ok, "/staff/#{route}", :direct}
 
       counterpart = @counterparts[route] ->
@@ -365,25 +486,25 @@ defmodule DelivestWeb.StaffBranchPath do
   defp destination({:branch_settings, _slug, _section}, :network),
     do: {:ok, "/staff/dashboard", :network_overview}
 
-  defp destination({:settings_summary, _source_slug, filter}, {:branch, target_slug})
+  defp destination({:settings_summary, _source_slug}, {:branch, target_slug})
        when is_binary(target_slug) do
     if valid_slug?(target_slug),
-      do: {:ok, settings_path(target_slug, filter), :direct},
+      do: {:ok, settings_path(target_slug), :direct},
       else: :error
   end
 
-  defp destination({:settings_summary, _source_slug, filter}, :network),
-    do: {:ok, settings_path(nil, filter), :direct}
+  defp destination({:settings_summary, _source_slug}, :network),
+    do: {:ok, settings_path(nil), :direct}
 
   defp destination({kind, _source_slug}, {:branch, target_slug})
-       when kind in [:data_transfer, :data_system] and is_binary(target_slug) do
+       when kind in [:data_transfer, :data_system, :system, :features] and is_binary(target_slug) do
     if valid_slug?(target_slug),
       do: {:ok, scoped_settings_path(data_settings_path(kind), target_slug), :direct},
       else: :error
   end
 
   defp destination({kind, _source_slug}, :network)
-       when kind in [:data_transfer, :data_system],
+       when kind in [:data_transfer, :data_system, :system, :features],
        do: {:ok, data_settings_path(kind), :direct}
 
   defp destination({:network, route}, :network), do: {:ok, "/staff/#{route}", :direct}
@@ -399,6 +520,8 @@ defmodule DelivestWeb.StaffBranchPath do
     encode_query(query, keys)
   end
 
+  defp compatible_query({:features, _}, query), do: encode_query(query, ["feature"])
+
   defp compatible_query(_, _), do: ""
 
   defp encode_query(query, keys) do
@@ -406,16 +529,11 @@ defmodule DelivestWeb.StaffBranchPath do
     if map_size(allowed) == 0, do: "", else: "?" <> URI.encode_query(allowed)
   end
 
-  defp settings_path(branch, filter) do
-    params = %{}
-    params = if branch, do: Map.put(params, "branch", branch), else: params
-    params = if filter, do: Map.put(params, "filter", filter), else: params
+  defp settings_path(nil), do: "/staff/settings"
+  defp settings_path(branch), do: "/staff/settings?" <> URI.encode_query(%{"branch" => branch})
 
-    if map_size(params) == 0,
-      do: "/staff/settings",
-      else: "/staff/settings?" <> URI.encode_query(params)
-  end
-
+  defp data_settings_path(:features), do: "/staff/settings/features"
+  defp data_settings_path(:system), do: "/staff/settings/system"
   defp data_settings_path(:data_transfer), do: "/staff/settings/data-transfer"
   defp data_settings_path(:data_system), do: "/staff/settings/data-system"
   defp scoped_settings_path(path, nil), do: path
@@ -425,6 +543,9 @@ defmodule DelivestWeb.StaffBranchPath do
 
   defp branch_setting_sections,
     do: Enum.map(DelivestWeb.Staff.BranchLive.Sections.all(), &Atom.to_string(&1.id))
+
+  defp franchise_section?("franchise/documents/" <> kind),
+    do: Enum.any?(Delivest.Franchise.LegalDocument.kinds(), &(Atom.to_string(&1) == kind))
 
   defp franchise_section?("franchise/" <> section),
     do:
@@ -436,8 +557,7 @@ defmodule DelivestWeb.StaffBranchPath do
   defp franchise_section?(_), do: false
 
   defp shared_integration?(route),
-    do:
-      route in ~w(integrations/zvonok integrations/dadata integrations/yookassa integrations/yandex-eda)
+    do: route in ~w(integrations/zvonok integrations/dadata integrations/yookassa)
 
   defp label(:direct), do: nil
   defp label(:branch_overview), do: gettext("Branch overview")

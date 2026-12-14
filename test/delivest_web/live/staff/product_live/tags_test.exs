@@ -73,7 +73,7 @@ defmodule DelivestWeb.Staff.ProductLive.TagsTest do
 
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/products/tags")
     lv |> element("#product-tag-#{tag.id} button[phx-click=delete_click]") |> render_click()
-    lv |> element("#delete-product-tag-modal button.btn-error") |> render_click()
+    lv |> element("#delete-product-tag-modal button.staff-button-danger") |> render_click()
 
     refute Repo.get(ProductTag, tag.id)
     assert Net.Products.get_product(product.id).tags == [keep.id]
