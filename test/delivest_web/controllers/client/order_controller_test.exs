@@ -218,6 +218,89 @@ defmodule DelivestWeb.Client.OrderControllerTest do
     assert data["estimated_ready_at"] == nil
   end
 
+  test "a rejected preparation slot leaves the cart available for a new checkout", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+    now = DateTime.utc_now(:second)
+    too_soon = now |> DateTime.add(2, :minute) |> DateTime.to_iso8601()
+    retry_at = now |> DateTime.add(3, :hour) |> DateTime.to_iso8601()
+
+    rejection =
+      conn
+      |> keyed(Ecto.UUID.generate())
+      |> post(~p"/client/orders", order_params(branch, cart_id, %{"cook_by" => too_soon}))
+
+    assert %{"error" => "preorder_unavailable"} = json_response(rejection, 422)
+    refute Repo.get_by(Order, cart_id: cart_id)
+
+    retry =
+      rejection
+      |> recycle_with_headers()
+      |> keyed(Ecto.UUID.generate())
+      |> post(~p"/client/orders", order_params(branch, cart_id, %{"cook_by" => retry_at}))
+
+    assert %{"data" => %{"id" => id}} = json_response(retry, 200)
+    assert Repo.get!(Order, id).cook_by == DateTime.from_iso8601(retry_at) |> elem(1)
+  end
+
+  test "a delivery preorder uses the current road time for the quoted zone", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    branch_id = branch.id
+
+    BranchInfo
+    |> Repo.get_by!(branch_id: branch_id)
+    |> BranchInfo.changeset(%{
+      timing: %{mode: :calculated, kitchen_minutes: 25, travel_minutes: 35}
+    })
+    |> Repo.update!()
+
+    Repo.insert!(%Delivest.Delivery.Settings{branch_id: branch_id, mode: :zones})
+
+    %Delivest.Delivery.Zone{branch_id: branch_id, name: "Outer zone", delivery_minutes: 45}
+    |> Delivest.Delivery.Zone.radius_changeset({55.5, 37.5}, 2)
+    |> Repo.insert!()
+
+    conn = start_session(conn, branch)
+    {conn, cart_id} = cart_with_product(conn, branch, product)
+    now = DateTime.utc_now(:second)
+
+    params =
+      order_params(branch, cart_id, %{
+        "fulfillment_type" => "delivery",
+        "address" => %{
+          "street" => "Ленина",
+          "house" => "1",
+          "latitude" => 55.5,
+          "longitude" => 37.5
+        }
+      })
+
+    too_soon = DateTime.add(now, 65, :minute) |> DateTime.to_iso8601()
+    accepted = DateTime.add(now, 72, :minute) |> DateTime.to_iso8601()
+
+    rejected = post(conn, ~p"/client/orders", Map.put(params, "cook_by", too_soon))
+    assert %{"error" => "preorder_unavailable"} = json_response(rejected, 422)
+    refute Repo.get_by(Order, cart_id: cart_id)
+
+    data =
+      rejected
+      |> recycle_with_headers()
+      |> post(~p"/client/orders", Map.put(params, "cook_by", accepted))
+      |> json_response(200)
+      |> Map.fetch!("data")
+
+    assert data["cook_by"] == accepted
+    assert data["estimated_delivery_at"] == nil
+    assert data["promised_delivery_at"] == nil
+  end
+
   test "keyed retry returns the original order after cart detach and branch pause", %{
     conn: conn,
     branch: branch,

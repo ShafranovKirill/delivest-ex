@@ -5,6 +5,7 @@ defmodule Delivest.Oms.Orders.Create do
   alias Delivest.Analytics.OrderReceipts
   alias Delivest.Oms.{Carts, Order, OrderEvents}
   alias Delivest.Oms.Order.OrderNumber
+  alias Delivest.Oms.OrderTiming
 
   alias Delivest.Oms.Orders.{
     Assembler,
@@ -100,12 +101,6 @@ defmodule Delivest.Oms.Orders.Create do
         end
       end
     end)
-    |> Multi.run(:schedule, fn _, %{cart: cart} ->
-      case ScheduleGuard.check(cart.branch_id, attrs["cook_by"], opts) do
-        :ok -> {:ok, :ok}
-        error -> error
-      end
-    end)
     |> Multi.run(:client_order_lock, fn repo, %{cart: cart, client_id: id} ->
       if id && Keyword.get(opts, :source, "app") == "app" do
         Ecto.Adapters.SQL.query!(
@@ -133,32 +128,7 @@ defmodule Delivest.Oms.Orders.Create do
     |> Multi.run(:delivery, fn _, %{pricing: pricing, cart: cart} ->
       DeliveryFee.run_with_quote(cart.branch_id, attrs, pricing, opts)
     end)
-    |> Multi.run(:timing, fn _, %{pricing: pricing, cart: cart, delivery: delivery} ->
-      if attrs["cook_by"] not in [nil, ""] || opts[:crm] || opts[:channel] do
-        {:ok, nil}
-      else
-        items =
-          Enum.map(pricing.lines, fn line ->
-            product = Map.get(pricing.products, line.product_id)
-
-            %{
-              product_id: line.product_id,
-              category_id: product && product.category_id,
-              quantity: line.quantity
-            }
-          end)
-
-        fulfillment = if(attrs["fulfillment_type"] == "delivery", do: :delivery, else: :pickup)
-
-        {:ok,
-         Delivest.Oms.OrderTiming.estimate(
-           cart.branch_id,
-           fulfillment,
-           items,
-           delivery.minutes
-         )}
-      end
-    end)
+    |> Multi.run(:timing, fn _, changes -> check_timing(changes, attrs, opts) end)
     |> Multi.run(:lines, fn _, %{pricing: pricing} -> Lines.from_pricing(pricing) end)
     |> Multi.run(:payable, fn _, %{lines: lines, delivery: delivery} ->
       if opts[:online] && lines.total_amount + delivery.price <= 0,
@@ -198,6 +168,35 @@ defmodule Delivest.Oms.Orders.Create do
       Promo.redeem(order, pricing)
     end)
     |> Multi.run(:detached_cart, fn _, %{cart: cart} -> Carts.detach_after_checkout(cart) end)
+  end
+
+  defp check_timing(%{pricing: pricing, cart: cart, delivery: delivery}, attrs, opts) do
+    cook_by = attrs["cook_by"]
+    scheduled? = cook_by not in [nil, ""]
+
+    if opts[:crm] || opts[:channel] || (scheduled? && opts[:source] not in [nil, "app"]) do
+      {:ok, nil}
+    else
+      items =
+        Enum.map(pricing.lines, fn line ->
+          product = Map.get(pricing.products, line.product_id)
+
+          %{
+            product_id: line.product_id,
+            category_id: product && product.category_id,
+            quantity: line.quantity
+          }
+        end)
+
+      now = DateTime.utc_now(:second)
+      fulfillment = if attrs["fulfillment_type"] == "delivery", do: :delivery, else: :pickup
+      timing = OrderTiming.estimate(cart.branch_id, fulfillment, items, delivery.minutes, now)
+      schedule_opts = Keyword.merge(opts, now: now, lead_minutes: timing.total_minutes)
+
+      with {:ok, accepted} <- ScheduleGuard.validate(cart.branch_id, cook_by, schedule_opts) do
+        {:ok, %{cook_by: accepted, estimate: if(scheduled?, do: nil, else: timing)}}
+      end
+    end
   end
 
   defp check_idempotency(repo, attrs, %{owner: owner, key: key, fingerprint: fingerprint}, opts) do
