@@ -11,6 +11,16 @@ defmodule Delivest.Analytics.Reports.Query do
           "COALESCE(sum((r.counts->>'#{metric}')::bigint),0)::bigint AS #{metric}"
         end)
 
+  @total_metrics ~w(created completed cancelled revenue refunded sessions clicks first_source_clients)
+  @total_sums Enum.map_join(@total_metrics, ",\n", fn
+                "sessions" ->
+                  "COALESCE(sum(sessions) FILTER (WHERE dimension='stage' AND key='session_started'),0)::bigint"
+
+                metric ->
+                  "COALESCE(sum(#{metric}),0)::bigint"
+              end)
+  @summary_size 1 + length(@total_metrics)
+
   def page_size, do: @page_size
 
   def current_period?(ids, to, now \\ DateTime.utc_now())
@@ -85,11 +95,12 @@ defmodule Delivest.Analytics.Reports.Query do
     ]
 
     customer_stats = customer_stats(feature, ids, from, to, tab, filters, visibility)
+    {rows, total_rows, totals} = page_and_totals(args, page)
 
     %{
-      rows: page_rows(args, page),
-      total_rows: count_groups(args),
-      totals: totals(args),
+      rows: rows,
+      total_rows: total_rows,
+      totals: totals,
       coverage: coverage(feature, ids, from, to),
       branch_rows: branch_rows(feature, ids, from, to, tab, filters, page, visibility),
       branch_total: branch_total(feature, ids, from, to, tab, filters, visibility),
@@ -213,78 +224,54 @@ defmodule Delivest.Analytics.Reports.Query do
     %{legacy_days: legacy_days, rows: rows}
   end
 
-  defp page_rows(args, page) do
-    Repo.query!(
-      @visible_rows <>
-        """
-        SELECT r.family,r.dimension,r.key,#{@sums}
-        FROM visible_rows r
-        WHERE ($5::text IS NULL OR r.dimension=$5)
-          AND ($6::text IS NULL OR r.key=$6)
-        GROUP BY r.family,r.dimension,r.key
-        ORDER BY r.dimension,r.key LIMIT #{@page_size} OFFSET $8
-        """,
-      args ++ [(page - 1) * @page_size]
-    ).rows
-    |> Enum.map(fn [family, dimension, key | counts] ->
-      %{
-        family: family,
-        dimension: dimension,
-        key: key,
-        counts: Map.new(Enum.zip(@metrics, counts))
-      }
-    end)
-  end
-
-  defp count_groups(args) do
-    [[count]] =
+  defp page_and_totals(args, page) do
+    # Keep one summary row even when the requested page is empty.
+    result =
       Repo.query!(
         @visible_rows <>
           """
-          SELECT count(*)::bigint FROM (
-            SELECT 1 FROM visible_rows r
+          , grouped AS MATERIALIZED (
+            SELECT r.family,r.dimension,r.key,#{@sums}
+            FROM visible_rows r
             WHERE ($5::text IS NULL OR r.dimension=$5)
               AND ($6::text IS NULL OR r.key=$6)
             GROUP BY r.family,r.dimension,r.key
-          ) grouped
+          )
+          SELECT summary.*, page.*
+          FROM (
+            SELECT count(*)::bigint, #{@total_sums}
+            FROM grouped
+          ) summary
+          LEFT JOIN LATERAL (
+            SELECT * FROM grouped
+            ORDER BY dimension,key,family LIMIT #{@page_size} OFFSET $8
+          ) page ON TRUE
+          ORDER BY page.dimension,page.key,page.family
           """,
-        args
+        args ++ [(page - 1) * @page_size]
       ).rows
 
-    count
-  end
+    [total_rows | totals] = Enum.take(hd(result), @summary_size)
 
-  defp totals(args) do
-    [[created, completed, cancelled, revenue, refunded, sessions, clicks, first_sources]] =
-      Repo.query!(
-        @visible_rows <>
-          """
-          SELECT COALESCE(sum((r.counts->>'created')::bigint),0)::bigint,
-            COALESCE(sum((r.counts->>'completed')::bigint),0)::bigint,
-            COALESCE(sum((r.counts->>'cancelled')::bigint),0)::bigint,
-            COALESCE(sum((r.counts->>'revenue')::bigint),0)::bigint,
-            COALESCE(sum((r.counts->>'refunded')::bigint),0)::bigint,
-            COALESCE(sum((r.counts->>'sessions')::bigint) FILTER
-              (WHERE r.dimension='stage' AND r.key='session_started'),0)::bigint,
-            COALESCE(sum((r.counts->>'clicks')::bigint),0)::bigint,
-            COALESCE(sum((r.counts->>'first_source_clients')::bigint),0)::bigint
-          FROM visible_rows r
-          WHERE ($5::text IS NULL OR r.dimension=$5)
-            AND ($6::text IS NULL OR r.key=$6)
-          """,
-        args
-      ).rows
+    rows =
+      Enum.flat_map(result, fn row ->
+        case Enum.drop(row, @summary_size) do
+          [nil | _] ->
+            []
 
-    %{
-      "created" => created,
-      "completed" => completed,
-      "cancelled" => cancelled,
-      "revenue" => revenue,
-      "refunded" => refunded,
-      "sessions" => sessions,
-      "clicks" => clicks,
-      "first_source_clients" => first_sources
-    }
+          [family, dimension, key | counts] ->
+            [
+              %{
+                family: family,
+                dimension: dimension,
+                key: key,
+                counts: Map.new(Enum.zip(@metrics, counts))
+              }
+            ]
+        end
+      end)
+
+    {rows, total_rows, Map.new(Enum.zip(@total_metrics, totals))}
   end
 
   defp coverage(feature, ids, from, to) do

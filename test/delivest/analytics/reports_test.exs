@@ -742,6 +742,135 @@ defmodule Delivest.Analytics.ReportsTest do
     assert second.rows |> hd() |> Map.fetch!(:key) == "source-51"
   end
 
+  test "one grouped report query serves page, count and totals for 90 days and 200 keys", %{
+    branch: branch
+  } do
+    from = ~D[2026-01-01]
+    to = Date.add(from, 89)
+
+    Repo.query!(
+      """
+      WITH snapshots AS (
+        INSERT INTO analytics_report_snapshots
+          (id,feature,branch_id,day,revision,franchise_generation,branch_generation,source_asof,inserted_at)
+        SELECT gen_random_uuid(),'analytics_links',$1::text::uuid,day::date,0,1,1,now(),now()
+        FROM generate_series($2::date, $3::date, interval '1 day') day
+        RETURNING *
+      ), states AS (
+        INSERT INTO analytics_report_states
+          (feature,branch_id,day,revision,snapshot_id,published_at,source_asof,inserted_at,updated_at)
+        SELECT feature,branch_id,day,revision,id,now(),now(),now(),now() FROM snapshots
+      )
+      INSERT INTO analytics_report_rows(snapshot_id,family,dimension,key,counts)
+      SELECT id,'links','link','k-'||lpad(k::text,3,'0'),'{"clicks":1}'::jsonb
+      FROM snapshots CROSS JOIN generate_series(1,200) k
+      """,
+      [branch.id, from, to]
+    )
+
+    parent = self()
+    handler = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        &__MODULE__.record_window_queries/4,
+        parent
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    for page <- [1, 4, 5] do
+      report =
+        Query.read("analytics_links", [branch.id], from, to, "sources", %{}, page, %{
+          branch.id => []
+        })
+
+      assert report.total_rows == 200 and report.totals["clicks"] == 18_000
+      assert length(report.rows) == if(page <= 4, do: 50, else: 0)
+
+      assert_receive {:window_query, "WITH visible_rows" <> _ = query, params}
+      assert_receive {:window_query, "WITH buckets" <> _, _params}
+      refute_receive {:window_query, _, _}, 0
+
+      if System.get_env("EXPLAIN_REPORT_SQL") == "1", do: explain_window(query, params, page)
+    end
+
+    Repo.query!(
+      """
+      INSERT INTO analytics_report_rows(snapshot_id,family,dimension,key,counts)
+      SELECT s.snapshot_id,'test',r.dimension,r.key,r.counts::jsonb
+      FROM analytics_report_states s
+      CROSS JOIN (VALUES
+        ('channel','visible','{"sessions":7,"created":2}'),
+        ('channel','hidden','{"sessions":3,"created":4}'),
+        ('channel','other','{"created":2}'),
+        ('stage','session_started','{"sessions":5}'),
+        ('stage','checkout','{"sessions":3}')
+      ) AS r(dimension,key,counts)
+      WHERE s.branch_id=$1::text::uuid AND s.feature='analytics_links' AND s.day=$2
+      """,
+      [branch.id, from]
+    )
+
+    visibility = %{branch.id => ["visible"]}
+    masked = Query.read("analytics_links", [branch.id], from, to, "channels", %{}, 1, visibility)
+
+    assert [
+             %{key: "other", counts: %{"created" => 6}},
+             %{key: "visible", counts: %{"created" => 2}}
+           ] =
+             masked.rows
+
+    assert masked.total_rows == 2
+    assert masked.totals["created"] == 8
+    assert masked.totals["sessions"] == 0
+
+    filtered =
+      Query.read(
+        "analytics_links",
+        [branch.id],
+        from,
+        to,
+        "channels",
+        %{"channel" => "other"},
+        2,
+        visibility
+      )
+
+    assert filtered.rows == []
+    assert filtered.total_rows == 1
+    assert filtered.totals["created"] == 6
+
+    funnel = Query.read("analytics_links", [branch.id], from, to, "funnel", %{}, 5, visibility)
+    assert funnel.totals["sessions"] == 5
+    assert funnel.totals["clicks"] == 18_000
+  end
+
+  @doc false
+  def record_window_queries(_, _, %{query: "EXPLAIN " <> _}, _parent), do: :ok
+
+  def record_window_queries(_, _, %{query: query, params: params}, parent) do
+    if self() == parent, do: send(parent, {:window_query, query, params})
+  end
+
+  defp explain_window(query, params, page) do
+    runs =
+      for _ <- 1..5 do
+        plan = Repo.query!("EXPLAIN (ANALYZE, BUFFERS) " <> query, params).rows |> List.flatten()
+
+        "Execution Time: " <> timing =
+          Enum.find(plan, &String.starts_with?(&1, "Execution Time:"))
+
+        {ms, " ms"} = Float.parse(timing)
+        {ms, plan}
+      end
+
+    {ms, plan} = Enum.sort_by(runs, &elem(&1, 0)) |> Enum.at(2)
+    IO.puts("Report page #{page}, median #{ms} ms\n" <> Enum.join(plan, "\n"))
+  end
+
   test "customer batches cover 510 verified buyers within one bounded refresh", ctx do
     enable("analytics_extended", ctx.branch)
     day = today(ctx.branch)
