@@ -13,7 +13,6 @@ defmodule Delivest.Fiscal do
   alias Delivest.Payments.{Payment, Refund}
 
   @poll_seconds 300
-  @max_retries 3
 
   def settings(branch_id) do
     case Identity.get_branch(branch_id, preload: :info) do
@@ -290,10 +289,35 @@ defmodule Delivest.Fiscal do
   defp own_online_receipts?(_order), do: false
 
   def retry(%Receipt{status: :fail} = receipt, staff) do
-    if StaffAccess.allowed?(:atol), do: retry_enabled(receipt, staff), else: {:error, :disabled}
+    if StaffAccess.allowed?(:atol),
+      do: with_failed_receipt(receipt, &retry_enabled(&1, staff)),
+      else: {:error, :disabled}
   end
 
   def retry(_receipt, _staff), do: {:error, :not_failed}
+
+  defp with_failed_receipt(expected, action) do
+    Repo.transact(fn ->
+      receipt = lock_receipt(expected.id)
+
+      if receipt.status == :fail and current_attempt?(receipt, expected, %{}) and
+           not replaced_sale?(receipt),
+         do: action.(receipt),
+         else: {:error, :not_failed}
+    end)
+  end
+
+  # Sales and corrections have distinct unique keys but resolve the same failure.
+  defp replaced_sale?(%Receipt{kind: :sell} = receipt) do
+    Repo.exists?(
+      from(r in Receipt,
+        where: r.order_id == ^receipt.order_id and r.stage == ^receipt.stage,
+        where: r.kind in [:sell, :sell_correction] and r.status != :fail
+      )
+    )
+  end
+
+  defp replaced_sale?(_receipt), do: false
 
   defp retry_enabled(receipt, staff) do
     order = Repo.get!(Order, receipt.order_id)
@@ -320,22 +344,24 @@ defmodule Delivest.Fiscal do
     with true <- StaffAccess.allowed?(:atol) || {:error, :disabled},
          true <- Identity.admin_staff?(staff) || {:error, :forbidden},
          {:ok, module} <- Registry.fetch(receipt.provider) do
-      order = Repo.get!(Order, receipt.order_id)
+      with_failed_receipt(receipt, fn receipt ->
+        order = Repo.get!(Order, receipt.order_id)
 
-      %Receipt{}
-      |> Receipt.changeset(%{
-        order_id: receipt.order_id,
-        branch_id: receipt.branch_id,
-        payment_ids: receipt.payment_ids,
-        issued_by_id: staff.id,
-        kind: :sell_correction,
-        stage: receipt.stage,
-        provider: receipt.provider,
-        amount: receipt.amount
-      })
-      |> Ecto.Changeset.put_change(:request, module.correction_body(receipt.request))
-      |> insert_and_enqueue()
-      |> tap(&audit(&1, staff, "fiscal.corrected", order))
+        %Receipt{}
+        |> Receipt.changeset(%{
+          order_id: receipt.order_id,
+          branch_id: receipt.branch_id,
+          payment_ids: receipt.payment_ids,
+          issued_by_id: staff.id,
+          kind: :sell_correction,
+          stage: receipt.stage,
+          provider: receipt.provider,
+          amount: receipt.amount
+        })
+        |> Ecto.Changeset.put_change(:request, module.correction_body(receipt.request))
+        |> insert_and_enqueue()
+        |> tap(&audit(&1, staff, "fiscal.corrected", order))
+      end)
     end
   end
 
@@ -392,13 +418,35 @@ defmodule Delivest.Fiscal do
 
   def register(%Receipt{} = receipt) do
     with true <- StaffAccess.allowed?(:atol) || {:error, :disabled},
-         {:ok, module, settings} <- provider(receipt) do
-      case module.register(receipt, receipt.request, settings) do
-        {:ok, result} -> apply_result(receipt, result)
-        {:error, _reason} = error -> error
+         {:ok, module, settings} <- provider(receipt),
+         {:ok, {:claimed, claimed}} <- claim_registration(receipt) do
+      case module.register(claimed, claimed.request, settings) do
+        {:ok, result} -> apply_result(claimed, result)
+        {:error, {:atol, code, _}} = error when is_integer(code) -> error
+        {:error, _reason} -> apply_result(claimed, %{status: :wait, error: claimed.error})
       end
     end
   end
+
+  # Commit before the POST. A killed worker must leave a document awaiting
+  # reconciliation, even when ATOL never returned a UUID.
+  defp claim_registration(expected) do
+    Repo.transaction(fn ->
+      receipt = lock_receipt(expected.id)
+
+      if receipt.status == :pending and current_attempt?(receipt, expected, %{}) do
+        {:claimed,
+         receipt
+         |> Receipt.result_changeset(%{status: :wait, error: verification_message(receipt)})
+         |> Repo.update!()}
+      else
+        receipt
+      end
+    end)
+  end
+
+  defp verification_message(receipt),
+    do: "Проверьте чек в личном кабинете АТОЛ, external_id #{receipt.external_id || receipt.id}"
 
   def poll(%Receipt{} = receipt) do
     with true <- StaffAccess.allowed?(:atol) || {:error, :disabled},
@@ -425,48 +473,54 @@ defmodule Delivest.Fiscal do
     end
   end
 
-  def failed(%Receipt{} = receipt, error, attempt) do
-    receipt
-    |> Receipt.result_changeset(%{status: :fail, error: error, attempts: attempt})
-    |> Repo.update()
+  def registration_error(receipt, status, error, attempt) do
+    apply_result(%{receipt | status: :wait}, %{status: status, error: error, attempts: attempt})
   end
 
-  def attempted(%Receipt{} = receipt, error, attempt) do
-    receipt
-    |> Receipt.result_changeset(%{error: error, attempts: attempt})
-    |> Repo.update()
-  end
-
-  def apply_result(%Receipt{id: id}, result, opts \\ []) do
+  def apply_result(%Receipt{} = expected, result, opts \\ []) do
     Repo.transaction(fn ->
-      receipt = Repo.one!(from(r in Receipt, where: r.id == ^id, lock: "FOR UPDATE"))
+      receipt = lock_receipt(expected.id)
 
-      case apply_locked_result(receipt, result, opts) do
-        {:ok, updated} -> updated
-        {:error, reason} -> Repo.rollback(reason)
+      if current_attempt?(receipt, expected, result) do
+        case apply_locked_result(receipt, result, opts) do
+          {:ok, updated} -> updated
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      else
+        receipt
       end
     end)
+  end
+
+  defp lock_receipt(id), do: Repo.one!(from(r in Receipt, where: r.id == ^id, lock: "FOR UPDATE"))
+
+  defp current_attempt?(receipt, expected, result) do
+    key = receipt.external_id || receipt.id
+
+    receipt.retries == expected.retries and key == (expected.external_id || expected.id) and
+      (receipt.status == expected.status or
+         (expected.status == :pending and receipt.status == :wait and result[:status] == :done)) and
+      (receipt.uuid == expected.uuid or (is_nil(expected.uuid) and receipt.uuid == result[:uuid])) and
+      result[:external_id] in [nil, key] and
+      (is_nil(receipt.uuid) or result[:uuid] in [nil, receipt.uuid])
   end
 
   defp apply_locked_result(%Receipt{status: status} = receipt, _result, _opts)
        when status in [:done, :fail],
        do: {:ok, receipt}
 
-  defp apply_locked_result(
-         %Receipt{retries: retries} = receipt,
-         %{status: :fail, retriable: true},
-         _opts
-       )
-       when retries < @max_retries,
-       do:
-         if(StaffAccess.allowed?(:atol),
-           do: reregister(receipt),
-           else: receipt |> Receipt.result_changeset(%{status: :fail}) |> Repo.update()
-         )
-
   defp apply_locked_result(%Receipt{} = receipt, result, opts) do
+    result =
+      if result.status == :wait and is_nil(result[:uuid] || receipt.uuid),
+        do: Map.put(result, :error, verification_message(receipt)),
+        else: Map.put_new(result, :error, nil)
+
     with {:ok, updated} <- receipt |> Receipt.result_changeset(result) |> Repo.update() do
-      if updated.status != :wait or Keyword.get(opts, :poll, true), do: after_result(updated)
+      if updated.status != :wait or
+           (Keyword.get(opts, :poll, true) and is_binary(updated.uuid) and is_nil(receipt.uuid)) do
+        after_result(updated)
+      end
+
       {:ok, updated}
     end
   end
@@ -500,40 +554,23 @@ defmodule Delivest.Fiscal do
     )
   end
 
-  defp reregister(%Receipt{} = receipt) do
-    retries = receipt.retries + 1
-
-    Repo.transaction(fn ->
-      with {:ok, updated} <-
-             receipt
-             |> Receipt.result_changeset(%{
-               status: :pending,
-               uuid: nil,
-               error: nil,
-               retries: retries,
-               external_id: "#{receipt.id}-#{retries + 1}"
-             })
-             |> Repo.update(),
-           {:ok, _job} <-
-             %{"receipt_id" => receipt.id, "retry" => retries}
-             |> RegisterWorker.new()
-             |> Oban.insert() do
-        updated
-      else
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
-  end
-
   defp find_receipt(module, uuid, result) do
-    Repo.get_by(Receipt, uuid: uuid) || find_by_external_id(module, result[:external_id])
+    Repo.get_by(Receipt, provider: to_string(module.key()), uuid: uuid) ||
+      find_by_external_id(module, result[:external_id])
   end
 
   defp find_by_external_id(module, external_id) when is_binary(external_id) do
     matches =
       case Ecto.UUID.cast(external_id) do
-        {:ok, id} -> dynamic([r], r.external_id == ^external_id or r.id == ^id)
-        :error -> dynamic([r], r.external_id == ^external_id)
+        {:ok, id} ->
+          dynamic(
+            [r],
+            r.external_id == ^external_id or
+              (r.retries == 0 and is_nil(r.external_id) and r.id == ^id)
+          )
+
+        :error ->
+          dynamic([r], r.external_id == ^external_id)
       end
 
     Repo.one(

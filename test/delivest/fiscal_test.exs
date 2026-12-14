@@ -217,7 +217,7 @@ defmodule Delivest.FiscalTest do
     assert :ok = perform_job(PollWorker, %{"receipt_id" => receipt.id})
     assert %Receipt{status: :wait, error: error} = Fiscal.get(receipt.id)
     assert error =~ receipt.id
-    assert [_registered] = all_enqueued(worker: PollWorker)
+    assert [] = all_enqueued(worker: PollWorker)
 
     assert [%{id: id}] =
              Fiscal.pending_alerts(receipt.branch_id, DateTime.add(DateTime.utc_now(), 700))
@@ -225,7 +225,7 @@ defmodule Delivest.FiscalTest do
     assert id == receipt.id
   end
 
-  test "a worker killed after remote acceptance retries with the same external id", %{
+  test "a worker killed after remote acceptance leaves the receipt for reconciliation", %{
     order: order,
     payments: payments
   } do
@@ -285,13 +285,13 @@ defmodule Delivest.FiscalTest do
     Process.exit(child, :kill)
     assert_receive {:DOWN, ^monitor, :process, ^child, :killed}, 5_000
 
-    assert %Receipt{status: :pending, uuid: nil} = Fiscal.get(receipt.id)
+    assert %Receipt{status: :wait, uuid: nil} = Fiscal.get(receipt.id)
     assert :ok = register(receipt)
     assert %Receipt{status: :wait, uuid: nil} = Fiscal.get(receipt.id)
     assert [%Receipt{id: id}] = Fiscal.list(order.id)
     assert id == receipt.id
 
-    assert %{accepted: accepted, attempts: [^external_id, ^external_id]} = Agent.get(remote, & &1)
+    assert %{accepted: accepted, attempts: [^external_id]} = Agent.get(remote, & &1)
     assert MapSet.size(accepted) == 1
   end
 
@@ -324,39 +324,99 @@ defmodule Delivest.FiscalTest do
     assert %Receipt{status: :done, uuid: "u-5"} = Fiscal.get(receipt.id)
   end
 
-  test "a queue timeout registers the receipt again under a new external_id", %{
-    order: order,
-    payments: payments
-  } do
-    stub_atol(&Req.Test.json(&1, %{"uuid" => "u-1", "status" => "wait"}))
-    {:ok, receipt} = Fiscal.issue(order, payments)
-    :ok = register(receipt)
-    receipt = Fiscal.get(receipt.id)
+  test "a callback before the last timeout wins and a timed out refund waits for confirmation",
+       ctx do
+    {:ok, sale} = Fiscal.issue(ctx.order, ctx.payments)
+    done = %{"uuid" => "sale", "status" => "done", "external_id" => sale.id}
 
-    timeout = %{
-      "uuid" => "u-1",
-      "status" => "fail",
-      "error" => %{"type" => "timeout", "code" => 0, "text" => "t"}
-    }
+    stub_atol(fn conn ->
+      assert {:ok, %{status: :done}} = Fiscal.handle_callback(:atol, "cb-token", done)
+      Req.Test.transport_error(conn, :timeout)
+    end)
 
-    assert {:ok, %Receipt{status: :pending, retries: 1, uuid: nil}} =
-             Fiscal.apply_result(receipt, result(timeout))
+    assert :ok =
+             RegisterWorker.perform(%Oban.Job{
+               args: %{"receipt_id" => sale.id},
+               attempt: 8,
+               max_attempts: 8
+             })
 
-    expected = "#{receipt.id}-2"
-    assert %Receipt{external_id: ^expected} = Fiscal.get(receipt.id)
-    assert_enqueued(worker: RegisterWorker, args: %{"receipt_id" => receipt.id, "retry" => 1})
+    assert %{status: :done, uuid: "sale", error: nil} = sale = Fiscal.get(sale.id)
+    staff = insert(:staff)
+    assert {:error, :not_failed} = Fiscal.retry(sale, staff)
 
-    assert :ok = register(receipt)
-    assert_received {:atol_body, %{"external_id" => ^expected}}
+    {:ok, refund} = Fiscal.refund(sale, staff)
+    stub_atol(&Req.Test.transport_error(&1, :timeout))
+    assert :ok = register(refund)
+    assert %{status: :wait, error: error} = Fiscal.get(refund.id)
+    assert error =~ refund.id
+    stub_atol(fn _ -> flunk("second POST") end)
+    assert :ok = register(refund)
+
+    assert {:ok, %{status: :done, error: nil}} =
+             Fiscal.handle_callback(:atol, "cb-token", %{
+               done
+               | "uuid" => "refund",
+                 "external_id" => refund.id
+             })
   end
 
-  test "a driver error is not retried and timeouts stop after three", %{
-    order: order,
-    payments: payments
-  } do
-    stub_atol(&Req.Test.json(&1, %{"uuid" => "u-1", "status" => "wait"}))
-    {:ok, receipt} = Fiscal.issue(order, payments)
-    :ok = register(receipt)
+  test "four timeout callbacks leave one receipt and one poll that can confirm it", ctx do
+    {:ok, sale} = Fiscal.issue(ctx.order, ctx.payments)
+
+    failure = %{
+      "uuid" => "u-1",
+      "external_id" => sale.id,
+      "status" => "fail",
+      "error" => %{"type" => "timeout"}
+    }
+
+    for _ <- 1..4 do
+      assert {:ok, %{retries: 0, status: :wait}} =
+               Fiscal.handle_callback(:atol, "cb-token", failure)
+    end
+
+    assert [_] = all_enqueued(worker: PollWorker)
+    assert [_] = all_enqueued(worker: RegisterWorker)
+    stub_atol(fn _ -> flunk("second POST") end)
+    assert :ok = register(sale)
+    assert :ok = perform_job(PollWorker, %{"receipt_id" => sale.id})
+    assert %{status: :done, uuid: "u-1", error: nil} = Fiscal.get(sale.id)
+  end
+
+  test "a previous generation cannot change the active document or send a stale job", ctx do
+    {:ok, sale} = Fiscal.issue(ctx.order, ctx.payments)
+    key = "#{sale.id}-2"
+    Repo.update_all(from_receipt(sale.id), set: [external_id: key, retries: 1])
+    old = %{"uuid" => "old", "external_id" => sale.id, "status" => "done"}
+    assert {:error, :not_found} = Fiscal.handle_callback(:atol, "cb-token", old)
+    assert {:ok, %{status: :pending, retries: 1}} = Fiscal.apply_result(sale, result(old))
+    stub_atol(fn _ -> flunk("stale registration") end)
+    assert :ok = register(sale)
+    assert %Receipt{retries: 1, uuid: nil, status: :pending} = Fiscal.get(sale.id)
+
+    assert {:ok, %{status: :done}} =
+             Fiscal.handle_callback(:atol, "cb-token", %{
+               old
+               | "uuid" => "new",
+                 "external_id" => key
+             })
+  end
+
+  test "timeout from registration waits for the existing receipt and a driver failure is final",
+       ctx do
+    stub_atol(
+      &Req.Test.json(&1, %{
+        "uuid" => "u-1",
+        "status" => "fail",
+        "error" => %{"type" => "timeout", "code" => 0}
+      })
+    )
+
+    {:ok, receipt} = Fiscal.issue(ctx.order, ctx.payments)
+    assert :ok = register(receipt)
+    assert %Receipt{status: :wait, retries: 0, uuid: "u-1"} = Fiscal.get(receipt.id)
+    assert_enqueued(worker: PollWorker, args: %{"receipt_id" => receipt.id})
 
     driver = %{
       "uuid" => "u-1",
@@ -364,28 +424,7 @@ defmodule Delivest.FiscalTest do
       "error" => %{"type" => "driver", "code" => 0, "text" => "d"}
     }
 
-    timeout = %{
-      "uuid" => "u-1",
-      "status" => "fail",
-      "error" => %{"type" => "timeout", "code" => 0, "text" => "t"}
-    }
-
-    receipt = Fiscal.get(receipt.id)
-    assert {:ok, %Receipt{status: :fail}} = Fiscal.apply_result(receipt, result(driver))
-
-    for expected <- 1..3 do
-      current = Fiscal.get(receipt.id)
-      Repo.update_all(from_receipt(receipt.id), set: [status: :wait])
-      current = %{current | status: :wait}
-
-      assert {:ok, %Receipt{status: :pending, retries: ^expected}} =
-               Fiscal.apply_result(current, result(timeout))
-    end
-
-    current = %{Fiscal.get(receipt.id) | status: :wait}
-
-    assert {:ok, %Receipt{status: :fail, retries: 3}} =
-             Fiscal.apply_result(current, result(timeout))
+    assert {:ok, %{status: :fail}} = Fiscal.handle_callback(:atol, "cb-token", driver)
   end
 
   test "a done receipt is refunded once", %{order: order, payments: payments} do
@@ -500,6 +539,17 @@ defmodule Delivest.FiscalTest do
       assert request["correction"]["total"] == failed.request["receipt"]["total"]
       assert [] = Fiscal.pending_alerts(failed.branch_id) -- [failed]
       assert_enqueued(worker: RegisterWorker, args: %{"receipt_id" => fix.id})
+      assert {:error, :not_failed} = Fiscal.retry(failed, admin)
+    end
+
+    test "a stale failed receipt cannot be retried or corrected after confirmation", %{
+      failed: failed
+    } do
+      admin = insert(:staff, role: insert(:role, permissions: ["admin"]))
+      Repo.update_all(from_receipt(failed.id), set: [status: :done, uuid: "confirmed"])
+      assert {:error, :not_failed} = Fiscal.retry(failed, admin)
+      assert {:error, :not_failed} = Fiscal.correct(failed, admin)
+      assert [%{status: :done}] = Fiscal.list(failed.order_id)
     end
 
     test "other staff cannot correct and a done receipt is not corrected", %{
