@@ -23,10 +23,20 @@ defmodule Delivest.Integrations.ZvonokTest do
       conn |> Plug.Conn.send_resp(502, "bad gateway")
     end)
 
-    settings = %Settings{public_key: "key", campaign_id: "campaign"}
+    campaign_id = Ecto.UUID.generate()
+    settings = %Settings{public_key: "key", campaign_id: campaign_id}
 
     assert {:error, _reason} = Zvonok.Api.confirm(settings, "+79991234567")
     assert :counters.get(counter, 1) == 1
-    assert [%{status: 502}] = Journal.list(:zvonok, nil)
+
+    requests =
+      :zvonok
+      |> Journal.list(nil)
+      |> Enum.filter(fn request ->
+        query = URI.parse(request.url).query || ""
+        URI.decode_query(query)["campaign_id"] == campaign_id
+      end)
+
+    assert [%{direction: :out, method: "GET", status: 502}] = requests
   end
 end
