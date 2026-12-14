@@ -1493,14 +1493,10 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp certificate_save_token(_assigns), do: :unverified
 
   defp certificate_available?(branch_id) do
-    case Crm.get_branch_settings(branch_id) do
-      %BranchSettings{} = settings ->
-        StaffAccess.allowed?(:frontpad) and
-          BranchSettings.provider_for(settings, :app) == :frontpad and
-          Frontpad.configured?(settings.frontpad)
+    settings = Crm.get_branch_settings(branch_id)
 
-      _ ->
-        false
-    end
+    StaffAccess.allowed?(:frontpad) and
+      BranchSettings.provider_for(settings, :app) == :frontpad and
+      Frontpad.configured?(settings.frontpad)
   end
 end
