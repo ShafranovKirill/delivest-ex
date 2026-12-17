@@ -18,6 +18,9 @@ defmodule Delivest.Identity.ClientAuthStartTest do
 
   defp with_unboxed_database(fun) do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+      existing_zvonok_request_ids =
+        Repo.all(from r in Request, where: r.provider == "zvonok", select: r.id)
+
       settings =
         Repo.insert!(%Settings{
           public_key: "test-key",
@@ -31,7 +34,8 @@ defmodule Delivest.Identity.ClientAuthStartTest do
         Repo.delete_all(from c in PhoneConfirmation, where: like(c.phone, "+799912399%"))
 
         Repo.delete_all(
-          from r in Request, where: r.provider == "zvonok" and like(r.url, "%799912399%")
+          from r in Request,
+            where: r.provider == "zvonok" and r.id not in ^existing_zvonok_request_ids
         )
 
         Repo.delete_all(from s in Status, where: s.provider == "zvonok" and is_nil(s.branch_id))
