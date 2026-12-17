@@ -13,6 +13,7 @@ defmodule Delivest.Integrations.Zvonok.Api do
       [public_key: config.public_key, campaign_id: config.campaign_id, phone: phone],
       base_url: @base_url,
       journal: :zvonok,
+      timeout: 7_000,
       retry: false
     )
     |> result()
@@ -28,7 +29,9 @@ defmodule Delivest.Integrations.Zvonok.Api do
       [public_key: config.public_key, campaign_id: config.campaign_id, phone: phone],
       base_url: @base_url,
       format: :form,
-      journal: :zvonok
+      journal: :zvonok,
+      timeout: 7_000,
+      retry: false
     )
     |> flash_result()
   end
