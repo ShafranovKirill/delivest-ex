@@ -40,6 +40,23 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
     end
   end
 
+  @doc "Next physical opening after a closed branch, up to the requested preparation time."
+  def next_opening(info, now, cook_by) do
+    if DateTime.after?(cook_by, now) do
+      windows(info, now, cook_by, :physical)
+      |> continuous()
+      |> Enum.reverse()
+      |> Enum.find_value(fn {opens_at, closes_at, _} ->
+        if DateTime.after?(opens_at, now) and DateTime.before?(opens_at, cook_by) and
+             DateTime.after?(closes_at, opens_at),
+           do: opens_at
+      end)
+    end
+  end
+
+  def physical_open?(info, now),
+    do: Enum.any?(windows(info, now, now, :physical), &in_window?(&1, now))
+
   defp guarded?(opts) do
     Keyword.get(opts, :source, "app") == "app" and
       is_nil(Keyword.get(opts, :channel)) and is_nil(Keyword.get(opts, :crm))
@@ -185,14 +202,14 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
   defp minute_start(at), do: %{DateTime.truncate(at, :second) | second: 0}
   defp later(a, b), do: if(DateTime.after?(a, b), do: a, else: b)
 
-  defp windows(info, from, to) do
+  defp windows(info, from, to, kind \\ :ordering) do
     zone = LocalTime.timezone(info)
     hours = non_empty(info && info.working_hours)
     special = non_empty(info && info.special_hours)
     yesterday = from |> local_date(zone) |> Date.add(-1)
 
     for day <- Date.range(yesterday, local_date(to, zone)),
-        {open, close, explicit_cutoff} <- [work_window(day, hours, special)] do
+        {open, close, explicit_cutoff} <- [work_window(day, hours, special, kind)] do
       close = if close <= open, do: close + 24 * 60, else: close
       {boundary(day, open, zone), boundary(day, close, zone), explicit_cutoff}
     end
@@ -230,7 +247,7 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
   defp non_empty(map) when is_map(map) and map_size(map) > 0, do: map
   defp non_empty(_map), do: nil
 
-  defp work_window(day, hours, special) do
+  defp work_window(day, hours, special, kind) do
     exception = special && Map.get(special, Date.to_iso8601(day))
     schedule = exception || (hours && Map.get(hours, day_key(day)))
 
@@ -245,7 +262,7 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
         nil
 
       true ->
-        explicit_cutoff = BranchInfo.order_cutoff?(schedule["order_until"])
+        explicit_cutoff = kind == :ordering and BranchInfo.order_cutoff?(schedule["order_until"])
         end_at = if explicit_cutoff, do: schedule["order_until"], else: schedule["close"]
         close = clock(end_at, 24 * 60)
         {clock(schedule["open"], 0), close, explicit_cutoff}
