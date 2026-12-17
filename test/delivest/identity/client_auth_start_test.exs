@@ -183,8 +183,11 @@ defmodule Delivest.Identity.ClientAuthStartTest do
         else
           data =
             case mode do
-              :inbound -> %{"call_id" => "recovered", "allowed_phones_for_call" => ["+78005553535"]}
-              :flash -> %{"call_id" => "recovered", "pincode" => "1234"}
+              :inbound ->
+                %{"call_id" => "recovered", "allowed_phones_for_call" => ["+78005553535"]}
+
+              :flash ->
+                %{"call_id" => "recovered", "pincode" => "1234"}
             end
 
           Req.Test.json(conn, %{"status" => "ok", "data" => data})
