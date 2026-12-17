@@ -44,9 +44,6 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
           {:cancel, :already_sending}
         end
 
-      %{status: :cancelled} ->
-        {:cancel, :order_finished}
-
       %{crm: %{status: status}} when status != "pending" ->
         {:cancel, :order_not_pending}
 

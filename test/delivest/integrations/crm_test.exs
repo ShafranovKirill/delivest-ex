@@ -520,6 +520,8 @@ defmodule Delivest.Integrations.CrmTest do
 
   test "a cancelled pending order is not resumed by the sync worker" do
     {:ok, order} = place_order(branch(frontpad(true)))
+    stub_frontpad(%{"result" => "error", "error" => "cash_close"})
+    assert {:snooze, 600} = sync(order)
 
     Repo.update_all(from(o in Order, where: o.id == ^order.id),
       set: [status: :cancelled, cancel_reason: :other]
@@ -528,7 +530,7 @@ defmodule Delivest.Integrations.CrmTest do
     Req.Test.stub(Delivest.HTTP.Client, fn _ -> flunk("cancelled order must not be sent") end)
 
     assert {:cancel, :order_finished} = sync(order)
-    assert %{status: "pending"} = Repo.reload!(order).crm
+    assert %{status: "pending", cash_close_attempts: 1} = Repo.reload!(order).crm
   end
 
   test "closed-shift notice names the branch in the operator's locale" do
