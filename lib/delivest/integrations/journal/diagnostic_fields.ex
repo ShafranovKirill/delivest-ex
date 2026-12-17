@@ -49,6 +49,7 @@ defmodule Delivest.Integrations.Journal.DiagnosticFields do
     do: value
 
   defp field("error", value, "frontpad") when value in @frontpad_errors, do: value
+  defp field("description", "no_stops", "frontpad"), do: "no_stops"
   defp field("warnings", value, "frontpad") when is_map(value), do: frontpad_warnings(value)
 
   defp field(key, value, provider) do

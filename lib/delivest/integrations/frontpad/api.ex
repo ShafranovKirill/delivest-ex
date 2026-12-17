@@ -144,22 +144,35 @@ defmodule Delivest.Integrations.Frontpad.Api do
     |> stops()
   end
 
-  defp stops({:ok, %{"result" => "success", "error" => "no_stops"} = body}) do
-    if Map.get(body, "product_id", []) in [[], %{}],
-      do: {:ok, []},
-      else: invalid_stop_list()
+  defp stops({:ok, %{"result" => "success"} = body}) do
+    error = Map.get(body, "error")
+    description = Map.get(body, "description")
+    ids = Map.get(body, "product_id")
+
+    cond do
+      error == "no_stops" or description == "no_stops" ->
+        if error in [nil, "no_stops"] and description in [nil, "no_stops"] and
+             Map.get(body, "product_id", []) in [[], %{}],
+           do: {:ok, []},
+           else: invalid_stop_list()
+
+      Map.has_key?(body, "error") ->
+        invalid_stop_list()
+
+      is_list(ids) or is_map(ids) ->
+        entries = indexed(ids)
+
+        if Enum.all?(entries, fn {index, id} ->
+             index =~ ~r/\A[0-9]+\z/ and stop_id?(id)
+           end),
+           do: {:ok, Enum.map(entries, fn {_index, id} -> to_string(id) end)},
+           else: invalid_stop_list()
+
+      true ->
+        invalid_stop_list()
+    end
   end
 
-  defp stops({:ok, %{"result" => "success", "product_id" => ids}})
-       when is_list(ids) or is_map(ids) do
-    ids = indexed(ids)
-
-    if Enum.all?(ids, fn {index, id} -> index =~ ~r/\A[0-9]+\z/ and stop_id?(id) end),
-      do: {:ok, Enum.map(ids, fn {_index, id} -> to_string(id) end)},
-      else: invalid_stop_list()
-  end
-
-  defp stops({:ok, %{"result" => "success"}}), do: invalid_stop_list()
   defp stops(response), do: result(response)
 
   defp stop_id?(id) when is_integer(id), do: id >= 0

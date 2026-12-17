@@ -45,7 +45,7 @@ defmodule Delivest.Integrations.Crm.FrontpadStopRefreshTest do
 
     Req.Test.stub(Delivest.HTTP.Client, fn conn ->
       send(test_pid, :provider_called)
-      Req.Test.json(conn, %{"result" => "success", "error" => "no_stops"})
+      Req.Test.json(conn, %{"result" => "success", "description" => "no_stops"})
     end)
 
     assert {:ok, :queued} = FrontpadStopRefresh.request_internal(branch.id, :daily)
@@ -89,7 +89,7 @@ defmodule Delivest.Integrations.Crm.FrontpadStopRefreshTest do
         Process.put(:poller_stop_request, true)
 
         assert {:ok, %{stopped: 1}} = StopPoller.poll(branch.id)
-        Req.Test.json(conn, %{"result" => "success", "error" => "no_stops"})
+        Req.Test.json(conn, %{"result" => "success", "description" => "no_stops"})
       end
     end)
 
