@@ -7,6 +7,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
   alias Delivest.Audit
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.Availability
+  alias Delivest.Integrations.Crm
   alias Delivest.Integrations.Journal.DiagnosticFields
   alias Delivest.Repo
   alias Delivest.Promo.CertificateReward
@@ -94,6 +95,9 @@ defmodule Delivest.Integrations.Crm.SyncState do
                Repo.rollback(:order_finished)
 
              %{crm: %{status: "pending"}} ->
+               if order.status == :cancelled and Crm.cash_closed?(order),
+                 do: Repo.rollback(:order_finished)
+
                if Availability.crm_allowed?(
                     order.branch_id,
                     order.crm.provider,

@@ -216,6 +216,13 @@ defmodule DelivestWeb.Client.AuthControllerTest do
              conn |> post(~p"/client/auth/call", %{phone: @phone}) |> json_response(503)
   end
 
+  test "zvonok timeout is reported as call_failed", %{conn: conn} do
+    Req.Test.stub(Delivest.HTTP.Client, &Req.Test.transport_error(&1, :timeout))
+
+    assert %{"error" => "call_failed"} =
+             conn |> post(~p"/client/auth/call", %{phone: @phone}) |> json_response(503)
+  end
+
   test "blocked clients cannot refresh", %{conn: conn} do
     client = insert(:client, status: :blocked)
     %{refresh_token: token} = ClientToken.issue(client.id)
@@ -377,6 +384,13 @@ defmodule DelivestWeb.Client.AuthControllerTest do
       assert conn
              |> post(~p"/client/auth/call", %{phone: "8 (999) 123-45-67"})
              |> json_response(503)
+    end
+
+    test "a flash call timeout is reported as call_failed", %{conn: conn} do
+      Req.Test.stub(Delivest.HTTP.Client, &Req.Test.transport_error(&1, :timeout))
+
+      assert %{"error" => "call_failed"} =
+               conn |> post(~p"/client/auth/call", %{phone: @phone}) |> json_response(503)
     end
 
     test "a wrong code costs an attempt and three of them lock the confirmation", %{conn: conn} do

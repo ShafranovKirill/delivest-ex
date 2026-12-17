@@ -48,10 +48,15 @@ defmodule Delivest.Integrations.Crm.StopSyncTest do
     soup = insert_branch_product(branch.id, external_id: "101")
     {:ok, _} = Stops.replace_external(branch.id, :frontpad, [soup.id])
 
-    stub_stops(%{"result" => "success", "error" => "no_stops"})
+    stub_stops(%{"result" => "success", "description" => "no_stops"})
 
     assert {:ok, %{stopped: 0}} = StopSync.sync(branch.id)
     assert Stops.stopped_ids(branch.id) == MapSet.new()
+    assert %DateTime{} = StopSync.last(branch.id).synced_at
+
+    stub_stops(stops(["101"]))
+    assert {:ok, %{stopped: 1}} = StopSync.sync(branch.id)
+    assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id])
   end
 
   test "malformed stop responses preserve the last successful snapshot" do
@@ -93,7 +98,7 @@ defmodule Delivest.Integrations.Crm.StopSyncTest do
     newer = start_sync(branch.id)
 
     assert {:ok, last} = complete_sync(newer, stops(["101"]))
-    assert {:ok, _} = complete_sync(older, stops([]))
+    assert {:ok, _} = complete_sync(older, %{"result" => "success", "description" => "no_stops"})
     assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id])
     assert StopSync.last(branch.id) == last
   end

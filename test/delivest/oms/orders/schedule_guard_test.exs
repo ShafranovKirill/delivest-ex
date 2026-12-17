@@ -30,6 +30,24 @@ defmodule Delivest.Oms.Orders.ScheduleGuardTest do
     assert :ok = ScheduleGuard.check(branch.id, at)
   end
 
+  test "physical opening respects exceptions, overnight hours, and the exact boundary" do
+    info = %BranchInfo{
+      timezone: "Europe/Moscow",
+      working_hours: every_day("22:00", "03:00"),
+      special_hours: %{"2026-12-19" => %{"enabled" => false}}
+    }
+
+    assert ScheduleGuard.physical_open?(info, ~U[2026-12-18 23:00:00Z])
+    refute ScheduleGuard.physical_open?(info, ~U[2026-12-19 00:00:00Z])
+
+    assert ~U[2026-12-20 19:00:00Z] ==
+             ScheduleGuard.next_opening(info, ~U[2026-12-19 00:00:00Z], ~U[2026-12-20 20:00:00Z])
+
+    assert is_nil(
+             ScheduleGuard.next_opening(info, ~U[2026-12-19 00:00:00Z], ~U[2026-12-20 19:00:00Z])
+           )
+  end
+
   test "a date exception replaces the weekly schedule" do
     branch = branch_with(zone: "Europe/Moscow", hours: full_week())
     at = tomorrow_at("12:00", "Europe/Moscow")

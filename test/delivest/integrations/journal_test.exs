@@ -67,6 +67,32 @@ defmodule Delivest.Integrations.JournalTest do
     refute inspect(row) =~ "private-stop-secret"
   end
 
+  test "Frontpad stop diagnostics retain only the explicit marker source" do
+    for source <- ["description", "error"] do
+      Req.Test.stub(Client, fn conn ->
+        Req.Test.json(conn, %{
+          "result" => "success",
+          source => "no_stops",
+          "message" => "private-response-marker"
+        })
+      end)
+
+      assert {:ok, []} = Delivest.Integrations.Frontpad.Api.get_stops("private-stop-secret")
+      [row | _] = Journal.list(:frontpad, nil)
+      diagnostics = Jason.decode!(row.response)
+      assert diagnostics[source] == "no_stops"
+      refute inspect(row) =~ "private-response-marker"
+    end
+
+    Req.Test.stub(Client, &Req.Test.json(&1, %{"description" => "private-description"}))
+
+    assert {:error, {:unexpected_response, _}} =
+             Delivest.Integrations.Frontpad.Api.get_stops("private-stop-secret")
+
+    [row | _] = Journal.list(:frontpad, nil)
+    refute inspect(row) =~ "private-description"
+  end
+
   test "a Zvonok phone reaches the transport but stays out of log and journal URLs" do
     phone = "79990002181"
 

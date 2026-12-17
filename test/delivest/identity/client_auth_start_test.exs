@@ -18,6 +18,9 @@ defmodule Delivest.Identity.ClientAuthStartTest do
 
   defp with_unboxed_database(fun) do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+      existing_zvonok_request_ids =
+        Repo.all(from r in Request, where: r.provider == "zvonok", select: r.id)
+
       settings =
         Repo.insert!(%Settings{
           public_key: "test-key",
@@ -31,7 +34,8 @@ defmodule Delivest.Identity.ClientAuthStartTest do
         Repo.delete_all(from c in PhoneConfirmation, where: like(c.phone, "+799912399%"))
 
         Repo.delete_all(
-          from r in Request, where: r.provider == "zvonok" and like(r.url, "%799912399%")
+          from r in Request,
+            where: r.provider == "zvonok" and r.id not in ^existing_zvonok_request_ids
         )
 
         Repo.delete_all(from s in Status, where: s.provider == "zvonok" and is_nil(s.branch_id))
@@ -161,6 +165,60 @@ defmodule Delivest.Identity.ClientAuthStartTest do
         assert {:error, :not_found} = ClientAuth.confirm_call(reservation.call_id, @phone)
       end
     end)
+  end
+
+  test "a timed out call cannot sign in and the next start makes one new request in either mode" do
+    previous = Application.get_env(:delivest, Delivest.HTTP.Client)
+
+    Application.put_env(:delivest, Delivest.HTTP.Client,
+      req_options: [plug: {Req.Test, Delivest.HTTP.Client}, retry: :safe_transient]
+    )
+
+    on_exit(fn -> Application.put_env(:delivest, Delivest.HTTP.Client, previous) end)
+
+    for mode <- [:inbound, :flash] do
+      calls = :counters.new(1, [])
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        :counters.add(calls, 1, 1)
+
+        if :counters.get(calls, 1) == 1 do
+          Req.Test.transport_error(conn, :timeout)
+        else
+          data =
+            case mode do
+              :inbound ->
+                %{"call_id" => "recovered", "allowed_phones_for_call" => ["+78005553535"]}
+
+              :flash ->
+                %{"call_id" => "recovered", "pincode" => "1234"}
+            end
+
+          Req.Test.json(conn, %{"status" => "ok", "data" => data})
+        end
+      end)
+
+      with_unboxed_database(fn ->
+        Repo.update_all(Settings, set: [login_call_mode: mode])
+
+        assert {:error, {:connection_error, _, :timeout}} =
+                 ClientAuth.start(@phone, "session")
+
+        assert :counters.get(calls, 1) == 1
+
+        [failed] = Repo.all(from c in PhoneConfirmation, where: c.phone == ^@phone)
+        assert String.starts_with?(failed.call_id, "pending:")
+        assert failed.call_number == nil
+        assert {:error, :not_found} = ClientAuth.confirm_call(failed.call_id, @phone)
+        assert {:error, :pending} = ClientAuth.complete(failed.id, "session")
+
+        assert {:ok, recovered, _number} = ClientAuth.start(@phone, "session")
+        assert :counters.get(calls, 1) == 2
+        assert recovered.id != failed.id
+        assert recovered.call_id == "recovered"
+        assert recovered.mode == mode
+      end)
+    end
   end
 
   test "unexpected provider exception rolls back the reservation" do

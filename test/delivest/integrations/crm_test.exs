@@ -419,6 +419,120 @@ defmodule Delivest.Integrations.CrmTest do
     assert %{status: "sent", alert: nil, external_number: "17"} = Repo.reload!(fresh).crm
   end
 
+  test "future preorder waits from 08:12 until physical opening at 10:00" do
+    branch = branch(frontpad(true))
+
+    hours =
+      Map.new(~w(monday tuesday wednesday thursday friday saturday sunday), fn day ->
+        {day,
+         %{"enabled" => true, "open" => "10:00", "close" => "22:00", "order_until" => "21:00"}}
+      end)
+
+    info = Repo.get_by!(BranchInfo, branch_id: branch.id)
+    Repo.update!(Ecto.Changeset.change(info, working_hours: hours, timezone: "Europe/Moscow"))
+    Cachex.clear(:branch_cache)
+    preorder = %{branch_id: branch.id, cook_by: ~U[2026-12-18 08:30:00Z]}
+
+    assert {:defer, 6480} =
+             SyncWorker.cash_close_action(preorder, ~U[2026-12-18 05:12:00Z], 1)
+
+    assert :retry = SyncWorker.cash_close_action(preorder, ~U[2026-12-18 07:00:00Z], 1)
+    assert :fail = SyncWorker.cash_close_action(preorder, ~U[2026-12-18 07:00:00Z], 7)
+  end
+
+  test "cash_close snoozes a queued preorder until its next opening" do
+    branch = branch(frontpad(true))
+
+    local_tomorrow =
+      DateTime.utc_now()
+      |> DateTime.shift_zone!("Europe/Moscow")
+      |> DateTime.to_date()
+      |> Date.add(1)
+
+    opening =
+      Delivest.LocalTime.naive_to_utc(
+        NaiveDateTime.new!(local_tomorrow, ~T[10:00:00]),
+        "Europe/Moscow"
+      )
+
+    cook_by =
+      Delivest.LocalTime.naive_to_utc(
+        NaiveDateTime.new!(local_tomorrow, ~T[11:30:00]),
+        "Europe/Moscow"
+      )
+
+    hours =
+      Map.new(
+        ~w(monday tuesday wednesday thursday friday saturday sunday),
+        &{&1, %{"enabled" => false}}
+      )
+
+    special = %{
+      Date.to_iso8601(local_tomorrow) => %{
+        "enabled" => true,
+        "open" => "10:00",
+        "close" => "22:00"
+      }
+    }
+
+    info = Repo.get_by!(BranchInfo, branch_id: branch.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(info,
+        working_hours: hours,
+        special_hours: special,
+        timezone: "Europe/Moscow"
+      )
+    )
+
+    Cachex.clear(:branch_cache)
+    {:ok, order} = place_order(branch)
+    Repo.update_all(from(o in Order, where: o.id == ^order.id), set: [cook_by: cook_by])
+    stub_frontpad(%{"result" => "error", "error" => "cash_close"})
+
+    assert {:snooze, delay} = sync(order)
+    assert abs(delay - DateTime.diff(opening, DateTime.utc_now(), :second)) <= 2
+    assert %{status: "pending", cash_close_attempts: 0} = Repo.reload!(order).crm
+
+    stub_frontpad(%{"result" => "success", "order_id" => "902", "order_number" => "18"})
+    assert :ok = sync(order)
+    assert %{status: "sent", external_number: "18"} = Repo.reload!(order).crm
+  end
+
+  test "a later preorder survives the current open shift's retry limit" do
+    branch = branch(frontpad(true))
+
+    hours =
+      Map.new(~w(monday tuesday wednesday thursday friday saturday sunday), fn day ->
+        {day, %{"enabled" => true, "open" => "10:00", "close" => "22:00"}}
+      end)
+
+    info = Repo.get_by!(BranchInfo, branch_id: branch.id)
+    Repo.update!(Ecto.Changeset.change(info, working_hours: hours, timezone: "Europe/Moscow"))
+    Cachex.clear(:branch_cache)
+
+    preorder = %{branch_id: branch.id, cook_by: ~U[2026-12-19 08:30:00Z]}
+    assert :retry = SyncWorker.cash_close_action(preorder, ~U[2026-12-18 09:00:00Z], 6)
+
+    assert {:defer, 86_400} =
+             SyncWorker.cash_close_action(preorder, ~U[2026-12-18 07:00:00Z], 7)
+  end
+
+  test "a cancelled pending order is not resumed by the sync worker" do
+    {:ok, order} = place_order(branch(frontpad(true)))
+    stub_frontpad(%{"result" => "error", "error" => "cash_close"})
+    assert {:snooze, 600} = sync(order)
+
+    Repo.update_all(from(o in Order, where: o.id == ^order.id),
+      set: [status: :cancelled, cancel_reason: :other]
+    )
+
+    Req.Test.stub(Delivest.HTTP.Client, fn _ -> flunk("cancelled order must not be sent") end)
+
+    assert {:cancel, :order_finished} = sync(order)
+    assert %{status: "pending", cash_close_attempts: 1} = Repo.reload!(order).crm
+  end
+
   test "closed-shift notice names the branch in the operator's locale" do
     message =
       Gettext.with_locale(DelivestWeb.Gettext, "ru", fn ->

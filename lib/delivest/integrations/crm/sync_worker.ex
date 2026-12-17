@@ -9,7 +9,9 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
   alias Delivest.Integrations.{Availability, Crm, Health}
   alias Delivest.Integrations.Crm.{FrontpadStopRefresh, SyncState}
   alias Delivest.Integrations.Journal.Mask
+  alias Delivest.Identity
   alias Delivest.Oms.Orders
+  alias Delivest.Oms.Orders.ScheduleGuard
 
   @intervals [1, 1, 2, 3, 5, 8, 13]
   @cash_close_limit 7
@@ -156,20 +158,26 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
       {:snooze, seconds} when reason == {:frontpad, "cash_close"} ->
         count = (order.crm.cash_close_attempts || 0) + 1
 
-        if count >= @cash_close_limit do
-          SyncState.failed(order, message, attempt, nil, %{
-            cash_close_attempts: count,
-            alert: nil
-          })
+        case cash_close_action(order, DateTime.utc_now(), count) do
+          {:defer, delay} ->
+            SyncState.retrying(order, message, attempt, %{alert: nil, cash_close_attempts: 0})
+            {:snooze, delay}
 
-          {:cancel, safe_reason}
-        else
-          SyncState.retrying(order, message, attempt, %{
-            alert: nil,
-            cash_close_attempts: count
-          })
+          :fail ->
+            SyncState.failed(order, message, attempt, nil, %{
+              cash_close_attempts: count,
+              alert: nil
+            })
 
-          {:snooze, seconds}
+            {:cancel, safe_reason}
+
+          :retry ->
+            SyncState.retrying(order, message, attempt, %{
+              alert: nil,
+              cash_close_attempts: count
+            })
+
+            {:snooze, seconds}
         end
 
       {:snooze, seconds} ->
@@ -185,6 +193,23 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
         {:error, safe_reason}
     end
   end
+
+  @doc false
+  def cash_close_action(%{cook_by: %DateTime{} = cook_by, branch_id: branch_id}, now, count) do
+    with {:ok, %{info: info}} <- Identity.get_branch(branch_id, preload: [:info]),
+         %DateTime{} = opening <- ScheduleGuard.next_opening(info, now, cook_by) do
+      if not ScheduleGuard.physical_open?(info, now) or count >= @cash_close_limit do
+        {:defer, max(div(DateTime.diff(opening, now, :microsecond) + 999_999, 1_000_000), 1)}
+      else
+        :retry
+      end
+    else
+      _ -> if(count >= @cash_close_limit, do: :fail, else: :retry)
+    end
+  end
+
+  def cash_close_action(_order, _now, count),
+    do: if(count >= @cash_close_limit, do: :fail, else: :retry)
 
   defp maybe_refresh_frontpad_stops(
          %{crm: %{provider: provider}, branch_id: branch_id},
