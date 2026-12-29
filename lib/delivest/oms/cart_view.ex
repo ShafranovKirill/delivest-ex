@@ -69,15 +69,15 @@ defmodule Delivest.Oms.CartView do
 
   def star_items(%__MODULE__{items: items}), do: Enum.filter(items, &Map.get(&1, :stars, false))
 
-  def with_pricing(%__MODULE__{} = view, %Result{} = result) do
+  def with_pricing(%__MODULE__{} = view, %Result{} = result, snapshot) do
     %{
       view
       | items:
           Enum.map(result.lines, &item/1) ++
             star_items(view) ++ Enum.filter(view.items, &Map.get(&1, :unavailable, false)),
-        subtotal_amount: result.subtotal,
-        discount_amount: result.discount,
-        total_amount: result.total,
+        subtotal_amount: snapshot.subtotal,
+        discount_amount: snapshot.discount,
+        total_amount: snapshot.goods_total,
         points_earned: result.points_earned,
         base_stars: result.base_stars,
         product_stars: result.product_stars,

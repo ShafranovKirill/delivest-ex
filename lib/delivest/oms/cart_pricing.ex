@@ -1,11 +1,20 @@
 defmodule Delivest.Oms.CartPricing do
-  alias Delivest.Oms.CartView
+  alias Delivest.Oms.{CartView, PricingSnapshot}
   alias Delivest.Promo
 
   def apply(%CartView{} = view, overrides \\ []) do
-    result = Promo.price(CartView.base_items(view), context(view, overrides))
+    overrides = Map.new(overrides)
+    now = overrides[:now] || DateTime.utc_now(:second)
+
+    result =
+      Promo.price(
+        CartView.base_items(view),
+        context(view, Map.put(overrides, :now, now))
+      )
+
     result = Delivest.Loyalty.Earnings.price(result, view.branch_id)
-    CartView.with_pricing(view, result)
+    snapshot = PricingSnapshot.from_pricing(view, result, %{price: 0}, now: now)
+    CartView.with_pricing(view, result, snapshot)
   end
 
   def context(%CartView{} = view, overrides \\ []) do
@@ -18,7 +27,9 @@ defmodule Delivest.Oms.CartPricing do
         fulfillment_type: view.fulfillment_type,
         code: view.promo_code,
         promo_gifts: view.promo_gifts,
-        catalog_version: view.catalog_version
+        catalog_version: view.catalog_version,
+        compiled_promotions: view.compiled_promotions,
+        product_snapshot: view.product_snapshot
       },
       Map.new(overrides)
     )

@@ -3,7 +3,7 @@ defmodule Delivest.Oms.Orders.Create do
 
   alias Delivest.Audit
   alias Delivest.Analytics.OrderReceipts
-  alias Delivest.Oms.{Carts, Order, OrderEvents}
+  alias Delivest.Oms.{Carts, Order, OrderEvents, PricingSnapshot}
   alias Delivest.Oms.Order.OrderNumber
   alias Delivest.Oms.OrderTiming
 
@@ -112,12 +112,14 @@ defmodule Delivest.Oms.Orders.Create do
 
       {:ok, :locked}
     end)
-    |> Multi.run(:pricing, fn _, %{cart: cart, client_id: id} ->
+    |> Multi.run(:priced_at, fn _, _ -> {:ok, DateTime.utc_now(:second)} end)
+    |> Multi.run(:pricing, fn _, %{cart: cart, client_id: id, priced_at: now} ->
       pricing.(
         cart,
         attrs
         |> Map.put("source", Keyword.get(opts, :source, "app"))
         |> Map.put("_checkout_platform", checkout_platform(opts))
+        |> Map.put("_pricing_now", now)
         |> Map.put("_authenticated_client_id", Keyword.get(opts, :authenticated_client_id)),
         id
       )
@@ -129,24 +131,35 @@ defmodule Delivest.Oms.Orders.Create do
       DeliveryFee.run_with_quote(cart.branch_id, attrs, pricing, opts)
     end)
     |> Multi.run(:timing, fn _, changes -> check_timing(changes, attrs, opts) end)
+    |> Multi.run(:pricing_snapshot, fn _,
+                                       %{
+                                         cart: cart,
+                                         client_id: id,
+                                         pricing: pricing,
+                                         delivery: delivery,
+                                         priced_at: now
+                                       } ->
+      owner =
+        if opts[:public_guest],
+          do: PricingSnapshot.guest_owner(cart.session_id),
+          else: opts[:authenticated_client_id] || id
+
+      {:ok, PricingSnapshot.from_pricing(cart, pricing, delivery, owner_id: owner, now: now)}
+    end)
     |> Multi.run(:lines, fn _, %{pricing: pricing} -> Lines.from_pricing(pricing) end)
-    |> Multi.run(:payable, fn _, %{lines: lines, delivery: delivery} ->
-      if opts[:online] && lines.total_amount + delivery.price <= 0,
+    |> Multi.run(:payable, fn _, %{pricing_snapshot: snapshot} ->
+      if opts[:online] && snapshot.total <= 0,
         do: {:error, :payment_amount_changed},
         else: {:ok, :payable}
+    end)
+    |> Multi.run(:confirmed_payment_total, fn _, %{pricing_snapshot: snapshot} ->
+      PricingSnapshot.confirm(snapshot, opts[:confirmed_payment_total])
     end)
     |> Multi.run(:number, fn repo, %{cart: cart} -> OrderNumber.next(repo, cart.branch_id) end)
     |> Multi.run(:analytics_cutoff, fn _, _ -> {:ok, OrderReceipts.cutoff()} end)
     |> Multi.insert(:order, &build(attrs, &1, opts))
     |> Multi.run(:certificate_export, fn _, %{order: order} ->
       CertificateReward.verify_order(order, proof)
-    end)
-    |> Multi.run(:confirmed_payment_total, fn _, %{order: order} ->
-      if is_nil(opts[:confirmed_payment_total]) or
-           opts[:confirmed_payment_total] == order.total_amount or
-           opts[:confirmed_payment_total] == to_string(order.total_amount),
-         do: {:ok, :confirmed},
-         else: {:error, :payment_amount_changed}
     end)
     |> Multi.run(:analytics_receipts, fn _, %{order: order, analytics_cutoff: as_of_at} ->
       OrderReceipts.capture(order, opts, as_of_at)
@@ -170,7 +183,11 @@ defmodule Delivest.Oms.Orders.Create do
     |> Multi.run(:detached_cart, fn _, %{cart: cart} -> Carts.detach_after_checkout(cart) end)
   end
 
-  defp check_timing(%{pricing: pricing, cart: cart, delivery: delivery}, attrs, opts) do
+  defp check_timing(
+         %{pricing: pricing, cart: cart, delivery: delivery, priced_at: now},
+         attrs,
+         opts
+       ) do
     cook_by = attrs["cook_by"]
     scheduled? = cook_by not in [nil, ""]
 
@@ -188,7 +205,6 @@ defmodule Delivest.Oms.Orders.Create do
           }
         end)
 
-      now = DateTime.utc_now(:second)
       fulfillment = if attrs["fulfillment_type"] == "delivery", do: :delivery, else: :pickup
       timing = OrderTiming.estimate(cart.branch_id, fulfillment, items, delivery.minutes, now)
       schedule_opts = Keyword.merge(opts, now: now, lead_minutes: timing.total_minutes)

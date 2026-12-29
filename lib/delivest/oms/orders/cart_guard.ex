@@ -14,11 +14,12 @@ defmodule Delivest.Oms.Orders.CartGuard do
          :ok <- ensure_owner(locked_cart, opts),
          :ok <- ensure_epoch(epoch),
          {:ok, items} <- lock_items(cart_id),
-         :ok <- ensure_revision(locked_cart, version, items, epoch, opts),
+         revision <- CartRevision.from_raw(locked_cart, version, items, epoch),
+         :ok <- ensure_revision(revision, opts),
          :ok <- ensure_not_ordered(cart_id, order_id),
          :ok <- ensure_branch(locked_cart, branch_id),
          :ok <- ensure_combo_route(locked_cart, items, opts),
-         {:ok, cart} <- fetch(%{locked_cart | items: items}, version),
+         {:ok, cart} <- fetch(%{locked_cart | items: items}, version, revision),
          :ok <- ensure_guest_rewards(cart, opts) do
       {:ok, cart}
     end
@@ -62,9 +63,9 @@ defmodule Delivest.Oms.Orders.CartGuard do
         else: reraise(error, __STACKTRACE__)
   end
 
-  defp ensure_revision(cart, version, items, epoch, opts) do
+  defp ensure_revision(revision, opts) do
     if is_nil(opts[:cart_revision]) or
-         opts[:cart_revision] == CartRevision.from_raw(cart, version, items, epoch),
+         opts[:cart_revision] == revision,
        do: :ok,
        else: {:error, :cart_changed}
   end
@@ -119,9 +120,9 @@ defmodule Delivest.Oms.Orders.CartGuard do
     if Repo.exists?(query), do: {:error, :cart_already_ordered}, else: :ok
   end
 
-  defp fetch(%Cart{branch_id: nil}, _version), do: {:error, :cart_branch_mismatch}
+  defp fetch(%Cart{branch_id: nil}, _version, _revision), do: {:error, :cart_branch_mismatch}
 
-  defp fetch(cart, version) do
+  defp fetch(cart, version, revision) do
     cart = Repo.preload(cart, :items)
     ids = Enum.map(cart.items, & &1.product_id)
     compiled = Catalog.list(cart.branch_id, version)
@@ -147,7 +148,8 @@ defmodule Delivest.Oms.Orders.CartGuard do
                view
                | product_snapshot: products,
                  compiled_promotions: compiled,
-                 catalog_version: version
+                 catalog_version: version,
+                 revision: revision
              }}
           end
       end

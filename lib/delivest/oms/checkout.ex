@@ -88,10 +88,7 @@ defmodule Delivest.Oms.Checkout do
       public_checkout: true,
       mobile_session: mobile_session,
       payment_context: payment_context,
-      confirmed_payment_total:
-        if(mobile_session || (payment_context && payment_context["saved_payment_method_id"]),
-          do: attrs["confirmed_payment_total"]
-        )
+      confirmed_payment_total: attrs["confirmed_payment_total"]
     ]
 
     preflight = fn ->

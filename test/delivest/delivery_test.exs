@@ -93,6 +93,46 @@ defmodule Delivest.DeliveryTest do
       assert found.id == zone.id
     end
 
+    test "a point on the left polygon edge follows the existing ray rule", %{
+      branch: branch,
+      zone: zone
+    } do
+      assert {:ok, %{zone: found}} = Delivery.quote(branch.id, {55.5, 37.0}, 800)
+      assert found.id == zone.id
+      assert %{status: :ok, zone_id: id} = Delivery.check(branch.id, {55.5, 37.0}, 800)
+      assert id == zone.id
+
+      assert {:error, :outside_zones} = Delivery.quote(branch.id, {55.5, 38.0}, 800)
+      assert %{status: :outside_zones} = Delivery.check(branch.id, {55.5, 38.0}, 800)
+    end
+
+    test "minimum and free delivery thresholds change at exactly one kopeck", %{
+      branch: branch,
+      zone: zone
+    } do
+      assert {:error, {:below_minimum, 500}} = Delivery.quote(branch.id, @inside, 499)
+
+      assert %{status: :below_minimum, min_order: 500, price: 300, zone_id: id} =
+               Delivery.check(branch.id, @inside, 499)
+
+      assert id == zone.id
+
+      for subtotal <- [500, 501, 1999] do
+        assert {:ok, %{price: 300, free_from: 2000}} =
+                 Delivery.quote(branch.id, @inside, subtotal)
+
+        assert %{status: :ok, price: 300, free_from: 2000} =
+                 Delivery.check(branch.id, @inside, subtotal)
+      end
+
+      for subtotal <- [2000, 2001] do
+        assert {:ok, %{price: 0, free_from: nil}} = Delivery.quote(branch.id, @inside, subtotal)
+
+        assert %{status: :ok, price: 0, free_from: nil} =
+                 Delivery.check(branch.id, @inside, subtotal)
+      end
+    end
+
     test "points outside the zones and without coordinates are refused", %{branch: branch} do
       assert {:error, :outside_zones} = Delivery.quote(branch.id, @outside, 800)
       assert {:error, :no_coordinates} = Delivery.quote(branch.id, nil, 800)

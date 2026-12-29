@@ -1,5 +1,5 @@
 defmodule Delivest.Oms.Orders.Pricing do
-  alias Delivest.Oms.{CartView, Order}
+  alias Delivest.Oms.{CartPricing, CartView, Order}
   alias Delivest.Loyalty.Redeem
   alias Delivest.Promo
   alias Delivest.Net
@@ -10,24 +10,24 @@ defmodule Delivest.Oms.Orders.Pricing do
     result =
       cart
       |> CartView.base_items()
-      |> Promo.price(%{
-        branch_id: cart.branch_id,
-        client_id: client_id,
-        authenticated_client_id:
-          if(order,
-            do: unless(order.guest_session_access, do: order.client_id),
-            else: attrs["_authenticated_client_id"]
-          ),
-        source: (order && order.source) || attrs["source"] || "app",
-        checkout_platform:
-          if(order, do: order.checkout_platform, else: attrs["_checkout_platform"]),
-        fulfillment_type: fulfillment(attrs, order),
-        code: cart.promo_code,
-        promo_gifts: cart.promo_gifts,
-        except_order_id: order && order.id,
-        compiled_promotions: cart.compiled_promotions,
-        product_snapshot: cart.product_snapshot
-      })
+      |> Promo.price(
+        CartPricing.context(cart,
+          client_id: client_id,
+          authenticated_client_id:
+            if(order,
+              do: unless(order.guest_session_access, do: order.client_id),
+              else: attrs["_authenticated_client_id"]
+            ),
+          source: (order && order.source) || attrs["source"] || "app",
+          checkout_platform:
+            if(order, do: order.checkout_platform, else: attrs["_checkout_platform"]),
+          fulfillment_type: fulfillment(attrs, order),
+          except_order_id: order && order.id,
+          compiled_promotions: cart.compiled_promotions,
+          product_snapshot: cart.product_snapshot,
+          now: attrs["_pricing_now"]
+        )
+      )
 
     product_ids =
       (Enum.map(result.lines, & &1.product_id) ++
@@ -42,6 +42,7 @@ defmodule Delivest.Oms.Orders.Pricing do
 
     with :ok <- validate_products(products, product_ids),
          :ok <- validate_gifts(result, cart.promo_gifts),
+         {:ok, _} <- ensure_expected(result, attrs["expected_total"]),
          {:ok, result} <- result |> redeem(attrs, client_id, cart.branch_id, order),
          {:ok, result} <-
            Delivest.Loyalty.Rewards.price(
@@ -51,8 +52,7 @@ defmodule Delivest.Oms.Orders.Pricing do
              if(order, do: order.points_spent, else: 0),
              products
            ) do
-      result = Delivest.Loyalty.Earnings.price(result, cart.branch_id, products)
-      ensure_expected(result, attrs["expected_total"])
+      {:ok, Delivest.Loyalty.Earnings.price(result, cart.branch_id, products)}
     end
   end
 
