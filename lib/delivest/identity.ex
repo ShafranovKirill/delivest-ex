@@ -21,6 +21,7 @@ defmodule Delivest.Identity do
   defdelegate update_staff(staff, updatable_staff, attrs), to: Staffs
   defdelegate change_password(staff, updatable_staff, attrs), to: Staffs
   defdelegate get_staff(id, opts \\ []), to: Staffs
+  defdelegate save_last_selected_branch(staff, branch), to: Staffs
 
   @doc "Reloads the current staff permissions and branch grants for a write action."
   def fresh_staff(%Staff{id: id}) when not is_nil(id) do

@@ -138,6 +138,50 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     assert has_element?(lv, "#staff-page-header")
   end
 
+  test "open card refreshes branch history and financial visibility after access changes" do
+    first_branch = insert(:branch)
+    second_branch = insert(:branch)
+
+    role =
+      insert(:role, permissions: ["clients.read", "orders.read", "orders.update", "finance.read"])
+
+    staff = insert(:staff, role: role)
+    insert(:staff_branch, staff: staff, branch: first_branch)
+    second_assignment = insert(:staff_branch, staff: staff, branch: second_branch)
+    client = insert(:client)
+    first_order = insert_history_order(client, first_branch, 1, total_amount: 10_000)
+    second_order = insert_history_order(client, second_branch, 2, total_amount: 20_000)
+    conn = Phoenix.ConnTest.build_conn() |> init_test_session(%{"staff_id" => staff.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/clients/#{client.id}")
+    assert has_element?(view, "#client-order-#{first_order.id}")
+    assert has_element?(view, "#client-order-#{second_order.id}")
+    assert has_element?(view, "#client-finance-stats")
+
+    Repo.delete!(second_assignment)
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :staff_updated)
+    :sys.get_state(view.pid)
+    assert has_element?(view, "#client-order-#{first_order.id}")
+    refute has_element?(view, "#client-order-#{second_order.id}")
+
+    role |> Ecto.Changeset.change(permissions: ["clients.read", "orders.read"]) |> Repo.update!()
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :role_updated)
+    :sys.get_state(view.pid)
+    assert has_element?(view, "#client-summary")
+    refute has_element?(view, "#client-finance-stats")
+    assert has_element?(view, "#client-order-#{first_order.id}")
+    refute has_element?(view, "#client-order-#{second_order.id}")
+
+    role |> Ecto.Changeset.change(permissions: ["clients.read"]) |> Repo.update!()
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :role_updated)
+    :sys.get_state(view.pid)
+    refute has_element?(view, "#client-summary")
+    refute has_element?(view, "#client-order-#{first_order.id}")
+  end
+
   defp insert_history_order(client, branch, number, attrs \\ []) do
     {:ok, cart} =
       Carts.create_cart(%{

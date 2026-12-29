@@ -42,9 +42,17 @@ defmodule DelivestWeb.Staff.StaffActiveBranchController do
             |> put_flash(:error, KitchenAccess.message(branch))
             |> redirect(to: ~p"/staff/branches/select")
           else
-            conn
-            |> put_session(:active_branch_id, branch.id)
-            |> redirect(to: path)
+            case Identity.save_last_selected_branch(staff, branch) do
+              {:ok, _staff} ->
+                conn
+                |> put_session(:active_branch_id, branch.id)
+                |> redirect(to: path)
+
+              _ ->
+                conn
+                |> put_flash(:error, dgettext("errors", "Branch not found or access denied."))
+                |> redirect(to: ~p"/staff/branches/select")
+            end
           end
 
         {:choice, source} ->

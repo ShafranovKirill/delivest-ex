@@ -34,6 +34,7 @@ defmodule DelivestWeb.Staff.StaffHomeControllerTest do
         |> get("/staff")
 
       assert redirected_to(without_saved_branch) == "/staff/b/#{branch.slug}" <> expected
+      assert get_session(without_saved_branch, :active_branch_id) == branch.id
     end
   end
 end

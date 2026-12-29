@@ -54,6 +54,32 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
   end
 
   @impl true
+  def handle_info(event, socket) when event in [:staff_updated, :role_updated] do
+    staff = socket.assigns.current_staff
+    can_see_orders = Identity.can?(staff, "orders.read")
+    can_see_finance = Identity.can?(staff, "finance.read")
+    scope = branch_scope(staff)
+
+    socket =
+      socket
+      |> assign(
+        can_see_orders: can_see_orders,
+        can_see_finance: can_see_finance,
+        order_scope: scope,
+        branches: branches(staff),
+        summary:
+          if(can_see_orders,
+            do:
+              Analytics.client_summary(socket.assigns.client.id, scope, finance?: can_see_finance)
+          ),
+        expanded: MapSet.new()
+      )
+      |> assign_order_history(socket.assigns.profile_query)
+
+    {:noreply, socket}
+  end
+
+  @impl true
   def handle_params(params, _url, socket) do
     list_params = Map.take(params, @list_param_keys)
     back_path = client_back_path(socket.assigns.client.id, list_params, params)

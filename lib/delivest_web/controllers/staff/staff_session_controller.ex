@@ -13,6 +13,7 @@ defmodule DelivestWeb.Staff.StaffSessionController do
         Audit.record(account, "staff.logged_in", account)
 
         conn
+        |> delete_session(:active_branch_id)
         |> put_session(:staff_id, account.id)
         |> KitchenSession.remember(account)
         |> put_flash(:info, gettext("Successfully logged in!"))

@@ -71,16 +71,16 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
     assert redirected_to(conn) == ~p"/staff/branches/select"
   end
 
-  test "the home page goes to the all-branch dashboard when access is gone", ctx do
+  test "the home page asks for a branch when there is no accessible preference", ctx do
     conn =
       ctx.conn
       |> init_test_session(%{"staff_id" => ctx.staff.id, "active_branch_id" => ctx.foreign.id})
       |> get(~p"/staff")
 
-    assert redirected_to(conn) == ~p"/staff/dashboard"
+    assert redirected_to(conn) == ~p"/staff/branches/select"
   end
 
-  test "all branches clears the active branch and ignores a stale session", ctx do
+  test "all branches clears the active session while home still needs a preference", ctx do
     conn =
       init_test_session(ctx.conn, %{"staff_id" => ctx.staff.id, "active_branch_id" => ctx.own.id})
 
@@ -93,7 +93,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
     conn = get(conn, ~p"/staff/branches/all")
     assert redirected_to(conn) == ~p"/staff/dashboard"
     assert get_session(conn, :active_branch_id) == nil
-    assert redirected_to(conn |> recycle() |> get(~p"/staff")) == ~p"/staff/dashboard"
+    assert redirected_to(conn |> recycle() |> get(~p"/staff")) == ~p"/staff/branches/select"
   end
 
   test "an open card leads to the list of the section in another branch" do

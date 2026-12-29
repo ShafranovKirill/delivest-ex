@@ -4,8 +4,10 @@ defmodule DelivestWeb.Hooks.StaffActiveBranch do
   use Gettext, backend: DelivestWeb.Gettext
   alias Delivest.Identity
 
-  def on_mount(:optional, _params, session, socket) do
-    case accessible(socket.assigns[:current_staff], session["active_branch_id"]) do
+  def on_mount(:optional, _params, _session, socket) do
+    staff = socket.assigns[:current_staff]
+
+    case preferred_or_only(staff) do
       {:ok, branch} ->
         {:cont, socket |> assign(:active_branch_id, branch.id) |> assign(:current_branch, branch)}
 
@@ -30,6 +32,21 @@ defmodule DelivestWeb.Hooks.StaffActiveBranch do
        )}
     else
       _ -> {:halt, to_select(socket, dgettext("errors", "Branch not found or access denied."))}
+    end
+  end
+
+  def preferred_or_only(nil), do: :error
+
+  def preferred_or_only(staff) do
+    case accessible(staff, staff.last_selected_branch_id) do
+      {:ok, branch} ->
+        {:ok, branch}
+
+      :error ->
+        case Identity.list_branch_for_staff(staff) do
+          [branch] -> accessible(staff, branch.id)
+          _ -> :error
+        end
     end
   end
 
