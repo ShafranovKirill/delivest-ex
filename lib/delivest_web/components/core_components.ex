@@ -101,30 +101,110 @@ defmodule DelivestWeb.CoreComponents do
     include: ~w(href navigate patch method download name value disabled form type target rel)
 
   attr :class, :any
-  attr :variant, :string, values: ~w(primary)
+  attr :variant, :string, values: ~w(primary outline danger icon)
+  attr :busy, :boolean, default: false
+  attr :label, :string, default: nil
+  attr :type, :string, default: "submit"
   slot :inner_block, required: true
 
   def button(%{rest: rest} = assigns) do
-    variants = %{"primary" => "staff-button-primary", nil => "staff-button-outline"}
+    variants = %{
+      "primary" => "staff-button-primary",
+      "outline" => "staff-button-outline",
+      "danger" => "staff-button-danger staff-button-danger-filled",
+      # admin-ui-guard: specialized icon control keeps the shared ghost surface and accessible label.
+      "icon" => "staff-button-ghost staff-icon-button"
+    }
+
+    custom = assigns[:class]
+
+    custom_tokens =
+      custom
+      |> List.wrap()
+      |> List.flatten()
+      |> Enum.filter(&is_binary/1)
+      |> Enum.flat_map(&String.split/1)
+
+    # admin-ui-guard: specialized compatibility parser recognizes legacy variants without adding styles.
+    legacy_variant? =
+      Enum.any?(
+        custom_tokens,
+        &(&1 in ~w(staff-button-primary staff-button-outline staff-button-danger staff-button-ghost))
+      )
+
+    variant_class =
+      if assigns[:variant],
+        do: Map.fetch!(variants, assigns[:variant]),
+        else: if(legacy_variant?, do: nil, else: variants["outline"])
+
+    custom =
+      if assigns[:variant] do
+        # admin-ui-guard: specialized compatibility parser removes conflicting legacy variants.
+        Enum.reject(
+          custom_tokens,
+          &(&1 in ~w(staff-button-primary staff-button-outline staff-button-danger staff-button-ghost))
+        )
+      else
+        custom
+      end
 
     assigns =
-      assign_new(assigns, :class, fn ->
-        ["staff-button", Map.fetch!(variants, assigns[:variant])]
-      end)
+      assigns
+      |> assign(:button_class, ["staff-button", variant_class, custom])
+      |> assign(:button_label, assigns.label || rest[:"aria-label"])
+      |> assign(:button_disabled, assigns.busy || rest[:disabled])
+      |> assign(:button_rest, Map.drop(rest, [:disabled, :type, :"aria-label"]))
 
     if rest[:href] || rest[:navigate] || rest[:patch] do
       ~H"""
-      <.link class={@class} {@rest}>
+      <.link
+        data-core-button
+        class={@button_class}
+        aria-label={@button_label}
+        aria-busy={@busy && "true"}
+        {@button_rest}
+      >
         {render_slot(@inner_block)}
       </.link>
       """
     else
       ~H"""
-      <button class={@class} {@rest}>
+      <button
+        type={@type}
+        data-core-button
+        class={@button_class}
+        aria-label={@button_label}
+        aria-busy={@busy && "true"}
+        disabled={@button_disabled}
+        {@button_rest}
+      >
         {render_slot(@inner_block)}
       </button>
       """
     end
+  end
+
+  @doc "A URL-backed mode choice with a visible and accessible selected state."
+  attr :id, :string, required: true
+  attr :patch, :string, required: true
+  attr :selected, :boolean, default: false
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def mode_choice(assigns) do
+    ~H"""
+    <%!-- admin-ui-guard: specialized shared mode choice owns active and inactive styling. --%>
+    <.link
+      id={@id}
+      patch={@patch}
+      aria-current={@selected && "page"}
+      class={[
+        "staff-button staff-button-sm",
+        if(@selected, do: "staff-button-primary", else: "staff-button-outline"),
+        @class
+      ]}
+    >{render_slot(@inner_block)}</.link>
+    """
   end
 
   @doc """
@@ -160,6 +240,8 @@ defmodule DelivestWeb.CoreComponents do
   attr :id, :any, default: nil
   attr :name, :any
   attr :label, :string, default: nil
+  attr :hint, :string, default: nil
+  attr :unit, :string, default: nil
   attr :value, :any
 
   attr :type, :string,
@@ -226,15 +308,16 @@ defmodule DelivestWeb.CoreComponents do
           value={@checked_value}
           checked={@checked}
           aria-invalid={@errors != [] && "true"}
-          aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+          aria-describedby={input_described_by(assigns)}
           class={[@class || "staff-checkbox", @errors != [] && "staff-checkbox-error!"]}
-          {@rest}
+          {Map.drop(@rest, [:"aria-describedby"])}
         />
         <span class="staff-label-text font-medium">{@label}</span>
       </label>
       <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
         <.error :for={msg <- @errors}>{msg}</.error>
       </div>
+      <p :if={@hint} id={@id && "#{@id}-hint"} class="text-sm text-base-content/70">{@hint}</p>
     </fieldset>
     """
   end
@@ -250,7 +333,7 @@ defmodule DelivestWeb.CoreComponents do
           id={@id}
           name={@name}
           aria-invalid={@errors != [] && "true"}
-          aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+          aria-describedby={input_described_by(assigns)}
           class={[
             "staff-select w-full",
             @errors != [] && "staff-select-error border-error!",
@@ -258,7 +341,7 @@ defmodule DelivestWeb.CoreComponents do
             @multiple && "h-auto py-2"
           ]}
           multiple={@multiple}
-          {@rest}
+          {Map.drop(@rest, [:"aria-describedby"])}
         >
           <option :if={@prompt} value="" disabled selected={@value in [nil, ""]}>
             {@prompt}
@@ -269,6 +352,7 @@ defmodule DelivestWeb.CoreComponents do
       <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
         <.error :for={msg <- @errors}>{msg}</.error>
       </div>
+      <p :if={@hint} id={@id && "#{@id}-hint"} class="text-sm text-base-content/70">{@hint}</p>
     </fieldset>
     """
   end
@@ -283,16 +367,17 @@ defmodule DelivestWeb.CoreComponents do
         id={@id}
         name={@name}
         aria-invalid={@errors != [] && "true"}
-        aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+        aria-describedby={input_described_by(assigns)}
         class={[
           @class || "staff-textarea w-full",
           @errors != [] && (@error_class || "staff-textarea-error border-error!")
         ]}
-        {@rest}
+        {Map.drop(@rest, [:"aria-describedby"])}
       >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
       <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
         <.error :for={msg <- @errors}>{msg}</.error>
       </div>
+      <p :if={@hint} id={@id && "#{@id}-hint"} class="text-sm text-base-content/70">{@hint}</p>
     </fieldset>
     """
   end
@@ -318,11 +403,29 @@ defmodule DelivestWeb.CoreComponents do
         <% true -> %>
           {input_control(assigns)}
       <% end %>
+      <span :if={@unit} id={@id && "#{@id}-unit"} class="text-sm text-base-content/70">{@unit}</span>
       <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
         <.error :for={msg <- @errors}>{msg}</.error>
       </div>
+      <p :if={@hint} id={@id && "#{@id}-hint"} class="text-sm text-base-content/70">{@hint}</p>
     </fieldset>
     """
+  end
+
+  defp input_described_by(assigns) do
+    [
+      assigns[:rest][:"aria-describedby"],
+      assigns[:hint] && assigns[:id] && "#{assigns.id}-hint",
+      assigns[:type] not in ["checkbox", "select", "textarea", "hidden"] && assigns[:unit] &&
+        assigns[:id] && "#{assigns.id}-unit",
+      assigns[:errors] != [] && assigns[:id] && "#{assigns.id}-errors"
+    ]
+    |> Enum.reject(&(&1 in [nil, false, ""]))
+    |> Enum.join(" ")
+    |> case do
+      "" -> nil
+      ids -> ids
+    end
   end
 
   defp input_control(assigns) do
@@ -335,12 +438,12 @@ defmodule DelivestWeb.CoreComponents do
       id={@id}
       value={Phoenix.HTML.Form.normalize_value(@type, @value)}
       aria-invalid={@errors != [] && "true"}
-      aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+      aria-describedby={input_described_by(assigns)}
       class={[
         @class || "staff-input w-full",
         @errors != [] && (@error_class || "staff-input-error border-error!")
       ]}
-      {@rest}
+      {Map.drop(@rest, [:"aria-describedby"])}
     />
     """
   end
@@ -1162,7 +1265,8 @@ defmodule DelivestWeb.CoreComponents do
   """
   attr :meta, Flop.Meta, required: true
   attr :id, :string, default: "page-size-form"
-  attr :page_sizes, :list, default: [10, 20, 50, 100]
+  attr :page_sizes, :list, default: [20, 50, 100]
+  attr :has_next, :boolean, default: false
 
   attr :path_fn, :any,
     required: true,
@@ -1180,6 +1284,14 @@ defmodule DelivestWeb.CoreComponents do
 
     ~H"""
     <div
+      :if={
+        DelivestWeb.Staff.PaginationPolicy.show?(
+          @meta.total_count,
+          @meta.page_size,
+          @meta.current_page,
+          @has_next
+        )
+      }
       data-slot="pagination"
       class="flex flex-col sm:flex-row items-center justify-between w-full gap-4 mt-4"
     >
@@ -1204,6 +1316,7 @@ defmodule DelivestWeb.CoreComponents do
       <.pagination_navigation
         current={@meta.current_page}
         total={@meta.total_pages}
+        has_next={@has_next}
         path_fn={@path_fn}
       />
     </div>
@@ -1211,7 +1324,8 @@ defmodule DelivestWeb.CoreComponents do
   end
 
   attr :current, :integer, required: true
-  attr :total, :integer, required: true
+  attr :total, :integer, default: nil
+  attr :has_next, :boolean, default: false
   attr :path_fn, :any, default: nil
   attr :event, :string, default: nil
   attr :label, :string, default: nil
@@ -1220,7 +1334,7 @@ defmodule DelivestWeb.CoreComponents do
     assigns = update(assigns, :label, &(&1 || gettext("Pagination")))
 
     ~H"""
-    <nav :if={@total > 1} aria-label={@label} data-slot="pagination-nav">
+    <nav :if={is_nil(@total) or @total > 1} aria-label={@label} data-slot="pagination-nav">
       <ul data-slot="pagination-content" class="flex items-center gap-1">
         <li data-slot="pagination-item">
           <.pagination_link
@@ -1235,7 +1349,7 @@ defmodule DelivestWeb.CoreComponents do
           </.pagination_link>
         </li>
         <li
-          :for={page <- pagination_pages(@current, @total)}
+          :for={page <- if(is_integer(@total), do: pagination_pages(@current, @total), else: [])}
           data-slot="pagination-item"
         >
           <span :if={page == :gap} class="grid size-8 place-items-center" aria-hidden="true">…</span>
@@ -1255,7 +1369,7 @@ defmodule DelivestWeb.CoreComponents do
         </li>
         <li data-slot="pagination-item">
           <.pagination_link
-            :if={@current < @total}
+            :if={if(is_nil(@total), do: @has_next, else: @current < @total)}
             path={@path_fn && @path_fn.(%{"page" => @current + 1})}
             event={@event}
             page={@current + 1}

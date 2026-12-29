@@ -40,7 +40,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   @impl true
-  def handle_params(params, _url, socket) do
+  def handle_params(params, url, socket) do
+    current_url =
+      url || socket.assigns[:current_url] ||
+        ~p"/staff/b/#{socket.assigns.current_branch}/products"
+
     branch_id = socket.assigns.branch_id
     flop_params = prepare_flop_params(params)
     stopped_filter = params["stopped"] == "true"
@@ -53,24 +57,47 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
            only_ids: if(stopped_filter, do: MapSet.to_list(Stops.stopped_ids(branch_id)))
          ) do
       {:ok, {products, meta}} ->
-        socket =
-          socket
-          |> assign(
-            params: params,
-            stopped_filter: stopped_filter,
-            meta: meta,
-            page_products: products,
-            page_product_ids: MapSet.new(Enum.map(products, & &1.id)),
-            selected_ids: [],
-            bulk_delete_open: false,
-            search: Map.get(params, "search", ""),
-            selected_category_id: Flop.Filter.get_value(meta.flop.filters, :category_id),
-            selected_status: Flop.Filter.get_value(meta.flop.filters, :is_active)
+        canonical_page =
+          DelivestWeb.Staff.PaginationPolicy.page(
+            params["page"],
+            meta.total_count,
+            meta.page_size
           )
-          |> stream(:products, products, reset: true)
-          |> apply_action(socket.assigns.live_action, params)
 
-        {:noreply, socket}
+        canonical_size = DelivestWeb.Staff.PaginationPolicy.size(params["page_size"])
+
+        if canonical_page != meta.current_page or
+             (params["page_size"] && to_string(canonical_size) != to_string(params["page_size"])) do
+          {:noreply,
+           push_patch(socket,
+             to:
+               DelivestWeb.Staff.PaginationPolicy.canonical_url(
+                 current_url,
+                 canonical_page,
+                 canonical_size
+               )
+           )}
+        else
+          socket =
+            socket
+            |> assign(
+              params: params,
+              current_url: current_url,
+              stopped_filter: stopped_filter,
+              meta: meta,
+              page_products: products,
+              page_product_ids: MapSet.new(Enum.map(products, & &1.id)),
+              selected_ids: [],
+              bulk_delete_open: false,
+              search: Map.get(params, "search", ""),
+              selected_category_id: Flop.Filter.get_value(meta.flop.filters, :category_id),
+              selected_status: Flop.Filter.get_value(meta.flop.filters, :is_active)
+            )
+            |> stream(:products, products, reset: true)
+            |> apply_action(socket.assigns.live_action, params)
+
+          {:noreply, socket}
+        end
 
       {:error, _meta} ->
         {:noreply, push_patch(socket, to: ~p"/staff/b/#{socket.assigns.current_branch}/products")}
@@ -78,7 +105,12 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   defp prepare_flop_params(params) do
-    params = Map.put_new(params, "page_size", 25)
+    params =
+      Map.put(
+        params,
+        "page_size",
+        DelivestWeb.Staff.PaginationPolicy.size(params["page_size"])
+      )
 
     case Map.get(params, "search") do
       val when val in [nil, ""] ->
@@ -1029,7 +1061,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           }
         />
         <div class="flex justify-end">
-          <.pagination meta={@meta} path_fn={path_fn} page_sizes={[25, 50, 100]} />
+          <.pagination meta={@meta} path_fn={path_fn} />
         </div>
 
         <.bulk_action_bar

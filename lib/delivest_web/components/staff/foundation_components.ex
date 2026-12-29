@@ -143,7 +143,8 @@ defmodule DelivestWeb.Staff.FoundationComponents do
   attr :per_page_path, :any, default: nil
   attr :page, :integer, default: 1
   attr :pages, :integer, default: 1
-  attr :per_page, :integer, default: 25
+  attr :per_page, :integer, default: 20
+  attr :total, :integer, default: nil
   attr :empty_kind, :atom, default: :empty
 
   slot :cell do
@@ -228,9 +229,13 @@ defmodule DelivestWeb.Staff.FoundationComponents do
           per_page: @per_page
         )}
       </p>
-      <nav :if={@per_page_path} aria-label={gettext("Page size")} class="flex gap-2">
+      <nav
+        :if={@per_page_path && DelivestWeb.Staff.PaginationPolicy.show?(@total, @per_page, @page)}
+        aria-label={gettext("Page size")}
+        class="flex gap-2"
+      >
         <.link
-          :for={size <- [25, 50, 100]}
+          :for={size <- DelivestWeb.Staff.PaginationPolicy.sizes()}
           patch={@per_page_path.(size)}
           aria-current={@per_page == size && "page"}
           class="staff-button staff-button-ghost"
@@ -291,7 +296,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
         id={@page_size_id || "#{@id}-page-size"}
         meta={@meta}
         path_fn={@path_fn}
-        page_sizes={[25, 50, 100]}
+        page_sizes={DelivestWeb.Staff.PaginationPolicy.sizes()}
       />
     </div>
     """
@@ -319,6 +324,8 @@ defmodule DelivestWeb.Staff.FoundationComponents do
   attr :save_label, :string, default: nil
   attr :cancel_label, :string, default: nil
   attr :readonly, :boolean, default: false
+  attr :busy, :boolean, default: false
+  attr :target, :any, default: nil
 
   def editor_actions(assigns) do
     ~H"""
@@ -326,16 +333,18 @@ defmodule DelivestWeb.Staff.FoundationComponents do
       id={@id}
       class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-base-200 bg-base-100 p-6"
     >
-      <.link patch={@patch} navigate={@navigate} class="staff-button staff-button-ghost">
+      <.button patch={@patch} navigate={@navigate} variant="outline" type="button">
         {@cancel_label || gettext("Cancel")}
-      </.link>
-      <button
+      </.button>
+      <.button
         :if={!@readonly}
         type="submit"
-        class="staff-button staff-button-primary"
+        variant="primary"
+        busy={@busy}
         data-staff-save={@save_action}
+        phx-target={@target}
         phx-disable-with={gettext("Saving...")}
-      >{@save_label || gettext("Save")}</button>
+      >{@save_label || gettext("Save")}</.button>
     </div>
     """
   end
@@ -349,21 +358,24 @@ defmodule DelivestWeb.Staff.FoundationComponents do
   def form_actions(assigns) do
     ~H"""
     <div id={@id} class="flex flex-wrap items-center gap-2 border-t border-base-300 py-4">
-      <button
+      <.button
         type="submit"
-        class="staff-button staff-button-primary"
+        variant="primary"
+        busy={@state.status == :pending}
+        phx-target={@target}
+        phx-disable-with={gettext("Saving...")}
         disabled={
           not DelivestWeb.Staff.Foundation.FormState.dirty?(@state) or
             not @state.writable? or @state.status in [:pending, :conflict]
         }
-      >{gettext("Save changes")}</button>
-      <button
+      >{gettext("Save changes")}</.button>
+      <.button
         type="button"
         phx-click={@cancel_event}
         phx-target={@target}
-        class="staff-button staff-button-ghost"
+        variant="outline"
         disabled={@state.status == :pending}
-      >{gettext("Cancel changes")}</button>
+      >{gettext("Cancel changes")}</.button>
       <span :if={@state.status == :pending} role="status">{gettext("Saving…")}</span>
       <span :if={@state.status == :success} role="status">{gettext("Saved")}</span>
       <span :if={@state.status == :error} role="alert">{gettext(

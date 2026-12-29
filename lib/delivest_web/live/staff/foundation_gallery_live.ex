@@ -112,6 +112,7 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
        bulk_pending: false,
        bulk_result: nil,
        shadcn_selection: nil,
+       component_saves: 0,
        columns: @columns,
        integrations: integration_fixtures()
      )
@@ -197,6 +198,9 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
   end
 
   def handle_event("shadcn_combobox_select", _params, socket), do: {:noreply, socket}
+
+  def handle_event("component_demo_save", _params, socket),
+    do: {:noreply, update(socket, :component_saves, &(&1 + 1))}
 
   def handle_event("filter", %{"q" => q}, socket) do
     list = ListState.change(socket.assigns.list, %{query: q})
@@ -742,6 +746,76 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
       </section>
 
       <section :if={@gallery_view == "list"} id="gallery-list" class="space-y-4">
+        <section
+          id="gallery-component-variants"
+          class="rounded-box border border-base-300 bg-base-100 p-4"
+        >
+          <h2 class="font-semibold">{gettext("Shared controls")}</h2>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <.button id="gallery-button-primary" type="button" variant="primary">{gettext("Primary")}</.button>
+            <.button id="gallery-button-outline" type="button" variant="outline">{gettext("Outline")}</.button>
+            <.button id="gallery-button-danger" type="button" variant="danger">{gettext("Danger")}</.button>
+            <.button
+              id="gallery-button-icon"
+              type="button"
+              variant="icon"
+              label={gettext("Open details")}
+            >
+              <.icon name="hero-information-circle" class="size-4" />
+            </.button>
+            <.button id="gallery-button-busy" type="button" variant="primary" busy>{gettext("Saving")}</.button>
+            <.button id="gallery-button-disabled" type="button" disabled>{gettext("Unavailable")}</.button>
+            <.button
+              id="gallery-button-patch"
+              type="button"
+              variant="outline"
+              patch={gallery_path("list", @list)}
+            >{gettext("Keep list URL")}</.button>
+          </div>
+          <nav aria-label="Example modes" class="mt-3 flex gap-2">
+            <.mode_choice id="gallery-mode-selected" patch={gallery_path("list", @list)} selected>
+              {gettext("Current mode")}
+            </.mode_choice>
+            <.mode_choice id="gallery-mode-other" patch={gallery_path("list", @list)}>
+              {gettext("Other mode with a longer label")}
+            </.mode_choice>
+          </nav>
+          <form id="gallery-component-form" phx-submit="component_demo_save" class="mt-3 max-w-sm">
+            <.input
+              id="gallery-input-unit"
+              name="quantity"
+              type="number"
+              label={gettext("Quantity")}
+              hint={gettext("A whole number")}
+              unit={gettext("pcs")}
+              value="2"
+            />
+            <.input
+              id="gallery-input-invalid"
+              name="invalid"
+              label={gettext("Invalid example")}
+              hint={gettext("Check the value")}
+              value=""
+              errors={[gettext("Required")]}
+            />
+            <.input
+              id="gallery-input-readonly"
+              name="readonly"
+              label={gettext("Read only")}
+              value="Fixed"
+              readonly
+            />
+            <.button
+              id="gallery-component-save"
+              type="submit"
+              variant="primary"
+              phx-disable-with={gettext("Saving...")}
+            >
+              {gettext("Save example")}
+            </.button>
+            <output id="gallery-component-saves">{@component_saves}</output>
+          </form>
+        </section>
         <div id="gallery-shadcn-combobox" class="rounded-box border border-base-300 bg-base-100 p-4">
           <h2 class="mb-2 text-sm font-medium">React Combobox pilot</h2>
           <div
@@ -794,6 +868,7 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           empty_kind={ListState.empty_kind(length(@products), @list)}
           page={@list.page}
           per_page={@list.per_page}
+          total={@total}
           pages={max(1, ceil(@total / @list.per_page))}
           page_path={fn page -> gallery_path("list", %{@list | page: page}) end}
           per_page_path={

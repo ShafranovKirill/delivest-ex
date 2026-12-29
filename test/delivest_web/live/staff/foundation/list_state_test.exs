@@ -50,7 +50,7 @@ defmodule DelivestWeb.Staff.Foundation.ListStateTest do
              sort: "name",
              direction: "asc",
              page: 1,
-             per_page: 25,
+             per_page: 20,
              scope: "all"
            }
   end

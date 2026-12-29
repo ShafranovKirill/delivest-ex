@@ -434,6 +434,49 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
   end
 
   describe "products management page" do
+    test "external deletion of the last row on page two returns to page one", %{conn: conn} do
+      branch = insert(:branch)
+      staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+      conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+      products = for n <- 1..21, do: insert_branch_product(branch.id, name: "Product #{n}")
+
+      {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/products?page=2&page_size=20")
+      [last_id] = product_row_ids(view)
+      last = Enum.find(products, &String.ends_with?(last_id, &1.id))
+
+      Repo.update!(
+        Ecto.Changeset.change(last, deleted_at: DateTime.utc_now() |> DateTime.truncate(:second))
+      )
+
+      send(view.pid, {:product_deleted, last})
+      path = assert_patch(view)
+      query = path |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+      assert query["page"] == "1"
+      assert query["page_size"] == "20"
+      assert length(product_row_ids(view)) == 20
+    end
+
+    test "legacy pagination in an editor URL preserves the editor route and filters", %{
+      conn: conn
+    } do
+      branch = insert(:branch)
+      staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+      product = insert_branch_product(branch.id, name: "Existing")
+      conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+      {:error, {:live_redirect, %{to: canonical}}} =
+        live(
+          conn,
+          ~p"/staff/b/#{branch}/products/#{product.id}/edit?search=Missing&page=99&page_size=10"
+        )
+
+      assert URI.parse(canonical).path == ~p"/staff/b/#{branch}/products/#{product.id}/edit"
+      query = canonical |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+      assert query["search"] == "Missing"
+      assert query["page_size"] == "20"
+      assert query["page"] == "1"
+    end
+
     test "renders the products page and filter controls with a selected branch", %{conn: conn} do
       branch = insert(:branch, name: "North Branch")
       admin_role = insert(:role, permissions: ["admin"])
@@ -458,14 +501,22 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
       conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
-      for n <- 1..11, do: insert_branch_product(branch.id, name: "Match #{n}", price: 100)
+      for n <- 1..21, do: insert_branch_product(branch.id, name: "Match #{n}", price: 100)
       insert_branch_product(branch.id, name: "Other")
 
-      {:ok, lv, _html} =
+      {:error, {:live_redirect, %{to: canonical}}} =
         live(conn, ~p"/staff/b/#{branch}/products?search=Match&page=1&page_size=10")
 
+      assert canonical
+             |> URI.parse()
+             |> Map.fetch!(:query)
+             |> URI.decode_query()
+             |> Map.get("page_size") == "20"
+
+      {:ok, lv, _html} = live(conn, canonical)
+
       first_page_ids = product_row_ids(lv)
-      assert length(first_page_ids) == 10
+      assert length(first_page_ids) == 20
 
       next_href =
         lv
@@ -489,7 +540,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       assert product_row_ids(reloaded) == product_row_ids(lv)
 
       {:ok, back, _html} =
-        live(conn, ~p"/staff/b/#{branch}/products?search=Match&page=1&page_size=10")
+        live(conn, ~p"/staff/b/#{branch}/products?search=Match&page=1&page_size=20")
 
       assert product_row_ids(back) == first_page_ids
 
@@ -497,13 +548,13 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       first_sort_url = assert_patch(lv)
       assert String.contains?(first_sort_url, "order_by[]=name")
       assert String.contains?(first_sort_url, "order_directions[]=asc")
-      assert length(product_row_ids(lv)) == 10
+      assert length(product_row_ids(lv)) == 20
       assert product_first_name(lv) == "Match 1"
 
       lv |> element(~s(table thead th[data-column="name"] a)) |> render_click()
       second_sort_url = assert_patch(lv)
       assert String.contains?(second_sort_url, "order_directions[]=desc")
-      assert length(product_row_ids(lv)) == 10
+      assert length(product_row_ids(lv)) == 20
       assert product_first_name(lv) == "Match 9"
     end
 

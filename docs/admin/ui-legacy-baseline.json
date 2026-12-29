@@ -1,0 +1,4308 @@
+{
+  "base": "4bad4fa8",
+  "purpose": "Historical staff UI matches before stage 3; additions are checked separately.",
+  "rows": [
+    {
+      "path": "assets/css/staff_catalog_clients.css",
+      "line": 144,
+      "rule": "ghost",
+      "fingerprint": "6edb4122f20311a7"
+    },
+    {
+      "path": "assets/css/staff_components.css",
+      "line": 144,
+      "rule": "color",
+      "fingerprint": "942cab69dc24ecf4"
+    },
+    {
+      "path": "assets/css/staff_components.css",
+      "line": 147,
+      "rule": "color",
+      "fingerprint": "36fdda6f6ff204d2"
+    },
+    {
+      "path": "assets/css/staff_components.css",
+      "line": 212,
+      "rule": "color",
+      "fingerprint": "ea6522be2adb50a7"
+    },
+    {
+      "path": "assets/css/staff_components.css",
+      "line": 229,
+      "rule": "ghost",
+      "fingerprint": "aa89e81a4010f373"
+    },
+    {
+      "path": "assets/css/staff_components.css",
+      "line": 282,
+      "rule": "color",
+      "fingerprint": "b5e91dffcd41d308"
+    },
+    {
+      "path": "assets/css/staff_components.css",
+      "line": 295,
+      "rule": "color",
+      "fingerprint": "942cab69dc24ecf4"
+    },
+    {
+      "path": "assets/css/staff_components.css",
+      "line": 307,
+      "rule": "color",
+      "fingerprint": "34cec549c5d055d4"
+    },
+    {
+      "path": "assets/css/staff_components.css",
+      "line": 381,
+      "rule": "color",
+      "fingerprint": "e532f5002936547e"
+    },
+    {
+      "path": "assets/css/staff_form_controls.css",
+      "line": 84,
+      "rule": "color",
+      "fingerprint": "6d9daf825d8b0141"
+    },
+    {
+      "path": "assets/css/staff_foundation.css",
+      "line": 36,
+      "rule": "ghost",
+      "fingerprint": "126783315dd05c90"
+    },
+    {
+      "path": "assets/css/staff_operations.css",
+      "line": 160,
+      "rule": "color",
+      "fingerprint": "69fa1f764b53885b"
+    },
+    {
+      "path": "assets/css/staff_operations.css",
+      "line": 188,
+      "rule": "color",
+      "fingerprint": "e0e1f0d702865578"
+    },
+    {
+      "path": "assets/css/staff_operations.css",
+      "line": 430,
+      "rule": "color",
+      "fingerprint": "f62098d3d94a97b2"
+    },
+    {
+      "path": "assets/css/staff_shadcn.css",
+      "line": 55,
+      "rule": "color",
+      "fingerprint": "28e9a4c8f2e3c154"
+    },
+    {
+      "path": "assets/css/staff_shadcn.css",
+      "line": 57,
+      "rule": "color",
+      "fingerprint": "014fbb7c2d6b328b"
+    },
+    {
+      "path": "assets/css/staff_shadcn.css",
+      "line": 121,
+      "rule": "color",
+      "fingerprint": "c7c31abd28cca450"
+    },
+    {
+      "path": "assets/css/staff_sidebar.css",
+      "line": 232,
+      "rule": "color",
+      "fingerprint": "9659d07c7f4bd27f"
+    },
+    {
+      "path": "assets/css/staff_sidebar_menus.css",
+      "line": 47,
+      "rule": "color",
+      "fingerprint": "8c7062470da1c3af"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 13,
+      "rule": "color",
+      "fingerprint": "011b92c6aa866826"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 14,
+      "rule": "color",
+      "fingerprint": "6771af0cb6aa9f0c"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 15,
+      "rule": "color",
+      "fingerprint": "ebec7a6b9b84298c"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 16,
+      "rule": "color",
+      "fingerprint": "82d350dcc5bcac73"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 17,
+      "rule": "color",
+      "fingerprint": "1b1f4acb3653756a"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 18,
+      "rule": "color",
+      "fingerprint": "ede0826d38f55699"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 19,
+      "rule": "color",
+      "fingerprint": "62e9e0e6ad275d04"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 20,
+      "rule": "color",
+      "fingerprint": "36a4fe8de46e85fa"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 21,
+      "rule": "color",
+      "fingerprint": "1384e66cdbb2e2e9"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 22,
+      "rule": "color",
+      "fingerprint": "9058cb7ffd6c51e5"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 23,
+      "rule": "color",
+      "fingerprint": "ec34e2b6bafa763a"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 24,
+      "rule": "color",
+      "fingerprint": "45de5c6d0e56b193"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 25,
+      "rule": "color",
+      "fingerprint": "e68ec0a85222890e"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 26,
+      "rule": "color",
+      "fingerprint": "c21c1f80c2364da2"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 27,
+      "rule": "color",
+      "fingerprint": "b38679eb2453ab91"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 28,
+      "rule": "color",
+      "fingerprint": "ed2de51cfba46854"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 29,
+      "rule": "color",
+      "fingerprint": "f705da92e9fe101b"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 30,
+      "rule": "color",
+      "fingerprint": "c404212ad233e0bb"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 31,
+      "rule": "color",
+      "fingerprint": "c5c3f255900c735c"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 32,
+      "rule": "color",
+      "fingerprint": "2eb85ca8714b603f"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 33,
+      "rule": "color",
+      "fingerprint": "2057586d4c6d3c7e"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 34,
+      "rule": "color",
+      "fingerprint": "2f686639bcc55ce7"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 35,
+      "rule": "color",
+      "fingerprint": "ac61fd029ce0749a"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 36,
+      "rule": "color",
+      "fingerprint": "66f1229a5028fa68"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 37,
+      "rule": "color",
+      "fingerprint": "15d7a88badc2b3a1"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 101,
+      "rule": "color",
+      "fingerprint": "f01b10e5a48ca51d"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 102,
+      "rule": "color",
+      "fingerprint": "3a7ec83693c6813d"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 103,
+      "rule": "color",
+      "fingerprint": "5621deb56d9d1e8a"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 104,
+      "rule": "color",
+      "fingerprint": "70387b95c15aac3f"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 105,
+      "rule": "color",
+      "fingerprint": "3805dced09f93301"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 106,
+      "rule": "color",
+      "fingerprint": "409fdb269e6548be"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 107,
+      "rule": "color",
+      "fingerprint": "62e9e0e6ad275d04"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 108,
+      "rule": "color",
+      "fingerprint": "36a4fe8de46e85fa"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 109,
+      "rule": "color",
+      "fingerprint": "a185de5d6daee260"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 110,
+      "rule": "color",
+      "fingerprint": "3f154895db305627"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 111,
+      "rule": "color",
+      "fingerprint": "cace111d9d0a9117"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 112,
+      "rule": "color",
+      "fingerprint": "c520b6c156ea112f"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 113,
+      "rule": "color",
+      "fingerprint": "943ddce0425ebe36"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 114,
+      "rule": "color",
+      "fingerprint": "24e1dd0e89203e1f"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 115,
+      "rule": "color",
+      "fingerprint": "dab80c7757cd0aad"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 116,
+      "rule": "color",
+      "fingerprint": "6bf508f06cb1c4e2"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 117,
+      "rule": "color",
+      "fingerprint": "94840f4d14330e19"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 118,
+      "rule": "color",
+      "fingerprint": "b267e8b95c41038a"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 119,
+      "rule": "color",
+      "fingerprint": "2559bd4414ccaa88"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 120,
+      "rule": "color",
+      "fingerprint": "934af733020c72de"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 121,
+      "rule": "color",
+      "fingerprint": "d7c85b00a6426092"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 122,
+      "rule": "color",
+      "fingerprint": "fa75ee6a91c23bdf"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 123,
+      "rule": "color",
+      "fingerprint": "ac61fd029ce0749a"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 124,
+      "rule": "color",
+      "fingerprint": "53fca48d335c6152"
+    },
+    {
+      "path": "assets/css/staff_theme.css",
+      "line": 125,
+      "rule": "color",
+      "fingerprint": "eb757644a674cbbc"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 367,
+      "rule": "ghost",
+      "fingerprint": "87830185189abca4"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 367,
+      "rule": "manual_class",
+      "fingerprint": "87830185189abca4"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 390,
+      "rule": "ghost",
+      "fingerprint": "87830185189abca4"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 390,
+      "rule": "manual_class",
+      "fingerprint": "87830185189abca4"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 487,
+      "rule": "ghost",
+      "fingerprint": "fa188710d9378ff1"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 487,
+      "rule": "manual_class",
+      "fingerprint": "fa188710d9378ff1"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 573,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 573,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 602,
+      "rule": "ghost",
+      "fingerprint": "cea33416f24d8362"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 602,
+      "rule": "manual_class",
+      "fingerprint": "cea33416f24d8362"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 769,
+      "rule": "ghost",
+      "fingerprint": "42de282b33525652"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 769,
+      "rule": "manual_class",
+      "fingerprint": "42de282b33525652"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 1053,
+      "rule": "ghost",
+      "fingerprint": "86525d6839782703"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 1053,
+      "rule": "manual_class",
+      "fingerprint": "86525d6839782703"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 1128,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 1246,
+      "rule": "manual_class",
+      "fingerprint": "aee51aef614fa264"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 1290,
+      "rule": "ghost",
+      "fingerprint": "7b98908dc3db5d70"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 1290,
+      "rule": "manual_class",
+      "fingerprint": "7b98908dc3db5d70"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 1300,
+      "rule": "ghost",
+      "fingerprint": "7b98908dc3db5d70"
+    },
+    {
+      "path": "lib/delivest_web/components/core_components.ex",
+      "line": 1300,
+      "rule": "manual_class",
+      "fingerprint": "7b98908dc3db5d70"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/channel_cancel_alert.ex",
+      "line": 52,
+      "rule": "manual_class",
+      "fingerprint": "9b6a51b7bfff83d7"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/command_palette.ex",
+      "line": 91,
+      "rule": "ghost",
+      "fingerprint": "cd0dea5f340fb3e0"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/command_palette.ex",
+      "line": 91,
+      "rule": "manual_class",
+      "fingerprint": "cd0dea5f340fb3e0"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/data_system_navigation.ex",
+      "line": 47,
+      "rule": "ghost",
+      "fingerprint": "ece2fb0c0da214c8"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/kitchen_control.ex",
+      "line": 47,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/kitchen_control.ex",
+      "line": 47,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/new_orders_bell.ex",
+      "line": 16,
+      "rule": "ghost",
+      "fingerprint": "5d4729f4240e8d69"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/new_orders_bell.ex",
+      "line": 16,
+      "rule": "manual_class",
+      "fingerprint": "5d4729f4240e8d69"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/overdue_orders_alert.ex",
+      "line": 53,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/overdue_orders_alert.ex",
+      "line": 62,
+      "rule": "manual_class",
+      "fingerprint": "98f887d0a661f7de"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/overdue_orders_alert.ex",
+      "line": 72,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/app/overdue_orders_alert.ex",
+      "line": 72,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/confirmation.ex",
+      "line": 55,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/confirmation.ex",
+      "line": 55,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 115,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 123,
+      "rule": "ghost",
+      "fingerprint": "3de248e1f9e8d9c0"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 124,
+      "rule": "ghost",
+      "fingerprint": "49a322b7c2efc95c"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 215,
+      "rule": "ghost",
+      "fingerprint": "e524010b525f4e48"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 215,
+      "rule": "manual_class",
+      "fingerprint": "e524010b525f4e48"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 222,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 222,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 236,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 236,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 264,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 264,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 329,
+      "rule": "ghost",
+      "fingerprint": "f5d0ee92e36e94a2"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 329,
+      "rule": "manual_class",
+      "fingerprint": "f5d0ee92e36e94a2"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 335,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 354,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 364,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 364,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 579,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 579,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 662,
+      "rule": "ghost",
+      "fingerprint": "3ecb78338d37773b"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/foundation_components.ex",
+      "line": 662,
+      "rule": "manual_class",
+      "fingerprint": "3ecb78338d37773b"
+    },
+    {
+      "path": "lib/delivest_web/components/staff/media_components.ex",
+      "line": 26,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/advertising_live/index.ex",
+      "line": 108,
+      "rule": "manual_class",
+      "fingerprint": "063d0ccdc9f1dc50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/advertising_live/index.ex",
+      "line": 161,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/advertising_live/index.ex",
+      "line": 197,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/advertising_live/index.ex",
+      "line": 204,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/advertising_live/index.ex",
+      "line": 212,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/advertising_live/index.ex",
+      "line": 212,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/analytics_live/advertising.ex",
+      "line": 265,
+      "rule": "manual_class",
+      "fingerprint": "5d717cf16ec287cd"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/analytics_live/advertising.ex",
+      "line": 273,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/analytics_live/advertising.ex",
+      "line": 280,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/analytics_live/advertising.ex",
+      "line": 280,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/auth_live/login.ex",
+      "line": 169,
+      "rule": "manual_class",
+      "fingerprint": "efb126021a28b9f1"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "line": 333,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "line": 333,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "line": 385,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "line": 385,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "line": 590,
+      "rule": "ghost",
+      "fingerprint": "fbd70e288d38d286"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
+      "line": 590,
+      "rule": "manual_class",
+      "fingerprint": "fbd70e288d38d286"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/branch_select.ex",
+      "line": 111,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/branches.ex",
+      "line": 44,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/branches.ex",
+      "line": 85,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/edit.ex",
+      "line": 464,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/edit.ex",
+      "line": 530,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/edit.ex",
+      "line": 578,
+      "rule": "manual_class",
+      "fingerprint": "9b90570ebadc27ea"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/edit.ex",
+      "line": 642,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/edit.ex",
+      "line": 731,
+      "rule": "ghost",
+      "fingerprint": "db42522b0ea16b6b"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/edit.ex",
+      "line": 731,
+      "rule": "manual_class",
+      "fingerprint": "db42522b0ea16b6b"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/edit.ex",
+      "line": 738,
+      "rule": "manual_class",
+      "fingerprint": "9b90570ebadc27ea"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/intake_controls.ex",
+      "line": 44,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/intake_controls.ex",
+      "line": 83,
+      "rule": "ghost",
+      "fingerprint": "86525d6839782703"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/intake_controls.ex",
+      "line": 83,
+      "rule": "manual_class",
+      "fingerprint": "86525d6839782703"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/intake_controls.ex",
+      "line": 169,
+      "rule": "manual_class",
+      "fingerprint": "d3e85ac34120a592"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/settings_actions.ex",
+      "line": 27,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/settings_actions.ex",
+      "line": 27,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/settings_actions.ex",
+      "line": 32,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/special_hours_component.ex",
+      "line": 93,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/special_hours_component.ex",
+      "line": 93,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/special_hours_component.ex",
+      "line": 166,
+      "rule": "manual_class",
+      "fingerprint": "aae0a15a0c3aabc8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/timing_component.ex",
+      "line": 216,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/timing_component.ex",
+      "line": 419,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/timing_component.ex",
+      "line": 419,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/branch_live/timing_component.ex",
+      "line": 447,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 229,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 229,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 241,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 341,
+      "rule": "ghost",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 341,
+      "rule": "manual_class",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 350,
+      "rule": "ghost",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 350,
+      "rule": "manual_class",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 361,
+      "rule": "ghost",
+      "fingerprint": "0f04e7a848963a15"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 361,
+      "rule": "manual_class",
+      "fingerprint": "0f04e7a848963a15"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 418,
+      "rule": "ghost",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 418,
+      "rule": "manual_class",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 431,
+      "rule": "ghost",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/category_live/categories.ex",
+      "line": 431,
+      "rule": "manual_class",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/client_codes_component.ex",
+      "line": 98,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/client_codes_component.ex",
+      "line": 127,
+      "rule": "ghost",
+      "fingerprint": "d435b7e7e560def0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/client_codes_component.ex",
+      "line": 127,
+      "rule": "manual_class",
+      "fingerprint": "d435b7e7e560def0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/clients.ex",
+      "line": 281,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/clients.ex",
+      "line": 308,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/clients.ex",
+      "line": 308,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/clients.ex",
+      "line": 393,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/clients.ex",
+      "line": 393,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/clients.ex",
+      "line": 403,
+      "rule": "ghost",
+      "fingerprint": "d435b7e7e560def0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/clients.ex",
+      "line": 403,
+      "rule": "manual_class",
+      "fingerprint": "d435b7e7e560def0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/show.ex",
+      "line": 424,
+      "rule": "ghost",
+      "fingerprint": "5d6952a601590ade"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/show.ex",
+      "line": 424,
+      "rule": "manual_class",
+      "fingerprint": "5d6952a601590ade"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/show.ex",
+      "line": 492,
+      "rule": "ghost",
+      "fingerprint": "3d4350b070645e12"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/show.ex",
+      "line": 492,
+      "rule": "manual_class",
+      "fingerprint": "3d4350b070645e12"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/show.ex",
+      "line": 502,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/client_live/show.ex",
+      "line": 502,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/board.ex",
+      "line": 187,
+      "rule": "manual_class",
+      "fingerprint": "de2aa322fa1c5296"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 160,
+      "rule": "ghost",
+      "fingerprint": "50d056f9643f76f2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 160,
+      "rule": "manual_class",
+      "fingerprint": "50d056f9643f76f2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 221,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 221,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 335,
+      "rule": "manual_class",
+      "fingerprint": "7aa43839712c490b"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 347,
+      "rule": "ghost",
+      "fingerprint": "d1a52d3073e3ddc8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 347,
+      "rule": "manual_class",
+      "fingerprint": "d1a52d3073e3ddc8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 358,
+      "rule": "manual_class",
+      "fingerprint": "d68551885616794f"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 429,
+      "rule": "manual_class",
+      "fingerprint": "80fa4a8b7591b55c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 455,
+      "rule": "manual_class",
+      "fingerprint": "b82cf0ceaef92c44"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/courier_live/index.ex",
+      "line": 462,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/editor.ex",
+      "line": 64,
+      "rule": "manual_class",
+      "fingerprint": "0ac3c66fc7b4ad93"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/editor.ex",
+      "line": 96,
+      "rule": "ghost",
+      "fingerprint": "8d417e0c456b8280"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/editor.ex",
+      "line": 96,
+      "rule": "manual_class",
+      "fingerprint": "8d417e0c456b8280"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/editor.ex",
+      "line": 105,
+      "rule": "ghost",
+      "fingerprint": "8d417e0c456b8280"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/editor.ex",
+      "line": 105,
+      "rule": "manual_class",
+      "fingerprint": "8d417e0c456b8280"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/editor.ex",
+      "line": 113,
+      "rule": "ghost",
+      "fingerprint": "1bc87954899b5318"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/editor.ex",
+      "line": 113,
+      "rule": "manual_class",
+      "fingerprint": "1bc87954899b5318"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/index.ex",
+      "line": 287,
+      "rule": "manual_class",
+      "fingerprint": "1d61538bf6e1dc6b"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/index.ex",
+      "line": 294,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/index.ex",
+      "line": 294,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/index.ex",
+      "line": 301,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/dashboard_live/index.ex",
+      "line": 301,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/address.ex",
+      "line": 211,
+      "rule": "manual_class",
+      "fingerprint": "4f0897fa4d516f89"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/couriers.ex",
+      "line": 98,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/zone_panel.ex",
+      "line": 21,
+      "rule": "manual_class",
+      "fingerprint": "b29628befd51955b"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/zone_panel.ex",
+      "line": 131,
+      "rule": "ghost",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/zone_panel.ex",
+      "line": 131,
+      "rule": "manual_class",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/zone_panel.ex",
+      "line": 141,
+      "rule": "ghost",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/zone_panel.ex",
+      "line": 141,
+      "rule": "manual_class",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/zone_panel.ex",
+      "line": 191,
+      "rule": "ghost",
+      "fingerprint": "d1a52d3073e3ddc8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/zone_panel.ex",
+      "line": 191,
+      "rule": "manual_class",
+      "fingerprint": "d1a52d3073e3ddc8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/zone_panel.ex",
+      "line": 201,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/delivery_live/zones.ex",
+      "line": 292,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/diagnostics_live/index.ex",
+      "line": 27,
+      "rule": "manual_class",
+      "fingerprint": "f5c575c2a884baad"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/finance_live/payments.ex",
+      "line": 98,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/finance_live/transactions.ex",
+      "line": 109,
+      "rule": "ghost",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/finance_live/transactions.ex",
+      "line": 109,
+      "rule": "manual_class",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 696,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 726,
+      "rule": "color",
+      "fingerprint": "d49d5960621924f1"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 731,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 731,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 767,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 767,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 773,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 773,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 827,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 827,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 840,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 840,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 863,
+      "rule": "ghost",
+      "fingerprint": "48e388932737e2c2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 863,
+      "rule": "manual_class",
+      "fingerprint": "48e388932737e2c2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 872,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 872,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 918,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 918,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 923,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 923,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 989,
+      "rule": "manual_class",
+      "fingerprint": "eed4699bb0a34e07"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1057,
+      "rule": "manual_class",
+      "fingerprint": "1ed6fcce3a513bfc"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1073,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1073,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1078,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1078,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1083,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1083,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1099,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1099,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1130,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1130,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1138,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1138,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1163,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1165,
+      "rule": "ghost",
+      "fingerprint": "cfb2e00603e361e7"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/foundation_gallery_live.ex",
+      "line": 1165,
+      "rule": "manual_class",
+      "fingerprint": "cfb2e00603e361e7"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex",
+      "line": 102,
+      "rule": "manual_class",
+      "fingerprint": "7368a0a73a325d84"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/document_form_component.ex",
+      "line": 74,
+      "rule": "ghost",
+      "fingerprint": "28cd7174aa4d6ae8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/document_form_component.ex",
+      "line": 74,
+      "rule": "manual_class",
+      "fingerprint": "28cd7174aa4d6ae8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/document_form_component.ex",
+      "line": 82,
+      "rule": "ghost",
+      "fingerprint": "bc266086e35e4f77"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/document_form_component.ex",
+      "line": 82,
+      "rule": "manual_class",
+      "fingerprint": "bc266086e35e4f77"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/document_form_component.ex",
+      "line": 85,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/image_uploads.ex",
+      "line": 74,
+      "rule": "manual_class",
+      "fingerprint": "60ee205e8268e430"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/image_uploads.ex",
+      "line": 81,
+      "rule": "ghost",
+      "fingerprint": "cc9a273823c32d7c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/image_uploads.ex",
+      "line": 81,
+      "rule": "manual_class",
+      "fingerprint": "cc9a273823c32d7c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/image_uploads.ex",
+      "line": 92,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/image_uploads.ex",
+      "line": 92,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/index.ex",
+      "line": 463,
+      "rule": "manual_class",
+      "fingerprint": "53fc954e736f4a4a"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/index.ex",
+      "line": 473,
+      "rule": "manual_class",
+      "fingerprint": "53fc954e736f4a4a"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/index.ex",
+      "line": 481,
+      "rule": "manual_class",
+      "fingerprint": "9b831457d3ae4512"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/index.ex",
+      "line": 662,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/index.ex",
+      "line": 662,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/index.ex",
+      "line": 706,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/settings_form_component.ex",
+      "line": 265,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/settings_form_component.ex",
+      "line": 265,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/settings_form_component.ex",
+      "line": 281,
+      "rule": "color",
+      "fingerprint": "2088890d839d4f07"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/settings_form_component.ex",
+      "line": 298,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/settings_form_component.ex",
+      "line": 298,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/settings_form_component.ex",
+      "line": 421,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/franchise_live/settings_form_component.ex",
+      "line": 462,
+      "rule": "manual_class",
+      "fingerprint": "d61fe39f63aa9a42"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/dadata.ex",
+      "line": 94,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/fiscal.ex",
+      "line": 114,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/frontpad.ex",
+      "line": 545,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/frontpad.ex",
+      "line": 556,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/frontpad.ex",
+      "line": 641,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/frontpad.ex",
+      "line": 691,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/frontpad/catalog_components.ex",
+      "line": 110,
+      "rule": "manual_class",
+      "fingerprint": "22e5d7db81c96717"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/iiko.ex",
+      "line": 148,
+      "rule": "manual_class",
+      "fingerprint": "1ede9ca92244bdde"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/journal_component.ex",
+      "line": 57,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/journal_component.ex",
+      "line": 57,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/menu_import_component.ex",
+      "line": 79,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/recovery.ex",
+      "line": 342,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/recovery.ex",
+      "line": 354,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/recovery.ex",
+      "line": 354,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/recovery.ex",
+      "line": 408,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/rkeeper.ex",
+      "line": 124,
+      "rule": "manual_class",
+      "fingerprint": "607adcec89c06571"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/vk_ads.ex",
+      "line": 83,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 248,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 413,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 422,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 442,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 451,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 460,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 490,
+      "rule": "manual_class",
+      "fingerprint": "1fac81161cd13606"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 514,
+      "rule": "manual_class",
+      "fingerprint": "70653f71aac0c022"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 530,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 530,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 546,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 600,
+      "rule": "manual_class",
+      "fingerprint": "1fac81161cd13606"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_ads.ex",
+      "line": 631,
+      "rule": "manual_class",
+      "fingerprint": "53fc954e736f4a4a"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_delivery.ex",
+      "line": 95,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_eda.ex",
+      "line": 227,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_eda.ex",
+      "line": 251,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_eda_access.ex",
+      "line": 80,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_eda_access.ex",
+      "line": 86,
+      "rule": "manual_class",
+      "fingerprint": "9b90570ebadc27ea"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_eda_access.ex",
+      "line": 131,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_eda_pause.ex",
+      "line": 75,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_eda_pause.ex",
+      "line": 119,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yandex_eda_shared.ex",
+      "line": 139,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/ycart.ex",
+      "line": 83,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yookassa.ex",
+      "line": 100,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yookassa.ex",
+      "line": 179,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/yookassa.ex",
+      "line": 179,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/integration_live/zvonok.ex",
+      "line": 87,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/kitchen_live/index.ex",
+      "line": 186,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/kitchen_live/index.ex",
+      "line": 198,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/kitchen_live/index.ex",
+      "line": 203,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/kitchen_live/index.ex",
+      "line": 203,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/kitchen_live/index.ex",
+      "line": 240,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/kitchen_live/index.ex",
+      "line": 240,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/kitchen_live/index.ex",
+      "line": 403,
+      "rule": "manual_class",
+      "fingerprint": "e8a212df887dd984"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/log_live/index.ex",
+      "line": 311,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/log_live/index.ex",
+      "line": 311,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/log_live/index.ex",
+      "line": 349,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/log_live/index.ex",
+      "line": 349,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/loyalty_live/index.ex",
+      "line": 214,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/loyalty_live/index.ex",
+      "line": 222,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/loyalty_live/index.ex",
+      "line": 346,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/loyalty_live/index.ex",
+      "line": 463,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/bonuses.ex",
+      "line": 53,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1156,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1163,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1244,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1252,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1308,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1315,
+      "rule": "manual_class",
+      "fingerprint": "001f4ac354d99f09"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1324,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1372,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1381,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/index.ex",
+      "line": 1388,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 121,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 148,
+      "rule": "manual_class",
+      "fingerprint": "8ab8687f348a3382"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 185,
+      "rule": "manual_class",
+      "fingerprint": "fac7a0596ab5b89e"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 188,
+      "rule": "manual_class",
+      "fingerprint": "4ec123b483efdf2b"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 204,
+      "rule": "manual_class",
+      "fingerprint": "ce0f60a716a8365c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 257,
+      "rule": "manual_class",
+      "fingerprint": "fac7a0596ab5b89e"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 260,
+      "rule": "manual_class",
+      "fingerprint": "6ffd8025e3422f42"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 345,
+      "rule": "manual_class",
+      "fingerprint": "fac7a0596ab5b89e"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 348,
+      "rule": "manual_class",
+      "fingerprint": "5d58294b4f1658d7"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 373,
+      "rule": "manual_class",
+      "fingerprint": "d747d0a74c6b7a94"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 384,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 403,
+      "rule": "ghost",
+      "fingerprint": "d1a52d3073e3ddc8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 403,
+      "rule": "manual_class",
+      "fingerprint": "d1a52d3073e3ddc8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 422,
+      "rule": "manual_class",
+      "fingerprint": "d747d0a74c6b7a94"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 430,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 449,
+      "rule": "ghost",
+      "fingerprint": "d1a52d3073e3ddc8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 449,
+      "rule": "manual_class",
+      "fingerprint": "d1a52d3073e3ddc8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 488,
+      "rule": "manual_class",
+      "fingerprint": "fac7a0596ab5b89e"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_editor.ex",
+      "line": 495,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_report.ex",
+      "line": 42,
+      "rule": "manual_class",
+      "fingerprint": "edcaddb56e50ab91"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_report.ex",
+      "line": 50,
+      "rule": "manual_class",
+      "fingerprint": "a1c1b523cc22a263"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_report.ex",
+      "line": 223,
+      "rule": "manual_class",
+      "fingerprint": "db7a0cf51c053545"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/marketing_live/policy_report.ex",
+      "line": 230,
+      "rule": "manual_class",
+      "fingerprint": "db7a0cf51c053545"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/menu_live/popular.ex",
+      "line": 205,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/menu_live/popular.ex",
+      "line": 215,
+      "rule": "ghost",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/menu_live/popular.ex",
+      "line": 215,
+      "rule": "manual_class",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/menu_live/popular.ex",
+      "line": 371,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/menu_live/popular.ex",
+      "line": 371,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/menu_live/popular.ex",
+      "line": 380,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/menu_live/popular.ex",
+      "line": 380,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/menu_live/popular.ex",
+      "line": 388,
+      "rule": "ghost",
+      "fingerprint": "d435b7e7e560def0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/menu_live/popular.ex",
+      "line": 388,
+      "rule": "manual_class",
+      "fingerprint": "d435b7e7e560def0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/action_dialog.ex",
+      "line": 38,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/action_dialog.ex",
+      "line": 46,
+      "rule": "manual_class",
+      "fingerprint": "9b6a51b7bfff83d7"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cancel_order_modal.ex",
+      "line": 58,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cancel_order_modal.ex",
+      "line": 58,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cancel_order_modal.ex",
+      "line": 66,
+      "rule": "manual_class",
+      "fingerprint": "9b6a51b7bfff83d7"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 33,
+      "rule": "ghost",
+      "fingerprint": "145ead6cbf669a36"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 33,
+      "rule": "manual_class",
+      "fingerprint": "145ead6cbf669a36"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 89,
+      "rule": "ghost",
+      "fingerprint": "9673ef6e370227ce"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 89,
+      "rule": "manual_class",
+      "fingerprint": "9673ef6e370227ce"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 97,
+      "rule": "ghost",
+      "fingerprint": "9673ef6e370227ce"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 97,
+      "rule": "manual_class",
+      "fingerprint": "9673ef6e370227ce"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 117,
+      "rule": "ghost",
+      "fingerprint": "bea597264c93b5e2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 117,
+      "rule": "manual_class",
+      "fingerprint": "bea597264c93b5e2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 168,
+      "rule": "ghost",
+      "fingerprint": "8ab73051fdc6d215"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 168,
+      "rule": "manual_class",
+      "fingerprint": "8ab73051fdc6d215"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 290,
+      "rule": "manual_class",
+      "fingerprint": "22e5d7db81c96717"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 299,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 299,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 320,
+      "rule": "ghost",
+      "fingerprint": "42739fdce590716f"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/cart_component.ex",
+      "line": 320,
+      "rule": "manual_class",
+      "fingerprint": "42739fdce590716f"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/catalog_component.ex",
+      "line": 68,
+      "rule": "ghost",
+      "fingerprint": "6d7bbcf0551a110f"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/catalog_component.ex",
+      "line": 81,
+      "rule": "ghost",
+      "fingerprint": "ebdbc9a6fb468aa5"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/catalog_component.ex",
+      "line": 192,
+      "rule": "manual_class",
+      "fingerprint": "8aa968ab39bd7b46"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/details_component.ex",
+      "line": 53,
+      "rule": "manual_class",
+      "fingerprint": "7de8a10c730762c2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/footer_component.ex",
+      "line": 35,
+      "rule": "manual_class",
+      "fingerprint": "6e2dac62f26ce90f"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/footer_component.ex",
+      "line": 45,
+      "rule": "manual_class",
+      "fingerprint": "0cb7a187a7914a14"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card/queue.html.heex",
+      "line": 145,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card/queue.html.heex",
+      "line": 152,
+      "rule": "ghost",
+      "fingerprint": "86525d6839782703"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card/queue.html.heex",
+      "line": 152,
+      "rule": "manual_class",
+      "fingerprint": "86525d6839782703"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 154,
+      "rule": "ghost",
+      "fingerprint": "8ab73051fdc6d215"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 154,
+      "rule": "manual_class",
+      "fingerprint": "8ab73051fdc6d215"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 324,
+      "rule": "manual_class",
+      "fingerprint": "071a424fae240f52"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 377,
+      "rule": "manual_class",
+      "fingerprint": "bc6381c309709e2a"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 435,
+      "rule": "manual_class",
+      "fingerprint": "af273abaf22e4da5"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 464,
+      "rule": "manual_class",
+      "fingerprint": "5e69349f6b824f84"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 473,
+      "rule": "manual_class",
+      "fingerprint": "5e69349f6b824f84"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 558,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 558,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 568,
+      "rule": "ghost",
+      "fingerprint": "201c1b7a6dc3d3d0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 568,
+      "rule": "manual_class",
+      "fingerprint": "201c1b7a6dc3d3d0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 1001,
+      "rule": "manual_class",
+      "fingerprint": "22e5d7db81c96717"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 1010,
+      "rule": "manual_class",
+      "fingerprint": "2fd6885cc91573c1"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 1031,
+      "rule": "manual_class",
+      "fingerprint": "5d717cf16ec287cd"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 1040,
+      "rule": "ghost",
+      "fingerprint": "1a8b01410b80dff9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 1040,
+      "rule": "manual_class",
+      "fingerprint": "1a8b01410b80dff9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 1050,
+      "rule": "ghost",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_card_component.ex",
+      "line": 1050,
+      "rule": "manual_class",
+      "fingerprint": "ca44bc9dfbe13519"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_customer_modal.ex",
+      "line": 91,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_customer_modal.ex",
+      "line": 91,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex",
+      "line": 70,
+      "rule": "manual_class",
+      "fingerprint": "98a5f3b560d442de"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex",
+      "line": 89,
+      "rule": "manual_class",
+      "fingerprint": "3bcb7cb7ca1e5a2e"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex",
+      "line": 99,
+      "rule": "ghost",
+      "fingerprint": "8f9ab442c8db0fde"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex",
+      "line": 99,
+      "rule": "manual_class",
+      "fingerprint": "8f9ab442c8db0fde"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex",
+      "line": 147,
+      "rule": "ghost",
+      "fingerprint": "27c86b6f52810751"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_delivery.ex",
+      "line": 147,
+      "rule": "manual_class",
+      "fingerprint": "27c86b6f52810751"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_receipts.ex",
+      "line": 68,
+      "rule": "ghost",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_receipts.ex",
+      "line": 68,
+      "rule": "manual_class",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_receipts.ex",
+      "line": 81,
+      "rule": "ghost",
+      "fingerprint": "ff3a323d950d64a2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_receipts.ex",
+      "line": 81,
+      "rule": "manual_class",
+      "fingerprint": "ff3a323d950d64a2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_receipts.ex",
+      "line": 94,
+      "rule": "ghost",
+      "fingerprint": "ff3a323d950d64a2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/order_receipts.ex",
+      "line": 94,
+      "rule": "manual_class",
+      "fingerprint": "ff3a323d950d64a2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/orders_toolbar.ex",
+      "line": 55,
+      "rule": "manual_class",
+      "fingerprint": "8f7d534a602730b4"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/orders_toolbar.ex",
+      "line": 97,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/orders_toolbar.ex",
+      "line": 190,
+      "rule": "manual_class",
+      "fingerprint": "9cbe63d7f5ca1fb6"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/orders_toolbar.ex",
+      "line": 201,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/orders_toolbar.ex",
+      "line": 201,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/revert_status_modal.ex",
+      "line": 42,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/components/revert_status_modal.ex",
+      "line": 42,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/order_form.ex",
+      "line": 440,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/order_form.ex",
+      "line": 440,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/order_form.ex",
+      "line": 463,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/order_form.ex",
+      "line": 463,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/order_form.ex",
+      "line": 568,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/order_form.ex",
+      "line": 568,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/order_form.ex",
+      "line": 574,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/orders.ex",
+      "line": 797,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/orders.ex",
+      "line": 805,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/orders.ex",
+      "line": 821,
+      "rule": "manual_class",
+      "fingerprint": "fe58d71cf016f7df"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/orders.ex",
+      "line": 862,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/order_live/orders.ex",
+      "line": 869,
+      "rule": "manual_class",
+      "fingerprint": "22e5d7db81c96717"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 371,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 389,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 389,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 476,
+      "rule": "manual_class",
+      "fingerprint": "49638872671eeeb4"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 503,
+      "rule": "ghost",
+      "fingerprint": "5cf24c88cc04d551"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 503,
+      "rule": "manual_class",
+      "fingerprint": "5cf24c88cc04d551"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 510,
+      "rule": "manual_class",
+      "fingerprint": "03e994ffe1d1fa52"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 530,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 530,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 618,
+      "rule": "ghost",
+      "fingerprint": "98697b261368b2c2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 618,
+      "rule": "manual_class",
+      "fingerprint": "98697b261368b2c2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 650,
+      "rule": "manual_class",
+      "fingerprint": "5573d4f07c848e31"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 681,
+      "rule": "manual_class",
+      "fingerprint": "debc4b76901bb601"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 773,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 773,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 784,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 784,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 810,
+      "rule": "ghost",
+      "fingerprint": "98697b261368b2c2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 810,
+      "rule": "manual_class",
+      "fingerprint": "98697b261368b2c2"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/pos_live/index.ex",
+      "line": 818,
+      "rule": "manual_class",
+      "fingerprint": "03e994ffe1d1fa52"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 299,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 299,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 382,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 382,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 413,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 413,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 437,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 470,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 470,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 483,
+      "rule": "ghost",
+      "fingerprint": "d64122791d2c98e9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/bulk.ex",
+      "line": 483,
+      "rule": "manual_class",
+      "fingerprint": "d64122791d2c98e9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 304,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 389,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 389,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 410,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 419,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 419,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 429,
+      "rule": "ghost",
+      "fingerprint": "cc9a273823c32d7c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 429,
+      "rule": "manual_class",
+      "fingerprint": "cc9a273823c32d7c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 458,
+      "rule": "manual_class",
+      "fingerprint": "c5de4a4ff83fec9d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 481,
+      "rule": "ghost",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 481,
+      "rule": "manual_class",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 532,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 532,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 544,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 544,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 555,
+      "rule": "ghost",
+      "fingerprint": "2c16bcd21e1224d3"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 555,
+      "rule": "manual_class",
+      "fingerprint": "2c16bcd21e1224d3"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 619,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 624,
+      "rule": "manual_class",
+      "fingerprint": "70653f71aac0c022"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 669,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 674,
+      "rule": "manual_class",
+      "fingerprint": "70653f71aac0c022"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 699,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 699,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/modifiers.ex",
+      "line": 704,
+      "rule": "manual_class",
+      "fingerprint": "ceceb66f54cc0e2c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 267,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 267,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 292,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 292,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 340,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 340,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 361,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 394,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 489,
+      "rule": "ghost",
+      "fingerprint": "8f1839b93deea894"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 489,
+      "rule": "manual_class",
+      "fingerprint": "8f1839b93deea894"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/operations.ex",
+      "line": 492,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_form_component.ex",
+      "line": 411,
+      "rule": "manual_class",
+      "fingerprint": "088ae17cc5f2484e"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_form_component.ex",
+      "line": 496,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_form_component.ex",
+      "line": 496,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_form_component.ex",
+      "line": 524,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_form_component.ex",
+      "line": 544,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_form_component.ex",
+      "line": 544,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_form_component.ex",
+      "line": 557,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_form_component.ex",
+      "line": 565,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_picker.ex",
+      "line": 159,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_picker.ex",
+      "line": 159,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_picker.ex",
+      "line": 249,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_picker.ex",
+      "line": 249,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_picker.ex",
+      "line": 256,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/product_picker.ex",
+      "line": 262,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 725,
+      "rule": "ghost",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 725,
+      "rule": "manual_class",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 733,
+      "rule": "ghost",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 733,
+      "rule": "manual_class",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 738,
+      "rule": "ghost",
+      "fingerprint": "a1cf521f7990feae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 738,
+      "rule": "manual_class",
+      "fingerprint": "a1cf521f7990feae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 762,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 770,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 821,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 821,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 894,
+      "rule": "ghost",
+      "fingerprint": "86525d6839782703"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 894,
+      "rule": "manual_class",
+      "fingerprint": "86525d6839782703"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 1043,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 1043,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 1048,
+      "rule": "ghost",
+      "fingerprint": "514ca5ec089887b5"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 1048,
+      "rule": "manual_class",
+      "fingerprint": "514ca5ec089887b5"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 1077,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 1077,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/products.ex",
+      "line": 1085,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/stop_control.ex",
+      "line": 42,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/stop_control.ex",
+      "line": 42,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/stop_control.ex",
+      "line": 58,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/stop_control.ex",
+      "line": 58,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/stop_control.ex",
+      "line": 78,
+      "rule": "ghost",
+      "fingerprint": "f9e4ac5438f42d43"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/stop_control.ex",
+      "line": 78,
+      "rule": "manual_class",
+      "fingerprint": "f9e4ac5438f42d43"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/stop_control.ex",
+      "line": 87,
+      "rule": "ghost",
+      "fingerprint": "f9e4ac5438f42d43"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/stop_control.ex",
+      "line": 87,
+      "rule": "manual_class",
+      "fingerprint": "f9e4ac5438f42d43"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/stop_list.ex",
+      "line": 252,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/suggested.ex",
+      "line": 138,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/suggested.ex",
+      "line": 165,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/suggested.ex",
+      "line": 165,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 136,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 177,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 177,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 188,
+      "rule": "ghost",
+      "fingerprint": "f9e4ac5438f42d43"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 188,
+      "rule": "manual_class",
+      "fingerprint": "f9e4ac5438f42d43"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 197,
+      "rule": "ghost",
+      "fingerprint": "396295d15cf05b0a"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 197,
+      "rule": "manual_class",
+      "fingerprint": "396295d15cf05b0a"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 258,
+      "rule": "ghost",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 258,
+      "rule": "manual_class",
+      "fingerprint": "ba25e0cf931ab28c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 265,
+      "rule": "manual_class",
+      "fingerprint": "fda4f97e406dbc3c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 282,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 282,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/product_live/tags.ex",
+      "line": 288,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/issued_codes_component.ex",
+      "line": 118,
+      "rule": "manual_class",
+      "fingerprint": "7aa43839712c490b"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/issued_codes_component.ex",
+      "line": 160,
+      "rule": "ghost",
+      "fingerprint": "f48b70e341f52927"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/issued_codes_component.ex",
+      "line": 160,
+      "rule": "manual_class",
+      "fingerprint": "f48b70e341f52927"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/product_sale_form_component.ex",
+      "line": 198,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/product_sale_form_component.ex",
+      "line": 266,
+      "rule": "ghost",
+      "fingerprint": "bc266086e35e4f77"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/product_sale_form_component.ex",
+      "line": 266,
+      "rule": "manual_class",
+      "fingerprint": "bc266086e35e4f77"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/product_sale_form_component.ex",
+      "line": 271,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 790,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 829,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 906,
+      "rule": "ghost",
+      "fingerprint": "824fef88f6605f78"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 906,
+      "rule": "manual_class",
+      "fingerprint": "824fef88f6605f78"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 978,
+      "rule": "ghost",
+      "fingerprint": "fb4582134bdaca80"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 978,
+      "rule": "manual_class",
+      "fingerprint": "fb4582134bdaca80"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 1004,
+      "rule": "manual_class",
+      "fingerprint": "46155460d5ade04c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 1012,
+      "rule": "manual_class",
+      "fingerprint": "27297c49135fd49d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 1272,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 1309,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 1365,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
+      "line": 1399,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotions.ex",
+      "line": 207,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotions.ex",
+      "line": 234,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotions.ex",
+      "line": 410,
+      "rule": "ghost",
+      "fingerprint": "9d19096daaf85719"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotions.ex",
+      "line": 410,
+      "rule": "manual_class",
+      "fingerprint": "9d19096daaf85719"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotions.ex",
+      "line": 419,
+      "rule": "ghost",
+      "fingerprint": "9fc3a501f2fcbeed"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotions.ex",
+      "line": 419,
+      "rule": "manual_class",
+      "fingerprint": "9fc3a501f2fcbeed"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotions.ex",
+      "line": 430,
+      "rule": "ghost",
+      "fingerprint": "0f04e7a848963a15"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/promotion_live/promotions.ex",
+      "line": 430,
+      "rule": "manual_class",
+      "fingerprint": "0f04e7a848963a15"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/fiscal_settings.ex",
+      "line": 79,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/index.ex",
+      "line": 133,
+      "rule": "ghost",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/index.ex",
+      "line": 133,
+      "rule": "manual_class",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/index.ex",
+      "line": 139,
+      "rule": "ghost",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/index.ex",
+      "line": 139,
+      "rule": "manual_class",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/printing.ex",
+      "line": 313,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/printing.ex",
+      "line": 321,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/printing.ex",
+      "line": 377,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/printing.ex",
+      "line": 413,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/receipt_live/printing.ex",
+      "line": 432,
+      "rule": "manual_class",
+      "fingerprint": "f3f7c7dcb0a058d3"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/role_form_component.ex",
+      "line": 207,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/roles.ex",
+      "line": 166,
+      "rule": "ghost",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/roles.ex",
+      "line": 166,
+      "rule": "manual_class",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/roles.ex",
+      "line": 174,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/roles.ex",
+      "line": 185,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/roles.ex",
+      "line": 185,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/roles.ex",
+      "line": 225,
+      "rule": "ghost",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/roles.ex",
+      "line": 225,
+      "rule": "manual_class",
+      "fingerprint": "c09be1d57f79c057"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/roles.ex",
+      "line": 237,
+      "rule": "ghost",
+      "fingerprint": "2c16bcd21e1224d3"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/role_live/roles.ex",
+      "line": 237,
+      "rule": "manual_class",
+      "fingerprint": "2c16bcd21e1224d3"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/audience_components.ex",
+      "line": 30,
+      "rule": "ghost",
+      "fingerprint": "d435b7e7e560def0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/audience_components.ex",
+      "line": 30,
+      "rule": "manual_class",
+      "fingerprint": "d435b7e7e560def0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 855,
+      "rule": "ghost",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 855,
+      "rule": "manual_class",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 863,
+      "rule": "ghost",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 863,
+      "rule": "manual_class",
+      "fingerprint": "3fb3cdd9e874019d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 871,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 916,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 916,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 928,
+      "rule": "ghost",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 928,
+      "rule": "manual_class",
+      "fingerprint": "b7e171bdb842156d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 967,
+      "rule": "ghost",
+      "fingerprint": "2b73a3d89d93f2dc"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 967,
+      "rule": "manual_class",
+      "fingerprint": "2b73a3d89d93f2dc"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1094,
+      "rule": "manual_class",
+      "fingerprint": "6c5c6911027e03ad"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1115,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1176,
+      "rule": "ghost",
+      "fingerprint": "e0026183569d6323"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1176,
+      "rule": "manual_class",
+      "fingerprint": "e0026183569d6323"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1181,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1201,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1201,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1214,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1214,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1238,
+      "rule": "ghost",
+      "fingerprint": "bb65acbf38789c16"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1238,
+      "rule": "manual_class",
+      "fingerprint": "bb65acbf38789c16"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1248,
+      "rule": "ghost",
+      "fingerprint": "18409d085602d9e7"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1248,
+      "rule": "manual_class",
+      "fingerprint": "18409d085602d9e7"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1348,
+      "rule": "manual_class",
+      "fingerprint": "19be594568859303"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1362,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1362,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1371,
+      "rule": "ghost",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1371,
+      "rule": "manual_class",
+      "fingerprint": "7c1ed0622336d9db"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/segment_live/index.ex",
+      "line": 1413,
+      "rule": "ghost",
+      "fingerprint": "2e7f61d8a03d87e0"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/settings_live/index.ex",
+      "line": 514,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/settings_live/index.ex",
+      "line": 526,
+      "rule": "manual_class",
+      "fingerprint": "71c0ed559d590d5d"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/staff_live/staffs.ex",
+      "line": 206,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/staff_live/staffs.ex",
+      "line": 219,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/staff_live/staffs.ex",
+      "line": 219,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/staff_live/staffs.ex",
+      "line": 274,
+      "rule": "ghost",
+      "fingerprint": "8ab73051fdc6d215"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/staff_live/staffs.ex",
+      "line": 274,
+      "rule": "manual_class",
+      "fingerprint": "8ab73051fdc6d215"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/staff_live/staffs.ex",
+      "line": 284,
+      "rule": "ghost",
+      "fingerprint": "bb410692ab8d8cd4"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/staff_live/staffs.ex",
+      "line": 284,
+      "rule": "manual_class",
+      "fingerprint": "bb410692ab8d8cd4"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1120,
+      "rule": "manual_class",
+      "fingerprint": "acdd32fa7be3826c"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1215,
+      "rule": "manual_class",
+      "fingerprint": "5d717cf16ec287cd"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1222,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1222,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1252,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1252,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1290,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1476,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1476,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1551,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1680,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1688,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1754,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1754,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1764,
+      "rule": "manual_class",
+      "fingerprint": "6bf7a4c356c78d89"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1768,
+      "rule": "manual_class",
+      "fingerprint": "6036a24b93edbf6f"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1793,
+      "rule": "ghost",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/index.ex",
+      "line": 1793,
+      "rule": "manual_class",
+      "fingerprint": "f39ec4bc64cf33a8"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/report_components.ex",
+      "line": 425,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/statistics_live/report_components.ex",
+      "line": 449,
+      "rule": "manual_class",
+      "fingerprint": "dcbaa19fc6ae0bae"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/stock_live/stock_form_component.ex",
+      "line": 244,
+      "rule": "manual_class",
+      "fingerprint": "064a47509b6e1a50"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/stock_live/stock_form_component.ex",
+      "line": 252,
+      "rule": "ghost",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/stock_live/stock_form_component.ex",
+      "line": 252,
+      "rule": "manual_class",
+      "fingerprint": "6bfbe68295bb2b02"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/stock_live/stocks.ex",
+      "line": 204,
+      "rule": "manual_class",
+      "fingerprint": "cb0cc5b5d0b008c9"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/stock_live/stocks.ex",
+      "line": 291,
+      "rule": "ghost",
+      "fingerprint": "9fc3a501f2fcbeed"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/stock_live/stocks.ex",
+      "line": 291,
+      "rule": "manual_class",
+      "fingerprint": "9fc3a501f2fcbeed"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/stock_live/stocks.ex",
+      "line": 303,
+      "rule": "ghost",
+      "fingerprint": "0f04e7a848963a15"
+    },
+    {
+      "path": "lib/delivest_web/live/staff/stock_live/stocks.ex",
+      "line": 303,
+      "rule": "manual_class",
+      "fingerprint": "0f04e7a848963a15"
+    }
+  ]
+}

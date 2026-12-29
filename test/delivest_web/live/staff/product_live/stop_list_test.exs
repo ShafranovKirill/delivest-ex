@@ -18,6 +18,27 @@ defmodule DelivestWeb.Staff.ProductLive.StopListTest do
     %{branch: branch, soup: insert_branch_product(branch.id, name: "Борщ")}
   end
 
+  test "legacy page size and out-of-range page canonicalize after filtering", ctx do
+    products =
+      for n <- 1..21,
+          do: insert_branch_product(ctx.branch.id, name: "Match #{n}")
+
+    {:ok, _} = Stops.replace_external(ctx.branch.id, :frontpad, Enum.map(products, & &1.id))
+    conn = sign_in(ctx.conn, ctx.branch, ["products.read"])
+
+    {:error, {:live_redirect, %{to: canonical}}} =
+      live(conn, ~p"/staff/b/#{ctx.branch}/products/stops?search=Match&page=99&page_size=25")
+
+    query = canonical |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+    assert URI.parse(canonical).path == ~p"/staff/b/#{ctx.branch}/products/stops"
+    assert query["search"] == "Match"
+    assert query["page_size"] == "20"
+    assert query["page"] == "2"
+
+    {:ok, view, _} = live(conn, canonical)
+    assert Enum.count(products, &has_element?(view, "#stop-list-#{&1.id}")) == 1
+  end
+
   test "an operator stops a product, filters the stopped ones and lifts it", ctx do
     insert_branch_product(ctx.branch.id, name: "Пельмени")
 

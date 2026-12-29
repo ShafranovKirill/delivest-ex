@@ -805,26 +805,24 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
       }>
         <div class="flex min-w-0 flex-wrap items-center gap-2 min-[800px]:flex-nowrap">
           <div :if={@group.kind == :manual and @can_manage} class="flex shrink-0 gap-1">
-            <.link
+            <.mode_choice
+              id="segment-mode-members"
+              selected={@client_page.mode == "members"}
               patch={
                 ~p"/staff/segments/#{@group.id}?#{client_query(@client_params, %{"mode" => "members", "page" => "1"})}"
               }
-              class={[
-                "staff-button staff-button-sm",
-                @client_page.mode == "members" && "staff-button-primary",
-                @client_page.mode != "members" && "staff-button-outline"
-              ]}
-            >В сегменте</.link>
-            <.link
+            >
+              {gettext("В сегменте")}
+            </.mode_choice>
+            <.mode_choice
+              id="segment-mode-available"
+              selected={@client_page.mode == "available"}
               patch={
                 ~p"/staff/segments/#{@group.id}?#{client_query(@client_params, %{"mode" => "available", "page" => "1"})}"
               }
-              class={[
-                "staff-button staff-button-sm",
-                @client_page.mode == "available" && "staff-button-primary",
-                @client_page.mode != "available" && "staff-button-outline"
-              ]}
-            >Добавить клиентов</.link>
+            >
+              {gettext("Добавить клиентов")}
+            </.mode_choice>
           </div>
           <.form
             for={@client_filter_form}
@@ -849,27 +847,30 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
         </div>
       </:filters>
       <:more_actions :if={@live_action == :show and not is_nil(@group) and @can_manage}>
-        <.link
+        <.button
           id="segment-edit-link"
           navigate={~p"/staff/segments/#{@group.id}/edit"}
-          class="staff-button staff-button-ghost staff-button-sm justify-start"
-        >Изменить</.link>
-        <button
+          variant="outline"
+          class="staff-button-sm justify-start"
+        >Изменить</.button>
+        <.button
           :if={@active_tab == "settings" and @group.kind == :dynamic}
           id="segment-recalculate-now"
           type="button"
           phx-click="recalculate_segment"
           phx-disable-with="Запускаем…"
-          class="staff-button staff-button-ghost staff-button-sm justify-start"
+          variant="outline"
+          class="staff-button-sm justify-start"
         >{if @calculation && @calculation.state in [:queued, :running],
           do: "Проверить расчёт",
-          else: "Рассчитать сейчас"}</button>
+          else: "Рассчитать сейчас"}</.button>
       </:more_actions>
       <:primary_action :if={@can_manage and @live_action not in [:new, :edit]}>
-        <.link
+        <.button
           navigate={~p"/staff/segments/new"}
-          class="staff-button staff-button-primary staff-button-sm"
-        >Создать сегмент</.link>
+          variant="primary"
+          class="staff-button-sm"
+        >Создать сегмент</.button>
       </:primary_action>
     </.page_toolbar>
     """
@@ -911,26 +912,26 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
             {segment_refresh_label(group)}
           </:col>
           <:action :let={{_id, group}} :if={@can_manage}>
-            <.link
+            <.button
               navigate={~p"/staff/segments/#{group.id}/edit"}
-              class="staff-button staff-button-ghost staff-icon-button"
+              variant="icon"
               aria-label={"Изменить #{group.name}"}
               title="Изменить"
             >
               <.icon name="hero-pencil-square" class="size-4" />
-            </.link>
-            <button
+            </.button>
+            <.button
               :if={group.kind == :dynamic}
               type="button"
               phx-click="recalculate_list_segment"
               phx-value-id={group.id}
               phx-disable-with="…"
-              class="staff-button staff-button-ghost staff-icon-button"
+              variant="icon"
               aria-label={"Пересчитать #{group.name}"}
               title="Рассчитать сейчас"
             >
               <.icon name="hero-arrow-path" class="size-4" />
-            </button>
+            </.button>
           </:action>
         </.table>
         <.empty_state :if={@groups_empty} title="Сегментов пока нет." />
@@ -964,9 +965,9 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
         id="segment-wizard"
         class="space-y-4"
       >
-        <.link navigate={~p"/staff/segments"} class="staff-button staff-button-ghost">
+        <.button navigate={~p"/staff/segments"} variant="outline">
           <.icon name="hero-arrow-left" class="size-4" /> Все сегменты
-        </.link>
+        </.button>
         <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
           <.card :if={!@reviewing} class="min-w-0 p-4 sm:p-6">
             <h2 class="mb-2 text-xl font-semibold">Настройки сегмента</h2>
@@ -1088,12 +1089,13 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
                     phx-debounce="350"
                     step={if @condition_metric in ["total_spent", "avg_check"], do: "0.01", else: "1"}
                   />
-                  <button
+                  <.button
                     type="button"
                     phx-click="add_condition"
-                    class="staff-button staff-button-outline w-full md:w-auto"
+                    variant="outline"
+                    class="w-full md:w-auto"
                     phx-disable-with="Добавляем…"
-                  >Добавить условие</button>
+                  >Добавить условие</.button>
                 </div>
                 <p :if={@condition_error} id="condition-error" class="text-sm text-error" role="alert">
                   {@condition_error}
@@ -1107,14 +1109,14 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
                   editable
                 />
               </div>
-              <button
+              <.button
                 id="segment-review"
                 type="submit"
                 name="action"
                 value="review"
-                class="staff-button staff-button-primary"
+                variant="primary"
                 phx-disable-with="Проверяем…"
-              >Проверить</button>
+              >Проверить</.button>
             </.form>
           </.card>
           <.card :if={@reviewing} id="segment-review-panel" class="min-w-0 space-y-4 p-4 sm:p-6">
@@ -1173,14 +1175,14 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
               </p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button type="button" phx-click="back" class="staff-button staff-button-ghost">Изменить настройки</button>
-              <button
+              <.button type="button" phx-click="back" variant="outline">Изменить настройки</.button>
+              <.button
                 id="segment-save"
                 type="button"
                 phx-click="save"
-                class="staff-button staff-button-primary"
+                variant="primary"
                 phx-disable-with="Сохраняем…"
-              >{if @policy_impact, do: "Подтвердить и сохранить", else: "Сохранить"}</button>
+              >{if @policy_impact, do: "Подтвердить и сохранить", else: "Сохранить"}</.button>
             </div>
           </.card>
           <AudienceComponents.audience_preview
@@ -1195,11 +1197,11 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
                 else:
                   "Текущий состав доступен во вкладке «Клиенты» и сохранится после изменения названия."}
             </p>
-            <.link
+            <.button
               :if={@group}
               navigate={~p"/staff/segments/#{@group.id}?tab=clients"}
-              class="staff-button staff-button-ghost"
-            >Открыть участников</.link>
+              variant="outline"
+            >Открыть участников</.button>
           </.card>
         </div>
       </section>
@@ -1209,10 +1211,10 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
         id="segment-detail"
         class="staff-card space-y-5 p-4 sm:p-6"
       >
-        <.link
+        <.button
           navigate={~p"/staff/segments?#{if(@after_id, do: %{"after" => @after_id}, else: %{})}" <> "#groups-#{@group.id}"}
-          class="staff-button staff-button-ghost"
-        ><.icon name="hero-arrow-left" class="size-4" /> Все сегменты</.link>
+          variant="outline"
+        ><.icon name="hero-arrow-left" class="size-4" /> Все сегменты</.button>
         <div class="space-y-2">
           <h2 class="break-words text-2xl font-semibold">{@group.name}</h2>
           <div class="flex flex-wrap items-center gap-2 text-sm staff-muted">
@@ -1340,14 +1342,14 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
               </li>
             </ul>
             <div class="mt-4 flex flex-wrap justify-end gap-2">
-              <button type="button" phx-click="cancel_member" class="staff-button">Отмена</button>
-              <button
+              <.button type="button" phx-click="cancel_member" variant="outline">Отмена</.button>
+              <.button
                 id="segment-confirm-member"
                 type="button"
                 phx-click="confirm_member"
-                class="staff-button staff-button-primary"
+                variant="primary"
                 phx-disable-with="Применяем…"
-              >Подтвердить изменение</button>
+              >Подтвердить изменение</.button>
             </div>
           </.modal>
           <nav
@@ -1355,24 +1357,26 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
             class="flex gap-2 sm:hidden"
             aria-label="Сортировка клиентов"
           >
-            <.link
+            <.button
               patch={client_sort_path(@group.id, @client_params, @client_page, "name")}
               aria-current={@client_page.sort == "name" && "true"}
               aria-label={client_sort_label(@client_page, "name", "Имя")}
-              class="staff-button staff-button-ghost staff-button-sm"
+              variant="outline"
+              class="staff-button-sm"
             >Имя
             <span :if={@client_page.sort == "name"} aria-hidden="true">{client_sort_arrow(
               @client_page
-            )}</span></.link>
-            <.link
+            )}</span></.button>
+            <.button
               patch={client_sort_path(@group.id, @client_params, @client_page, "phone")}
               aria-current={@client_page.sort == "phone" && "true"}
               aria-label={client_sort_label(@client_page, "phone", "Телефон")}
-              class="staff-button staff-button-ghost staff-button-sm"
+              variant="outline"
+              class="staff-button-sm"
             >Телефон
             <span :if={@client_page.sort == "phone"} aria-hidden="true">{client_sort_arrow(
               @client_page
-            )}</span></.link>
+            )}</span></.button>
           </nav>
           <.table
             id="segment-client-rows"
@@ -1400,21 +1404,16 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
               {client.phone}
             </:col>
             <:action :let={client} :if={@group.kind == :manual and @can_manage}>
-              <button
+              <.button
                 type="button"
                 phx-click={
                   if @client_page.mode == "available", do: "add_member", else: "remove_member"
                 }
                 phx-value-id={client.id}
-                class={[
-                  "staff-button staff-button-sm",
-                  if(@client_page.mode == "available",
-                    do: "staff-button-outline",
-                    else: "staff-button-ghost text-error"
-                  )
-                ]}
+                variant={if(@client_page.mode == "available", do: "outline", else: "danger")}
+                class="staff-button-sm"
                 phx-disable-with="Обновляем…"
-              >{if @client_page.mode == "available", do: "Добавить", else: "Убрать"}</button>
+              >{if @client_page.mode == "available", do: "Добавить", else: "Убрать"}</.button>
             </:action>
           </.table>
           <p :if={@client_page.clients == []} class="text-sm text-base-content/65">

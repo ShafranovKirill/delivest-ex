@@ -252,7 +252,7 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
         URI.encode_query(%{
           "direction" => "asc",
           "page" => 1,
-          "per_page" => 25,
+          "per_page" => 20,
           "q" => "",
           "scope" => "branch-a",
           "sort" => "name",
@@ -261,6 +261,29 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
     )
 
     assert has_element?(view, "#gallery-scope", "Demo branch")
+  end
+
+  test "shared controls expose variants, labels, descriptions, URLs and submit state", %{
+    conn: conn
+  } do
+    {:ok, view, _} = live(conn, "/staff/foundation-gallery?view=list&q=tea")
+
+    assert has_element?(view, "#gallery-button-primary.staff-button-primary")
+    assert has_element?(view, "#gallery-button-outline.staff-button-outline")
+    assert has_element?(view, "#gallery-button-danger.staff-button-danger")
+    assert has_element?(view, "#gallery-button-icon[aria-label='Open details']")
+    assert has_element?(view, "#gallery-button-busy[disabled][aria-busy='true']")
+    assert has_element?(view, "#gallery-button-disabled[disabled]")
+    assert has_element?(view, "#gallery-button-patch[href*='q=tea']")
+    assert has_element?(view, "#gallery-mode-selected[aria-current='page']")
+    assert has_element?(view, "#gallery-input-unit[aria-describedby*='gallery-input-unit-hint']")
+    assert has_element?(view, "#gallery-input-unit[aria-describedby*='gallery-input-unit-unit']")
+    assert has_element?(view, "#gallery-input-invalid[aria-invalid='true']")
+    assert has_element?(view, "#gallery-input-readonly[readonly]")
+    assert has_element?(view, "#gallery-component-save[phx-disable-with='Saving...']")
+
+    view |> form("#gallery-component-form", quantity: "3", invalid: "") |> render_submit()
+    assert has_element?(view, "#gallery-component-saves", "1")
   end
 
   test "density, feature state, picker and leave confirmation are interactive", %{conn: conn} do

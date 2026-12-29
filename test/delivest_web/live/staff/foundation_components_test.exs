@@ -6,15 +6,46 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
   test "pagination displays a valid legacy page size alongside the new choices" do
     html =
       render_component(&DelivestWeb.CoreComponents.pagination/1,
-        meta: %Flop.Meta{page_size: 10, current_page: 1, total_pages: 1, total_count: 10},
-        page_sizes: [25, 50, 100],
+        meta: %Flop.Meta{page_size: 10, current_page: 1, total_pages: 2, total_count: 15},
         path_fn: fn _ -> "/staff/products" end
       )
 
     assert html =~ ~s(<option value="10" selected>10</option>)
-    assert html =~ ~s(<option value="25">25</option>)
+    assert html =~ ~s(<option value="20">20</option>)
     assert html =~ ~s(<option value="50">50</option>)
     assert html =~ ~s(<option value="100">100</option>)
+  end
+
+  test "short complete results omit footer while unknown totals keep next navigation" do
+    short =
+      render_component(&DelivestWeb.CoreComponents.pagination/1,
+        meta: %Flop.Meta{page_size: 20, current_page: 1, total_pages: 1, total_count: 15},
+        path_fn: fn _ -> "/staff/items" end
+      )
+
+    refute short =~ ~s(data-slot="pagination")
+
+    cursor =
+      render_component(&DelivestWeb.CoreComponents.pagination/1,
+        meta: %Flop.Meta{page_size: 20, current_page: 1, total_pages: nil, total_count: nil},
+        has_next: true,
+        path_fn: fn %{"page" => page} -> "/staff/items?page=#{page}" end
+      )
+
+    assert cursor =~ ~s(data-slot="pagination")
+    assert cursor =~ ~s(href="/staff/items?page=2")
+  end
+
+  test "thirty results at size fifty retain selector without arrows" do
+    html =
+      render_component(&DelivestWeb.CoreComponents.pagination/1,
+        meta: %Flop.Meta{page_size: 50, current_page: 1, total_pages: 1, total_count: 30},
+        path_fn: fn _ -> "/staff/items" end
+      )
+
+    assert html =~ ~s(data-slot="pagination")
+    assert html =~ ~s(<option value="50" selected>50</option>)
+    refute html =~ ~s(data-slot="pagination-nav")
   end
 
   test "shared footer keeps page links and the page size form ID" do
@@ -23,13 +54,13 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
         id: "payments-footer",
         page_size_id: "payments-page-size",
         count_label: "42 payments",
-        page: %{page_size: 25, page: 2, pages: 3, total: 42},
+        page: %{page_size: 20, page: 2, pages: 3, total: 42},
         path_fn: fn %{"page" => page} -> "/payments?status=paid&page=#{page}" end
       )
       |> LazyHTML.from_fragment()
 
     assert document
-           |> LazyHTML.query("#payments-page-size option[value='25'][selected]")
+           |> LazyHTML.query("#payments-page-size option[value='20'][selected]")
            |> LazyHTML.to_tree()
            |> Enum.any?()
 

@@ -4,13 +4,14 @@ defmodule DelivestWeb.Staff.Foundation.ListState do
   `query/1`; selection is restricted to the IDs in that fetched page.
   """
 
-  @per_page [25, 50, 100]
+  alias DelivestWeb.Staff.PaginationPolicy
+
   defstruct query: "",
             filters: %{},
             sort: "name",
             direction: "asc",
             page: 1,
-            per_page: 25,
+            per_page: 20,
             scope: "all",
             selected: MapSet.new()
 
@@ -80,8 +81,7 @@ defmodule DelivestWeb.Staff.Foundation.ListState do
   def empty_kind(_, _state), do: :none
 
   defp allowed_per_page(value) do
-    parsed = positive_integer(value, 25)
-    if parsed in @per_page, do: parsed, else: 25
+    PaginationPolicy.size(value)
   end
 
   defp positive_integer(value, fallback) when is_binary(value) do

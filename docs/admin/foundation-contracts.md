@@ -1,6 +1,6 @@
 # Staff foundation contracts
 
-The foundation gallery established these contracts in stage 1. Stage 4 applies the shared shell, page header, table, filters, navigation, and form feedback on production staff screens where the domain UI uses them. The source inventory is `inventory.*` in this directory; [stage-four acceptance](stage-four-acceptance.md) records each route's disposition. Domain queries, writes, permissions, and execution gates remain owned by their existing modules.
+The foundation gallery established these contracts in stage 1. Stage 2 installed the staff-only shell and theme; stage 3 unifies basic controls and short-list pagination. Later stages migrate remaining domain screens. The source inventory is `inventory.*` in this directory; [stage-four acceptance](stage-four-acceptance.md) is a historical record. Domain queries, writes, permissions, and execution gates remain owned by their existing modules.
 
 ## Page types
 
@@ -11,7 +11,7 @@ The foundation gallery established these contracts in stage 1. Stage 4 applies t
 | Entity | Name/status, key data, related data, history if present, return to prior list URL. | `?view=entity&id=p2&return=…`. |
 | Settings | Scope, grouped fields, one save, permissions, dirty/pending/error/conflict feedback. | `?view=settings`; branch fixture form and integration states. |
 
-Normal page title, actions and section navigation render inside content. `staff_app` is the shell for production and gallery pages. `foundation_workspace` remains a gallery hint; production uses `foundation-shell` tokens. The gallery and migrated screens own their content heading. The shared `StaffNav` renders section navigation in the shell.
+The visible page title and primary actions live in `StaffHeader` slots, while content headings start at h2. `staff_app` is the shell for production and gallery pages. `foundation_workspace` remains a gallery hint; production uses `foundation-shell` tokens. `StaffNav` renders local navigation in the shell.
 
 ## Component catalog
 
@@ -19,7 +19,7 @@ Normal page title, actions and section navigation render inside content. `staff_
 | --- | --- | --- |
 | StaffShell | Existing `Layouts.staff_app`, `StaffHeader`, `StaffSidebar` | Authenticated shell and common tokens. |
 | ScopeSwitcher | `FoundationComponents.scope_switcher/1`, existing `StaffNav` branch navigation | Caller supplies authorized options; search emits `scope_search` with 300 ms debounce. Gallery has network and demo branch scopes. Real routing must check staff access. |
-| PageHeader | `CoreComponents.page_header/1`, `workspace_header/1` | One content h1, subtitle, scope and actions. |
+| PageHeader | `StaffHeader`, `CoreComponents.page_header/1`, `workspace_header/1` | One visible h1 in the shell; legacy content headings are compatibility debt until stage 9. |
 | SectionNav | `StaffNav.local_navigation/1`, `section_nav/1` | Canonical production section tree, active `aria-current`, scroll on narrow screens. |
 | FilterBar | `filter_bar/1`, `ListState` | Search and filters share one form, 350 ms debounce; LiveView pushes URL patch and server re-fetches. Reset is shown for active conditions. |
 | DataTable | `CoreComponents.table/1`, `data_table/1` adapter | One table implementation for Flop streams and foundation lists. Caller supplies rows, metadata, columns and paths. Server owns sort/page; numeric values align, secondary columns have employee/list preference and mobile detail disclosure. |
@@ -40,13 +40,13 @@ Normal page title, actions and section navigation render inside content. `staff_
 
 Event-bearing controls accept an optional `target` (`@myself` or a component selector) for LiveComponent callers: filter and scope forms, row selection in `DataTable`/`Core.table`, cancel in `FormActions`, and dialog/panel buttons. `FormActions` submit remains owned by the caller's form; actions passed through slots supply their own `phx-target` or `JS.push(target: @myself)`. Dialog Escape sends to the owning component when `target` is set.
 
-Foundation variables use a 4 px spacing step, 40 px controls, at least 44 px touch targets, 240 px sidebar, 56 px header and 960 px max form width. Normal/compact table density changes padding, not font size. Light and dark themes reuse daisyUI semantic colors. `foundation-shell` applies these tokens to production staff pages.
+Foundation variables use a 4 px spacing step, 36 px compact desktop controls, at least 44 px touch targets, a 48 px desktop header and a two-row 96 px mobile header. Normal/compact table density changes padding, not font size. `staff_theme.css` owns the scoped staff semantic palette for both themes. `foundation-shell` applies these tokens to production staff pages.
 
-The production shell applies 40 px minimum controls on desktop and 44 px buttons, inputs and selects at mobile widths. Square buttons are at least 44 px wide on mobile. Read-only product cards keep native disabled semantics while their scoped text remains readable. Flop pagination offers the page sizes selected by the caller and includes a valid current legacy size (for example 10 or 20) when an old URL requests it.
+Square buttons are at least 44 px wide on mobile. Read-only product cards keep native disabled semantics while their scoped text remains readable. New server-backed lists use 20/50/100. A legacy current size remains visible until its caller is migrated, so no rows disappear behind a hidden footer.
 
 ## URL and state ownership
 
-`ListState.from_params/2` allowlists sort fields and filters, bounds page/per-page (25, 50, 100) and discards malformed nested values. `ListState.query/1` supplies a server query contract; no full dataset is sent for browser filtering. Filter, sort, scope or page-size changes reset page to 1 and selection. Page navigation clears selection. The gallery keeps fixtures in module memory, filters and pages on the LiveView server, and uses the list URL as the entity return target. Real domain lists must call their paged repository query and permission check.
+`ListState.from_params/2` allowlists sort fields and filters, bounds page/per-page (20, 50, 100), maps old 10/25 to 20, and discards malformed nested values. `ListState.query/1` supplies a server query contract; no full dataset is sent for browser filtering. Filter, sort, scope or page-size changes reset page to 1 and selection. Page navigation clears selection. `PaginationPolicy` hides the footer at total 0–20 only when all rows are fetched, and clamps invalid pages against the filtered total. Unknown totals retain navigation when `has_next` is supplied. The gallery keeps fixtures in module memory, filters and pages on the LiveView server, and uses the list URL as the entity return target. Real domain lists must call their paged repository query and permission check. Products and stop list are the first migrated real lists; other callers still need server-query migration in stage 9.
 
 `FormState` only describes UI transitions. A successful database result must be passed to `saved/2`; validation errors and server errors keep the draft. Conflict blocks submit until `resolve_conflict/3` receives latest data from the caller, or `reload_latest/2` follows explicit discard confirmation. This helper does not implement optimistic locking: real forms must fetch/check the current revision and enforce server permissions before writing. The gallery uses the existing `Delivest.Identity.Branch.changeset/2` for fixture validation, then simulates successful persistence in memory. It never writes branch data.
 

@@ -188,6 +188,11 @@ html[data-staff-ui] .foundation-shell #flash-group [role="alert"] > .staff-alert
 html[data-staff-ui] .staff-button-primary:not(:disabled, [aria-disabled="true"]):hover { background: var(--staff-action-hover); color: var(--staff-action-text); }
 html[data-staff-ui][data-theme="dark"] .staff-button-primary:not(:disabled, [aria-disabled="true"]):hover { color: var(--staff-page); }
 html[data-staff-ui] .staff-button-danger:not(:disabled, [aria-disabled="true"]):hover { background: var(--staff-danger-hover); color: var(--staff-danger-text); }
+html[data-staff-ui] .staff-button[data-core-button] { --staff-button-height: 2.25rem; min-height: 2.25rem; }
+html[data-staff-ui] .staff-button.staff-button-danger-filled { background: var(--staff-danger); border-color: var(--staff-danger); color: var(--staff-danger-text); }
+@media (max-width: 640px) {
+  html[data-staff-ui] .staff-button[data-core-button] { --staff-button-height: 2.75rem; min-height: 2.75rem; }
+}
 html[data-staff-ui] .staff-sidebar { background: var(--staff-surface); }
 html[data-staff-ui] .staff-header { background: var(--staff-page); }
 html[data-staff-ui] .staff-header-back-short { display: none; }
