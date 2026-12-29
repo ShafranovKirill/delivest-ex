@@ -4,6 +4,49 @@ defmodule Delivest.Storefront.RevisionsTest do
   alias Delivest.Repo
   alias Delivest.Storefront.Revisions
 
+  test "shared product revisions reach only its owner branches" do
+    Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+      Repo.transaction(fn ->
+        a = Delivest.Factory.insert(:branch)
+        b = Delivest.Factory.insert(:branch)
+        c = Delivest.Factory.insert(:branch)
+        product = Delivest.Factory.insert_branch_product(a.id)
+
+        {:ok, _} =
+          Delivest.Relations.create_relation(Repo, "Branch", b.id, "Product", product.id)
+
+        [a_before, b_before, c_before] = Enum.map([a, b, c], &revision(&1.id))
+        global_before = revision("*")
+        product |> Ecto.Changeset.change(name: "Shared revision") |> Repo.update!()
+
+        assert Enum.map([a, b, c], &revision(&1.id)) ==
+                 [a_before + 1, b_before + 1, c_before]
+
+        assert revision("*") == global_before
+
+        [a_after, b_after, c_after] = Enum.map([a, b, c], &revision(&1.id))
+
+        Repo.insert!(%Delivest.Net.ProductStop{
+          product_id: product.id,
+          branch_id: a.id,
+          source: "manual"
+        })
+
+        assert Enum.map([a, b, c], &revision(&1.id)) ==
+                 [a_after + 1, b_after, c_after]
+
+        assert revision("*") == global_before
+
+        {1, _} =
+          Delivest.Relations.delete_relation("Branch", b.id, "Product", product.id)
+
+        assert revision(b.id) == b_after + 1
+        assert revision(c.id) == c_after
+        Repo.rollback(:tested)
+      end)
+    end)
+  end
+
   test "independent transactions and compaction preserve the effective revision" do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
       scope = Ecto.UUID.generate()
