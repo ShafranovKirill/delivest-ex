@@ -55,7 +55,7 @@
 .statistics-metric-label,
 .statistics-metric-icon,
 .statistics-metric-detail {
-  color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+  color: var(--staff-help);
 }
 
 .statistics-metric-value {

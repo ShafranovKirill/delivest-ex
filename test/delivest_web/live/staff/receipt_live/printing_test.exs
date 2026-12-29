@@ -36,6 +36,22 @@ defmodule DelivestWeb.Staff.ReceiptLive.PrintingTest do
     {:ok, view, _} = live(conn, ~p"/staff/franchise/printing/kitchen")
 
     assert has_element?(view, "#preview-kitchen")
+    assert has_element?(view, "#preview-kitchen h2.receipt-preview-number", "Заказ № 123")
+    refute has_element?(view, "#preview-kitchen h1")
+
+    assert Printing.sample_blocks(:kitchen, Printing.settings())
+           |> Map.new()
+           |> Map.fetch!("number") =~
+             "<h1>Заказ № 123</h1>"
+
+    assert has_element?(view, "#print-layout .row-handle")
+    assert has_element?(view, "#print-layout .print-block[data-id]")
+
+    assert has_element?(
+             view,
+             "#print-layout button.staff-button-outline[phx-value-action='add_column']"
+           )
+
     render_click(view, "layout_action", %{"action" => "add_column", "row" => "0"})
 
     render_hook(view, "layout_reorder", %{

@@ -116,15 +116,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
                   <td>{weekday_label(cell.day)}</td><td>{cell.hour}:00</td>
                   <td>{format_average(cell.average)}</td><td>{cell.total}</td><td>{cell.dates}</td>
                   <td>
-                    <button
+                    <.button
                       type="button"
-                      class="staff-link staff-link-primary"
+                      variant="outline"
+                      class="staff-button-xs"
                       phx-click="heatmap_detail"
                       phx-value-day={cell.day}
                       phx-value-hour={cell.hour}
                     >
                       {gettext("Dates")}
-                    </button>
+                    </.button>
                   </td>
                 </tr>
               </tbody>
@@ -328,12 +329,13 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
                     {quality_percent(day.coverage)}
                   </td>
                   <td>
-                    <button
+                    <.button
                       type="button"
+                      variant="outline"
+                      class="staff-button-xs"
                       phx-click="delivery_day_detail"
                       phx-value-day={day.date}
-                      class="staff-link staff-link-primary"
-                    >{gettext("Details")}</button>
+                    >{gettext("Details")}</.button>
                   </td>
                 </tr>
               </tbody>

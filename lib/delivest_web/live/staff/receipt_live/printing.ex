@@ -457,7 +457,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
                 )
               ]}
             >
-              <div class="mb-5 flex justify-between border-b pb-3 text-xs text-gray-400">
+              <div class="mb-5 flex justify-between border-b pb-3 text-xs text-black/75">
                 <span>ОБРАЗЕЦ</span><span>{paper_label(@preset.paper)}</span>
               </div>
               <div
@@ -474,7 +474,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
                   <button
                     :if={@can_edit}
                     type="button"
-                    class="row-handle cursor-grab text-xs text-gray-400"
+                    class="row-handle cursor-grab text-xs text-black/75"
                   >☰ Строка {r + 1}</button>
                   <div class="grid grid-cols-12 gap-2">
                     <div
@@ -496,14 +496,14 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
                           phx-value-column={c}
                           phx-value-block={b}
                           class={[
-                            "print-block group block w-full cursor-grab rounded border p-2 text-left hover:border-blue-500",
+                            "print-block group block w-full cursor-grab rounded border p-2 text-left hover:border-black/75",
                             if(@selected == {r, c, b},
-                              do: "border-blue-500 bg-blue-50",
+                              do: "border-black/75 bg-black/5",
                               else: "border-transparent"
                             )
                           ]}
                         >
-                          <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-400">☰ {label(
+                          <span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-black/75">☰ {label(
                             block["type"]
                           )}</span>
                           <span
@@ -515,37 +515,40 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
                         </button>
                         <span
                           :if={column["blocks"] == []}
-                          class="block py-5 text-center text-xs text-gray-400"
+                          class="block py-5 text-center text-xs text-black/75"
                         >Перетащите блок сюда</span>
                       </div>
-                      <button
+                      <.button
                         :if={@can_edit and length(row["columns"]) > 1 and column["blocks"] == []}
                         type="button"
+                        variant="danger"
                         phx-click="layout_action"
                         phx-value-action="remove_column"
                         phx-value-row={r}
                         phx-value-column={c}
-                        class="mt-1 text-xs text-gray-400 hover:text-red-600"
-                      >Удалить колонку</button>
+                        class="mt-1 staff-button-xs"
+                      >Удалить колонку</.button>
                     </div>
                   </div>
-                  <button
+                  <.button
                     :if={@can_edit and length(row["columns"]) < 3}
                     type="button"
+                    variant="outline"
                     phx-click="layout_action"
                     phx-value-action="add_column"
                     phx-value-row={r}
-                    class="text-xs text-blue-600"
-                  >+ Колонка</button>
+                    class="staff-button-xs"
+                  >+ Колонка</.button>
                 </div>
               </div>
-              <button
+              <.button
                 :if={@can_edit}
                 type="button"
+                variant="outline"
                 phx-click="layout_action"
                 phx-value-action="add_row"
-                class="mt-5 w-full rounded border border-dashed border-gray-300 py-3 text-xs text-gray-500 hover:border-blue-500"
-              >+ Строка</button>
+                class="mt-5 w-full"
+              >+ Строка</.button>
             </div>
           </div>
           <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
@@ -564,13 +567,14 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
                 />
                 <div :if={@selected_block} class="space-y-3 border-t border-base-300 pt-4">
                   <div class="flex items-center justify-between">
-                    <h4 class="font-medium">{label(@selected_block["type"])}</h4><button
+                    <h4 class="font-medium">{label(@selected_block["type"])}</h4><.button
                       :if={@can_edit}
                       type="button"
+                      variant="danger"
                       phx-click="layout_action"
                       phx-value-action="remove_block"
-                      class="text-xs text-red-600"
-                    >Удалить</button>
+                      class="staff-button-xs"
+                    >Удалить</.button>
                   </div>
                   <.input
                     id="print-editor-align"

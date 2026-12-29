@@ -3,6 +3,20 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
   import Phoenix.LiveViewTest
   alias DelivestWeb.Staff.FoundationComponents
   alias DelivestWeb.Staff.ReportPeriodFields
+  alias DelivestWeb.CoreComponents
+
+  test "explicit button variant removes conflicting legacy class tokens" do
+    document =
+      render_component(&CoreComponents.button/1,
+        variant: "danger",
+        class: ["staff-button-sm", "staff-button-ghost"],
+        inner_block: [%{inner_block: fn _, _ -> "Remove" end}]
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(document, "button.staff-button-danger.staff-button-sm") |> Enum.any?()
+    refute LazyHTML.query(document, "button.staff-button-ghost") |> Enum.any?()
+  end
 
   test "report period controls keep separate flat and nested names with stable IDs" do
     flat =

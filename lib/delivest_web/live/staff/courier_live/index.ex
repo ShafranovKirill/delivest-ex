@@ -157,7 +157,7 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
 
       <DelivestWeb.StaffPushToggle.staff_push_toggle
         id="courier-push-toggle"
-        class="staff-button staff-button-outline w-full justify-center data-[state=on]:staff-button-ghost data-[state=on]:staff-button-sm data-[state=on]:text-success"
+        class="w-full justify-center data-[state=on]:text-success"
       />
 
       <.receipt_panel :if={@handed} order={@handed} receipt={@receipt} />

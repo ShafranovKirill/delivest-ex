@@ -22,22 +22,22 @@
   },
   "files_scanned": 177,
   "totals": {
-    "button_class": 19,
+    "button_class": 17,
     "input": 366,
     "section": 36,
     "actions": 5,
     "table": 88,
-    "html_button": 30,
+    "html_button": 20,
     "form": 82,
     "error_summary": 14
   },
   "files_with_matches": {
-    "button_class": 13,
+    "button_class": 12,
     "input": 64,
     "section": 18,
     "actions": 4,
     "table": 60,
-    "html_button": 20,
+    "html_button": 16,
     "form": 60,
     "error_summary": 14
   },
@@ -306,7 +306,7 @@
       "error_summary": 0
     },
     "lib/delivest_web/live/staff/courier_live/index.ex": {
-      "button_class": 2,
+      "button_class": 0,
       "input": 0,
       "section": 0,
       "actions": 0,
@@ -1461,7 +1461,7 @@
       "section": 0,
       "actions": 0,
       "table": 4,
-      "html_button": 1,
+      "html_button": 0,
       "form": 0,
       "error_summary": 0
     },
@@ -1531,7 +1531,7 @@
       "section": 0,
       "actions": 0,
       "table": 1,
-      "html_button": 1,
+      "html_button": 0,
       "form": 1,
       "error_summary": 0
     },
@@ -1541,7 +1541,7 @@
       "section": 0,
       "actions": 0,
       "table": 0,
-      "html_button": 2,
+      "html_button": 0,
       "form": 1,
       "error_summary": 0
     },
@@ -1631,7 +1631,7 @@
       "section": 0,
       "actions": 0,
       "table": 1,
-      "html_button": 6,
+      "html_button": 2,
       "form": 0,
       "error_summary": 0
     },
@@ -1781,7 +1781,7 @@
       "section": 0,
       "actions": 0,
       "table": 3,
-      "html_button": 2,
+      "html_button": 0,
       "form": 2,
       "error_summary": 0
     },

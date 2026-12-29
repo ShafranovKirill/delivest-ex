@@ -181,15 +181,17 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
               >
                 <input type="hidden" name="sale[products][]" value={slug} />
                 {Map.get(@names, slug, slug)}
-                <button
+                <.button
                   type="button"
-                  class="hover:text-error"
+                  variant="danger"
+                  class="staff-button-xs"
+                  aria-label={gettext("Remove product")}
                   phx-click="remove_product"
                   phx-value-slug={slug}
                   phx-target={@myself}
                 >
                   <.icon name="hero-x-mark" class="size-3" />
-                </button>
+                </.button>
               </span>
             </div>
             <input type="hidden" name="sale[products][]" value="" />

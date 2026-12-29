@@ -945,17 +945,18 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
                 >
                   <.icon name="hero-pencil-square" class="size-4" /> {gettext("Edit")}
                 </.link>
-                <button
+                <.button
                   :if={Identity.can?(@current_staff, "products.delete") and not @crm_menu}
                   id={"product-delete-#{prod.id}"}
                   type="button"
                   phx-click="delete_click"
                   phx-value-id={prod.id}
-                  class="staff-dropdown-item staff-menu-destructive"
+                  variant="danger"
+                  class="staff-dropdown-item"
                   aria-label={gettext("Delete %{name}", name: prod.name)}
                 >
                   <.icon name="hero-trash" class="size-4" /> {gettext("Delete")}
-                </button>
+                </.button>
               </.action_menu_content>
             </div>
           </:action>

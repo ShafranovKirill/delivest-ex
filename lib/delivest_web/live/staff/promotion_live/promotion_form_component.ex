@@ -1283,16 +1283,18 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
         >
           <input type="hidden" name={"builder[effects][#{@index}][products][]"} value={slug} />
           {product_name(@products, slug)}
-          <button
+          <.button
             type="button"
-            class="hover:text-error"
+            variant="danger"
+            class="staff-button-xs"
+            aria-label={gettext("Remove product")}
             phx-click="remove_product"
             phx-value-index={@index}
             phx-value-slug={slug}
             phx-target={@target}
           >
             <.icon name="hero-x-mark" class="size-3" />
-          </button>
+          </.button>
         </span>
       </div>
       <input type="hidden" name={"builder[effects][#{@index}][products][]"} value="" />
@@ -1378,8 +1380,11 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
         >
           <input type="hidden" name={@prefix <> "[products][]"} value={slug} />
           {product_name(@products, slug)}
-          <button
+          <.button
             type="button"
+            variant="danger"
+            class="staff-button-xs"
+            aria-label={gettext("Remove product")}
             phx-click="remove_product"
             phx-target={@target}
             phx-value-kind={@kind}
@@ -1387,7 +1392,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
             phx-value-slug={slug}
           >
             <.icon name="hero-x-mark" class="size-3" />
-          </button>
+          </.button>
         </span>
       </div>
       <input type="hidden" name={@prefix <> "[products][]"} value="" />

@@ -801,6 +801,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
       assert has_element?(lv, "#{edit}[aria-label='Edit Menu target']")
       assert has_element?(lv, "#{delete}[aria-label='Delete Menu target']")
+      assert has_element?(lv, "#{delete}.staff-button-danger[phx-click='delete_click']")
 
       lv |> element(edit) |> render_click()
       {edit_url, _flash} = assert_redirect(lv)

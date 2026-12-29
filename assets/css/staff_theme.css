@@ -161,7 +161,7 @@ html[data-staff-ui] :is([data-slot="combobox-content"], [data-slot="select-conte
 }
 
 html[data-staff-ui] body { background: var(--staff-page); color: var(--staff-text); font-size: 15px; }
-html[data-staff-ui] :is(h1, .staff-page-header-title) { font-size: clamp(19px, 2vw, 22px); font-weight: 620; line-height: 1.3; letter-spacing: -.015em; }
+html[data-staff-ui] :is(h1, .staff-page-header-title, .receipt-preview-number) { font-size: clamp(19px, 2vw, 22px); font-weight: 620; line-height: 1.3; letter-spacing: -.015em; }
 html[data-staff-ui] .staff-card :is(h2, .staff-card-title) { font-size: 1.1rem; line-height: 1.35; }
 html[data-staff-ui] :is(.staff-card, .staff-dialog-content) { background: var(--staff-surface); border-color: var(--staff-line); border-radius: var(--staff-radius-surface); }
 html[data-staff-ui] :is(.staff-input, .staff-select, .staff-textarea) { min-height: var(--staff-control-height); border-color: var(--staff-line); border-radius: var(--staff-radius-control); }
@@ -284,3 +284,6 @@ html[data-staff-ui]:is([data-sidebar-collapsed], :not(:has(#main-sidebar details
   html[data-staff-ui] :is(.staff-input, .staff-select, .staff-button) { min-height: var(--staff-control-touch-height); }
   html[data-staff-ui] :is(#header-sidebar-toggle, #command-palette-trigger, .staff-icon-button) { min-width: var(--staff-control-touch-height); }
 }
+
+/* Ordinary secondary copy uses the approved muted token in both staff themes. */
+html[data-staff-ui] .text-base-content\/60 { color: var(--staff-help); }
