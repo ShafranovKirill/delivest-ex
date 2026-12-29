@@ -442,7 +442,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
           >
             <.icon name="hero-arrow-left" class="size-4" />
           </.link>
-          <h1 class="text-base font-semibold">{@page_title}</h1>
+          <h2 class="text-base font-semibold">{@page_title}</h2>
         </div>
         <TabsComponent.render_tabs
           active_tab={@active_tab}
@@ -465,7 +465,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
           >
             <.icon name="hero-arrow-left" class="size-4" />
           </.link>
-          <h1 class="text-base font-semibold">{@page_title}</h1>
+          <h2 class="text-base font-semibold">{@page_title}</h2>
         </div>
         <CatalogComponent.render_catalog
           categories={@categories}

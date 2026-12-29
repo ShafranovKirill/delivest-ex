@@ -244,7 +244,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
       class="mb-3 flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
     >
       <div class="min-w-0 shrink-0">
-        <h1 class="text-2xl font-semibold leading-tight">{gettext("Advertising analytics")}</h1>
+        <h2 class="text-2xl font-semibold leading-tight">{gettext("Advertising analytics")}</h2>
         <p class="mt-1 text-xs text-base-content/60">
           {Calendar.strftime(@from, "%d.%m.%Y")} — {Calendar.strftime(@to, "%d.%m.%Y")}
         </p>

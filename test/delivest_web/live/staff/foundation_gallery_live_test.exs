@@ -17,8 +17,8 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
     for page <- ~w(queue list entity settings) do
       {:ok, view, _html} = live(conn, "/staff/foundation-gallery?view=#{page}")
       assert has_element?(view, "#main-sidebar")
-      assert has_element?(view, "#gallery-header h1")
-      refute has_element?(view, "#staff-header h1")
+      assert has_element?(view, "#gallery-header h2")
+      assert has_element?(view, "#staff-header h1")
       assert has_element?(view, "#gallery-#{page}")
     end
   end

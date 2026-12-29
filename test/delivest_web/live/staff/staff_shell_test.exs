@@ -69,6 +69,55 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     refute has_element?(lv, "#sidebar-group-menu #sidebar-product-section-tab-categories")
   end
 
+  test "product editor uses the shared back link and shell navigation without breadcrumbs", %{
+    conn: conn
+  } do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/products/new?search=milk")
+
+    assert has_element?(view, "#staff-header #staff-header-page-title")
+
+    assert has_element?(
+             view,
+             "#staff-header .staff-header-back[href*='/products'][href*='search=milk']"
+           )
+
+    assert has_element?(view, "#staff-header-page-actions button[form='product-form']")
+    assert has_element?(view, "#staff-header #staff-context-navigation")
+    refute has_element?(view, "[data-slot='breadcrumb']")
+    refute has_element?(view, ".staff-shell-content #staff-context-navigation")
+  end
+
+  test "gallery demonstrates compact and custom title slots", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/foundation-gallery?view=forms")
+
+    assert has_element?(view, "#staff-header-sidebar-controls #gallery-header-compact-action")
+    assert has_element?(view, "#staff-header-page-title span[aria-hidden='true']", "Fixture")
+    assert has_element?(view, "#staff-header #staff-context-navigation")
+  end
+
+  test "product list and stop list use their exact menu labels in the shared title", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+    for {path, title} <- [{"", "Products"}, {"/stops", "Stop list"}] do
+      {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/products" <> path)
+      assert has_element?(view, "#staff-header-page-title .staff-title-page", title)
+      assert has_element?(view, "#staff-header-page-title .staff-title-group", "Menu")
+    end
+  end
+
   test "courier navigation follows the branch capability", %{conn: conn} do
     branch = insert(:branch)
 

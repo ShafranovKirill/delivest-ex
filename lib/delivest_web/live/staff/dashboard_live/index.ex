@@ -261,9 +261,9 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
     ~H"""
     <div id="staff-page-header" class="flex w-full flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
-        <h1 class="text-2xl font-semibold tracking-tight">
+        <h2 class="text-2xl font-semibold tracking-tight">
           {gettext("Today")}, {DayLabel.format(@today)}
-        </h1>
+        </h2>
         <.link
           :if={@can_stats && @header_statistics_href}
           id="dashboard-header-statistics"

@@ -534,7 +534,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       assert has_element?(lv, "main #products-toolbar h1.sr-only", "Products")
       assert has_element?(lv, "#products-toolbar #products-filter")
       refute has_element?(lv, "#products-filter button[type='submit']")
-      assert has_element?(lv, "#products-toolbar #create-product")
+      assert has_element?(lv, "#staff-header-page-actions #create-product")
       assert has_element?(lv, "#products-toolbar #product-more-actions")
       assert has_element?(lv, "main .staff-page-toolbar-actions")
       refute actions =~ ~s(id="copy-products-trigger")
@@ -544,7 +544,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       assert has_element?(lv, "#product-more-actions #bulk-add-products")
       assert actions =~ ~s(id="product-operations-link")
       assert actions =~ ~s(id="bulk-add-products")
-      assert actions =~ ~s(id="create-product")
+      assert has_element?(lv, "#staff-header-page-actions #create-product")
       assert has_element?(lv, "main #products-filter")
       refute has_element?(lv, "main #products-filter [role='tablist']")
 
@@ -685,10 +685,15 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
         refute has_element?(lv, "#staff-header-context")
 
+        if path == "", do: assert(has_element?(lv, "#staff-header-page-actions #create-product"))
+
+        if path == "/stops",
+          do: assert(has_element?(lv, "#staff-header-page-actions #stop-add-products"))
+
         if actions? do
           assert has_element?(
                    lv,
-                   "main :is(.staff-page-toolbar-actions, #staff-page-header-actions) > *"
+                   ":is(main .staff-page-toolbar-actions, main #staff-page-header-actions, #staff-header-page-actions) > *"
                  )
         else
           refute has_element?(lv, ".staff-page-toolbar-actions")

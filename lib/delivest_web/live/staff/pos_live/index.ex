@@ -337,7 +337,7 @@ defmodule DelivestWeb.Staff.PosLive.Index do
       />
       <header class="flex shrink-0 flex-wrap items-center gap-2 border-b border-base-300 bg-base-100 p-2 sm:px-4">
         <div class="mr-auto min-w-0">
-          <h1 class="text-lg font-semibold">{gettext("POS")}</h1>
+          <h2 class="text-lg font-semibold">{gettext("POS")}</h2>
           <p class="truncate text-xs text-base-content/60">{@current_branch.name}</p>
         </div>
         <div class="staff-control-group">

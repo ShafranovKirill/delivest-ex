@@ -14,7 +14,7 @@ defmodule DelivestWeb.Staff.FoundationComponents do
     <header id={@id} class="foundation-page-header flex flex-wrap items-start justify-between gap-4">
       <div class="min-w-0">
         <p :if={@scope} class="text-sm text-base-content/70">{@scope}</p>
-        <h1 class="text-2xl font-semibold leading-tight break-words">{@title}</h1>
+        <h2 class="text-2xl font-semibold leading-tight break-words">{@title}</h2>
         <p :if={@description} class="mt-1 text-sm text-base-content/70">{@description}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">

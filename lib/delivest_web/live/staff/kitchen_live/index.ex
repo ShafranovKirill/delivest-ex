@@ -226,9 +226,9 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
         id="kitchen-fullscreen-toolbar"
         class="flex-col items-stretch gap-2 border-b border-base-300 bg-base-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
       >
-        <h1 class="min-w-0 break-words text-2xl font-black">
+        <h2 class="min-w-0 break-words text-2xl font-black">
           {gettext("Kitchen")} · {@current_branch.name}
-        </h1>
+        </h2>
         <div class="flex items-center justify-between gap-3">
           <span id="kitchen-fullscreen-clock" class="font-mono text-2xl font-bold">
             {clock(@now, @current_branch.id)}

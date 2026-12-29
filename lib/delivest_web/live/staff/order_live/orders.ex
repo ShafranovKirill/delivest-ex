@@ -773,7 +773,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   def render(assigns) do
     ~H"""
     <div id="orders-page" phx-hook="WorkspaceFullscreen" class="space-y-3 p-2 sm:p-3">
-      <h1 class="sr-only">{gettext("Orders")}</h1>
+      <h2 class="sr-only">{gettext("Orders")}</h2>
       <.card id="orders-filters" class="orders-toolbar gap-2 p-2 sm:p-3">
         <OrdersToolbar.orders_toolbar
           selected={@selected}

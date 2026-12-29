@@ -18,6 +18,7 @@
         @current_staff,
         Delivest.Repo.preload(navigation_branch, :info)
       ) %>
+<% menu_items = DelivestWeb.StaffNav.menu_items(@current_staff, navigation_branch) %>
 <% section_return =
   if chooser_path, do: assigns[:return_to], else: assigns[:current_uri] || assigns[:current_path] %>
 <% settings_page = DelivestWeb.StaffNav.active_setting(section_path) %>
@@ -26,6 +27,17 @@
   DelivestWeb.StaffHeader.page_header(
     Map.put(assigns, :compact_settings_header, compact_settings_header)
   ) %>
+<% header_action = DelivestWeb.StaffHeader.header_action(assigns) %>
+<% header_compact_actions = DelivestWeb.StaffHeader.compact_actions(assigns) %>
+<% header_title_content = DelivestWeb.StaffHeader.title_content(assigns) %>
+<% back_item =
+  DelivestWeb.StaffHeader.breadcrumbs_for(
+    assigns,
+    navigation_branch,
+    actual_scope_branch,
+    shared_entries
+  )
+  |> List.last() %>
 <div
   class={[
     "min-h-screen bg-base-200 text-base-content",
@@ -84,11 +96,42 @@
     current_path={assigns[:current_path]}
     current_uri={assigns[:current_uri]}
     settings_branch={settings_branch}
-    page_title={if compact_settings_header, do: assigns[:page_title]}
+    page_title={DelivestWeb.StaffHeader.header_page_title(menu_items, assigns[:page_title], assigns[:current_page], assigns[:live_action])}
+    group_title={DelivestWeb.StaffHeader.group_title(shared_entries, menu_items, assigns[:current_page], assigns[:live_action])}
     workspace={assigns[:foundation_workspace] || false}
     kitchen_status={assigns[:kitchen_status]}
     kitchen_late_orders={assigns[:kitchen_late_orders] || []}
-  />
+  >
+    <:compact_actions :if={header_compact_actions}>{header_compact_actions}</:compact_actions>
+    <:back_link :if={back_item && assigns[:live_action] in [:new, :edit]} to={back_item.path} label={back_item.label} />
+    <:title_content :if={header_title_content}>{header_title_content}</:title_content>
+    <:action :if={header_action}>{header_action}</:action>
+    <:navigation>
+      <div id="staff-context-navigation" data-branch-chooser-nav={chooser_path && "true"}>
+        <DelivestWeb.Staff.SettingsComponents.settings_navigation
+          :if={DelivestWeb.StaffNav.active_setting(section_path)}
+          staff={@current_staff}
+          branches={branches}
+          selected={section_branch && section_branch.id}
+          current_path={section_path}
+          scope_branch={section_scope}
+          return_source={section_return}
+        />
+        <DelivestWeb.Staff.LocalNavigation.local_navigation
+          capability_revision={assigns[:capability_revision] || 0}
+          staff={@current_staff}
+          branch={if chooser_path, do: nil, else: assigns[:current_branch]}
+          navigation_branch={section_branch}
+          current_page={section_page}
+          current_path={section_path}
+          prepared_entries={if section_branch == navigation_branch && !DelivestWeb.StaffNav.network_analytics_path?(section_path), do: shared_entries}
+          scope_branch={section_scope}
+          return_source={section_return}
+        />
+        {DelivestWeb.StaffHeader.page_navigation(assigns)}
+      </div>
+    </:navigation>
+  </DelivestWeb.StaffHeader.staff_header>
 
   <DelivestWeb.CommandPalette.command_palette
     query={assigns[:command_query] || ""}
@@ -135,33 +178,6 @@
   />
 
   <div class="staff-shell-content flex min-h-screen flex-col transition-[margin] duration-300">
-    <div id="staff-context-navigation" data-branch-chooser-nav={chooser_path && "true"}>
-      <DelivestWeb.Staff.SettingsComponents.settings_navigation
-        :if={DelivestWeb.StaffNav.active_setting(section_path)}
-        staff={@current_staff}
-        branches={branches}
-        selected={section_branch && section_branch.id}
-        current_path={section_path}
-        scope_branch={section_scope}
-        return_source={section_return}
-      />
-      <DelivestWeb.Staff.LocalNavigation.local_navigation
-        capability_revision={assigns[:capability_revision] || 0}
-        staff={@current_staff}
-        branch={if chooser_path, do: nil, else: assigns[:current_branch]}
-        navigation_branch={section_branch}
-        current_page={section_page}
-        current_path={section_path}
-        prepared_entries={
-          if section_branch == navigation_branch &&
-               !DelivestWeb.StaffNav.network_analytics_path?(section_path),
-             do: shared_entries
-        }
-        scope_branch={section_scope}
-        return_source={section_return}
-      />
-      {DelivestWeb.StaffHeader.page_navigation(assigns)}
-    </div>
     <main
       id="staff-main"
       tabindex="-1"
@@ -189,26 +205,8 @@
           class="min-w-0"
         >
           <div class="min-w-0">
-            <DelivestWeb.StaffHeader.breadcrumbs
-              :if={!compact_settings_header}
-              ancestors={
-                DelivestWeb.StaffHeader.breadcrumbs_for(
-                  assigns,
-                  navigation_branch,
-                  actual_scope_branch,
-                  shared_entries
-                )
-              }
-              current={assigns[:page_title]}
-            />
             <%= if page_header do %>
               {page_header}
-            <% else %>
-              <%= if !compact_settings_header && !assigns[:foundation_workspace] do %>
-                <h1 class="mb-5 text-2xl font-semibold">
-                  {assigns[:page_title] || gettext("Dashboard")}
-                </h1>
-              <% end %>
             <% end %>
             <DelivestWeb.GatewayNote.gateway_note
               :if={assigns[:gateway_block]}

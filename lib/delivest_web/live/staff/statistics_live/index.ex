@@ -992,7 +992,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     >
       <div class="min-w-0 shrink-0">
         <div class="relative flex items-center gap-2">
-          <h1 class="text-2xl font-semibold leading-tight">{@page_title}</h1>
+          <h2 class="text-2xl font-semibold leading-tight">{@page_title}</h2>
           <details :if={@section} id="statistics-report-description">
             <summary
               aria-label={gettext("Report description")}

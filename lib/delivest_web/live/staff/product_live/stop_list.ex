@@ -239,16 +239,19 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
           </:filter>
         </.filter_bar>
       </:filters>
-      <:primary_action>
-        <button
-          :if={@can_edit}
-          id="stop-add-products"
-          type="button"
-          class="staff-button staff-button-primary staff-button-sm"
-          phx-click={JS.push_focus() |> JS.push("open_picker")}
-        >{gettext("Add products")}</button>
-      </:primary_action>
     </.page_toolbar>
+    """
+  end
+
+  def staff_header_action(assigns) do
+    ~H"""
+    <button
+      :if={@can_edit}
+      id="stop-add-products"
+      type="button"
+      class="staff-button staff-button-primary staff-button-sm"
+      phx-click={JS.push_focus() |> JS.push("open_picker")}
+    >{gettext("Add products")}</button>
     """
   end
 

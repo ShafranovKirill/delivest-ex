@@ -1,0 +1,11 @@
+# Этап 2 · палитра и тема staff
+
+Цветовой контракт: [`tasks/admin-ui/README.md`](../../../../tasks/admin-ui/README.md), раздел «Эталон цветов и размеров». `assets/css/staff_theme.css` — источник значений. Семантические роли `--staff-page`, `--staff-surface`, `--staff-text`, `--staff-help`, `--staff-line`, `--staff-line-hover`, `--staff-action*`, `--staff-focus`, статусы и danger заданы для обеих тем. Старые `--staff-*`, `--color-base-*`, `--pilot-*` и радиусы связаны с этими ролями. Страница и поверхность намеренно раздельны.
+
+Сервер выставляет `data-staff-ui` на `<html>` только для `/staff` и `/staff/*`. Inline инициализация `data-theme` выполняется до загрузки CSS; `phx:theme`, системная тема и переключатель сохраняют прежний контракт. Благодаря корневому scope всплывающие элементы, которые React выносит из `.foundation-shell`, наследуют ту же палитру. Публичные маршруты продолжают брать переменные из `app_base.css`.
+
+Для staff загружен локальный [Inter Variable 4.2](https://github.com/rsms/inter/blob/master/docs/font-files/InterVariable.woff2), включая кириллицу; лицензия [SIL OFL 1.1](../../priv/static/fonts/OFL-Inter.txt). SHA-256 WOFF2: `693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3`. Font fallback: Segoe UI, system-ui, sans-serif. Размер текста body 15px/1.5, корень остаётся 16px для предсказуемой rem-геометрии. Шрифт предварительно загружается только на staff маршрутах.
+
+`e2e/tests/staff-palette.spec.ts` сверяет 23 точных токена, вычисленные цвета страницы, сайдбара, портального combobox, шрифт и изоляцию публичной страницы в обеих темах. Адресный прогон требует E2E seed и отдельной test DB. На локальном demo выполнен `stage-2-palette-probe.js`: [`palette.json`](../../../../tasks/admin-ui/evidence/stage-2/palette.json) — обе темы, реальный combobox вне shell, 23 значения, Inter, одна h1, публичная изоляция, вычисленные badge и контраст; `passed=true`, 0 ошибок. Текст, пояснение, действие, hover, статусные пары имеют минимум 4.5:1; focus минимум 3:1.
+
+Исключения: точная граница `#dedee3` / `#404047` на поверхности имеет контраст ниже 3:1 по самому эталону; читаемость обеспечивают текст и видимый focus ring. Общие `staff-alert`, badge и toast используют статусные тройки. Предметные статусы заказов переносятся их владельцем в следующих этапах. Крупные цели POS и кухни сохраняются.

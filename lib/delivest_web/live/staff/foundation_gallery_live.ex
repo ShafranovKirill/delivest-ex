@@ -1220,6 +1220,25 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
     """
   end
 
+  def staff_header_compact_actions(assigns) do
+    ~H"""
+    <button
+      id="gallery-header-compact-action"
+      type="button"
+      class="staff-button staff-icon-button"
+      aria-label="Open gallery panel"
+      phx-click="open_panel"
+    ><.icon name="hero-plus" class="size-4" /></button>
+    """
+  end
+
+  def staff_header_title_content(assigns) do
+    ~H"""
+    <span>{@page_title}</span>
+    <span class="ml-2 text-xs font-normal" aria-hidden="true">Fixture</span>
+    """
+  end
+
   defp page_title("queue"), do: "Working queue"
   defp page_title("list"), do: "Products"
   defp page_title("entity"), do: "Product card"

@@ -8,11 +8,21 @@ defmodule DelivestWeb.StaffHeader do
   attr :current_uri, :string, default: nil
   attr :settings_branch, :any, default: nil
   attr :page_title, :string, default: nil
+  attr :group_title, :string, default: nil
   attr :workspace, :boolean, default: false
   attr :page_header, :any, default: nil
   attr :kitchen_status, :any, default: nil
   attr :kitchen_late_orders, :list, default: []
-  slot :actions
+  slot :compact_actions
+
+  slot :back_link do
+    attr :to, :string, required: true
+    attr :label, :string, required: true
+  end
+
+  slot :title_content
+  slot :action
+  slot :navigation
 
   def staff_header(assigns) do
     branch = scope_branch(assigns.current_path, assigns.current_branch, assigns.settings_branch)
@@ -45,16 +55,25 @@ defmodule DelivestWeb.StaffHeader do
         >
           <.icon name="panel-left" class="size-5" />
         </button>
+        {render_slot(@compact_actions)}
       </div>
+      <.link
+        :for={back <- @back_link}
+        navigate={back.to}
+        class="staff-button staff-icon-button staff-header-back"
+        aria-label={back.label}
+        title={back.label}
+      >
+        <.icon name="hero-arrow-left" class="size-5" />
+        <span class="staff-header-back-long">{back.label}</span>
+        <span class="staff-header-back-short">{gettext("Back")}</span>
+      </.link>
       <span
         id="staff-header-separator"
         aria-hidden="true"
         class="h-6 w-px shrink-0 bg-base-300"
       />
-      <div class={[
-        "flex w-fit max-w-[40vw] min-w-0 items-center",
-        @page_title && "min-w-[7.5rem] shrink-0 max-sm:w-[7.5rem]"
-      ]}>
+      <div id="staff-header-branch" class="staff-header-branch flex min-w-0 items-center">
         <DelivestWeb.BranchSwitcher.branch_switcher
           current_branch={@scope_branch}
           branches={@staff_branches}
@@ -73,13 +92,18 @@ defmodule DelivestWeb.StaffHeader do
         />
       </div>
       <h1
-        :if={@page_title}
         id="staff-header-page-title"
         title={@page_title}
-        class="min-w-0 font-semibold text-base-content max-sm:line-clamp-2 max-sm:wrap-anywhere max-sm:text-[0.8125rem]/[0.9375rem] sm:truncate sm:text-base"
+        class="min-w-0 font-semibold text-base-content truncate"
       >
-        {@page_title}
+        <%= if @title_content == [] do %>
+          <span class={@group_title && "staff-title-page"}>{@page_title || gettext("Dashboard")}</span>
+          <span :if={@group_title} class="staff-title-group">{@group_title}</span>
+        <% else %>
+          {render_slot(@title_content)}
+        <% end %>
       </h1>
+      <div :if={@action != []} id="staff-header-page-actions">{render_slot(@action)}</div>
       <div class="ml-auto flex shrink-0 items-center gap-2">
         <DelivestWeb.KitchenControl.kitchen_late_alert
           :if={orders_route?(@current_path)}
@@ -93,6 +117,7 @@ defmodule DelivestWeb.StaffHeader do
         />
         <DelivestWeb.CommandPalette.command_palette_trigger />
       </div>
+      <div :if={@navigation != []} id="staff-header-navigation">{render_slot(@navigation)}</div>
     </header>
     """
   end
@@ -159,6 +184,20 @@ defmodule DelivestWeb.StaffHeader do
       do: view.staff_page_navigation(Map.put_new(assigns, :navigation_id_prefix, ""))
   end
 
+  def header_action(%{socket: %{view: view}} = assigns) do
+    if function_exported?(view, :staff_header_action, 1), do: view.staff_header_action(assigns)
+  end
+
+  def compact_actions(%{socket: %{view: view}} = assigns) do
+    if function_exported?(view, :staff_header_compact_actions, 1),
+      do: view.staff_header_compact_actions(assigns)
+  end
+
+  def title_content(%{socket: %{view: view}} = assigns) do
+    if function_exported?(view, :staff_header_title_content, 1),
+      do: view.staff_header_title_content(assigns)
+  end
+
   def settings_branch(assigns) do
     branches = assigns[:staff_branches] || []
 
@@ -187,6 +226,35 @@ defmodule DelivestWeb.StaffHeader do
         accessible
       ) || List.first(branches)
   end
+
+  def group_title(entries, menu_items, page, action)
+      when page in [
+             :products,
+             :stops,
+             :categories,
+             :modifiers,
+             :tags,
+             :collections,
+             :popular,
+             :suggested
+           ] and action not in [:new, :edit] do
+    entries
+    |> List.wrap()
+    |> Enum.flat_map(& &1.entries)
+    |> Enum.find_value(fn
+      %{id: :menu, label: label} when length(menu_items) > 1 -> label
+      _ -> nil
+    end)
+  end
+
+  def group_title(_entries, _menu_items, _page, _action), do: nil
+
+  def header_page_title(menu_items, page_title, page, action)
+      when page in [:products, :stops] and action not in [:new, :edit] do
+    Enum.find_value(menu_items, fn item -> if item.id == page, do: item.label end) || page_title
+  end
+
+  def header_page_title(_entries, page_title, _page, _action), do: page_title
 
   def scope_branch_from_assigns(assigns) do
     scope_branch(assigns[:current_path], assigns[:current_branch], settings_branch(assigns))

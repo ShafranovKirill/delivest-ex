@@ -656,16 +656,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   def staff_page_header(assigns) do
     ~H"""
     <%= if @live_action in [:new, :edit] do %>
-      <.page_header title={@page_title} title_in_header={false}>
-        <:actions>
-          <button
-            type="submit"
-            form="product-form"
-            class="staff-button staff-button-primary"
-            data-staff-save={if @live_action == :new, do: "create", else: "edit"}
-          >{if @live_action == :new, do: gettext("Create Product"), else: gettext("Save")}</button>
-        </:actions>
-      </.page_header>
+      <.page_header title={@page_title} title_in_header={false} />
     <% else %>
       <.page_toolbar id="products-toolbar" title={gettext("Products")} more_id="product-more-actions">
         <:filters>
@@ -725,18 +716,6 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
             </:filter>
           </.filter_bar>
         </:filters>
-        <:primary_action>
-          <.button
-            :if={Identity.can?(@current_staff, "products.create") and not @crm_menu}
-            id="create-product"
-            patch={~p"/staff/b/#{@current_branch}/products/new?#{build_query_params(assigns, %{})}"}
-            class="staff-button staff-button-primary staff-button-sm"
-            aria-label={gettext("Create Product")}
-          >
-            <.icon name="hero-plus" class="size-4" />
-            {gettext("Create")}
-          </.button>
-        </:primary_action>
         <:more_actions>
           <.link
             id="product-operations-link"
@@ -770,6 +749,30 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           </details>
         </:more_actions>
       </.page_toolbar>
+    <% end %>
+    """
+  end
+
+  def staff_header_action(assigns) do
+    ~H"""
+    <%= if @live_action in [:new, :edit] do %>
+      <button
+        type="submit"
+        form="product-form"
+        class="staff-button staff-button-primary"
+        data-staff-save={if @live_action == :new, do: "create", else: "edit"}
+      >{if @live_action == :new, do: gettext("Create Product"), else: gettext("Save")}</button>
+    <% else %>
+      <.button
+        :if={Identity.can?(@current_staff, "products.create") and not @crm_menu}
+        id="create-product"
+        patch={~p"/staff/b/#{@current_branch}/products/new?#{build_query_params(assigns, %{})}"}
+        class="staff-button staff-button-primary staff-button-sm"
+        aria-label={gettext("Create Product")}
+      >
+        <.icon name="hero-plus" class="size-4" />
+        {gettext("Create")}
+      </.button>
     <% end %>
     """
   end

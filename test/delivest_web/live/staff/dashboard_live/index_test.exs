@@ -400,7 +400,8 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
 
       assert has_element?(lv, "#staff-profile-menu #header-theme-dark")
       assert has_element?(lv, "#staff-profile-menu #header-theme-light")
-      assert has_element?(lv, "main #staff-page-header h1")
+      assert has_element?(lv, "#staff-header #staff-header-page-title")
+      assert has_element?(lv, "main #staff-page-header h2")
       assert render(element(lv, "#staff-page-header")) =~ "Today"
       assert has_element?(lv, "#staff-header #command-palette-trigger")
       refute has_element?(lv, "#main-sidebar #command-palette-trigger")

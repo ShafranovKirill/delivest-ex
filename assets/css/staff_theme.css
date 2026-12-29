@@ -1,111 +1,282 @@
-/* Palette values from satnaing/shadcn-admin, src/styles/theme.css (MIT). */
-.foundation-shell #gallery-shadcn-combobox,
-[data-slot="combobox-content"],
-[data-slot="toast-viewport"],
-.staff-calendar-popup {
-  --pilot-background: var(--color-base-100);
-  --pilot-foreground: var(--color-base-content);
-  --pilot-input: var(--color-base-300);
-  --pilot-ring: var(--color-primary);
-  --pilot-border: var(--color-base-300);
-  --pilot-popover: var(--color-base-100);
-  --pilot-muted: color-mix(in srgb, var(--color-base-content) 65%, transparent);
-  --pilot-accent: var(--color-base-200);
-  --color-accent: var(--pilot-accent);
-  --color-accent-foreground: var(--pilot-foreground);
+/* Inter 4.2 (SIL OFL 1.1); self-hosted to include Cyrillic on every staff client. */
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
 }
 
-[data-slot="combobox-content"] {
-  --color-base-100: oklch(1 0 0);
-  --color-base-200: oklch(.968 .007 247.896);
-  --color-base-300: oklch(.929 .013 255.508);
-  --color-base-content: oklch(.129 .042 264.695);
-  --color-primary: oklch(.208 .042 265.755);
+/* Staff palette from the approved visual contract. Public routes retain app_base.css. */
+html[data-staff-ui] {
+  color-scheme: light;
+  --staff-page: #f7f7f8;
+  --staff-surface: #fff;
+  --staff-text: #232329;
+  --staff-help: #65656e;
+  --staff-line: #dedee3;
+  --staff-line-hover: #eeeef1;
+  --staff-action: #484848;
+  --staff-action-text: #fff;
+  --staff-action-hover: #484848;
+  --staff-accent-surface: #eee;
+  --staff-focus: #484848;
+  --staff-success-text: #205334;
+  --staff-success-bg: #e6f6ec;
+  --staff-success-line: #c2e5cf;
+  --staff-warning-text: #694712;
+  --staff-warning-bg: #fcf3dd;
+  --staff-warning-line: #eedeb5;
+  --staff-error-text: #a12c3c;
+  --staff-error-bg: #fff0f2;
+  --staff-error-line: #efcbd3;
+  --staff-danger: #a12c3c;
+  --staff-danger-hover: #7e1f30;
+  --staff-danger-text: #fff;
+  --staff-overlay: rgb(18 18 22 / 48%);
+  --staff-shadow: 0 .5rem 1.5rem rgb(18 18 22 / 10%);
+  --staff-radius-surface: 12px;
+  --staff-radius-control: 8px;
+  --staff-control-height: 2.55rem;
+  --staff-control-compact-height: 2.15rem;
+  --staff-control-touch-height: 2.75rem;
+
+  /* Shared aliases used by server components and Base UI portals. */
+  --staff-background: var(--staff-page);
+  --staff-foreground: var(--staff-text);
+  --staff-card: var(--staff-surface);
+  --staff-popover: var(--staff-surface);
+  --staff-muted-bg: var(--staff-page);
+  --staff-muted-fg: var(--staff-help);
+  --staff-accent: var(--staff-accent-surface);
+  --staff-border: var(--staff-line);
+  --staff-input: var(--staff-line);
+  --staff-primary: var(--staff-action);
+  --staff-primary-fg: var(--staff-action-text);
+  --staff-destructive: var(--staff-danger);
+  --staff-ring: var(--staff-focus);
+  --staff-radius: var(--staff-radius-surface);
+  --staff-popover-color: var(--staff-surface);
+  --staff-sidebar-surface: var(--staff-surface);
+  --staff-panel-surface: var(--staff-surface);
+  --staff-workspace-surface: var(--staff-page);
+
+  --color-base-100: var(--staff-surface);
+  --color-base-200: var(--staff-page);
+  --color-base-300: var(--staff-line);
+  --color-base-content: var(--staff-text);
+  --color-primary: var(--staff-action);
+  --color-primary-content: var(--staff-action-text);
+  --color-accent: var(--staff-accent-surface);
+  --color-accent-content: var(--staff-text);
+  --color-neutral: var(--staff-accent-surface);
+  --color-neutral-content: var(--staff-text);
+  --color-success: var(--staff-success-text);
+  --color-success-content: var(--staff-success-bg);
+  --color-warning: var(--staff-warning-text);
+  --color-warning-content: var(--staff-warning-bg);
+  --color-error: var(--staff-error-text);
+  --color-error-content: var(--staff-error-bg);
+  --radius-selector: var(--staff-radius-control);
+  --radius-field: var(--staff-radius-control);
+  --radius-box: var(--staff-radius-surface);
+
+  --pilot-background: var(--staff-surface);
+  --pilot-foreground: var(--staff-text);
+  --pilot-input: var(--staff-line);
+  --pilot-ring: var(--staff-focus);
+  --pilot-border: var(--staff-line);
+  --pilot-popover: var(--staff-surface);
+  --pilot-muted: var(--staff-help);
+  --pilot-accent: var(--staff-accent-surface);
+  background: var(--staff-page);
+  color: var(--staff-text);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
-[data-theme="dark"] [data-slot="combobox-content"] {
-  --color-base-100: oklch(.129 .042 264.695);
-  --color-base-200: oklch(.279 .041 260.031);
-  --color-base-300: oklch(1 0 0 / 10%);
-  --color-base-content: oklch(.984 .003 247.858);
-  --color-primary: oklch(.929 .013 255.508);
+html[data-staff-ui][data-theme="dark"] {
+  color-scheme: dark;
+  --staff-page: #18181c;
+  --staff-surface: #232327;
+  --staff-text: #f5f4f4;
+  --staff-help: #b6b4bd;
+  --staff-line: #404047;
+  --staff-line-hover: #343439;
+  --staff-action: #484848;
+  --staff-action-text: #fff;
+  --staff-action-hover: #ddd;
+  --staff-accent-surface: #383838;
+  --staff-focus: #bbb;
+  --staff-success-text: #b4ecc5;
+  --staff-success-bg: #243c2f;
+  --staff-success-line: #395840;
+  --staff-warning-text: #f5dc9e;
+  --staff-warning-bg: #3c3425;
+  --staff-warning-line: #645536;
+  --staff-error-text: #ff969d;
+  --staff-error-bg: #40272c;
+  --staff-error-line: #67404b;
+  --staff-danger: #9a3244;
+  --staff-danger-hover: #ac3e53;
+  --staff-danger-text: #fff;
+  --staff-overlay: rgb(0 0 0 / 62%);
+  --staff-shadow: 0 .5rem 1.5rem rgb(0 0 0 / 24%);
 }
 
-.foundation-workspace #gallery-shadcn-combobox [data-slot="input-group-control"]:focus-visible {
-  outline: none;
+/* The shell has legacy local aliases; point them back at the document palette. */
+html[data-staff-ui] .foundation-shell {
+  --color-base-100: var(--staff-surface);
+  --color-base-200: var(--staff-page);
+  --color-base-300: var(--staff-line);
+  --color-base-content: var(--staff-text);
+  --color-primary: var(--staff-action);
+  --color-primary-content: var(--staff-action-text);
+  --color-error: var(--staff-error-text);
+  --staff-popover-color: var(--staff-surface);
+  --staff-sidebar-surface: var(--staff-surface);
+  --staff-panel-surface: var(--staff-surface);
+  --staff-workspace-surface: var(--staff-page);
+  background: var(--staff-page);
+  color: var(--staff-text);
 }
 
-.foundation-shell {
-  --color-base-100: oklch(1 0 0);
-  --color-base-200: oklch(.968 .007 247.896);
-  --color-base-300: oklch(.929 .013 255.508);
-  --color-base-content: oklch(.129 .042 264.695);
-  --color-primary: oklch(.208 .042 265.755);
-  --color-primary-content: oklch(.984 .003 247.858);
-  --color-error: oklch(.577 .245 27.325);
-  --staff-popover-color: var(--color-base-100);
-  --staff-sidebar-surface: var(--color-base-100);
-  --staff-panel-surface: var(--staff-sidebar-surface);
-  --staff-workspace-surface: oklch(.985 .003 247.858);
-
-  background-color: var(--staff-workspace-surface);
+html[data-staff-ui] :is([data-slot="combobox-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="toast-viewport"], .staff-calendar-popup, .staff-dialog, .staff-side-panel, .staff-sheet-dialog) {
+  --color-base-100: var(--staff-surface);
+  --color-base-200: var(--staff-page);
+  --color-base-300: var(--staff-line);
+  --color-base-content: var(--staff-text);
+  --color-primary: var(--staff-action);
+  --color-primary-content: var(--staff-action-text);
+  --pilot-background: var(--staff-surface);
+  --pilot-foreground: var(--staff-text);
+  --pilot-input: var(--staff-line);
+  --pilot-ring: var(--staff-focus);
+  --pilot-border: var(--staff-line);
+  --pilot-popover: var(--staff-surface);
+  --pilot-muted: var(--staff-help);
+  --pilot-accent: var(--staff-accent-surface);
+  color: var(--staff-text);
 }
 
-[data-theme="dark"] .foundation-shell {
-  --color-base-100: oklch(.129 .042 264.695);
-  --color-base-200: oklch(.279 .041 260.031);
-  --color-base-300: oklch(1 0 0 / 10%);
-  --color-base-content: oklch(.984 .003 247.858);
-  --color-primary: oklch(.929 .013 255.508);
-  --color-primary-content: oklch(.208 .042 265.755);
-  --color-error: oklch(.704 .191 22.216);
-  --staff-popover-color: oklch(.208 .042 265.755);
-  --staff-sidebar-surface: oklch(.14 .04 259.21);
-  --staff-workspace-surface: oklch(.105 .03 264.695);
+html[data-staff-ui] body { background: var(--staff-page); color: var(--staff-text); font-size: 15px; }
+html[data-staff-ui] :is(h1, .staff-page-header-title) { font-size: clamp(19px, 2vw, 22px); font-weight: 620; line-height: 1.3; letter-spacing: -.015em; }
+html[data-staff-ui] .staff-card :is(h2, .staff-card-title) { font-size: 1.1rem; line-height: 1.35; }
+html[data-staff-ui] :is(.staff-card, .staff-dialog-content) { background: var(--staff-surface); border-color: var(--staff-line); border-radius: var(--staff-radius-surface); }
+html[data-staff-ui] :is(.staff-input, .staff-select, .staff-textarea) { min-height: var(--staff-control-height); border-color: var(--staff-line); border-radius: var(--staff-radius-control); }
+html[data-staff-ui] :is(.staff-button, .staff-branch-trigger) { border-radius: var(--staff-radius-control); }
+html[data-staff-ui] :is(.staff-button, .staff-input, .staff-select, .staff-textarea, .staff-dropdown-item):focus-visible { outline: 2px solid var(--staff-focus); outline-offset: 2px; }
+html[data-staff-ui] :is(.staff-button, .staff-input, .staff-select, .staff-textarea):disabled { opacity: .5; cursor: not-allowed; }
+html[data-staff-ui] :is(.staff-calendar-popup, .staff-command-dialog, .staff-dialog-content, .staff-profile-menu, .staff-branch-menu, .staff-toolbar-menu) { box-shadow: var(--staff-shadow); }
+html[data-staff-ui] :is(.staff-command-dialog, .staff-confirm, .staff-calendar-popup, .staff-dialog, .staff-side-panel)::backdrop { background: var(--staff-overlay); }
+html[data-staff-ui] :is(.staff-dialog-open > .staff-dialog-overlay, .staff-sheet-overlay) { background: var(--staff-overlay); }
+html[data-staff-ui] .staff-alert-success { color: var(--staff-success-text); background: var(--staff-success-bg); border-color: var(--staff-success-line); }
+html[data-staff-ui] .staff-alert-warning { color: var(--staff-warning-text); background: var(--staff-warning-bg); border-color: var(--staff-warning-line); }
+html[data-staff-ui] .staff-alert-error { color: var(--staff-error-text); background: var(--staff-error-bg); border-color: var(--staff-error-line); }
+html[data-staff-ui] :is(.staff-badge-error, .staff-badge-alert) { --staff-badge-tone: var(--staff-error-text); color: var(--staff-error-text); background: var(--staff-error-bg); border-color: var(--staff-error-line); }
+html[data-staff-ui] .staff-badge-success { --staff-badge-tone: var(--staff-success-text); color: var(--staff-success-text); background: var(--staff-success-bg); border-color: var(--staff-success-line); }
+html[data-staff-ui] .staff-badge-warning { --staff-badge-tone: var(--staff-warning-text); color: var(--staff-warning-text); background: var(--staff-warning-bg); border-color: var(--staff-warning-line); }
+html[data-staff-ui] .staff-badge-outline { background: transparent; }
+html[data-staff-ui] .staff-badge-soft { border-color: transparent; }
+html[data-staff-ui] :is(.staff-button-danger, .staff-menu-destructive, .staff-login-fields fieldset p, .orders-card-cancellation, .orders-card-error) { color: var(--staff-error-text); }
+html[data-staff-ui] #kitchen-late-trigger { color: var(--staff-error-text); }
+html[data-staff-ui] .foundation-shell #flash-group .staff-alert-error > :first-child { color: var(--staff-error-text); }
+html[data-staff-ui] .foundation-shell #flash-group [role="alert"] > .staff-alert-success { color: var(--staff-success-text); background: var(--staff-success-bg); border-color: var(--staff-success-line); }
+html[data-staff-ui] .foundation-shell #flash-group [role="alert"] > .staff-alert-warning { color: var(--staff-warning-text); background: var(--staff-warning-bg); border-color: var(--staff-warning-line); }
+html[data-staff-ui] .foundation-shell #flash-group [role="alert"] > .staff-alert-error { color: var(--staff-error-text); background: var(--staff-error-bg); border-color: var(--staff-error-line); }
+html[data-staff-ui] .staff-button-primary:not(:disabled, [aria-disabled="true"]):hover { background: var(--staff-action-hover); color: var(--staff-action-text); }
+html[data-staff-ui][data-theme="dark"] .staff-button-primary:not(:disabled, [aria-disabled="true"]):hover { color: var(--staff-page); }
+html[data-staff-ui] .staff-button-danger:not(:disabled, [aria-disabled="true"]):hover { background: var(--staff-danger-hover); color: var(--staff-danger-text); }
+html[data-staff-ui] .staff-sidebar { background: var(--staff-surface); }
+html[data-staff-ui] .staff-header { background: var(--staff-page); }
+html[data-staff-ui] .staff-header-back-short { display: none; }
+html[data-staff-ui] #staff-header-page-title { flex: 1 1 auto; min-width: 0; }
+html[data-staff-ui] #staff-header-page-actions { display: flex; flex: none; align-items: center; gap: .5rem; margin-left: auto; }
+html[data-staff-ui] #command-palette-trigger :is(.staff-search-label, kbd) { display: none; }
+html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger, .staff-branch-trigger, #header-branch-static) {
+  height: 2.25rem;
+  min-height: 2.25rem;
+}
+html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger) {
+  min-width: 2.25rem;
+  width: 2.25rem;
 }
 
-.foundation-shell :is(.staff-card.bg-base-100, .staff-dialog-content.bg-base-100, .staff-card:not([class*="bg-"]), .staff-dialog-content:not([class*="bg-"])) {
-  background-color: var(--staff-panel-surface);
+/* One branch picker moves visually between header and the permanent sidebar. */
+@media (min-width: 720px) {
+  html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-header { z-index: 60; }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-branch {
+    position: fixed;
+    top: 4.1rem;
+    left: 1rem;
+    width: calc(var(--staff-sidebar-width) - 2rem);
+    min-width: 0;
+    z-index: 1;
+  }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-sidebar-content { padding-top: 3rem; }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-separator { display: none; }
 }
 
-[data-theme="dark"] .foundation-shell .staff-button-primary:not(.staff-button-outline, .staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, :disabled, .staff-button-disabled) {
-  background-color: var(--color-base-200);
-  border-color: var(--color-base-300);
-  color: var(--color-base-content);
-  box-shadow: none;
+/* Top navigation is needed only when its matching sidebar group is unavailable. */
+html[data-staff-ui] .staff-title-group { display: none; }
+html[data-staff-ui]:has(#staff-header-navigation nav a) .staff-shell-content { padding-top: calc(var(--staff-header-height) + 2rem); }
+html[data-staff-ui] #staff-header-navigation {
+  position: absolute;
+  top: var(--staff-header-height);
+  inset-inline: 0;
+  min-width: 0;
+  background: var(--staff-page);
+  border-bottom: 1px solid var(--staff-line);
+}
+html[data-staff-ui] #staff-context-navigation { position: static; top: auto; }
+html[data-staff-ui] #staff-header-navigation:not(:has(nav a)) { display: none; }
+html[data-staff-ui]:is([data-sidebar-collapsed], :not(:has(#main-sidebar details[open] [aria-current="page"]))) #staff-header-page-title:has(.staff-title-group) .staff-title-page { display: none; }
+html[data-staff-ui]:is([data-sidebar-collapsed], :not(:has(#main-sidebar details[open] [aria-current="page"]))) .staff-title-group { display: inline; }
+@media (min-width: 720px) {
+  html[data-staff-ui]:not([data-sidebar-collapsed]):has(#main-sidebar details[open] [aria-current="page"]) #staff-header-navigation { display: none; }
+  html[data-staff-ui]:not([data-sidebar-collapsed]):has(#main-sidebar details[open] [aria-current="page"]) .staff-shell-content { padding-top: var(--staff-header-height); }
+}
+@media (max-width: 719px) {
+  html[data-staff-ui] #staff-header-page-title:has(.staff-title-group) .staff-title-page { display: none; }
+  html[data-staff-ui] .staff-title-group { display: inline; }
 }
 
-[data-theme="dark"] .foundation-shell .staff-button-primary:not(.staff-button-outline, .staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, :disabled, .staff-button-disabled, [aria-disabled="true"]):hover {
-  background-color: color-mix(in srgb, var(--color-base-200) 75%, var(--color-base-content) 25%);
+@media (max-width: 639px) {
+  html[data-staff-ui] { --staff-header-height: 6rem; }
+  html[data-staff-ui] .staff-header {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: 2.75rem 2.75rem;
+    align-content: center;
+    column-gap: .5rem;
+    row-gap: .25rem;
+    height: var(--staff-header-height);
+  }
+  html[data-staff-ui] #staff-header-sidebar-controls { grid-column: 1; grid-row: 1; }
+  html[data-staff-ui] .staff-header-back { grid-column: 2; grid-row: 1; }
+  html[data-staff-ui] #staff-header-branch { grid-column: 3; grid-row: 1; max-width: 100%; }
+  html[data-staff-ui] .staff-header > .ml-auto { grid-column: 4; grid-row: 1; }
+  html[data-staff-ui] #staff-header-separator { display: none; }
+  html[data-staff-ui] #staff-header-page-title { grid-column: 1 / 4; grid-row: 2; }
+  html[data-staff-ui] #staff-header-page-actions { grid-column: 4; grid-row: 2; max-width: min(45vw, 11rem); overflow-x: auto; }
+  html[data-staff-ui] .staff-header-back-long { display: none; }
+  html[data-staff-ui] .staff-header-back-short { display: inline; }
+  html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger, .staff-branch-trigger, #header-branch-static) {
+    height: var(--staff-control-touch-height);
+    min-height: var(--staff-control-touch-height);
+  }
+  html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger) {
+    min-width: var(--staff-control-touch-height);
+    width: var(--staff-control-touch-height);
+  }
 }
 
-.foundation-shell .staff-button-outline:where(:not(:disabled, .staff-button-disabled, .staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning)) {
-  background-color: var(--staff-panel-surface);
-  border: 1px solid var(--color-base-300);
-  box-shadow: none;
-}
+/* Legacy in-page headings are duplicates of the accessible shell h1. */
+html[data-staff-ui] .foundation-shell :is(.staff-page-header-title, .staff-page-toolbar > h1, .staff-page-header > h1) { display: none; }
+html[data-staff-ui] .foundation-shell :is(.staff-page-header, .staff-page-toolbar):empty { display: none; margin: 0; }
 
-.foundation-shell .staff-button-outline:where(:not(:disabled, .staff-button-disabled, .staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, [aria-disabled="true"])):hover {
-  background-color: var(--color-base-200);
-}
-
-[data-theme="dark"] .foundation-shell :is(.staff-page-primary-action, .staff-page-header-actions > :nth-child(1 of .staff-button-primary), .staff-page-toolbar-actions > :nth-child(1 of .staff-button-primary)):not(.staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, :disabled, .staff-button-disabled, [aria-disabled="true"]) {
-  background-color: #fff;
-  border-color: transparent;
-  color: #000;
-  box-shadow: none;
-}
-
-[data-theme="dark"] .foundation-shell :is(.staff-page-primary-action, .staff-page-header-actions > :nth-child(1 of .staff-button-primary), .staff-page-toolbar-actions > :nth-child(1 of .staff-button-primary)):not(.staff-button-danger, .staff-button-info, .staff-button-success, .staff-button-warning, :disabled, .staff-button-disabled, [aria-disabled="true"]):hover {
-  background-color: oklch(.929 .013 255.508);
-}
-
-[data-theme="dark"] .foundation-shell :is(.staff-page-primary-action, .staff-page-header-actions > :nth-child(1 of .staff-button-primary), .staff-page-toolbar-actions > :nth-child(1 of .staff-button-primary)):focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-[data-theme="dark"] .foundation-shell :is(.staff-button-primary, .staff-page-primary-action)[aria-disabled="true"] {
-  opacity: .5;
-  cursor: not-allowed;
+@media (pointer: coarse) {
+  html[data-staff-ui] :is(.staff-input, .staff-select, .staff-button) { min-height: var(--staff-control-touch-height); }
+  html[data-staff-ui] :is(#header-sidebar-toggle, #command-palette-trigger, .staff-icon-button) { min-width: var(--staff-control-touch-height); }
 }
