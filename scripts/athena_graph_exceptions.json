@@ -7400,22 +7400,8 @@
   },
   {
     "consumer": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
-    "target": "lib/delivest/identity/branch.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
     "target": "lib/delivest/integrations/dadata.ex",
     "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/branch_live/branch_form_component.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -7959,13 +7945,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest_web/live/staff/integration_live/health_component.ex",
-    "target": "lib/delivest/integrations/health/status.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest_web/live/staff/integration_live/iiko.ex",
     "target": "lib/delivest/integrations/crm.ex",
     "reason": "web_internal",
@@ -8149,20 +8128,6 @@
   },
   {
     "consumer": "lib/delivest_web/live/staff/integration_live/presentation.ex",
-    "target": "lib/delivest/integrations/health.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/integration_live/presentation.ex",
-    "target": "lib/delivest/integrations/health/status.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/integration_live/presentation.ex",
     "target": "lib/delivest/integrations/iiko/settings.ex",
     "reason": "web_internal",
     "owner": "Web",
@@ -8207,13 +8172,6 @@
     "consumer": "lib/delivest_web/live/staff/integration_live/presentation.ex",
     "target": "lib/delivest/integrations/zvonok.ex",
     "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/integration_live/presentation.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
   },

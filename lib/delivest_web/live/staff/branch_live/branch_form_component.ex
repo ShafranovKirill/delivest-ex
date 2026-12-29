@@ -7,7 +7,6 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
     only: [changeset_errors: 1, error_summary: 1, form_section: 1, setting_row: 1]
 
   alias Delivest.Identity
-  alias Delivest.Identity.Branch
   alias Delivest.Integrations.Dadata
 
   alias DelivestWeb.Staff.BranchLive.{
@@ -30,7 +29,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
       {:ok, assign(socket, Map.delete(assigns, :branch))}
     else
       socket = assign(socket, assigns)
-      branch = Delivest.Repo.preload(socket.assigns.branch, :info)
+      branch = Identity.prepare_branch_form(socket.assigns.branch)
       changeset = BranchForm.changeset(BranchForm.for_branch(branch), %{})
 
       {:ok,
@@ -104,25 +103,19 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   def handle_event("reload", _params, socket) do
     branch_id = socket.assigns.branch.id
 
-    with :ok <-
-           Identity.authorize(
-             Identity.fresh_staff(socket.assigns.current_staff),
-             "branches.read",
-             branch_id
-           ),
-         %Branch{} = branch <- Delivest.Repo.get(Branch, branch_id) do
-      branch = Delivest.Repo.preload(branch, :info)
+    case Identity.reload_branch_for_staff(socket.assigns.current_staff, branch_id) do
+      {:ok, branch} ->
+        {:noreply,
+         socket
+         |> assign(
+           branch: branch,
+           baseline: {branch, branch.info},
+           conflict: false
+         )
+         |> reset_form(branch)}
 
-      {:noreply,
-       socket
-       |> assign(
-         branch: branch,
-         baseline: {branch, branch.info},
-         conflict: false
-       )
-       |> reset_form(branch)}
-    else
-      _ -> {:noreply, put_flash(socket, :error, gettext("Could not reload current settings"))}
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, gettext("Could not reload current settings"))}
     end
   end
 

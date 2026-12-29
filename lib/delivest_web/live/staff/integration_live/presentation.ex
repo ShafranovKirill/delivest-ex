@@ -12,7 +12,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Presentation do
 
   use Gettext, backend: DelivestWeb.Gettext
 
-  alias Delivest.{Fiscal, Identity}
+  alias Delivest.{Fiscal, Identity, Integrations}
   alias Delivest.Identity.Branch
   alias Delivest.Identity.Branch.{BranchInfo, PaymentSettings}
 
@@ -21,7 +21,6 @@ defmodule DelivestWeb.Staff.IntegrationLive.Presentation do
     Crm,
     Dadata,
     Availability,
-    Health,
     Journal,
     YandexDelivery,
     YandexEda,
@@ -30,9 +29,6 @@ defmodule DelivestWeb.Staff.IntegrationLive.Presentation do
   }
 
   alias Delivest.Integrations.Crm.BranchSettings
-  alias Delivest.Integrations.Health.Status
-  alias Delivest.Repo
-  import Ecto.Query, only: [where: 3]
 
   @crm_providers [:frontpad, :iiko, :rkeeper]
 
@@ -60,7 +56,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Presentation do
     %{
       branch: branch,
       crm: Map.get(info, :crm) || %BranchSettings{},
-      health: Health.for_branch(branch_id),
+      health: Integrations.for_branch(branch_id),
       work: Crm.work_summary(branch_id),
       activity: Journal.latest_for_branch(branch_id),
       shared: shared_settings(),
@@ -69,16 +65,10 @@ defmodule DelivestWeb.Staff.IntegrationLive.Presentation do
   end
 
   def context(nil) do
-    health =
-      Status
-      |> where([s], is_nil(s.branch_id))
-      |> Repo.all()
-      |> Map.new(&{&1.provider, &1})
-
     %{
       branch: nil,
       crm: %BranchSettings{},
-      health: health,
+      health: Integrations.for_network(),
       work: %{},
       activity: %{},
       shared: shared_settings(),
@@ -86,7 +76,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Presentation do
     }
   end
 
-  def shared?(provider), do: Health.network?(provider)
+  def shared?(provider), do: Integrations.network?(provider)
 
   def state(provider, %{branch: branch, crm: crm, health: health, shared: shared} = context) do
     build_state(
@@ -109,7 +99,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Presentation do
       provider,
       branch,
       crm,
-      Health.for_branch(branch.id),
+      Integrations.for_branch(branch.id),
       shared_settings(),
       Crm.work_summary(branch.id),
       Journal.latest_for_branch(branch.id)
@@ -294,20 +284,20 @@ defmodule DelivestWeb.Staff.IntegrationLive.Presentation do
 
   def connection(nil), do: connection_map(:unchecked, nil)
 
-  def connection(%Status{checked_at: nil} = status),
+  def connection(%{checked_at: nil} = status),
     do: connection_map(:unchecked, nil) |> Map.put(:warning, status.warning)
 
-  def connection(%Status{status: :ok} = status),
+  def connection(%{status: :ok} = status),
     do: connection_map(:ok, status)
 
-  def connection(%Status{status: :auth} = status),
+  def connection(%{status: :auth} = status),
     do: connection_map(:auth, status)
 
-  def connection(%Status{status: :failed} = status),
+  def connection(%{status: :failed} = status),
     do: connection_map(:failed, status)
 
   # A row may keep a warning while the connection result is unknown.
-  def connection(%Status{} = status),
+  def connection(%{warning: _warning} = status),
     do: connection_map(:unchecked, nil) |> Map.put(:warning, status.warning)
 
   defp connection_map(state, status) do
@@ -379,7 +369,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Presentation do
 
   ## Warnings
 
-  def warnings(%Status{warning: warning}) when is_binary(warning) and warning != "" do
+  def warnings(%{warning: warning}) when is_binary(warning) and warning != "" do
     [%{text: warning_text(warning)}]
   end
 

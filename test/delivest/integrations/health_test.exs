@@ -51,7 +51,7 @@ defmodule Delivest.Integrations.HealthTest do
     assert {:ok, %Status{status: :failed}} = Health.check(:frontpad, branch.id)
 
     assert Repo.aggregate(Status, :count) == 1
-    assert %{"frontpad" => %Status{status: :failed}} = Health.for_branch(branch.id)
+    assert %{"frontpad" => %{status: :failed}} = Health.for_branch(branch.id)
   end
 
   test "an unconfigured integration fails without a request" do
@@ -78,7 +78,44 @@ defmodule Delivest.Integrations.HealthTest do
     {:ok, _status} = Health.auth_failed(:yandex_eda, nil, :invalid_client)
 
     assert Repo.aggregate(Status, :count) == 1
-    assert %{"yandex_eda" => %Status{status: :auth}} = Health.for_branch(Ecto.UUID.generate())
+    assert %{"yandex_eda" => %{status: :auth}} = Health.for_branch(Ecto.UUID.generate())
+  end
+
+  test "network and branch projections isolate branches and prefer local provider status" do
+    first = insert(:branch)
+    second = insert(:branch)
+
+    assert Health.for_network() == %{}
+    assert Health.for_branch(first.id) == %{}
+
+    {:ok, _} = Health.report(:frontpad, nil, Frontpad, :ok)
+    {:ok, _} = Health.report(:frontpad, first.id, Frontpad, {:error, :timeout})
+    {:ok, _} = Health.auth_failed(:frontpad, second.id, :invalid_secret)
+    {:ok, _} = Health.report(:yandex_eda, nil, Frontpad, :ok)
+    {:ok, _} = Health.report(:iiko, second.id, Frontpad, :ok)
+
+    assert %{
+             "frontpad" => %{status: :ok, branch_id: nil},
+             "yandex_eda" => %{status: :ok, branch_id: nil}
+           } = Health.for_network()
+
+    refute Map.has_key?(Health.for_network(), "iiko")
+
+    assert %{"frontpad" => %{status: :failed, branch_id: first_id}} =
+             Health.for_branch(first.id)
+
+    assert first_id == first.id
+    refute Map.has_key?(Health.for_branch(first.id), "iiko")
+    assert %{status: :ok, branch_id: nil} = Health.for_branch(first.id)["yandex_eda"]
+
+    assert %{
+             "frontpad" => %{status: :auth, branch_id: second_id},
+             "iiko" => %{status: :ok, branch_id: second_id}
+           } = Health.for_branch(second.id)
+
+    assert second_id == second.id
+    assert %{status: :ok, branch_id: nil} = Health.for_branch(second.id)["yandex_eda"]
+    refute Map.has_key?(Health.for_branch(second.id)["frontpad"], :__struct__)
   end
 
   test "the common error contract" do

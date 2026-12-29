@@ -3,6 +3,7 @@ defmodule Delivest.Identity do
 
   alias Delivest.Repo
   alias Delivest.Identity.Branch.BranchInfo
+  alias Delivest.Identity.Branch
 
   alias Delivest.Identity.{
     Staffs,
@@ -45,6 +46,23 @@ defmodule Delivest.Identity do
   defdelegate list_branches(opts \\ []), to: Branches
   defdelegate list_franchise_branches(opts \\ []), to: Branches
   defdelegate get_branch(id, opts \\ []), to: Branches
+  @doc "Ensures branch info is available to the staff form."
+  def prepare_branch_form(%Branch{} = branch), do: Repo.preload(branch, :info)
+
+  @doc "Reloads a nondeleted branch and its info after checking current staff grants."
+  def reload_branch_for_staff(staff, branch_id) do
+    with :ok <- authorize(fresh_staff(staff), "branches.read", branch_id),
+         {:ok, _id} <- Ecto.UUID.cast(branch_id),
+         %Branch{} = branch <-
+           Repo.one(from b in Branch, where: b.id == ^branch_id and is_nil(b.deleted_at)) do
+      {:ok, Repo.preload(branch, :info)}
+    else
+      nil -> {:error, :not_found}
+      :error -> {:error, :not_found}
+      {:error, :forbidden} = error -> error
+    end
+  end
+
   defdelegate get_branch_by_slug(slug, opts \\ []), to: Branches
   defdelegate update_branch(staff, branch, branch_attrs, info_attrs), to: Branches
   defdelegate update_branch(staff, branch, branch_attrs, info_attrs, opts), to: Branches

@@ -259,6 +259,13 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
 
     assert has_element?(view, "#branch-form-conflict[role='alert']")
     assert has_element?(view, "#branch-preorder-days-row input[value='3']")
+
+    staff = Repo.get!(Delivest.Identity.Staff, get_session(conn, "staff_id"))
+    role = Repo.get!(Delivest.Identity.Role, staff.role_id)
+    role |> Ecto.Changeset.change(permissions: []) |> Repo.update!()
+    view |> element("#branch-form-conflict button[phx-click=reload]") |> render_click()
+    assert has_element?(view, "#branch-form-conflict[role='alert']")
+    assert has_element?(view, "#branch-preorder-days-row input[value='3']")
   end
 
   test "working day can be turned off and back on without losing its hours", %{conn: conn} do
@@ -314,6 +321,31 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
 
     assert %{"enabled" => true, "open" => "09:00", "close" => "18:00"} =
              Repo.preload(branch, :info, force: true).info.working_hours["monday"]
+  end
+
+  test "reload refreshes a stale cache and rebases the next save", %{conn: conn} do
+    branch = insert(:branch, name: "Original", slug: "reload-cache")
+    info = Repo.insert!(%Branch.BranchInfo{branch_id: branch.id, city: "Old city"})
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+
+    cached = Repo.preload(branch, :info)
+    Cachex.put(:branch_cache, branch.id, cached)
+    branch |> Ecto.Changeset.change(name: "External name") |> Repo.update!()
+    info |> Ecto.Changeset.change(city: "New city") |> Repo.update!()
+
+    view |> form("#branch-form", branch_form: %{name: "Draft"}) |> render_submit()
+    assert has_element?(view, "#branch-form-conflict[role='alert']")
+    view |> element("#branch-form-conflict button[phx-click=reload]") |> render_click()
+    assert has_element?(view, "#branch_form_name[value='External name']")
+    refute has_element?(view, "#branch-form-conflict")
+
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> form("#branch-form", branch_form: %{name: "Saved after reload"})
+             |> render_submit()
+
+    assert Repo.reload!(branch).name == "Saved after reload"
+    assert Repo.reload!(info).city == "New city"
   end
 
   test "revoked branch update permission blocks an open form", %{conn: conn} do
