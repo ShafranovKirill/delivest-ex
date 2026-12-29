@@ -14964,3 +14964,39 @@ msgstr "Отменить правки"
 
 msgid "Address not specified"
 msgstr "Адрес не указан"
+
+msgid "days"
+msgstr "дн."
+
+msgid "minutes"
+msgstr "мин."
+
+msgid "Clear manual rating"
+msgstr "Очистить оценку вручную"
+
+msgid "Settings row variants"
+msgstr "Варианты строк настроек"
+
+msgid "Fixture controls and display states"
+msgstr "Примеры контролов и состояний"
+
+msgid "Whole units for the example"
+msgstr "Целое количество для примера"
+
+msgid "Enter a whole number"
+msgstr "Введите целое число"
+
+msgid "Example validation error"
+msgstr "Пример ошибки проверки"
+
+msgid "Fulfillment mode"
+msgstr "Способ получения"
+
+msgid "Opening window"
+msgstr "Время работы"
+
+msgid "Set the beginning and the end"
+msgstr "Укажите начало и конец"
+
+msgid "Assigned when the branch is created"
+msgstr "Назначается при создании филиала"

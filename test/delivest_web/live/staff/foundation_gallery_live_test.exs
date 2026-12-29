@@ -159,6 +159,44 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
     assert has_element?(view, "#gallery-baseline-frontpad-saved", "Fixture not saved")
   end
 
+  test "settings rows keep one visible label and attach descriptions and field errors", %{
+    conn: conn
+  } do
+    {:ok, view, _} = live(conn, "/staff/foundation-gallery?view=settings")
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-compact-section.foundation-form-section-settings"
+           )
+
+    assert has_element?(view, "#gallery-preorder-enabled-row label[for$='preorder_enabled']")
+
+    assert has_element?(
+             view,
+             "#gallery-preorder-enabled-row input[role='switch'][aria-describedby='gallery-preorder-enabled-row-description']"
+           )
+
+    assert has_element?(
+             view,
+             "#gallery-setting-field-input[aria-describedby='gallery-setting-field-description gallery-setting-field-input-hint gallery-setting-field-input-unit gallery-setting-field-input-errors']"
+           )
+
+    assert has_element?(view, "#gallery-setting-select-input")
+
+    assert has_element?(
+             view,
+             "#gallery-setting-composite [role='group'][aria-labelledby='gallery-setting-composite-label']"
+           )
+
+    assert has_element?(
+             view,
+             "#gallery-setting-readonly output[aria-labelledby='gallery-setting-readonly-label']"
+           )
+
+    refute has_element?(view, "#gallery-preorder-enabled-row .staff-label-text")
+    refute has_element?(view, "#gallery-setting-readonly [role='status']")
+  end
+
   test "Frontpad baseline validates and saves nested codes without changing compact form", %{
     conn: conn
   } do

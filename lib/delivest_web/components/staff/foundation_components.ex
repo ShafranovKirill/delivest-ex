@@ -305,15 +305,79 @@ defmodule DelivestWeb.Staff.FoundationComponents do
   attr :id, :string, required: true
   attr :title, :string, required: true
   attr :description, :string, default: nil
+  attr :layout, :string, default: "default", values: ~w(default settings)
   slot :inner_block, required: true
 
   def form_section(assigns) do
     ~H"""
-    <section id={@id} class="foundation-form-section border-t border-base-300 py-6">
+    <section
+      id={@id}
+      class={[
+        "foundation-form-section",
+        @layout == "settings" && "foundation-form-section-settings",
+        @layout == "default" && "border-t border-base-300 py-6"
+      ]}
+    >
       <h2 class="text-lg font-semibold">{@title}</h2>
       <p :if={@description} class="text-sm text-base-content/70">{@description}</p>
-      <div class="mt-4 space-y-4">{render_slot(@inner_block)}</div>
+      <div class={if(@layout == "settings", do: "foundation-settings-rows", else: "mt-4 space-y-4")}>
+        {render_slot(@inner_block)}
+      </div>
     </section>
+    """
+  end
+
+  @doc "A compact settings row. The control slot receives the description ID for aria-describedby."
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  attr :description, :string, default: nil
+  attr :control_id, :string, default: nil
+  attr :variant, :string, default: "field", values: ~w(field switch select composite readonly)
+  slot :control, required: true
+  slot :status
+
+  def setting_row(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :described_by,
+        Enum.join(
+          Enum.reject(
+            [
+              assigns.description && "#{assigns.id}-description",
+              assigns.status != [] && "#{assigns.id}-status"
+            ],
+            &(&1 in [nil, false])
+          ),
+          " "
+        )
+      )
+
+    ~H"""
+    <div id={@id} class="foundation-setting-row" data-variant={@variant}>
+      <div class="foundation-setting-copy">
+        <label
+          :if={@control_id && @variant != "readonly"}
+          id={"#{@id}-label"}
+          for={@control_id}
+          class="foundation-setting-label"
+        >
+          {@label}
+        </label>
+        <span
+          :if={!@control_id || @variant == "readonly"}
+          id={"#{@id}-label"}
+          class="foundation-setting-label"
+        >{@label}</span>
+        <p :if={@description} id={"#{@id}-description"} class="foundation-setting-description">
+          {@description}
+        </p>
+        <div :if={@status != []} id={"#{@id}-status"} class="foundation-setting-status">
+          {render_slot(@status)}
+        </div>
+      </div>
+      <div class="foundation-setting-control">{render_slot(@control, @described_by)}</div>
+    </div>
     """
   end
 

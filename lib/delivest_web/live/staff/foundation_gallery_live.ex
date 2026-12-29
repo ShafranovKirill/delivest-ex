@@ -950,6 +950,90 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
       </section>
 
       <section :if={@gallery_view == "settings"} id="gallery-settings" class="space-y-6">
+        <.form_section
+          id="gallery-setting-variants"
+          title={gettext("Settings row variants")}
+          description={gettext("Fixture controls and display states")}
+          layout="settings"
+        >
+          <.setting_row
+            id="gallery-setting-field"
+            control_id="gallery-setting-field-input"
+            label={gettext("Quantity")}
+            description={gettext("Whole units for the example")}
+          >
+            <:control :let={described_by}>
+              <.input
+                id="gallery-setting-field-input"
+                name="gallery_quantity"
+                type="number"
+                value="2"
+                hint={gettext("Enter a whole number")}
+                unit={gettext("pcs")}
+                errors={[gettext("Example validation error")]}
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="gallery-setting-select"
+            variant="select"
+            control_id="gallery-setting-select-input"
+            label={gettext("Fulfillment mode")}
+          >
+            <:control :let={described_by}>
+              <.input
+                id="gallery-setting-select-input"
+                name="gallery_mode"
+                type="select"
+                options={[{gettext("Delivery"), "Delivery"}, {gettext("Pickup"), "Pickup"}]}
+                value="Delivery"
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="gallery-setting-composite"
+            variant="composite"
+            control_id="gallery-setting-composite-input"
+            label={gettext("Opening window")}
+            description={gettext("Set the beginning and the end")}
+          >
+            <:control :let={described_by}>
+              <div
+                role="group"
+                aria-labelledby="gallery-setting-composite-label"
+                class="flex flex-wrap gap-2"
+              >
+                <.input
+                  id="gallery-setting-composite-input"
+                  name="gallery_start"
+                  type="time"
+                  value="09:00"
+                  aria-describedby={described_by}
+                />
+                <.input
+                  id="gallery-setting-composite-end"
+                  name="gallery_end"
+                  type="time"
+                  value="21:00"
+                  aria-label={gettext("Closing time")}
+                  aria-describedby={described_by}
+                />
+              </div>
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="gallery-setting-readonly"
+            variant="readonly"
+            label={gettext("Branch code")}
+            description={gettext("Assigned when the branch is created")}
+          >
+            <:control :let={described_by}>
+              <output aria-labelledby="gallery-setting-readonly-label" aria-describedby={described_by}>MSK1</output>
+            </:control>
+          </.setting_row>
+        </.form_section>
         <.form
           for={@form}
           id="gallery-branch-form"
@@ -1012,28 +1096,63 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
               id="gallery-baseline-compact-section"
               title="Baseline: Preorders and kitchen"
               description="Independent fixture form; one save never writes branch settings"
+              layout="settings"
             >
               <.inputs_for :let={fulfillment} field={@compact_form[:fulfillment]}>
-                <.input
-                  field={fulfillment[:preorder_enabled]}
-                  type="checkbox"
-                  role="switch"
+                <.setting_row
+                  id="gallery-preorder-enabled-row"
+                  variant="switch"
+                  control_id={fulfillment[:preorder_enabled].id}
                   label="Allow preorders"
-                />
-                <div :if={fulfillment[:preorder_enabled].value in [true, "true"]}>
-                  <.input
-                    field={fulfillment[:preorder_when_closed]}
-                    type="checkbox"
-                    role="switch"
+                  description="Customers can schedule a later order."
+                >
+                  <:control :let={described_by}>
+                    <.input
+                      field={fulfillment[:preorder_enabled]}
+                      type="checkbox"
+                      role="switch"
+                      class="staff-switch"
+                      aria-describedby={described_by}
+                    />
+                  </:control>
+                </.setting_row>
+                <div
+                  :if={fulfillment[:preorder_enabled].value in [true, "true"]}
+                  class="foundation-settings-rows"
+                >
+                  <.setting_row
+                    id="gallery-preorder-closed-row"
+                    variant="switch"
+                    control_id={fulfillment[:preorder_when_closed].id}
                     label="Allow preorders outside order intake hours"
-                  />
-                  <.input
-                    field={fulfillment[:preorder_days]}
-                    type="number"
-                    min="0"
-                    max="30"
+                  >
+                    <:control :let={described_by}>
+                      <.input
+                        field={fulfillment[:preorder_when_closed]}
+                        type="checkbox"
+                        role="switch"
+                        class="staff-switch"
+                        aria-describedby={described_by}
+                      />
+                    </:control>
+                  </.setting_row>
+                  <.setting_row
+                    id="gallery-preorder-days-row"
+                    control_id={fulfillment[:preorder_days].id}
                     label="Maximum days in advance"
-                  />
+                    description="A value from 0 to 30 days."
+                  >
+                    <:control :let={described_by}>
+                      <.input
+                        field={fulfillment[:preorder_days]}
+                        type="number"
+                        min="0"
+                        max="30"
+                        unit="days"
+                        aria-describedby={described_by}
+                      />
+                    </:control>
+                  </.setting_row>
                 </div>
                 <input
                   :if={fulfillment[:preorder_enabled].value in [false, "false"]}
@@ -1049,13 +1168,37 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
                 />
               </.inputs_for>
               <.inputs_for :let={kitchen} field={@compact_form[:kitchen]}>
-                <.input field={kitchen[:enabled]} type="checkbox" role="switch" label="Kitchen works" />
-                <.input
-                  field={kitchen[:lead_minutes]}
-                  type="number"
-                  min="0"
+                <.setting_row
+                  id="gallery-kitchen-enabled-row"
+                  variant="switch"
+                  control_id={kitchen[:enabled].id}
+                  label="Kitchen works"
+                >
+                  <:control :let={described_by}>
+                    <.input
+                      field={kitchen[:enabled]}
+                      type="checkbox"
+                      role="switch"
+                      class="staff-switch"
+                      aria-describedby={described_by}
+                    />
+                  </:control>
+                </.setting_row>
+                <.setting_row
+                  id="gallery-kitchen-lead-row"
+                  control_id={kitchen[:lead_minutes].id}
                   label="Send to the kitchen, minutes before the time"
-                />
+                >
+                  <:control :let={described_by}>
+                    <.input
+                      field={kitchen[:lead_minutes]}
+                      type="number"
+                      min="0"
+                      unit="minutes"
+                      aria-describedby={described_by}
+                    />
+                  </:control>
+                </.setting_row>
               </.inputs_for>
             </.form_section>
             <p :if={@compact_error} id="gallery-baseline-compact-error" role="alert">

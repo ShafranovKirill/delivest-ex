@@ -3,6 +3,37 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
   import Phoenix.LiveViewTest
   alias DelivestWeb.Staff.FoundationComponents
 
+  test "settings row exposes one linked label and a description without a save live region" do
+    document =
+      render_component(&FoundationComponents.setting_row/1,
+        id: "sample-row",
+        label: "Sample value",
+        description: "Only an example",
+        control_id: "sample-input",
+        status: [%{inner_block: fn _, _ -> "Available" end}],
+        control: [
+          %{
+            inner_block: fn _, described_by ->
+              Phoenix.HTML.raw(~s(<input id="sample-input" aria-describedby="#{described_by}">))
+            end
+          }
+        ]
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(document, "#sample-row label[for='sample-input']") |> Enum.any?()
+
+    assert LazyHTML.query(
+             document,
+             "#sample-input[aria-describedby='sample-row-description sample-row-status']"
+           )
+           |> Enum.any?()
+
+    assert LazyHTML.query(document, "#sample-row-status") |> Enum.any?()
+
+    refute LazyHTML.query(document, "#sample-row [role='status']") |> Enum.any?()
+  end
+
   test "pagination displays a valid legacy page size alongside the new choices" do
     html =
       render_component(&DelivestWeb.CoreComponents.pagination/1,

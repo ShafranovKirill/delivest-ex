@@ -33,6 +33,20 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
              live(conn, ~p"/staff/branches/split/edit/unknown")
   end
 
+  test "status settings render compact switches without extra checkbox labels", %{conn: conn} do
+    branch = insert(:branch, slug: "compact-status")
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/status")
+
+    assert has_element?(view, "#branch-active-row input[role='switch']")
+
+    assert has_element?(
+             view,
+             "#branch-maintenance-settings input[role='switch'][aria-describedby~='branch-maintenance-settings-description']"
+           )
+
+    refute has_element?(view, "#branch-active-row .staff-label-text")
+  end
+
   test "legacy YCart URL redirects only staff with integration read access", %{conn: conn} do
     branch = insert(:branch, slug: "legacy-ycart")
 
@@ -111,6 +125,12 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     path = ~p"/staff/branches/#{branch.slug}/edit/preorders"
     {:ok, view, _} = live(conn, path)
     assert has_element?(view, "#branch-preorders input[type=number][value='2']")
+    assert has_element?(view, "#branch-preorder-enabled-row label[for$='preorder_enabled']")
+
+    assert has_element?(
+             view,
+             "#branch-preorder-days-row input[aria-describedby~='branch-preorder-days-row-description'][aria-describedby*='preorder_days-unit']"
+           )
 
     for days <- ["-1", "31"] do
       view
@@ -144,6 +164,49 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
              |> render_submit()
 
     refute Repo.get_by!(Branch.BranchInfo, branch_id: branch.id).fulfillment.preorder_enabled
+  end
+
+  test "kitchen settings use compact rows and retain checkbox false and lead minutes", %{
+    conn: conn
+  } do
+    branch = insert(:branch, slug: "compact-kitchen")
+    path = ~p"/staff/branches/#{branch.slug}/edit/kitchen"
+    {:ok, view, _} = live(conn, path)
+
+    assert has_element?(view, "#branch-kitchen-enabled-row input[role='switch']")
+    assert has_element?(view, "#branch-kitchen-lead-row label[for$='lead_minutes']")
+
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> form("#branch-form",
+               branch_form: %{kitchen: %{enabled: "false", lead_minutes: "23"}}
+             )
+             |> render_submit()
+
+    kitchen = Repo.get_by!(Branch.BranchInfo, branch_id: branch.id).kitchen
+    refute kitchen.enabled
+    assert kitchen.lead_minutes == 23
+  end
+
+  test "preorder row validation and conflict retain the entered draft", %{conn: conn} do
+    branch = insert(:branch, slug: "compact-preorder-draft")
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/preorders")
+
+    view
+    |> form("#branch-form", branch_form: %{fulfillment: %{preorder_days: "31"}})
+    |> render_change()
+
+    assert has_element?(view, "#branch-preorder-days-row input[value='31'][aria-invalid='true']")
+
+    view
+    |> form("#branch-form", branch_form: %{fulfillment: %{preorder_days: "3"}})
+    |> render_change()
+
+    branch |> Branch.changeset(%{"name" => "External change"}) |> Repo.update!()
+    view |> form("#branch-form") |> render_submit()
+
+    assert has_element?(view, "#branch-form-conflict[role='alert']")
+    assert has_element?(view, "#branch-preorder-days-row input[value='3']")
   end
 
   test "working day can be turned off and back on without losing its hours", %{conn: conn} do

@@ -4,7 +4,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   import DelivestWeb.Staff.BranchLive.LocationFields
 
   import DelivestWeb.Staff.FoundationComponents,
-    only: [changeset_errors: 1, error_summary: 1, form_section: 1]
+    only: [changeset_errors: 1, error_summary: 1, form_section: 1, setting_row: 1]
 
   alias Delivest.Identity
   alias Delivest.Identity.Branch
@@ -349,7 +349,15 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
           errors={changeset_errors(@form.source)}
           form_name="branch_form"
         />
-        <.form_section id="branch-form-fields" title={gettext("Settings")}>
+        <.form_section
+          id="branch-form-fields"
+          title={gettext("Settings")}
+          layout={
+            if @section.id in [:preorders, :kitchen, :status, :rating, :cancellation],
+              do: "settings",
+              else: "default"
+          }
+        >
           <div :if={@section.id == :general} class="space-y-4">
             <div class="grid gap-4 sm:grid-cols-2">
               <.input field={@form[:name]} type="text" label={gettext("Branch Name")} required />
@@ -371,53 +379,76 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
               />
             </div>
           </div>
-          <div :if={@section.id == :rating} class="flex items-end gap-2">
-            <.input
-              field={@form[:manual_rating]}
-              type="number"
-              min="1"
-              max="5"
-              step="0.1"
-              label={gettext("Manual rating")}
-            />
-            <button
-              type="button"
-              class="staff-button staff-button-ghost"
-              phx-click="clear_rating"
-              phx-target={@myself}
-            >
-              {gettext("Clear")}
-            </button>
-          </div>
-          <div :if={@section.id == :status or @action == :new} class="space-y-4">
-            <.input
-              field={@form[:is_active]}
-              type="checkbox"
-              role="switch"
-              class="staff-switch"
+          <.setting_row
+            :if={@section.id == :rating}
+            id="branch-rating-row"
+            variant="composite"
+            control_id={@form[:manual_rating].id}
+            label={gettext("Manual rating")}
+          >
+            <:control :let={described_by}>
+              <div class="flex items-end gap-2">
+                <.input
+                  field={@form[:manual_rating]}
+                  type="number"
+                  min="1"
+                  max="5"
+                  step="0.1"
+                  aria-describedby={described_by}
+                />
+                <.button
+                  type="button"
+                  variant="outline"
+                  phx-click="clear_rating"
+                  phx-target={@myself}
+                  aria-label={gettext("Clear manual rating")}
+                >
+                  {gettext("Clear")}
+                </.button>
+              </div>
+            </:control>
+          </.setting_row>
+          <div :if={@section.id == :status or @action == :new} class="foundation-settings-rows">
+            <.setting_row
+              id="branch-active-row"
+              variant="switch"
+              control_id={@form[:is_active].id}
               label={gettext("Active")}
-            />
-            <div id="branch-maintenance-settings" class="border-t border-base-300 pt-4 space-y-2">
-              <.input
-                field={@form[:maintenance_enabled]}
-                type="checkbox"
-                role="switch"
-                class="staff-switch"
-                label={gettext("Maintenance for this branch")}
-              />
-              <p
-                :if={Delivest.Franchise.get_settings().maintenance_enabled}
-                id="branch-maintenance-inherited"
-                class="text-sm text-warning"
-              >
-                {gettext(
-                  "Maintenance is enabled for the entire franchise. This branch cannot override it."
-                )}
-              </p>
-              <p class="text-sm text-base-content/60">
-                {gettext("Existing orders and staff tools remain available.")}
-              </p>
-            </div>
+            >
+              <:control :let={described_by}>
+                <.input
+                  field={@form[:is_active]}
+                  type="checkbox"
+                  role="switch"
+                  class="staff-switch"
+                  aria-describedby={described_by}
+                />
+              </:control>
+            </.setting_row>
+            <.setting_row
+              id="branch-maintenance-settings"
+              variant="switch"
+              control_id={@form[:maintenance_enabled].id}
+              label={gettext("Maintenance for this branch")}
+              description={gettext("Existing orders and staff tools remain available.")}
+            >
+              <:status :if={Delivest.Franchise.get_settings().maintenance_enabled}>
+                <p id="branch-maintenance-inherited" class="text-sm text-warning">
+                  {gettext(
+                    "Maintenance is enabled for the entire franchise. This branch cannot override it."
+                  )}
+                </p>
+              </:status>
+              <:control :let={described_by}>
+                <.input
+                  field={@form[:maintenance_enabled]}
+                  type="checkbox"
+                  role="switch"
+                  class="staff-switch"
+                  aria-describedby={described_by}
+                />
+              </:control>
+            </.setting_row>
           </div>
 
           <.inputs_for :let={method} :if={@section.id == :fulfillment} field={@form[:fulfillment]}>
@@ -451,36 +482,66 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
           </.inputs_for>
 
           <.inputs_for :let={settings} :if={@section.id == :preorders} field={@form[:fulfillment]}>
-            <div class="space-y-4" id="branch-preorders">
-              <.input
-                field={settings[:preorder_enabled]}
-                type="checkbox"
-                role="switch"
+            <div class="foundation-settings-rows" id="branch-preorders">
+              <.setting_row
+                id="branch-preorder-enabled-row"
+                variant="switch"
+                control_id={settings[:preorder_enabled].id}
                 label={gettext("Allow preorders")}
-              />
-              <p class="text-sm text-base-content/70">
-                {gettext("When disabled, customers can only order as soon as possible.")}
-              </p>
-              <div :if={settings[:preorder_enabled].value in [true, "true"]} class="space-y-4">
-                <.input
-                  field={settings[:preorder_when_closed]}
-                  type="checkbox"
-                  role="switch"
+                description={gettext("When disabled, customers can only order as soon as possible.")}
+              >
+                <:control :let={described_by}>
+                  <.input
+                    field={settings[:preorder_enabled]}
+                    type="checkbox"
+                    role="switch"
+                    class="staff-switch"
+                    aria-describedby={described_by}
+                  />
+                </:control>
+              </.setting_row>
+              <div
+                :if={settings[:preorder_enabled].value in [true, "true"]}
+                class="foundation-settings-rows"
+              >
+                <.setting_row
+                  id="branch-preorder-closed-row"
+                  variant="switch"
+                  control_id={settings[:preorder_when_closed].id}
                   label={gettext("Allow preorders outside order intake hours")}
-                />
-                <.input
-                  field={settings[:preorder_days]}
-                  type="number"
-                  min="0"
-                  max="30"
-                  required
+                >
+                  <:control :let={described_by}>
+                    <.input
+                      field={settings[:preorder_when_closed]}
+                      type="checkbox"
+                      role="switch"
+                      class="staff-switch"
+                      aria-describedby={described_by}
+                    />
+                  </:control>
+                </.setting_row>
+                <.setting_row
+                  id="branch-preorder-days-row"
+                  control_id={settings[:preorder_days].id}
                   label={gettext("Maximum days in advance")}
-                />
-                <p class="text-sm text-base-content/70">
-                  {gettext(
-                    "Enter 0 for today only, or 2 for today, tomorrow and the day after. Maximum 30 days."
-                  )}
-                </p>
+                  description={
+                    gettext(
+                      "Enter 0 for today only, or 2 for today, tomorrow and the day after. Maximum 30 days."
+                    )
+                  }
+                >
+                  <:control :let={described_by}>
+                    <.input
+                      field={settings[:preorder_days]}
+                      type="number"
+                      min="0"
+                      max="30"
+                      required
+                      unit={gettext("days")}
+                      aria-describedby={described_by}
+                    />
+                  </:control>
+                </.setting_row>
               </div>
               <%!-- Keep hidden draft values in the form for LiveView's reconnect recovery. --%>
               <input
@@ -503,18 +564,27 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
           </.inputs_for>
 
           <.inputs_for :let={method} :if={@section.id == :cancellation} field={@form[:fulfillment]}>
-            <div class="space-y-2">
-              <.input
-                field={method[:client_cancellation]}
-                type="checkbox"
-                label={gettext("Allow customers to cancel orders")}
-              />
-              <p class="mt-1 text-sm text-base-content/60">
-                {gettext(
+            <.setting_row
+              id="branch-cancellation-row"
+              variant="switch"
+              control_id={method[:client_cancellation].id}
+              label={gettext("Allow customers to cancel orders")}
+              description={
+                gettext(
                   "Customers can cancel only new orders that staff have not accepted yet. Other order restrictions still apply."
-                )}
-              </p>
-            </div>
+                )
+              }
+            >
+              <:control :let={described_by}>
+                <.input
+                  field={method[:client_cancellation]}
+                  type="checkbox"
+                  role="switch"
+                  class="staff-switch"
+                  aria-describedby={described_by}
+                />
+              </:control>
+            </.setting_row>
           </.inputs_for>
 
           <.location_fields
@@ -546,21 +616,37 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
               navigate={~p"/staff/settings/features?#{%{branch: @branch.slug, feature: "kitchen"}}"}
               class="staff-link"
             >{gettext("Kitchen screen availability")}</.link>
-            <.input
-              field={kitchen[:enabled]}
-              type="checkbox"
-              role="switch"
-              class="staff-switch"
+            <.setting_row
+              id="branch-kitchen-enabled-row"
+              variant="switch"
+              control_id={kitchen[:enabled].id}
               label={gettext("Kitchen works")}
-            />
-            <div class="grid gap-4 sm:grid-cols-2">
-              <.input
-                field={kitchen[:lead_minutes]}
-                type="number"
-                min="0"
-                label={gettext("Send to the kitchen, minutes before the time")}
-              />
-            </div>
+            >
+              <:control :let={described_by}>
+                <.input
+                  field={kitchen[:enabled]}
+                  type="checkbox"
+                  role="switch"
+                  class="staff-switch"
+                  aria-describedby={described_by}
+                />
+              </:control>
+            </.setting_row>
+            <.setting_row
+              id="branch-kitchen-lead-row"
+              control_id={kitchen[:lead_minutes].id}
+              label={gettext("Send to the kitchen, minutes before the time")}
+            >
+              <:control :let={described_by}>
+                <.input
+                  field={kitchen[:lead_minutes]}
+                  type="number"
+                  min="0"
+                  unit={gettext("minutes")}
+                  aria-describedby={described_by}
+                />
+              </:control>
+            </.setting_row>
           </.inputs_for>
 
           <.table

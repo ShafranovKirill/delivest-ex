@@ -312,7 +312,7 @@ defmodule DelivestWeb.CoreComponents do
           class={[@class || "staff-checkbox", @errors != [] && "staff-checkbox-error!"]}
           {Map.drop(@rest, [:"aria-describedby"])}
         />
-        <span class="staff-label-text font-medium">{@label}</span>
+        <span :if={@label} class="staff-label-text font-medium">{@label}</span>
       </label>
       <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
         <.error :for={msg <- @errors}>{msg}</.error>
