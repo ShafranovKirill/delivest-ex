@@ -72,7 +72,12 @@ defmodule Delivest.Fiscal.ReceiptListTest do
     assert fallback_meta.page == 1
     assert fallback_meta.page_size == 20
 
-    for {size, expected} <- [{10, 20}, {"25", 20}, {20, 20}, {"50", 50}, {100, 100}, {"junk", 20}] do
+    sizes =
+      for {size, expected} <- [{10, 20}, {25, 20}, {20, 20}, {50, 50}, {100, 100}],
+          value <- [size, to_string(size)],
+          do: {value, expected}
+
+    for {size, expected} <- sizes ++ [{"junk", 20}] do
       {rows, meta} = Fiscal.list_branch_page(branch.id, %{"page_size" => size, "page" => "999"})
       assert meta.page_size == expected
       assert meta.page == max(1, ceil(26 / expected))
