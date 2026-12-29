@@ -15032,3 +15032,114 @@ msgstr "Операции"
 
 msgid "Advertising"
 msgstr "Реклама"
+
+msgid "Accrual"
+msgstr "Начисление"
+
+msgid "Accrual reversal"
+msgstr "Отмена начисления"
+
+msgid "Across all recorded history, %{payments} payments and %{refunds} refunds lack a verified event time and cannot be assigned to this period."
+msgstr "За всю историю у %{payments} платежей и %{refunds} возвратов нет подтверждённого времени события. Их нельзя отнести к выбранному периоду."
+
+msgid "Adjustment"
+msgstr "Корректировка"
+
+msgid "Completed order uses"
+msgstr "Применения в завершённых заказах"
+
+msgid "Confirmed payments"
+msgstr "Подтверждённые платежи"
+
+msgid "Coverage"
+msgstr "Покрытие"
+
+msgid "Credit"
+msgstr "Приход"
+
+msgid "Daily totals"
+msgstr "Итоги по дням"
+
+msgid "Debit"
+msgstr "Расход"
+
+msgid "Declined"
+msgstr "Отклонён"
+
+msgid "Difference"
+msgstr "Разница"
+
+msgid "Difference is confirmed payments less successful refunds in this period. It is not profit or a bank balance."
+msgstr "Разница — подтверждённые платежи за период за вычетом успешных возвратов. Это не прибыль и не остаток на банковском счёте."
+
+msgid "External CRM balances are not included."
+msgstr "Остатки во внешней CRM не включены."
+
+msgid "External CRM loyalty is used in %{count} branches; its transactions and balances are unavailable here."
+msgstr "В %{count} филиалах лояльностью управляет внешняя CRM; её операции и остатки здесь недоступны."
+
+msgid "Historical event coverage has not been verified. A missing event is not counted as zero."
+msgstr "Полнота исторических событий не подтверждена. Отсутствующее событие не считается нулём."
+
+msgid "ID"
+msgstr "ID"
+
+msgid "Internal bonus ledger balance"
+msgstr "Остаток во внутреннем журнале бонусов"
+
+msgid "Kind"
+msgstr "Вид"
+
+msgid "Loading report"
+msgstr "Загрузка отчёта"
+
+msgid "Measured"
+msgstr "Подтверждено"
+
+msgid "Missing source events"
+msgstr "Нет исходных событий"
+
+msgid "Module unavailable in %{count} branches"
+msgstr "Модуль недоступен в %{count} филиалах"
+
+msgid "Money"
+msgstr "Деньги"
+
+msgid "No recorded events in this period"
+msgstr "За этот период нет записанных событий"
+
+msgid "Only promotions applied to completed orders are counted."
+msgstr "Учитываются только акции, применённые к завершённым заказам."
+
+msgid "Recorded at"
+msgstr "Дата записи"
+
+msgid "Recorded time; event time unavailable"
+msgstr "Показано время записи; время события недоступно"
+
+msgid "Redemption"
+msgstr "Списание"
+
+msgid "Refund"
+msgstr "Возврат"
+
+msgid "Shared operation"
+msgstr "Общая операция"
+
+msgid "Some source events are missing; these figures are incomplete."
+msgstr "Часть исходных событий отсутствует; показатели неполные."
+
+msgid "Spend"
+msgstr "Списание"
+
+msgid "Succeeded"
+msgstr "Успешно"
+
+msgid "Successful refunds"
+msgstr "Успешные возвраты"
+
+msgid "The report is temporarily unavailable"
+msgstr "Отчёт временно недоступен"
+
+msgid "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."
+msgstr "Платежи относятся к дате подтверждения. Выручка от продаж учитывает завершённые заказы по дате создания заказа."

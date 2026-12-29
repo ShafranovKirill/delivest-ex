@@ -129,9 +129,15 @@ defmodule Delivest.Analytics.DeliveryQualityTest do
       )
     )
 
+    # Network days use the franchise zone (Moscow), so the Vladivostok-local
+    # order created on the prior Moscow date belongs to the prior network day.
     assert {:ok,
-            %{summary: %{total: 2, measured: 0, missing: 2, coverage: 0.0, on_time_rate: nil}}} =
+            %{summary: %{total: 1, measured: 0, missing: 1, coverage: 0.0, on_time_rate: nil}}} =
              DeliveryQuality.read(staff, :network, {day, day})
+
+    assert {:ok, branch_rows} = DeliveryQuality.branch_summary(staff, :network, {day, day})
+    assert Enum.find(branch_rows, &(&1.branch_id == branch.id)).total == 0
+    assert Enum.find(branch_rows, &(&1.branch_id == foreign.id)).total == 1
 
     assert {:error, :forbidden} = DeliveryQuality.read(staff, {:branch, foreign.id}, {day, day})
     assert {:error, :forbidden} = DeliveryQuality.read(staff, {:branch, branch.id}, {day, day})

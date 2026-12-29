@@ -261,3 +261,10 @@
 .staff-row-dropdown .staff-menu-destructive:is(:hover, :focus-visible) {
   background: color-mix(in oklch, var(--staff-destructive) 10%, transparent);
 }
+
+/* The floating branch controls cover navigation when the sidebar is scrolled. */
+@media (min-width: 720px) {
+  html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-branch {
+    background: var(--staff-sidebar-surface);
+  }
+}

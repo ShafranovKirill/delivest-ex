@@ -601,7 +601,7 @@ defmodule DelivestWeb.StaffNav do
 
       enabled =
         Features.enabled_branches_many(
-          ~w(analytics_basic analytics_extended analytics_franchise analytics_links analytics_funnel),
+          ~w(analytics_basic analytics_extended analytics_franchise analytics_links analytics_funnel promotions loyalty),
           branch_ids
         )
 
@@ -633,10 +633,22 @@ defmodule DelivestWeb.StaffNav do
           gettext("Cancellations"),
           gettext("Sales")
         ),
+        network_report(:network_money, "money", gettext("Money"), gettext("Finance")),
+        network_report(:network_payments, "payments", gettext("Payments"), gettext("Finance")),
+        network_report(:network_refunds, "refunds", gettext("Refunds"), gettext("Finance")),
+        network_report(:network_receipts, "receipts", gettext("Receipts"), gettext("Finance")),
         network_report(:network_channels, "channels", gettext("Channels"), gettext("Audience")),
         network_report(:network_sources, "sources", gettext("Sources"), gettext("Audience")),
         network_report(:network_funnel, "funnel", gettext("Sales funnel"), gettext("Audience")),
         network_report(:network_customers, "customers", gettext("Buyers"), gettext("Audience")),
+        network_report(:network_delivery, "delivery", gettext("Delivery"), gettext("Operations")),
+        network_report(
+          :network_promotions,
+          "promotions",
+          gettext("Promotions"),
+          gettext("Operations")
+        ),
+        network_report(:network_loyalty, "loyalty", gettext("Loyalty"), gettext("Operations")),
         network_report(
           :network_advertising,
           "advertising",
@@ -681,6 +693,22 @@ defmodule DelivestWeb.StaffNav do
 
       :network_advertising ->
         Features.enabled?("yandex_costs", :franchise)
+
+      :network_promotions ->
+        network_feature_enabled?(enabled, "promotions")
+
+      :network_loyalty ->
+        network_feature_enabled?(enabled, "loyalty")
+
+      id
+      when id in [
+             :network_money,
+             :network_payments,
+             :network_refunds,
+             :network_receipts,
+             :network_delivery
+           ] ->
+        true
 
       _ ->
         network_feature_enabled?(enabled, "analytics_basic")

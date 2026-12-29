@@ -16,6 +16,7 @@ defmodule DelivestWeb.StaffBranchPath do
     analytics/comparison analytics/advertising integrations integrations/zvonok integrations/dadata integrations/yookassa
     network network/comparison network/sales network/products network/categories network/orders network/cancellations
     network/channels network/sources network/funnel network/customers network/advertising
+    network/money network/payments network/refunds network/receipts network/delivery network/promotions network/loyalty
     integrations/yandex-eda integrations/yandex-ads settings franchise branches employee roles clients segments marketing marketing/bonuses
     marketing/policies diagnostics logs logs/raw logs/errors franchise/android franchise/printing
     franchise/printing/customer franchise/printing/kitchen franchise/printing/fiscal franchise/fiscal franchise/loyalty
@@ -66,6 +67,13 @@ defmodule DelivestWeb.StaffBranchPath do
     "network/funnel" => ~w(period from to compare compare_from compare_to granularity channel),
     "network/customers" => ~w(period from to compare compare_from compare_to granularity),
     "network/advertising" => ~w(period from to compare compare_from compare_to granularity),
+    "network/money" => ~w(period from to),
+    "network/payments" => ~w(period from to page page_size),
+    "network/refunds" => ~w(period from to page page_size),
+    "network/receipts" => ~w(period from to page page_size),
+    "network/delivery" => ~w(period from to),
+    "network/promotions" => ~w(period from to page page_size),
+    "network/loyalty" => ~w(period from to page page_size),
     "products" => ~w(search is_active page_size order_by order_directions[]),
     "orders" =>
       ~w(status search period problem sort date_from date_to receiving payment source page_size),

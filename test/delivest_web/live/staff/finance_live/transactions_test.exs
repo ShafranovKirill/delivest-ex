@@ -46,7 +46,7 @@ defmodule DelivestWeb.Staff.FinanceLive.TransactionsTest do
              "#transactions-toolbar a[href='/staff/b/#{branch.slug}/finance/payments']"
            )
 
-    assert has_element?(lv, "#transactions-page-size option[value='25'][selected]")
+    refute has_element?(lv, "#transactions-page-size")
   end
 
   test "status, order search and local day filter the register without crossing branches", %{

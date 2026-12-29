@@ -51,6 +51,9 @@ defmodule DelivestWeb.Hooks.FeatureAccess do
            :features_changed, %{view: Staff.DashboardLive.Index} = socket ->
              {:cont, bump_navigation(socket)}
 
+           :features_changed, %{view: Staff.NetworkOperationsLive} = socket ->
+             {:cont, bump_navigation(socket)}
+
            :features_changed, %{view: Staff.MarketingLive.Hub} = socket ->
              {:cont, bump_navigation(socket)}
 

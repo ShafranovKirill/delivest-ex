@@ -96,7 +96,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.IndexTest do
     assert_patch(lv)
     assert has_element?(lv, "#receipt-row-#{listed.id}")
     refute has_element?(lv, "#receipt-row-#{other.id}")
-    assert has_element?(lv, "#receipts-page-size option[value='25'][selected]")
+    refute has_element?(lv, "#receipts-page-size")
   end
 
   test "existing receipt remains visible after CRM takes ownership", %{conn: conn} do
