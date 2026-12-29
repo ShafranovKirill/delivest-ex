@@ -15,6 +15,24 @@ defmodule DelivestWeb.CommandSearch do
   def run(staff, branch, query, opts \\ []) do
     query = String.trim(query)
 
+    case Identity.fresh_staff(staff) do
+      nil ->
+        []
+
+      fresh ->
+        branch = visible_branch(fresh, branch)
+        navigation_branch = visible_branch(fresh, Keyword.get(opts, :navigation_branch, branch))
+        results(fresh, branch, query, Keyword.put(opts, :navigation_branch, navigation_branch))
+    end
+  end
+
+  defp visible_branch(_staff, nil), do: nil
+
+  defp visible_branch(staff, branch) do
+    if Identity.has_branch_access?(staff, branch.id), do: branch
+  end
+
+  defp results(staff, branch, query, opts) do
     [
       group(
         :pages,
@@ -64,7 +82,8 @@ defmodule DelivestWeb.CommandSearch do
   end
 
   defp orders(staff, branch, query) do
-    if searchable?(query) and not is_nil(branch) and can?(staff, "orders.read") do
+    if searchable?(query) and not is_nil(branch) and
+         Identity.authorize(staff, "orders.read", branch.id) == :ok do
       %{branch_id: branch.id, search: query}
       |> Orders.list_latest_orders(@limit)
       |> Enum.map(&order_item(&1, branch))

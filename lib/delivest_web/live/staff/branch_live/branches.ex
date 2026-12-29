@@ -7,23 +7,28 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
   import DelivestWeb.Staff.FoundationComponents, only: [status_badge: 1]
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(_params, _session, socket), do: {:ok, load_branches(socket)}
+
+  defp load_branches(socket) do
     staff = socket.assigns.current_staff
 
     if Sections.list_access?(staff) do
       branches = Identity.list_branch_for_staff(staff, preload: [:info])
 
-      {:ok,
-       assign(socket,
-         branches: branches,
-         page_title: gettext("Settings for branches")
-       )}
+      assign(socket,
+        branches: branches,
+        page_title: gettext("Settings for branches")
+      )
     else
-      {:ok,
-       socket
-       |> put_flash(:error, gettext("Permission denied"))
-       |> redirect(to: ~p"/staff/branches/select")}
+      socket
+      |> put_flash(:error, gettext("Permission denied"))
+      |> redirect(to: ~p"/staff/branches/select")
     end
+  end
+
+  @impl true
+  def handle_info(event, socket) when event in [:role_updated, :staff_updated] do
+    {:noreply, load_branches(socket)}
   end
 
   def staff_back_item(_assigns) do

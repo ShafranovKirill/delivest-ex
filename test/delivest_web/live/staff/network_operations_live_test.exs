@@ -77,8 +77,52 @@ defmodule DelivestWeb.Staff.NetworkOperationsLiveTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id})
     {:ok, view, _} = live(conn, "/staff/network/money?period=today")
     render_async(view)
+    parent = self()
+    period = :sys.get_state(view.pid).socket.assigns.period
+
+    report_task =
+      Task.async(fn ->
+        result = Delivest.Analytics.NetworkOperations.read(staff, "money", period)
+        send(parent, :report_ready)
+
+        receive do
+          :deliver_report -> {:ok, {result, %{branch: "stale"}}}
+        end
+      end)
+
+    Ecto.Adapters.SQL.Sandbox.allow(Delivest.Repo, self(), report_task.pid)
+    assert_receive :report_ready
     role |> Ecto.Changeset.change(permissions: []) |> Delivest.Repo.update!()
     Cachex.del(:staff_cache, staff.id)
+
+    stale_socket =
+      view.pid
+      |> :sys.get_state()
+      |> Map.fetch!(:socket)
+      |> Phoenix.Component.assign(:loading, true)
+
+    send(report_task.pid, :deliver_report)
+    late_success = Task.await(report_task)
+    assert {:ok, {{:ok, _report}, _branches}} = late_success
+
+    for late_result <- [
+          late_success,
+          {:ok, {{:error, :stale}, %{branch: "stale"}}},
+          {:exit, :stale}
+        ] do
+      assert {:noreply, cleared} =
+               DelivestWeb.Staff.NetworkOperationsLive.handle_async(
+                 :network_report,
+                 late_result,
+                 stale_socket
+               )
+
+      assert cleared.assigns.report == nil
+      assert cleared.assigns.branches == %{}
+      assert cleared.assigns.error == nil
+      assert cleared.assigns.loading == false
+    end
+
     send(view.pid, :role_updated)
     assert_redirect(view)
     assert {:error, {:redirect, _}} = live(conn, "/staff/network/money?period=today")

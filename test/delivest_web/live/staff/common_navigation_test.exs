@@ -24,6 +24,61 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     init_test_session(conn, session)
   end
 
+  test "branch chooser reloads grants despite a warm staff cache", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["branches.read"]))
+    grant = insert(:staff_branch, staff: staff, branch: branch)
+    assert {:ok, _} = Delivest.Identity.get_staff(staff.id, preload: [:role, :branches])
+
+    Repo.delete!(grant)
+
+    {:ok, chooser, _} =
+      live(init_test_session(conn, %{"staff_id" => staff.id}), ~p"/staff/branches/select")
+
+    refute has_element?(chooser, "#branch-select-card-#{branch.id}")
+    Cachex.del(:staff_cache, staff.id)
+  end
+
+  test "open branch views and command search drop a revoked grant", %{conn: conn} do
+    branch = insert(:branch)
+
+    staff =
+      insert(:staff,
+        role: insert(:role, permissions: ["branches.read", "branches.update", "orders.read"])
+      )
+
+    grant = insert(:staff_branch, staff: staff, branch: branch)
+
+    assert {:ok, cached_staff} =
+             Delivest.Identity.get_staff(staff.id, preload: [:role, :branches])
+
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+
+    {:ok, chooser, _} = live(conn, ~p"/staff/branches/select")
+    {:ok, branches, _} = live(conn, ~p"/staff/branches")
+    {:ok, edit, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+    assert has_element?(chooser, "#branch-select-card-#{branch.id}")
+    assert has_element?(branches, "#branch-card-#{branch.id}")
+
+    Repo.delete!(grant)
+    Enum.each([chooser, branches, edit], &send(&1.pid, :staff_updated))
+
+    refute has_element?(chooser, "#branch-select-card-#{branch.id}")
+    refute has_element?(branches, "#branch-card-#{branch.id}")
+    assert_redirect(edit, ~p"/staff/branches")
+
+    results = DelivestWeb.CommandSearch.run(cached_staff, branch, "Branch")
+
+    refute Enum.any?(results, fn group ->
+             Enum.any?(group.items, &String.starts_with?(&1.path, "/staff/b/#{branch.slug}/"))
+           end)
+
+    assert {:error, {:live_redirect, %{to: "/staff/branches"}}} =
+             live(conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+
+    Cachex.del(:staff_cache, staff.id)
+  end
+
   test "orders section links keep the branch and mark the current page", %{conn: conn} do
     branch = insert(:branch)
     admin_conn = login(conn, ["admin"], [branch], branch.id)

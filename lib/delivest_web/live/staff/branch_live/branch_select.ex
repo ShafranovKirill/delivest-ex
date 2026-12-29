@@ -9,6 +9,10 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
 
   @impl true
   def mount(params, _session, socket) do
+    {:ok, load_choices(socket, params)}
+  end
+
+  defp load_choices(socket, params) do
     staff = socket.assigns[:current_staff]
     to = if StaffBranchPath.valid_section?(params["to"]), do: params["to"]
     kitchen_only? = Kitchen.account?(staff)
@@ -42,18 +46,28 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
     navigation_branch = chooser_navigation_branch(entries, from)
     navigation_path = chooser_navigation_path(from, to, navigation_branch)
 
-    {:ok,
-     assign(socket,
-       entries: entries,
-       page_title: gettext("Select a branch"),
-       kitchen_only?: kitchen_only?,
-       available?: Enum.any?(entries, & &1.kitchen?),
-       to: to,
-       from: from,
-       return_to: return_to,
-       chooser_navigation_path: navigation_path,
-       chooser_navigation_branch: navigation_branch
-     )}
+    assign(socket,
+      entries: entries,
+      page_title: gettext("Select a branch"),
+      kitchen_only?: kitchen_only?,
+      available?: Enum.any?(entries, & &1.kitchen?),
+      to: to,
+      from: from,
+      return_to: return_to,
+      chooser_navigation_path: navigation_path,
+      chooser_navigation_branch: navigation_branch
+    )
+  end
+
+  @impl true
+  def handle_info(event, socket) when event in [:role_updated, :staff_updated] do
+    params = %{
+      "to" => socket.assigns.to,
+      "from" => socket.assigns.from,
+      "return_to" => socket.assigns.return_to
+    }
+
+    {:noreply, load_choices(socket, params)}
   end
 
   def staff_back_item(assigns) do

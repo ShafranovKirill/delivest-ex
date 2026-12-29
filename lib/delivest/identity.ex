@@ -25,6 +25,13 @@ defmodule Delivest.Identity do
   defdelegate save_last_selected_branch(staff, branch), to: Staffs
 
   @doc "Reloads the current staff permissions and branch grants for a write action."
+  def fresh_staff(id) when is_binary(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> fresh_staff(%Staff{id: uuid})
+      :error -> nil
+    end
+  end
+
   def fresh_staff(%Staff{id: id}) when not is_nil(id) do
     from(staff in Staff, where: staff.id == ^id and is_nil(staff.deleted_at))
     |> Repo.one()

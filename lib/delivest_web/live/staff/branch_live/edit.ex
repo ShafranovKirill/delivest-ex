@@ -366,6 +366,38 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   end
 
   @impl true
+  def handle_info(event, socket) when event in [:role_updated, :staff_updated] do
+    staff = socket.assigns.current_staff
+    section = socket.assigns[:section]
+    branch = socket.assigns.branch
+    action = socket.assigns.live_action
+
+    allowed? =
+      case action do
+        :new ->
+          Identity.can?(staff, "branches.read") and Identity.can?(staff, "branches.create")
+
+        _ ->
+          Identity.has_branch_access?(staff, branch.id) and
+            allowed_section?(action, section && Atom.to_string(section.id), staff)
+      end
+
+    if allowed? do
+      {:noreply,
+       assign(socket,
+         settings_branches: Identity.list_branch_for_staff(staff),
+         topics: if(branch.id, do: Sections.topics(staff, branch), else: []),
+         can_edit_identity: Sections.profile_access?(staff),
+         can_manage_intake: is_nil(section) and can_manage_intake?(staff, branch.id)
+       )}
+    else
+      {:noreply,
+       socket
+       |> put_flash(:error, gettext("Permission denied"))
+       |> push_navigate(to: ~p"/staff/branches")}
+    end
+  end
+
   def handle_info({:intake_changed, branch_id}, %{assigns: %{branch: %{id: branch_id}}} = socket) do
     {:noreply, assign(socket, :intake, Intake.status(branch_id))}
   end

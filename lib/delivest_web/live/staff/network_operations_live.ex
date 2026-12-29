@@ -34,11 +34,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
     if Identity.can_view_franchise?(staff) do
       {:cont, socket |> assign(current_staff: staff) |> load()}
     else
-      {:halt,
-       socket
-       |> cancel_async(:network_report)
-       |> assign(report: nil, loading: false)
-       |> redirect(to: ~p"/staff")}
+      {:halt, clear_revoked_report(socket)}
     end
   end
 
@@ -162,10 +158,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
         socket
       end
     else
-      socket
-      |> cancel_async(:network_report)
-      |> assign(report: nil, loading: false)
-      |> redirect(to: ~p"/staff")
+      clear_revoked_report(socket)
     end
   end
 
@@ -201,30 +194,41 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
         {:noreply, socket}
       end
     else
-      {:noreply, socket |> assign(report: nil, loading: false) |> redirect(to: ~p"/staff")}
+      {:noreply, clear_revoked_report(socket)}
     end
   end
 
   def handle_async(:network_report, {:ok, {error, _branches}}, socket) do
-    Logger.warning("Network operations report failed: #{inspect(error)}")
-
-    {:noreply,
-     assign(socket,
-       report: nil,
-       loading: false,
-       error: gettext("The report is temporarily unavailable")
-     )}
+    if Identity.can_view_franchise?(Identity.fresh_staff(socket.assigns.current_staff)) do
+      Logger.warning("Network operations report failed: #{inspect(error)}")
+      {:noreply, report_error(socket)}
+    else
+      {:noreply, clear_revoked_report(socket)}
+    end
   end
 
   def handle_async(:network_report, {:exit, reason}, socket) do
-    Logger.error("Network operations report crashed: #{inspect(reason)}")
+    if Identity.can_view_franchise?(Identity.fresh_staff(socket.assigns.current_staff)) do
+      Logger.error("Network operations report crashed: #{inspect(reason)}")
+      {:noreply, report_error(socket)}
+    else
+      {:noreply, clear_revoked_report(socket)}
+    end
+  end
 
-    {:noreply,
-     assign(socket,
-       report: nil,
-       loading: false,
-       error: gettext("The report is temporarily unavailable")
-     )}
+  defp report_error(socket) do
+    assign(socket,
+      report: nil,
+      loading: false,
+      error: gettext("The report is temporarily unavailable")
+    )
+  end
+
+  defp clear_revoked_report(socket) do
+    socket
+    |> cancel_async(:network_report)
+    |> assign(report: nil, branches: %{}, error: nil, loading: false)
+    |> redirect(to: ~p"/staff")
   end
 
   defp title(:money), do: gettext("Money")
