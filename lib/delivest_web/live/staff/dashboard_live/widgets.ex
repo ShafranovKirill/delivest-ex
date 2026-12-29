@@ -257,12 +257,15 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
               <tbody>
                 <tr :for={order <- @data.latest_orders} id={"dashboard-order-#{order.id}"}>
                   <th scope="row">
+                    <% order_branch = Map.get(@data.order_branch_by_id, order.branch_id) %>
                     <.link
-                      navigate={
-                        ~p"/staff/b/#{Map.fetch!(@data.branch_by_id, order.branch_id)}/orders/#{order.id}"
-                      }
+                      :if={order_branch}
+                      navigate={~p"/staff/b/#{order_branch}/orders/#{order.id}"}
                       class="font-semibold tabular-nums hover:underline"
                     >#{Order.short_number(order)}</.link>
+                    <span :if={!order_branch} class="font-semibold tabular-nums">
+                      #{Order.short_number(order)}
+                    </span>
                     <div class="staff-muted mt-1 text-xs">
                       {OrderHelpers.order_time(order.inserted_at, order.branch_id)} · {OrderHelpers.fulfillment_label(
                         order.fulfillment_type
@@ -319,20 +322,40 @@ defmodule DelivestWeb.Staff.DashboardLive.Widgets do
               <tbody>
                 <tr :for={branch <- @data.branch_summary} id={"dashboard-branch-#{branch.id}"}>
                   <th scope="row">
-                    <.link navigate={branch.dashboard_href} class="font-semibold hover:underline">{branch.name}</.link>
+                    <.link
+                      :if={branch.dashboard_href}
+                      navigate={branch.dashboard_href}
+                      class="font-semibold hover:underline"
+                    >{branch.name}</.link>
+                    <span :if={!branch.dashboard_href} class="font-semibold">{branch.name}</span>
                   </th>
                   <td :if={@data.can_stats} class="whitespace-nowrap tabular-nums">
                     {OrderHelpers.money(branch.revenue)}
                   </td>
                   <td :if={@data.can_stats}>{branch.orders}</td>
                   <td :if={@data.can_orders}>
-                    <.link navigate={branch.problem_href} class="underline underline-offset-4">{branch.problems}</.link>
+                    <.link
+                      :if={branch.problem_href}
+                      navigate={branch.problem_href}
+                      class="underline underline-offset-4"
+                    >{branch.problems}</.link>
+                    <span :if={!branch.problem_href}>{branch.problems}</span>
                   </td>
                   <td :if={@data.can_orders}>
-                    <.link navigate={branch.created_href} class="underline underline-offset-4">{branch.created}</.link>
+                    <.link
+                      :if={branch.created_href}
+                      navigate={branch.created_href}
+                      class="underline underline-offset-4"
+                    >{branch.created}</.link>
+                    <span :if={!branch.created_href}>{branch.created}</span>
                   </td>
                   <td :if={@data.can_orders}>
-                    <.link navigate={branch.ready_href} class="underline underline-offset-4">{branch.ready}</.link>
+                    <.link
+                      :if={branch.ready_href}
+                      navigate={branch.ready_href}
+                      class="underline underline-offset-4"
+                    >{branch.ready}</.link>
+                    <span :if={!branch.ready_href}>{branch.ready}</span>
                   </td>
                 </tr>
               </tbody>

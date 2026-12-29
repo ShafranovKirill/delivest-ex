@@ -5,6 +5,21 @@ defmodule DelivestWeb.Staff.RoleLive.RolesTest do
   import Delivest.Factory
   alias Delivest.Features
 
+  test "franchise view grant appears with its specific label in role editor", %{conn: conn} do
+    admin = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    conn = init_test_session(conn, %{"staff_id" => admin.id})
+    {:ok, view, _} = live(conn, ~p"/staff/roles/new")
+
+    assert has_element?(view, "#permission-group-franchise-heading")
+    assert has_element?(view, ~s([id="checkbox-franchise.read"]))
+
+    assert has_element?(
+             view,
+             ~s|label[data-slot="field-label"]:has([id="checkbox-franchise.read"])|,
+             "View franchise information"
+           )
+  end
+
   test "role row opens a sheet and returns to its list position", %{conn: conn} do
     actor = insert(:staff, role: insert(:role, permissions: ["admin"]))
     role = insert(:role, name: "Operations", permissions: ["roles.read"])

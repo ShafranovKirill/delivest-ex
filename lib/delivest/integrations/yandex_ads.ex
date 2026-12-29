@@ -647,22 +647,7 @@ defmodule Delivest.Integrations.YandexAds do
   def costs_active?(settings), do: Enum.any?(settings.branch_ids, &enabled?(settings, :costs, &1))
 
   def account_report_authorized?(staff) do
-    staff = if staff, do: Repo.preload(staff, [:role, :branches])
-
-    if Accounts.can?(staff, "statistics.read") and Accounts.can?(staff, "statistics.network") do
-      if Accounts.can?(staff, "admin") do
-        true
-      else
-        all =
-          Repo.all(from(b in Delivest.Identity.Branch, where: is_nil(b.deleted_at), select: b.id))
-          |> MapSet.new()
-
-        allowed = Accounts.list_branch_for_staff(staff) |> Enum.map(& &1.id) |> MapSet.new()
-        MapSet.subset?(all, allowed)
-      end
-    else
-      false
-    end
+    Accounts.can_view_franchise?(staff)
   end
 
   def refresh_access(staff) do

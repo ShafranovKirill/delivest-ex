@@ -10,7 +10,8 @@ defmodule DelivestWeb.Staff.StaffActiveBranchController do
 
   def all(conn, params) do
     with staff_id when is_binary(staff_id) <- get_session(conn, :staff_id),
-         {:ok, _staff} <- Identity.get_staff(staff_id, preload: [:role, :branches]) do
+         {:ok, staff} <- Identity.get_staff(staff_id, preload: [:role, :branches]),
+         true <- Identity.can_view_franchise?(staff) do
       case network_destination(params) do
         {:ok, path} ->
           conn |> delete_session(:active_branch_id) |> redirect(to: path)
@@ -27,7 +28,7 @@ defmodule DelivestWeb.Staff.StaffActiveBranchController do
           redirect(conn, to: ~p"/staff/branches/select")
       end
     else
-      _ -> redirect(conn, to: ~p"/staff/auth/login")
+      _ -> redirect(conn, to: ~p"/staff/branches/select")
     end
   end
 

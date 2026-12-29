@@ -82,7 +82,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     assert {:error, {:redirect, _}} = live(analyst_conn, ~p"/staff/analytics/comparison")
     {:ok, analyst_branch, _} = live(analyst_conn, ~p"/staff/b/#{branch}/statistics")
     refute has_element?(analyst_branch, "#statistics-tab-franchise")
-    manager_conn = login(conn, ["statistics.read", "statistics.network"], branch)
+    manager_conn = login(conn, ["statistics.read", "franchise.read"], branch)
     {:ok, manager, _} = live(manager_conn, ~p"/staff/analytics/comparison?period=today")
     assert has_element?(manager, "#statistics-report-state")
     refute has_element?(manager, "#statistics-scope")
@@ -101,7 +101,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
       {"extended", "channel", "staff", %{"completed" => 2, "revenue" => 300}}
     ])
 
-    conn = login(conn, ["statistics.read", "statistics.network"], branch)
+    conn = login(conn, ["statistics.read", "franchise.read"], branch)
     {:ok, view, _} = live(conn, ~p"/staff/analytics/comparison?period=today&channel=app")
     row = "#statistics-branch-#{branch.id}"
 
@@ -126,7 +126,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
 
   test "branch franchise link stays hidden while the global feature is off", %{conn: conn} do
     branch = insert(:branch)
-    conn = login(conn, ["statistics.read", "statistics.network"], branch)
+    conn = login(conn, ["statistics.read", "franchise.read"], branch)
 
     {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/statistics")
     refute has_element?(view, "#statistics-tab-franchise")
@@ -220,7 +220,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     denied = insert(:branch)
 
     staff =
-      insert(:staff, role: insert(:role, permissions: ["statistics.read", "statistics.network"]))
+      insert(:staff, role: insert(:role, permissions: ["statistics.read", "franchise.read"]))
 
     for branch <- [allowed, disabled], do: insert(:staff_branch, staff: staff, branch: branch)
     staff = Repo.preload(staff, [:role, :branches])
@@ -240,7 +240,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     assert {:ok, report} =
              Delivest.Analytics.Reports.read(staff, :network, {today, today}, "channels")
 
-    assert report.totals["revenue"] == 1500
+    assert report.totals["revenue"] == 3000
     assert report.excluded_branches == 1
   end
 

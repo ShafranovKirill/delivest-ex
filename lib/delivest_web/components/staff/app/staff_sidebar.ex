@@ -17,7 +17,11 @@ defmodule DelivestWeb.StaffSidebar do
   attr :prepared_entries, :any, default: nil
 
   def staff_sidebar(assigns) do
-    navigation_branch = assigns.navigation_branch || assigns.current_branch
+    network_analytics? = DelivestWeb.StaffNav.network_analytics_path?(assigns.current_path)
+
+    navigation_branch =
+      if network_analytics?, do: nil, else: assigns.navigation_branch || assigns.current_branch
+
     navigation_branch = navigation_branch && Delivest.Repo.preload(navigation_branch, :info)
 
     entries =
@@ -25,7 +29,7 @@ defmodule DelivestWeb.StaffSidebar do
         DelivestWeb.StaffNav.entries(
           assigns.current_staff,
           navigation_branch,
-          assigns.current_branch
+          if(network_analytics?, do: nil, else: assigns.current_branch)
         )
 
     entries =

@@ -53,7 +53,7 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
 
       staff =
         insert(:staff,
-          role: insert(:role, permissions: ["statistics.read", "statistics.network"])
+          role: insert(:role, permissions: ["franchise.read", "statistics.read"])
         )
 
       insert(:staff_branch, staff: staff, branch: branch)
@@ -92,11 +92,16 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
       assert has_element?(view, "#dashboard-orders-by-hour-plot[data-chart*='yesterday_orders']")
     end
 
-    test "all-branch dashboard includes only accessible branches", %{conn: conn} do
+    test "all-branch dashboard includes the full franchise", %{conn: conn} do
       first = insert(:branch, name: "First")
       second = insert(:branch, name: "Second")
       foreign = insert(:branch, name: "Foreign")
-      staff = insert(:staff, role: insert(:role, permissions: ["statistics.read", "orders.read"]))
+
+      staff =
+        insert(:staff,
+          role: insert(:role, permissions: ["franchise.read", "statistics.read", "orders.read"])
+        )
+
       insert(:staff_branch, staff: staff, branch: first)
       insert(:staff_branch, staff: staff, branch: second)
       a = Delivest.OrderFixtures.order_fixture(first.id, price: 10_000)
@@ -122,18 +127,20 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
              )
 
       assert has_element?(all, "#dashboard-branch-#{second.id} a[href*='status=created']")
-      refute has_element?(all, "#dashboard-branch-#{foreign.id}")
+      assert has_element?(all, "#dashboard-branch-#{foreign.id}")
       assert has_element?(all, "#dashboard-order-#{a.id}")
       assert has_element?(all, "#dashboard-order-#{b.id}")
-      refute has_element?(all, "#dashboard-order-#{c.id}")
+      assert has_element?(all, "#dashboard-order-#{c.id}")
+      refute has_element?(all, "#dashboard-order-#{c.id} a[href*='/orders/']")
+      refute has_element?(all, "#dashboard-branch-#{foreign.id} a")
+      assert has_element?(all, "#dashboard-order-#{a.id} a[href*='/orders/']")
 
       assert has_element?(
                all,
                ~s(#dashboard-order-#{b.id} a[href="/staff/b/#{second.slug}/orders/#{b.id}"])
              )
 
-      assert html =~ "300 ₽"
-      refute html =~ "700 ₽"
+      assert html =~ "700 ₽"
       assert has_element?(all, "#dashboard-problem-orders", "1")
       assert has_element?(all, "#dashboard-alert-problem a[href*='/staff/branches/select']")
 
@@ -154,7 +161,7 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
 
       send(all.pid, :staff_updated)
       _ = :sys.get_state(all.pid)
-      refute has_element?(all, "#dashboard-order-#{b.id}")
+      assert has_element?(all, "#dashboard-order-#{b.id}")
       assert has_element?(all, "#dashboard-order-#{a.id}")
     end
 
@@ -188,7 +195,10 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
     } do
       first = insert(:branch)
       second = insert(:branch)
-      staff = insert(:staff, role: insert(:role, permissions: ["statistics.read"]))
+
+      staff =
+        insert(:staff, role: insert(:role, permissions: ["franchise.read", "statistics.read"]))
+
       insert(:staff_branch, staff: staff, branch: first)
       insert(:staff_branch, staff: staff, branch: second)
 
@@ -234,7 +244,11 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
         timezone: "Pacific/Honolulu"
       })
 
-      staff = insert(:staff, role: insert(:role, permissions: ["statistics.read", "orders.read"]))
+      staff =
+        insert(:staff,
+          role: insert(:role, permissions: ["franchise.read", "statistics.read", "orders.read"])
+        )
+
       insert(:staff_branch, staff: staff, branch: east)
       insert(:staff_branch, staff: staff, branch: west)
 
@@ -258,7 +272,7 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
     test "latest orders takes the newest eight across branches", %{conn: conn} do
       first = insert(:branch)
       second = insert(:branch)
-      staff = insert(:staff, role: insert(:role, permissions: ["orders.read"]))
+      staff = insert(:staff, role: insert(:role, permissions: ["franchise.read", "orders.read"]))
       insert(:staff_branch, staff: staff, branch: first)
       insert(:staff_branch, staff: staff, branch: second)
       zone = Delivest.LocalTime.timezone(first.id)
@@ -280,7 +294,7 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
       conn = init_test_session(conn, %{"staff_id" => staff.id})
       {:ok, view, _} = live(conn, ~p"/staff/dashboard")
       assert has_element?(view, "#dashboard-branch-#{first.id} a[href*='problem=true']")
-      refute has_element?(view, "#dashboard-widget-revenue")
+      assert has_element?(view, "#dashboard-widget-revenue")
       assert Enum.all?(Enum.take(orders, 2), &(!has_element?(view, "#dashboard-order-#{&1.id}")))
       assert Enum.all?(Enum.drop(orders, 2), &has_element?(view, "#dashboard-order-#{&1.id}"))
     end
@@ -387,7 +401,7 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
 
       assert has_element?(lv, "#staff-profile-trigger[aria-expanded='false']")
       assert has_element?(lv, "#staff-profile-menu a[href='/staff/auth/log_out']")
-      assert has_element?(lv, "#staff-header #header-branch")
+      assert has_element?(lv, "#staff-header #header-branch-static")
       refute has_element?(lv, "#main-sidebar #header-branch")
       refute has_element?(lv, "#staff-header #sidebar-toggle")
     end

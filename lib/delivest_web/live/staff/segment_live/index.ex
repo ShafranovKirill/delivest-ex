@@ -2,6 +2,7 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
   use DelivestWeb, :live_view
 
   alias DelivestWeb.Staff.SegmentLive.{AudienceComponents, Draft}
+  alias DelivestWeb.StaffBranchPath
 
   alias Delivest.{Features, Identity, Segments}
 
@@ -22,6 +23,7 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
         socket
         |> assign(
           page_title: "Сегменты",
+          segment_new_path: ~p"/staff/segments/new",
           can_manage: Identity.can?(socket.assigns.current_staff, "segments.manage"),
           branches: branches,
           group: nil,
@@ -90,25 +92,41 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
 
     case socket.assigns.live_action do
       :index ->
-        case Segments.list_page(staff, after: params["after"]) do
-          {:ok, %{entries: groups, next_cursor: next_cursor}} ->
+        case StaffBranchPath.prefill_branch_ids(params, socket.assigns.branches) do
+          {:ok, _} ->
+            case Segments.list_page(staff, after: params["after"]) do
+              {:ok, %{entries: groups, next_cursor: next_cursor}} ->
+                new_path =
+                  if params["branch"],
+                    do: ~p"/staff/segments/new?#{%{branch: params["branch"]}}",
+                    else: ~p"/staff/segments/new"
+
+                {:noreply,
+                 socket
+                 |> assign(
+                   group: nil,
+                   segment_new_path: new_path,
+                   after_id: params["after"],
+                   last_group_id: next_cursor,
+                   groups_empty: groups == []
+                 )
+                 |> stream(:groups, groups, reset: true)}
+
+              _ ->
+                {:noreply, redirect(socket, to: ~p"/staff/branches/select")}
+            end
+
+          :error ->
             {:noreply,
              socket
-             |> assign(
-               group: nil,
-               after_id: params["after"],
-               last_group_id: next_cursor,
-               groups_empty: groups == []
-             )
-             |> stream(:groups, groups, reset: true)}
-
-          _ ->
-            {:noreply, redirect(socket, to: ~p"/staff/branches/select")}
+             |> put_flash(:error, gettext("Permission denied"))
+             |> push_patch(to: ~p"/staff/segments")}
         end
 
       :new ->
-        if socket.assigns.can_manage,
-          do:
+        case {socket.assigns.can_manage,
+              StaffBranchPath.prefill_branch_ids(params, socket.assigns.branches)} do
+          {true, {:ok, selected_branches}} ->
             {:noreply,
              assign(socket,
                group: nil,
@@ -121,7 +139,7 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
                    %{"name" => "", "kind" => "manual", "scope" => "branches", "match" => "all"},
                    as: :segment
                  ),
-               selected_branches: [],
+               selected_branches: selected_branches,
                conditions: [],
                condition_metric: "order_count",
                condition_error: nil,
@@ -132,8 +150,17 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
                    as: :condition
                  ),
                client_page: nil
-             )},
-          else: {:noreply, push_navigate(socket, to: ~p"/staff/segments")}
+             )}
+
+          {true, :error} ->
+            {:noreply,
+             socket
+             |> put_flash(:error, gettext("Permission denied"))
+             |> push_navigate(to: ~p"/staff/segments")}
+
+          {false, _} ->
+            {:noreply, push_navigate(socket, to: ~p"/staff/segments")}
+        end
 
       :edit ->
         if socket.assigns.can_manage do
@@ -867,7 +894,7 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
       </:more_actions>
       <:primary_action :if={@can_manage and @live_action not in [:new, :edit]}>
         <.button
-          navigate={~p"/staff/segments/new"}
+          navigate={@segment_new_path}
           variant="primary"
           class="staff-button-sm"
         >Создать сегмент</.button>

@@ -22,7 +22,9 @@ defmodule Delivest.Analytics.OverviewDetails do
 
   def orders(staff, scope, {from, to} = period, kind, opts) when kind in @order_kinds do
     with :ok <- Overview.valid_period(period),
-         true <- Identity.can?(staff, "orders.read"),
+         true <-
+           (scope == :network and Identity.can_view_franchise?(staff)) or
+             Identity.can?(staff, "orders.read"),
          {:ok, branches} <- Overview.authorized_branches(staff, scope) do
       ids = Enum.map(branches, &Ecto.UUID.dump!(&1.id))
       page = opts |> Keyword.get(:page, 1) |> sane_page()

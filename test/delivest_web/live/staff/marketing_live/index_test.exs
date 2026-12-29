@@ -27,6 +27,48 @@ defmodule DelivestWeb.Staff.MarketingLive.IndexTest do
              live(conn, ~p"/staff/marketing/policies")
   end
 
+  test "new policy preselects only an explicit permitted branch; edit keeps saved audience",
+       ctx do
+    enable_marketing(ctx)
+    other = insert(:branch, is_active: true)
+    insert(:staff_branch, staff: ctx.staff, branch: other)
+
+    {:ok, _} =
+      Features.configure("marketing_policies", {:branch, other.id}, true, actor: "test")
+
+    {:ok, unscoped, _} = live(ctx.conn, ~p"/staff/marketing/new")
+
+    refute has_element?(
+             unscoped,
+             "button[phx-click='toggle_branch'][phx-value-id='#{ctx.branch.id}'][aria-pressed='true']"
+           )
+
+    {:ok, local, _} = live(ctx.conn, "/staff/marketing/new?branch=#{ctx.branch.slug}")
+
+    assert has_element?(
+             local,
+             "button[phx-click='toggle_branch'][phx-value-id='#{ctx.branch.id}'][aria-pressed='true']"
+           )
+
+    foreign = insert(:branch, is_active: true)
+
+    assert {:error, {:live_redirect, %{to: "/staff/marketing/policies"}}} =
+             live(ctx.conn, "/staff/marketing/new?branch=#{foreign.slug}")
+
+    {_staff, policy} = policy_fixture(ctx, "Preserved audience")
+    {:ok, edit, _} = live(ctx.conn, "/staff/marketing/#{policy.id}/edit?branch=#{other.slug}")
+
+    assert has_element?(
+             edit,
+             "button[phx-click='toggle_branch'][phx-value-id='#{ctx.branch.id}'][aria-pressed='true']"
+           )
+
+    refute has_element?(
+             edit,
+             "button[phx-click='toggle_branch'][phx-value-id='#{other.id}'][aria-pressed='true']"
+           )
+  end
+
   test "wizard creates a draft with branch scope and async preview", ctx do
     {:ok, _} = Features.configure("marketing_policies", :franchise, true, actor: "test")
 
@@ -120,7 +162,7 @@ defmodule DelivestWeb.Staff.MarketingLive.IndexTest do
   end
 
   test "wizard and policy list use Russian labels", ctx do
-    {:ok, _} = Features.configure("marketing_policies", :franchise, true, actor: "test")
+    enable_marketing(ctx)
     conn = init_test_session(ctx.conn, %{"locale" => "ru"})
 
     {:ok, index, _} = live(conn, ~p"/staff/marketing/policies")

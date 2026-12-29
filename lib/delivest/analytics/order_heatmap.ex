@@ -83,14 +83,7 @@ defmodule Delivest.Analytics.OrderHeatmap do
   end
 
   defp select_branches({:branch, _}, branches, nil), do: {:ok, branches}
-  defp select_branches(:network, branches, nil), do: {:ok, branches}
-
-  defp select_branches(:network, branches, id) when is_binary(id) do
-    case Enum.find(branches, &(&1.id == id)) do
-      nil -> {:error, :forbidden}
-      branch -> {:ok, [branch]}
-    end
-  end
+  defp select_branches(:network, branches, _branch_id), do: {:ok, branches}
 
   defp select_branches(_, _, _), do: {:error, :forbidden}
 

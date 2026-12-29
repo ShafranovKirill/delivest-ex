@@ -26,7 +26,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     assert has_element?(
              lv,
-             "#staff-header #header-branch[open=false], #staff-header #header-branch"
+             "#staff-header #header-branch-static"
            )
 
     assert has_element?(lv, "#staff-header #command-palette-trigger")
@@ -34,7 +34,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     assert has_element?(lv, "#staff-header:not(.border-b)")
     assert has_element?(lv, "#staff-header #header-sidebar-toggle[aria-controls=main-sidebar]")
     assert has_element?(lv, "#staff-header #staff-header-separator[aria-hidden='true']")
-    assert has_element?(lv, "#staff-header #header-branch .staff-branch-trigger")
+    refute has_element?(lv, "#staff-header #header-branch .staff-branch-trigger")
     refute has_element?(lv, "#main-sidebar #header-branch")
     refute has_element?(lv, "#main-sidebar #command-palette-trigger")
     assert has_element?(lv, "#staff-profile-trigger[aria-expanded='false']")

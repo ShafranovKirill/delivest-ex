@@ -191,10 +191,7 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
              "#sidebar-settings-nav-system[href='/staff/settings/system?branch=#{selected.slug}']"
            )
 
-    assert has_element?(
-             scoped,
-             "#header-branch-all[href^='/staff/branches/all?'][href*='from=%2Fstaff%2Fsettings']"
-           )
+    refute has_element?(scoped, "#header-branch-all")
 
     assert has_element?(
              scoped,

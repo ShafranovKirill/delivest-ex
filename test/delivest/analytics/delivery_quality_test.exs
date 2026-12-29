@@ -95,7 +95,7 @@ defmodule Delivest.Analytics.DeliveryQualityTest do
     Repo.insert!(%BranchInfo{branch_id: branch.id, timezone: "Asia/Vladivostok"})
 
     staff =
-      insert(:staff, role: insert(:role, permissions: ["statistics.read", "statistics.network"]))
+      insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
 
     insert(:staff_branch, staff: staff, branch: branch)
     staff = Repo.preload(staff, [:role, :branches])
@@ -125,14 +125,21 @@ defmodule Delivest.Analytics.DeliveryQualityTest do
       Ecto.Changeset.change(outsider,
         status: :completed,
         fulfillment_type: :delivery,
-        inserted_at: ~U[2026-11-21 15:30:00Z]
+        inserted_at: ~U[2026-11-22 10:30:00Z]
       )
     )
 
     assert {:ok,
-            %{summary: %{total: 1, measured: 0, missing: 1, coverage: 0.0, on_time_rate: nil}}} =
+            %{summary: %{total: 2, measured: 0, missing: 2, coverage: 0.0, on_time_rate: nil}}} =
              DeliveryQuality.read(staff, :network, {day, day})
 
     assert {:error, :forbidden} = DeliveryQuality.read(staff, {:branch, foreign.id}, {day, day})
+    assert {:error, :forbidden} = DeliveryQuality.read(staff, {:branch, branch.id}, {day, day})
+
+    old_flag =
+      insert(:staff, role: insert(:role, permissions: ["statistics.read", "statistics.network"]))
+
+    insert(:staff_branch, staff: old_flag, branch: branch)
+    assert {:error, :forbidden} = DeliveryQuality.read(old_flag, :network, {day, day})
   end
 end

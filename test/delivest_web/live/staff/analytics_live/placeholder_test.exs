@@ -23,7 +23,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.PlaceholderTest do
   end
 
   test "network report destinations render existing reports", %{conn: conn} do
-    {conn, branch} = login(conn, ["statistics.read", "statistics.network"])
+    {conn, branch} = login(conn, ["franchise.read"])
     enable_reports(branch)
 
     for section <- ~w(channels sources funnel customers comparison) do
@@ -72,22 +72,27 @@ defmodule DelivestWeb.Staff.AnalyticsLive.PlaceholderTest do
   end
 
   test "invalid report section redirects to statistics", %{conn: conn} do
-    {conn, _} = login(conn, ["statistics.read", "statistics.network"])
+    {conn, _} = login(conn, ["franchise.read"])
 
     assert {:error, {:redirect, %{to: "/staff/statistics"}}} =
              live(conn, "/staff/analytics/unknown")
   end
 
+  test "legacy network statistics rights alone do not open franchise reports", %{conn: conn} do
+    {conn, _} = login(conn, ["statistics.read", "statistics.network"])
+    assert {:error, {:redirect, _}} = live(conn, "/staff/analytics/comparison")
+    assert {:error, {:redirect, _}} = live(conn, "/staff/analytics/advertising")
+  end
+
   test "network campaign navigation ignores a remembered branch", %{conn: conn} do
-    {conn, branch} = login(conn, ["statistics.read", "statistics.network"])
+    {conn, branch} = login(conn, ["franchise.read"])
+    assert {:ok, _} = Features.configure("analytics_basic", :franchise, true, actor: "test")
     assert {:ok, _} = Features.configure("yandex_costs", :franchise, true, actor: "test")
 
     assert {:ok, _} =
              Features.configure("yandex_costs", {:branch, branch.id}, true, actor: "test")
 
     {:ok, view, _} = live(conn, "/staff/analytics/advertising")
-
-    assert has_element?(view, "#sidebar-group-analytics a[href='/staff/statistics']")
 
     refute has_element?(view, "#sidebar-group-analytics a[href^='/staff/branches/select']")
   end

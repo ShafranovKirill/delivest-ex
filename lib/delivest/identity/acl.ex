@@ -16,6 +16,8 @@ defmodule Delivest.Identity.Acl do
     end
   end
 
+  def can_view_franchise?(staff), do: can?(staff, "franchise.read")
+
   def can_any?(nil, _permissions), do: false
 
   def can_any?(staff, permissions) when is_list(permissions) do

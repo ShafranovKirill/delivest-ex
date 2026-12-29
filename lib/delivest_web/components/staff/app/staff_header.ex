@@ -27,7 +27,10 @@ defmodule DelivestWeb.StaffHeader do
   def staff_header(assigns) do
     branch = scope_branch(assigns.current_path, assigns.current_branch, assigns.settings_branch)
 
-    assigns = assign(assigns, scope_branch: branch)
+    switcher_branch =
+      if client_path?(assigns.current_path), do: assigns.current_branch, else: branch
+
+    assigns = assign(assigns, scope_branch: branch, switcher_branch: switcher_branch)
 
     ~H"""
     <header
@@ -75,16 +78,10 @@ defmodule DelivestWeb.StaffHeader do
       />
       <div id="staff-header-branch" class="staff-header-branch flex min-w-0 items-center">
         <DelivestWeb.BranchSwitcher.branch_switcher
-          current_branch={@scope_branch}
+          current_branch={@switcher_branch}
           branches={@staff_branches}
           section={DelivestWeb.StaffBranchPath.section(@current_path)}
           from={@current_uri || @current_path}
-          network_allowed={
-            not (DelivestWeb.StaffNav.network_analytics_path?(@current_path) or
-                   String.contains?(@current_path || "", "/statistics") or
-                   String.contains?(@current_path || "", "/analytics/")) or
-              Delivest.Identity.can?(@current_staff, "statistics.network")
-          }
           aggregate={
             @current_path in ~w(/staff/dashboard /staff/statistics /staff/analytics/channels /staff/analytics/sources /staff/analytics/funnel /staff/analytics/customers /staff/analytics/comparison /staff/analytics/advertising)
           }
@@ -259,6 +256,10 @@ defmodule DelivestWeb.StaffHeader do
   def scope_branch_from_assigns(assigns) do
     scope_branch(assigns[:current_path], assigns[:current_branch], settings_branch(assigns))
   end
+
+  defp client_path?("/staff/clients"), do: true
+  defp client_path?("/staff/clients/" <> _rest), do: true
+  defp client_path?(_), do: false
 
   def scope_branch(path, current_branch, settings_branch) do
     cond do

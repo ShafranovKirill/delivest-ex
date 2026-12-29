@@ -497,9 +497,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
           row_id={fn branch -> "statistics-branch-#{branch.branch_id}" end}
         >
           <:col :let={branch} key="branch" label={gettext("Branch")}>
-            <.link navigate={@branch_path.(branch.branch_id)} class="staff-link staff-link-primary">
+            <.link
+              :if={@branch_path.(branch.branch_id)}
+              navigate={@branch_path.(branch.branch_id)}
+              class="staff-link staff-link-primary"
+            >
               {branch.name}
             </.link>
+            <span :if={is_nil(@branch_path.(branch.branch_id))}>{branch.name}</span>
           </:col>
           <:col :let={branch} key="completed" label={gettext("Completed")} numeric>
             {Map.get(branch.counts, "completed", 0)}

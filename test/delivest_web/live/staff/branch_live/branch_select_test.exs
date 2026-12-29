@@ -31,7 +31,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
                "Go"
              )
 
-      assert has_element?(lv, "#branch-select-all", "All branches")
+      refute has_element?(lv, "#branch-select-all")
       refute html =~ "Click to activate this branch"
     end
 
@@ -307,7 +307,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     refute has_element?(view, "#branch-select-all")
   end
 
-  test "network card appears only for a compatible allowed scope", %{conn: conn} do
+  test "legacy network route requires franchise access but chooser has no network card", %{
+    conn: conn
+  } do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["statistics.read"]))
     insert(:staff_branch, staff: staff, branch: branch)
@@ -320,14 +322,13 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
 
     network_staff =
       insert(:staff,
-        role: insert(:role, permissions: ["statistics.read", "statistics.network"])
+        role: insert(:role, permissions: ["franchise.read"])
       )
 
     insert(:staff_branch, staff: network_staff, branch: branch)
     network_conn = init_test_session(conn, %{"staff_id" => network_staff.id})
     {:ok, allowed, _} = live(network_conn, chooser)
-    assert has_element?(allowed, "#branch-select-all")
-    assert has_element?(allowed, "#branch-select-all-go[href*='from=']", "All branches")
+    refute has_element?(allowed, "#branch-select-all")
 
     selected =
       get(network_conn, "/staff/branches/all?" <> URI.encode_query(%{"from" => source}))
@@ -367,7 +368,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
 
     staff =
       insert(:staff,
-        role: insert(:role, permissions: ["statistics.read", "statistics.network"])
+        role: insert(:role, permissions: ["franchise.read"])
       )
 
     insert(:staff_branch, staff: staff, branch: enabled)
@@ -382,7 +383,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/dashboard")
     {:ok, view, _} = live(conn, chooser)
 
-    assert has_element?(view, "#branch-select-all-go[href*='from=']")
+    refute has_element?(view, "#branch-select-all")
     assert has_element?(view, "#branch-select-go-#{enabled.id}[href*='selection=true']")
     refute has_element?(view, "#branch-select-card-#{disabled.id}")
 

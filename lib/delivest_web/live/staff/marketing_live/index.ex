@@ -135,33 +135,42 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
         end
 
       :new ->
-        if socket.assigns.can_manage do
-          {:noreply,
-           socket
-           |> assign(
-             policy: nil,
-             pending_delete: nil,
-             report_open: false,
-             promotions: [],
-             preview: nil,
-             step: 1,
-             selected_branches: [],
-             excluded_clients: [],
-             excluded_segments: [],
-             client_results: [],
-             segment_results: [],
-             client_search_form: to_form(%{"query" => ""}, as: :client_search),
-             segment_search_form: to_form(%{"query" => ""}, as: :segment_search),
-             exclusions_reset?: false,
-             channels: ["in_app"],
-             draft: PolicyDraft.empty(),
-             form: to_form(PolicyDraft.empty(), as: :policy)
-           )}
-        else
-          {:noreply,
-           push_navigate(socket,
-             to: branch_path(~p"/staff/marketing/policies", socket.assigns.navigation_branch)
-           )}
+        case {socket.assigns.can_manage,
+              DelivestWeb.StaffBranchPath.prefill_branch_ids(params, socket.assigns.branches)} do
+          {true, {:ok, selected_branches}} ->
+            {:noreply,
+             socket
+             |> assign(
+               policy: nil,
+               pending_delete: nil,
+               report_open: false,
+               promotions: [],
+               preview: nil,
+               step: 1,
+               selected_branches: selected_branches,
+               excluded_clients: [],
+               excluded_segments: [],
+               client_results: [],
+               segment_results: [],
+               client_search_form: to_form(%{"query" => ""}, as: :client_search),
+               segment_search_form: to_form(%{"query" => ""}, as: :segment_search),
+               exclusions_reset?: false,
+               channels: ["in_app"],
+               draft: PolicyDraft.empty(),
+               form: to_form(PolicyDraft.empty(), as: :policy)
+             )}
+
+          {true, :error} ->
+            {:noreply,
+             socket
+             |> put_flash(:error, gettext("Permission denied"))
+             |> push_navigate(to: ~p"/staff/marketing/policies")}
+
+          {false, _} ->
+            {:noreply,
+             push_navigate(socket,
+               to: branch_path(~p"/staff/marketing/policies", socket.assigns.navigation_branch)
+             )}
         end
 
       action when action in [:show, :edit] ->

@@ -53,6 +53,31 @@ defmodule Delivest.Analytics.ReportsTest do
     assert success >= 1
   end
 
+  test "network reports require franchise read and include branches outside staff assignments",
+       ctx do
+    other = insert(:branch, is_active: true)
+    enable("analytics_extended", ctx.branch)
+
+    assert {:ok, _} =
+             Features.configure("analytics_extended", {:branch, other.id}, true, actor: "host")
+
+    day = today(ctx.branch)
+    reader = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
+
+    assert {:ok, report} = Reports.read(reader, :network, {day, day}, "channels")
+    assert report.expected_days == 2
+
+    assert {:ok, unfiltered} =
+             Reports.read(reader, :network, {day, day}, "channels", %{
+               "branch_id" => ctx.branch.id
+             })
+
+    assert unfiltered.expected_days == report.expected_days
+
+    assert {:error, :forbidden} =
+             Reports.read(ctx.analyst, :network, {day, day}, "channels")
+  end
+
   test "funnel report authorizes branch scope and does not treat channel as cohort filter", ctx do
     enable("analytics_funnel", ctx.branch)
     collected_before("analytics_funnel", ctx.branch, today(ctx.branch))

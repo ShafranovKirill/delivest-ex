@@ -210,25 +210,28 @@ defmodule Delivest.Integrations.YandexAds.CampaignsTest do
     assert disabled.net_revenue == nil
   end
 
-  test "shared account costs and mappings require full branch access, mutation is admin-only",
+  test "shared account read needs franchise permission, mutation stays admin-only",
        ctx do
     other = insert(:branch, is_active: true)
 
-    reader =
+    legacy =
       insert(:staff, role: build(:role, permissions: ["statistics.read", "statistics.network"]))
 
-    insert(:staff_branch, staff: reader, branch: ctx.branch)
-    reader = Repo.preload(reader, [:role, :branches])
+    insert(:staff_branch, staff: legacy, branch: ctx.branch)
+    legacy = Repo.preload(legacy, [:role, :branches])
     ad_link = link(ctx.branch)
     cost(ctx.settings)
-    assert {:error, _} = Campaigns.report(reader, @day, @day)
-    assert {:error, _} = Campaigns.list(reader)
-    assert {:error, _} = Campaigns.options(reader)
-    assert {:error, _} = Reports.read_link_scope(reader, [other.id], {@day, @day})
-    assert {:error, _} = Campaigns.bind(reader, ad_link.id, "123")
-    insert(:staff_branch, staff: reader, branch: other)
-    reader = Repo.preload(reader, [:branches], force: true)
+    assert {:error, _} = Campaigns.report(legacy, @day, @day)
+    assert {:error, _} = Campaigns.list(legacy)
+    assert {:error, _} = Campaigns.options(legacy)
+
+    reader = insert(:staff, role: build(:role, permissions: ["franchise.read"]))
+    insert(:staff_branch, staff: reader, branch: ctx.branch)
+    reader = Repo.preload(reader, [:role, :branches])
     assert {:ok, _} = Campaigns.options(reader)
+    assert {:ok, _} = Campaigns.list(reader)
+    assert {:ok, _} = Campaigns.report(reader, @day, @day)
+    assert {:ok, _} = Reports.read_link_scope(reader, [other.id], {@day, @day})
     assert {:error, _} = Campaigns.bind(reader, ad_link.id, "123")
   end
 

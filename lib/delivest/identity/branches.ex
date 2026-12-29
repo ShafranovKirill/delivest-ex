@@ -52,6 +52,13 @@ defmodule Delivest.Identity.Branches do
     |> Repo.all()
   end
 
+  def list_franchise_branches(opts \\ []) do
+    Branch
+    |> where([b], is_nil(b.deleted_at))
+    |> maybe_preload_query(opts[:preload])
+    |> Repo.all()
+  end
+
   defp maybe_preload_query(query, nil), do: query
   defp maybe_preload_query(query, preloads), do: preload(query, ^preloads)
 

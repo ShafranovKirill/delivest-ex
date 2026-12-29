@@ -11,8 +11,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   import DelivestWeb.Staff.StatisticsLive.ReportComponents
   import DelivestWeb.Staff.StatisticsLive.SalesChart
 
-  on_mount {DelivestWeb.Hooks.Permission, "statistics.read"}
-
   @base_tabs ~w(overview sales products categories orders cancelled refunds)
   @report_tabs ~w(funnel sources customers channels comparison franchise)
 
@@ -36,9 +34,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   defp recheck_permissions(event, socket) when event in [:role_updated, :staff_updated] do
     staff = socket.assigns.current_staff
 
-    if Identity.can?(staff, "statistics.read") and
-         (not socket.assigns[:global_statistics?] or Identity.can?(staff, "statistics.network")) do
-      branches = Identity.list_branch_for_staff(staff)
+    global? = socket.assigns[:global_statistics?]
+
+    if (global? and Identity.can_view_franchise?(staff)) or
+         (not global? and Identity.can?(staff, "statistics.read")) do
+      branches =
+        if(global?,
+          do: Identity.list_franchise_branches(),
+          else: Identity.list_branch_for_staff(staff)
+        )
+
       socket = assign(socket, :staff_branches, branches)
 
       if socket.assigns[:current_branch] &&
@@ -64,7 +69,34 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
 
   @impl true
   def handle_params(params, url, socket) do
-    params = sanitize_branch_filter(params)
+    global? = not String.starts_with?(URI.parse(url).path, "/staff/b/")
+    staff = socket.assigns.current_staff
+    branch = socket.assigns[:current_branch]
+
+    cond do
+      global? and not Identity.can_view_franchise?(staff) ->
+        {:noreply, redirect(socket, to: DelivestWeb.StaffBranchPath.home(nil))}
+
+      not global? and
+          (is_nil(branch) or Identity.authorize(staff, "statistics.read", branch.id) != :ok) ->
+        {:noreply, redirect(socket, to: DelivestWeb.StaffBranchPath.home(branch))}
+
+      global? and (Map.has_key?(params, "branch_id") or Map.has_key?(params, "branch_ids")) ->
+        query =
+          params
+          |> Map.drop(["branch_id", "branch_ids", "branch_slug", "section"])
+          |> scalar_query()
+
+        path = URI.parse(url).path
+        {:noreply, redirect(socket, to: path <> "?" <> Plug.Conn.Query.encode(query))}
+
+      true ->
+        handle_authorized_params(params, url, socket)
+    end
+  end
+
+  defp handle_authorized_params(params, url, socket) do
+    params = params |> sanitize_branch_filter() |> Map.drop(["branch_id", "branch_ids"])
     socket = cancel_report_refresh(socket)
 
     socket =
@@ -79,49 +111,20 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     section = params["section"]
     legacy_tab = params["tab"]
     branch = if global?, do: nil, else: socket.assigns.current_branch
-    socket = assign(socket, current_branch: branch, global_statistics?: global?, section: section)
 
-    legacy_branch =
-      if global? and is_binary(params["branch_id"]),
-        do:
-          Enum.find(
-            socket.assigns.staff_branches,
-            &(&1.id == params["branch_id"] || &1.slug == params["branch_id"])
-          ),
-        else: nil
+    socket =
+      assign(socket,
+        current_branch: branch,
+        global_statistics?: global?,
+        section: section,
+        staff_branches:
+          if(global?,
+            do: Identity.list_franchise_branches(),
+            else: Identity.list_branch_for_staff(socket.assigns.current_staff)
+          )
+      )
 
     cond do
-      legacy_branch ->
-        query = params |> Map.drop(["branch_id", "branch_slug", "section"]) |> scalar_query()
-        destination = if section, do: "analytics/#{section}", else: "statistics"
-
-        {:noreply,
-         redirect(socket,
-           to:
-             "/staff/b/#{legacy_branch.slug}/#{destination}?" <>
-               Plug.Conn.Query.encode(query)
-         )}
-
-      global? and Map.has_key?(params, "branch_id") ->
-        query = params |> Map.drop(["branch_id", "branch_slug", "section"]) |> scalar_query()
-        destination = if section, do: "analytics/#{section}", else: "statistics"
-
-        if Identity.can?(socket.assigns.current_staff, "statistics.network") do
-          {:noreply,
-           redirect(socket, to: "/staff/#{destination}?" <> Plug.Conn.Query.encode(query))}
-        else
-          {:noreply,
-           redirect(socket,
-             to: DelivestWeb.StaffBranchPath.home(List.first(socket.assigns.staff_branches))
-           )}
-        end
-
-      global? and not Identity.can?(socket.assigns.current_staff, "statistics.network") ->
-        {:noreply,
-         redirect(socket,
-           to: DelivestWeb.StaffBranchPath.home(List.first(socket.assigns.staff_branches))
-         )}
-
       is_nil(section) and legacy_tab in @report_tabs ->
         section = if legacy_tab == "franchise", do: "comparison", else: legacy_tab
         query = Map.drop(params, ["tab", "branch_slug"])
@@ -268,7 +271,12 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
            heatmap_branch_id:
              if(
                global? and
-                 Enum.any?(socket.assigns.staff_branches, &(&1.id == params["heatmap_branch"])),
+                 Enum.any?(socket.assigns.staff_branches, &(&1.id == params["heatmap_branch"])) and
+                 Identity.authorize(
+                   socket.assigns.current_staff,
+                   "orders.read",
+                   params["heatmap_branch"]
+                 ) == :ok,
                do: params["heatmap_branch"],
                else: nil
              ),
@@ -450,7 +458,10 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     branch =
       if Identity.can?(assigns.current_staff, "orders.read") do
         assigns.current_branch ||
-          Enum.find(assigns.staff_branches, &(&1.id == assigns.heatmap_branch_id))
+          Enum.find(assigns.staff_branches, fn branch ->
+            branch.id == assigns.heatmap_branch_id and
+              Identity.authorize(assigns.current_staff, "orders.read", branch.id) == :ok
+          end)
       end
 
     Enum.map(
@@ -840,13 +851,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     Enum.filter(tabs, fn tab ->
       cond do
         tab in ~w(orders cancelled refunds) ->
-          Identity.can?(staff, "orders.read")
+          if(is_nil(branch),
+            do: Identity.can_view_franchise?(staff),
+            else: Identity.can?(staff, "orders.read")
+          )
 
         tab in @base_tabs ->
           true
 
         tab == "franchise" ->
-          Identity.can?(staff, "statistics.network") and is_nil(branch) and
+          Identity.can_view_franchise?(staff) and is_nil(branch) and
             Features.enabled?("analytics_franchise", :franchise)
 
         branch ->
@@ -935,8 +949,12 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   defp comparison_delta(_, _), do: nil
 
   defp branch_overview_path(assigns, id) do
-    branch = Enum.find(assigns.staff_branches, &(&1.id == id))
-    "/staff/b/#{branch.slug}/statistics?" <> Plug.Conn.Query.encode(period_query(assigns))
+    if Identity.authorize(assigns.current_staff, "statistics.read", id) == :ok do
+      branch = Enum.find(assigns.staff_branches, &(&1.id == id))
+
+      if branch,
+        do: "/staff/b/#{branch.slug}/statistics?" <> Plug.Conn.Query.encode(period_query(assigns))
+    end
   end
 
   defp drilldown_path(assigns, tab),
@@ -950,8 +968,10 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   end
 
   defp order_path(assigns, row) do
-    branch = Enum.find(assigns.staff_branches, &(&1.id == row.branch_id))
-    "/staff/b/#{branch.slug}/orders/#{row.id}"
+    if Identity.authorize(assigns.current_staff, "orders.read", row.branch_id) == :ok do
+      branch = Enum.find(assigns.staff_branches, &(&1.id == row.branch_id))
+      if branch, do: "/staff/b/#{branch.slug}/orders/#{row.id}"
+    end
   end
 
   defp report_path(assigns, "comparison"),
@@ -1151,7 +1171,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         >{gettext("Order funnel")}</.link>
         <.link
           :if={
-            Identity.can?(@current_staff, "statistics.network") and
+            Identity.can_view_franchise?(@current_staff) and
               Features.enabled?("yandex_costs", :franchise)
           }
           navigate={"/staff/analytics/advertising?" <> URI.encode_query(%{"period" => @preset, "from" => elem(@period, 0), "to" => elem(@period, 1)})}
@@ -1458,6 +1478,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
             </:col>
             <:action :let={branch}>
               <.link
+                :if={branch_overview_path(assigns, branch.id)}
                 navigate={branch_overview_path(assigns, branch.id)}
                 class="staff-link staff-link-primary"
               >{gettext("View branch")}</.link>
@@ -1488,7 +1509,12 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           row_id={fn row -> "statistics-order-#{row.id}" end}
         >
           <:col :let={row} key="number" label={gettext("Order")}>
-            <.link navigate={order_path(assigns, row)} class="staff-link staff-link-primary">#{row.number}</.link>
+            <.link
+              :if={order_path(assigns, row)}
+              navigate={order_path(assigns, row)}
+              class="staff-link staff-link-primary"
+            >#{row.number}</.link>
+            <span :if={is_nil(order_path(assigns, row))}>#{row.number}</span>
           </:col>
           <:col :let={row} key="branch" label={gettext("Branch")}>{row.branch_name}</:col>
           <:col :let={row} key="amount" label={gettext("Amount")} numeric>
@@ -1681,7 +1707,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           >{tab_label("channels")}</.link>
           <.link
             :if={
-              Identity.can?(@current_staff, "statistics.network") and
+              Identity.can_view_franchise?(@current_staff) and
                 Features.enabled?("analytics_franchise", :franchise)
             }
             navigate={report_path(assigns, "comparison")}

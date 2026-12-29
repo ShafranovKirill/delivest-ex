@@ -80,10 +80,9 @@ defmodule DelivestWeb.StaffNav do
       Enum.find_value(pages, fn entry -> if entry.id == id, do: entry.path end)
 
     path =
-      if key == "yandex_costs" and can?(staff, "statistics.read") and
-           can?(staff, "statistics.network"),
-         do: ~p"/staff/analytics/advertising",
-         else: path
+      if key == "yandex_costs" and Identity.can_view_franchise?(staff),
+        do: ~p"/staff/analytics/advertising",
+        else: path
 
     %{label: label, path: path}
   end
@@ -563,7 +562,8 @@ defmodule DelivestWeb.StaffNav do
       section(
         :network,
         gettext("Network"),
-        common_entries(staff, marketing_branch, marketing_features) ++ network_entries(staff)
+        common_entries(staff, marketing_branch, marketing_features) ++
+          network_entries(staff, branch)
       )
     ]
     |> Enum.reject(&(&1.entries == []))
@@ -900,9 +900,14 @@ defmodule DelivestWeb.StaffNav do
         gettext("Sales")
       )
       |> covering([:analytics_channels, :analytics_comparison])
-      |> allowed(staff, "statistics.read")
-      |> with_feature("analytics_basic")
-      |> then(fn entry -> if branch || can?(staff, "statistics.network"), do: entry end),
+      |> then(fn entry ->
+        if branch do
+          allowed(entry, staff, "statistics.read")
+        else
+          allowed(entry, staff, "franchise.read")
+        end
+      end)
+      |> with_feature("analytics_basic"),
       group(
         :marketing,
         "hero-megaphone",
@@ -914,11 +919,12 @@ defmodule DelivestWeb.StaffNav do
   end
 
   defp analytics_entries(staff, branch) do
-    if can?(staff, "statistics.read") and (branch || can?(staff, "statistics.network")) do
+    if (not is_nil(branch) and can?(staff, "statistics.read")) or
+         (is_nil(branch) && Identity.can_view_franchise?(staff)) do
       branch_ids =
         if(branch,
           do: [branch.id],
-          else: Enum.map(Identity.list_branch_for_staff(staff), & &1.id)
+          else: Enum.map(Identity.list_franchise_branches(), & &1.id)
         )
 
       enabled =
@@ -953,8 +959,10 @@ defmodule DelivestWeb.StaffNav do
 
       [
         item(:analytics_acquisition, acquisition_path, "hero-megaphone", gettext("Acquisition"))
-        |> covering([:analytics_sources, :analytics_funnel]),
+        |> covering([:analytics_sources, :analytics_funnel])
+        |> allowed(staff, if(branch, do: "statistics.read", else: "franchise.read")),
         item(:analytics_customers, buyers_path, "hero-users", gettext("Buyers"))
+        |> allowed(staff, if(branch, do: "statistics.read", else: "franchise.read"))
       ]
     else
       []
@@ -1037,12 +1045,20 @@ defmodule DelivestWeb.StaffNav do
   defp available_in(nil, _branches, _filter), do: nil
   defp available_in(item, branches, filter), do: if(Enum.any?(branches, filter), do: item)
 
-  defp network_entries(staff) do
+  defp network_entries(staff, branch) do
     [
       group(:customers, "hero-users", gettext("Clients"), [
         item(:clients, ~p"/staff/clients", "hero-users", gettext("Clients"))
         |> allowed(staff, "clients.read"),
-        item(:segments, ~p"/staff/segments", "hero-user-group", gettext("Segments"))
+        item(
+          :segments,
+          if(branch,
+            do: ~p"/staff/segments?#{%{branch: branch.slug}}",
+            else: ~p"/staff/segments"
+          ),
+          "hero-user-group",
+          gettext("Segments")
+        )
         |> allowed(staff, "segments.read")
         |> with_feature("segments")
         |> then(fn item -> if Segments.available?(staff), do: item end)

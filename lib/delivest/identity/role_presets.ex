@@ -44,7 +44,7 @@ defmodule Delivest.Identity.RolePresets do
   @franchise_manager Enum.uniq(
                        @branch_manager ++
                          @catalog ++
-                         ~w(staff.create staff.update roles.read branches.create orders.revert
+                         ~w(franchise.read staff.create staff.update roles.read branches.create orders.revert
                             orders.cook orders.deliver clients.read segments.network marketing.network statistics.network)
                      )
 

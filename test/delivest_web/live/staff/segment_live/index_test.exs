@@ -52,6 +52,46 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
              live(conn, ~p"/staff/segments")
   end
 
+  test "new local segment uses an explicit accessible branch without network permission", ctx do
+    enable(ctx.branch)
+    other = insert(:branch, is_active: true)
+    enable(other)
+    insert(:staff_branch, staff: ctx.staff, branch: other)
+
+    {:ok, unscoped, _} = live(ctx.conn, ~p"/staff/segments/new")
+    refute has_element?(unscoped, "#branch-#{ctx.branch.id}[checked]")
+    refute has_element?(unscoped, "#branch-#{other.id}[checked]")
+
+    {:ok, list, _} = live(ctx.conn, "/staff/segments?branch=#{ctx.branch.slug}")
+
+    assert has_element?(
+             list,
+             "#segments-toolbar a[href='/staff/segments/new?branch=#{ctx.branch.slug}']"
+           )
+
+    {:ok, local, _} = live(ctx.conn, "/staff/segments/new?branch=#{ctx.branch.slug}")
+    assert has_element?(local, "#branch-#{ctx.branch.id}[checked]")
+    refute has_element?(local, "#branch-#{other.id}[checked]")
+
+    local
+    |> form("#segment-settings-form", segment: %{name: "Local audience", scope: "branches"})
+    |> render_submit()
+
+    local |> element("#segment-save") |> render_click()
+    assert_redirect(local)
+    group = Repo.get_by!(Segment, name: "Local audience") |> Repo.preload(:branches)
+    assert Enum.map(group.branches, & &1.id) == [ctx.branch.id]
+
+    {:ok, edit, _} = live(ctx.conn, "/staff/segments/#{group.id}/edit?branch=#{other.slug}")
+    assert has_element?(edit, "#branch-#{ctx.branch.id}[checked]")
+    refute has_element?(edit, "#branch-#{other.id}[checked]")
+
+    foreign = insert(:branch, is_active: true)
+
+    assert {:error, {:live_redirect, %{to: "/staff/segments"}}} =
+             live(ctx.conn, "/staff/segments/new?branch=#{foreign.slug}")
+  end
+
   test "branch staff sees no segment entry when only the parent gate is enabled", %{
     conn: conn,
     staff: staff
@@ -60,7 +100,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     pages = DelivestWeb.StaffNav.pages(Repo.preload(staff, [:role, :branches]), nil)
     refute Enum.any?(pages, &(&1.page == :segments))
 
-    assert {:error, {:redirect, %{to: "/staff/branches/select"}}} =
+    assert {:error, {:redirect, %{to: "/staff/dashboard"}}} =
              live(conn, ~p"/staff/segments")
   end
 

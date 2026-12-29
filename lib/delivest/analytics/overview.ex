@@ -123,8 +123,8 @@ defmodule Delivest.Analytics.Overview do
   end
 
   defp branches(staff, :network) do
-    if Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network") do
-      {:ok, Identity.list_branch_for_staff(staff, preload: :info)}
+    if Identity.can_view_franchise?(staff) do
+      {:ok, Identity.list_franchise_branches(preload: :info)}
     else
       {:error, :forbidden}
     end

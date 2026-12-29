@@ -17,7 +17,7 @@ defmodule Delivest.Identity.Definitions do
   delivery.read delivery.update
   integrations.read integrations.update
   finance.read finance.update finance.receipts_retry finance.receipts_refund
-  franchise.update
+  franchise.read franchise.update
   statistics.read statistics.network
   logs.read
   admin

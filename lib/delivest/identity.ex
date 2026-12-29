@@ -43,6 +43,7 @@ defmodule Delivest.Identity do
 
   defdelegate list_branch_for_staff(staff, opts \\ []), to: Branches
   defdelegate list_branches(opts \\ []), to: Branches
+  defdelegate list_franchise_branches(opts \\ []), to: Branches
   defdelegate get_branch(id, opts \\ []), to: Branches
   defdelegate get_branch_by_slug(slug, opts \\ []), to: Branches
   defdelegate update_branch(staff, branch, branch_attrs, info_attrs), to: Branches
@@ -94,6 +95,7 @@ defmodule Delivest.Identity do
   defdelegate phone_regex(), to: BranchInfo
 
   defdelegate can?(staff, permission), to: Acl
+  defdelegate can_view_franchise?(staff), to: Acl
   defdelegate can_any?(staff, permissions), to: Acl
   defdelegate scope_by_branch(query, staff, permission), to: Acl
   defdelegate has_branch_access?(staff, branch_id), to: Acl

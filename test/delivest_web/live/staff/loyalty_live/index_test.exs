@@ -44,6 +44,31 @@ defmodule DelivestWeb.Staff.LoyaltyLive.IndexTest do
     assert Loyalty.enabled?(branch.id)
   end
 
+  test "URL scoped loyalty save does not alter preferred branch settings", %{
+    conn: conn,
+    branch: selected
+  } do
+    preferred = insert(:branch)
+    Repo.insert!(%BranchInfo{branch_id: preferred.id})
+    staff_id = get_session(conn, "staff_id")
+    staff = Repo.get!(Delivest.Identity.Staff, staff_id)
+    insert(:staff_branch, staff: staff, branch: preferred)
+    staff |> Ecto.Changeset.change(last_selected_branch_id: preferred.id) |> Repo.update!()
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => preferred.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{selected}/loyalty")
+
+    view
+    |> form("#loyalty-form", loyalty: %{enabled: "true", spend_enabled: "true"})
+    |> render_submit()
+
+    assert Loyalty.settings(selected.id).enabled
+    assert Loyalty.settings(selected.id).spend_enabled
+    refute Loyalty.settings(preferred.id).enabled
+    refute Loyalty.settings(preferred.id).spend_enabled
+    assert Repo.reload!(staff).last_selected_branch_id == preferred.id
+  end
+
   test "an invalid branch spending limit can be corrected in place", %{conn: conn, branch: branch} do
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/loyalty")
 

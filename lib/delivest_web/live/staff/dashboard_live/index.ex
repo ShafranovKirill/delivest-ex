@@ -17,32 +17,42 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
   @impl true
   def mount(_params, _session, socket) do
     staff = socket.assigns.current_staff
-    branches = dashboard_branches(socket)
-    dashboard_layout = DashboardLayout.get(staff.id)
 
-    if connected?(socket), do: Enum.each(branches, &Orders.subscribe(&1.id))
+    socket =
+      if socket.assigns.live_action == :all,
+        do: assign(socket, :current_branch, nil),
+        else: socket
 
-    {:ok,
-     socket
-     |> assign(
-       page_title: gettext("Dashboard"),
-       can_stats:
-         Identity.can?(staff, "statistics.read") and
-           Features.enabled?("analytics_basic", dashboard_scope(socket)),
-       can_orders: Identity.can?(staff, "orders.read"),
-       can_create_order: Identity.can?(staff, "orders.create"),
-       can_clients: Identity.can?(staff, "clients.read"),
-       can_kitchen: Identity.can?(staff, "orders.cook"),
-       can_products: Identity.can?(staff, "products.read"),
-       dashboard_layout: dashboard_layout,
-       saved_layout: dashboard_layout,
-       editing_dashboard: false,
-       current_branch: socket.assigns[:current_branch],
-       dashboard_branches: branches,
-       branch_by_id: Map.new(branches, &{&1.id, &1}),
-       reload_scheduled: false
-     )
-     |> load()}
+    if socket.assigns.live_action == :all and not Identity.can_view_franchise?(staff) do
+      {:ok, redirect(socket, to: ~p"/staff/branches/select")}
+    else
+      branches = dashboard_branches(socket)
+      dashboard_layout = DashboardLayout.get(staff.id)
+
+      if connected?(socket), do: Enum.each(branches, &Orders.subscribe(&1.id))
+
+      {:ok,
+       socket
+       |> assign(
+         page_title: gettext("Dashboard"),
+         can_stats:
+           statistics_visible?(socket) and
+             Features.enabled?("analytics_basic", dashboard_scope(socket)),
+         can_orders: Identity.can?(staff, "orders.read"),
+         can_create_order: Identity.can?(staff, "orders.create"),
+         can_clients: Identity.can?(staff, "clients.read"),
+         can_kitchen: Identity.can?(staff, "orders.cook"),
+         can_products: Identity.can?(staff, "products.read"),
+         dashboard_layout: dashboard_layout,
+         saved_layout: dashboard_layout,
+         editing_dashboard: false,
+         current_branch: socket.assigns[:current_branch],
+         dashboard_branches: branches,
+         branch_by_id: Map.new(branches, &{&1.id, &1}),
+         reload_scheduled: false
+       )
+       |> load()}
+    end
   end
 
   @impl true
@@ -50,7 +60,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
 
   def handle_info(:features_changed, socket) do
     can_stats =
-      Identity.can?(socket.assigns.current_staff, "statistics.read") and
+      statistics_visible?(socket) and
         Features.enabled?("analytics_basic", dashboard_scope(socket))
 
     {:noreply, socket |> assign(can_stats: can_stats) |> load()}
@@ -63,31 +73,39 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
   def handle_info(event, %{assigns: %{live_action: :all}} = socket)
       when event in [:staff_updated, :role_updated] do
     staff = socket.assigns.current_staff
-    branches = Identity.list_branch_for_staff(staff)
-    previous = MapSet.new(socket.assigns.dashboard_branches, & &1.id)
-    current = MapSet.new(branches, & &1.id)
 
-    if connected?(socket) do
-      Enum.each(MapSet.difference(previous, current), &Orders.unsubscribe/1)
-      Enum.each(MapSet.difference(current, previous), &Orders.subscribe/1)
+    if not Identity.can_view_franchise?(staff) do
+      if connected?(socket),
+        do: Enum.each(socket.assigns.dashboard_branches, &Orders.unsubscribe(&1.id))
+
+      {:noreply, redirect(socket, to: ~p"/staff/branches/select")}
+    else
+      branches = Identity.list_franchise_branches()
+      previous = MapSet.new(socket.assigns.dashboard_branches, & &1.id)
+      current = MapSet.new(branches, & &1.id)
+
+      if connected?(socket) do
+        Enum.each(MapSet.difference(previous, current), &Orders.unsubscribe/1)
+        Enum.each(MapSet.difference(current, previous), &Orders.subscribe/1)
+      end
+
+      {:noreply,
+       socket
+       |> assign(
+         staff_branches: branches,
+         dashboard_branches: branches,
+         branch_by_id: Map.new(branches, &{&1.id, &1}),
+         can_stats:
+           statistics_visible?(socket) and
+             Features.enabled?("analytics_basic", dashboard_scope(socket)),
+         can_orders: Identity.can?(staff, "orders.read"),
+         can_create_order: Identity.can?(staff, "orders.create"),
+         can_clients: Identity.can?(staff, "clients.read"),
+         can_kitchen: Identity.can?(staff, "orders.cook"),
+         can_products: Identity.can?(staff, "products.read")
+       )
+       |> load()}
     end
-
-    {:noreply,
-     socket
-     |> assign(
-       staff_branches: branches,
-       dashboard_branches: branches,
-       branch_by_id: Map.new(branches, &{&1.id, &1}),
-       can_stats:
-         Identity.can?(staff, "statistics.read") and
-           Features.enabled?("analytics_basic", dashboard_scope(socket)),
-       can_orders: Identity.can?(staff, "orders.read"),
-       can_create_order: Identity.can?(staff, "orders.create"),
-       can_clients: Identity.can?(staff, "clients.read"),
-       can_kitchen: Identity.can?(staff, "orders.cook"),
-       can_products: Identity.can?(staff, "products.read")
-     )
-     |> load()}
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
@@ -98,6 +116,12 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
       _ -> :franchise
     end
   end
+
+  defp statistics_visible?(%{assigns: %{live_action: :all, current_staff: staff}}),
+    do: Identity.can_view_franchise?(staff)
+
+  defp statistics_visible?(socket),
+    do: Identity.can?(socket.assigns.current_staff, "statistics.read")
 
   defp schedule_reload(%{assigns: %{reload_scheduled: true}} = socket), do: socket
 
@@ -202,8 +226,8 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
     if stats_allowed? and not visible_hourly?, do: action_href("statistics", assigns)
   end
 
-  defp dashboard_branches(%{assigns: %{live_action: :all}} = socket),
-    do: socket.assigns.staff_branches
+  defp dashboard_branches(%{assigns: %{live_action: :all}}),
+    do: Identity.list_franchise_branches()
 
   defp dashboard_branches(socket), do: [socket.assigns.current_branch]
 
@@ -598,7 +622,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
   end
 
   defp statistics_action_allowed?(%{current_branch: nil} = assigns),
-    do: assigns.can_stats and Identity.can?(assigns.current_staff, "statistics.network")
+    do: assigns.can_stats and Identity.can_view_franchise?(assigns.current_staff)
 
   defp statistics_action_allowed?(assigns), do: assigns.can_stats
 
@@ -630,6 +654,16 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
   end
 
   defp widget_data(assigns, available_actions) do
+    dashboard_access =
+      assigns.dashboard_branches
+      |> Enum.filter(&Identity.has_branch_access?(assigns.current_staff, &1.id))
+      |> MapSet.new(& &1.id)
+
+    order_branch_by_id =
+      assigns.dashboard_branches
+      |> Enum.filter(&(Identity.authorize(assigns.current_staff, "orders.read", &1.id) == :ok))
+      |> Map.new(&{&1.id, &1})
+
     hourly = assigns[:hourly] || []
     yesterday_hourly = assigns[:yesterday_hourly] || []
     hourly_rows = hourly_rows(hourly, yesterday_hourly, assigns[:current_hour] || -1)
@@ -666,15 +700,27 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
         %{
           id: branch.id,
           name: branch.name,
-          dashboard_href: ~p"/staff/b/#{branch}/dashboard",
+          dashboard_href:
+            if(MapSet.member?(dashboard_access, branch.id),
+              do: ~p"/staff/b/#{branch}/dashboard"
+            ),
           revenue: stats && stats.revenue,
           orders: stats && stats.orders_count,
           problems: queue.problems,
           created: Map.get(queue.counts, :created, 0),
           ready: Map.get(queue.counts, :ready, 0),
-          problem_href: ~p"/staff/b/#{branch}/orders?problem=true",
-          created_href: ~p"/staff/b/#{branch}/orders?status=created&period=today",
-          ready_href: ~p"/staff/b/#{branch}/orders?status=ready&period=today"
+          problem_href:
+            if(Map.has_key?(order_branch_by_id, branch.id),
+              do: ~p"/staff/b/#{branch}/orders?problem=true"
+            ),
+          created_href:
+            if(Map.has_key?(order_branch_by_id, branch.id),
+              do: ~p"/staff/b/#{branch}/orders?status=created&period=today"
+            ),
+          ready_href:
+            if(Map.has_key?(order_branch_by_id, branch.id),
+              do: ~p"/staff/b/#{branch}/orders?status=ready&period=today"
+            )
         }
       end)
 
@@ -714,6 +760,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
       actions: quick_actions,
       statistics_action: statistics_action,
       branch_summary: branch_summary,
+      order_branch_by_id: order_branch_by_id,
       branch_names:
         if(assigns.live_action == :all,
           do: Map.new(assigns.dashboard_branches, &{&1.id, &1.name}),

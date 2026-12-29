@@ -366,9 +366,11 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   end
 
   @impl true
-  def handle_info({:intake_changed, branch_id}, socket) do
+  def handle_info({:intake_changed, branch_id}, %{assigns: %{branch: %{id: branch_id}}} = socket) do
     {:noreply, assign(socket, :intake, Intake.status(branch_id))}
   end
+
+  def handle_info({:intake_changed, _other_branch_id}, socket), do: {:noreply, socket}
 
   def handle_info(:refresh_preorder_preview, socket) do
     schedule_preorder_preview_refresh(socket.assigns.branch)

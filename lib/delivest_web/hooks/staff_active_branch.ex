@@ -61,7 +61,8 @@ defmodule DelivestWeb.Hooks.StaffActiveBranch do
 
   def accessible(_staff, _branch_id), do: :error
 
-  defp check_branch_access_on_event(:staff_updated, socket) do
+  defp check_branch_access_on_event(event, socket)
+       when event in [:staff_updated, :role_updated] do
     if Identity.has_branch_access?(socket.assigns.current_staff, socket.assigns.active_branch_id),
       do: {:cont, socket},
       else:

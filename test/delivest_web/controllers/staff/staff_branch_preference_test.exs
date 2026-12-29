@@ -73,6 +73,23 @@ defmodule DelivestWeb.Staff.StaffBranchPreferenceTest do
 
     assert redirected_to(invalid) == "/staff/branches/select"
 
+    denied_network =
+      conn
+      |> recycle()
+      |> init_test_session(%{"staff_id" => staff.id})
+      |> get("/staff/branches/all")
+
+    assert redirected_to(denied_network) == "/staff/branches/select"
+    assert Repo.get!(Staff, staff.id).last_selected_branch_id == first.id
+
+    role = Repo.get!(Delivest.Identity.Role, staff.role_id)
+
+    role
+    |> Ecto.Changeset.change(permissions: role.permissions ++ ["franchise.read"])
+    |> Repo.update!()
+
+    Cachex.del(:staff_cache, staff.id)
+
     network =
       conn
       |> recycle()
@@ -99,9 +116,9 @@ defmodule DelivestWeb.Staff.StaffBranchPreferenceTest do
       conn
       |> recycle()
       |> init_test_session(%{"staff_id" => staff.id})
-      |> get("/staff/branches/select/#{second.id}?from=/staff/clients")
+      |> get("/staff/branches/select/#{second.id}?from=/staff/roles")
 
-    assert redirected_to(choice) == "/staff/clients"
+    assert redirected_to(choice) == "/staff/roles"
     assert Repo.get!(Staff, staff.id).last_selected_branch_id == first.id
   end
 

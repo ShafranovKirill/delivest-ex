@@ -5,6 +5,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
   import Delivest.Factory
 
   alias Delivest.Identity.Branch
+  alias Delivest.Intake
   alias Delivest.Repo
 
   setup %{conn: conn} do
@@ -102,6 +103,50 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
              |> render_submit()
 
     assert Repo.reload!(branch).name == "New name"
+  end
+
+  test "editing a URL branch keeps the other branch and saved preference intact", %{conn: conn} do
+    selected = insert(:branch, name: "Selected branch", slug: "selected-settings")
+    preferred = insert(:branch, name: "Preferred branch", slug: "preferred-settings")
+    staff_id = get_session(conn, "staff_id")
+    staff = Repo.get!(Delivest.Identity.Staff, staff_id)
+    staff |> Ecto.Changeset.change(last_selected_branch_id: preferred.id) |> Repo.update!()
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => preferred.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{selected.slug}/edit/general")
+    assert has_element?(view, "#branch_form_name[value='Selected branch']")
+
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> form("#branch-form", branch_form: %{name: "Updated selected branch"})
+             |> render_submit()
+
+    assert Repo.reload!(selected).name == "Updated selected branch"
+    assert Repo.reload!(preferred).name == "Preferred branch"
+    assert Repo.reload!(staff).last_selected_branch_id == preferred.id
+  end
+
+  test "background intake updates only refresh the open branch", %{conn: conn} do
+    open_branch = insert(:branch, slug: "intake-open")
+    other_branch = insert(:branch, slug: "intake-other")
+    Repo.insert!(%Branch.BranchInfo{branch_id: open_branch.id})
+    Repo.insert!(%Branch.BranchInfo{branch_id: other_branch.id})
+
+    staff =
+      Delivest.Identity.Staff
+      |> Repo.get!(get_session(conn, "staff_id"))
+      |> Repo.preload([:role, :branches])
+
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{open_branch.slug}/edit")
+    assert has_element?(view, "#intake-dialog")
+    refute has_element?(view, "#intake-status")
+
+    assert {:ok, %{mode: :paused}} = Intake.pause(staff, other_branch, 15)
+    send(view.pid, {:intake_changed, other_branch.id})
+    refute has_element?(view, "#intake-status")
+
+    assert {:ok, %{mode: :paused}} = Intake.pause(staff, open_branch, 15)
+    assert has_element?(view, "#intake-status", "Orders are paused until")
   end
 
   test "a rejected draft remains in the branch editor until discarded", %{conn: conn} do

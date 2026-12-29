@@ -5,8 +5,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
   alias Delivest.Integrations.YandexAds
   alias Delivest.Integrations.YandexAds.Campaigns
 
-  on_mount {DelivestWeb.Hooks.Permission, "statistics.read"}
-  on_mount {DelivestWeb.Hooks.Permission, "statistics.network"}
+  on_mount {DelivestWeb.Hooks.Permission, "franchise.read"}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -48,7 +47,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
   defp recheck_permissions(_event, socket), do: {:cont, socket}
 
   defp permitted?(staff),
-    do: Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network")
+    do: Identity.can_view_franchise?(staff)
 
   @impl true
   def handle_params(params, _uri, socket) do

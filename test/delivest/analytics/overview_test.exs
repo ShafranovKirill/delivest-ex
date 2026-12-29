@@ -16,7 +16,7 @@ defmodule Delivest.Analytics.OverviewTest do
 
     staff =
       insert(:staff,
-        role: insert(:role, permissions: ["statistics.read", "statistics.network", "orders.read"])
+        role: insert(:role, permissions: ["statistics.read", "franchise.read", "orders.read"])
       )
 
     insert(:staff_branch, staff: staff, branch: a)
@@ -87,6 +87,37 @@ defmodule Delivest.Analytics.OverviewTest do
 
     assert {:error, :forbidden} =
              Overview.orders(branch_only, {:branch, a.id}, period, :completed)
+  end
+
+  test "franchise reader without branch assignments sees the complete network; legacy flag does not",
+       %{a: a, b: b} do
+    day = LocalTime.today(LocalTime.timezone(a.id))
+    period = {day, day}
+
+    for branch <- [a, b] do
+      order = order_fixture(branch.id, price: 10_000)
+      Repo.update!(Ecto.Changeset.change(order, status: :completed))
+    end
+
+    reader = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
+    assert {:ok, network} = Overview.read(reader, :network, period)
+    assert MapSet.new(network.branches, & &1.id) == MapSet.new([a.id, b.id])
+    assert network.summary.revenue == 20_000
+    assert {:ok, %{total_rows: 2}} = Overview.orders(reader, :network, period, :completed)
+    assert {:error, :forbidden} = Overview.read(reader, {:branch, a.id}, period)
+    assert {:error, :forbidden} = Overview.orders(reader, {:branch, a.id}, period, :completed)
+
+    legacy =
+      insert(:staff,
+        role:
+          insert(:role, permissions: ["statistics.read", "statistics.network", "finance.read"])
+      )
+
+    insert(:staff_branch, staff: legacy, branch: a)
+    assert {:error, :forbidden} = Overview.read(legacy, :network, period)
+
+    assert {:ok, _} =
+             Overview.read(Repo.preload(legacy, [:role, :branches]), {:branch, a.id}, period)
   end
 
   test "range is bounded before any source read", %{staff: staff} do

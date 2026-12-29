@@ -264,7 +264,11 @@ defmodule DelivestWeb.Staff.RoleLive.RoleFormComponent do
   defp permission_group_state(_selected, _count), do: "mixed"
 
   defp perm_label(perm) do
-    action = perm |> String.split(".") |> List.last()
-    Gettext.dgettext(DelivestWeb.Gettext, "permissions", action)
+    if perm == "franchise.read" do
+      Gettext.dgettext(DelivestWeb.Gettext, "permissions", perm)
+    else
+      action = perm |> String.split(".") |> List.last()
+      Gettext.dgettext(DelivestWeb.Gettext, "permissions", action)
+    end
   end
 end

@@ -65,14 +65,10 @@ defmodule Delivest.Analytics.Reports do
 
   def read(staff, :franchise, {from, to}, "franchise", filters) do
     with true <-
-           Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network"),
+           Identity.can_view_franchise?(staff),
          true <- Features.enabled?("analytics_franchise", :franchise),
          :ok <- valid_period(from, to) do
-      all_ids =
-        staff
-        |> Identity.list_branch_for_staff()
-        |> Enum.map(& &1.id)
-        |> restrict_branches(filters)
+      all_ids = Identity.list_franchise_branches() |> Enum.map(& &1.id)
 
       enabled = Features.enabled_branches("analytics_franchise", all_ids)
       ids = Enum.filter(all_ids, &MapSet.member?(enabled, &1))
@@ -103,9 +99,9 @@ defmodule Delivest.Analytics.Reports do
     feature = feature_for_tab(tab)
 
     with true <-
-           Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network"),
+           Identity.can_view_franchise?(staff),
          :ok <- valid_period(from, to) do
-      all_ids = staff |> Identity.list_branch_for_staff() |> Enum.map(& &1.id)
+      all_ids = Identity.list_franchise_branches() |> Enum.map(& &1.id)
       enabled = Features.enabled_branches(feature, all_ids)
       ids = Enum.filter(all_ids, &MapSet.member?(enabled, &1))
 
@@ -134,11 +130,10 @@ defmodule Delivest.Analytics.Reports do
   @doc "Reads an authorized network scope of existing published link buckets."
   def read_link_scope(staff, ids, {from, to}) when is_list(ids) do
     with true <-
-           Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network"),
+           Identity.can_view_franchise?(staff),
          :ok <- valid_period(from, to) do
       all_ids = Enum.uniq(ids)
-      staff = Repo.preload(staff, [:role, :branches])
-      allowed = staff |> Identity.list_branch_for_staff() |> Enum.map(& &1.id) |> MapSet.new()
+      allowed = Identity.list_franchise_branches() |> Enum.map(& &1.id) |> MapSet.new()
 
       if Enum.all?(all_ids, &MapSet.member?(allowed, &1)) do
         enabled = Features.enabled_branches("analytics_links", all_ids)
@@ -212,15 +207,6 @@ defmodule Delivest.Analytics.Reports do
   end
 
   defp valid_period(_, _), do: {:error, :invalid_period}
-
-  defp restrict_branches(ids, %{"branch_ids" => selected}) when is_list(selected),
-    do: Enum.filter(ids, &(&1 in selected))
-
-  defp restrict_branches(ids, %{"branch_id" => selected})
-       when is_binary(selected) and selected != "",
-       do: Enum.filter(ids, &(&1 == selected))
-
-  defp restrict_branches(ids, _), do: ids
 
   defp validate_channel_filter(ids, tab, %{"channel" => key})
        when tab in ~w(channels customers franchise) and is_binary(key) and key != "" do

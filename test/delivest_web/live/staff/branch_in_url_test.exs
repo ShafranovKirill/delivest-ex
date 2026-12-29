@@ -4,6 +4,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
   import Phoenix.LiveViewTest
   import Delivest.Factory
 
+  alias Delivest.Repo
   alias DelivestWeb.StaffBranchPath
 
   setup %{conn: conn} do
@@ -29,6 +30,21 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
 
     assert {:error, {:redirect, %{to: "/staff/branches/select"}}} =
              live(ctx.conn, "/staff/b/no-such-branch/orders")
+  end
+
+  test "an open branch closes when a role loses admin but retains the page permission", ctx do
+    role = insert(:role, permissions: ["admin", "products.read"])
+    staff = insert(:staff, role: role)
+    conn = init_test_session(ctx.conn, %{"staff_id" => staff.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{ctx.foreign}/products")
+    assert has_element?(view, "#staff-header")
+
+    role |> Ecto.Changeset.change(permissions: ["products.read"]) |> Repo.update!()
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :role_updated)
+
+    assert_redirect(view, ~p"/staff/branches/select")
   end
 
   test "the sidebar switches between accessible branches in place", ctx do
@@ -81,12 +97,14 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
   end
 
   test "all branches clears the active session while home still needs a preference", ctx do
+    grant_franchise_read(ctx.staff)
+
     conn =
       init_test_session(ctx.conn, %{"staff_id" => ctx.staff.id, "active_branch_id" => ctx.own.id})
 
     {:ok, all, _} = live(conn, ~p"/staff/dashboard")
-    assert has_element?(all, "#header-branch-all.staff-menu-active")
-    assert has_element?(all, "#header-branch-all", "All branches")
+    assert has_element?(all, "#header-branch summary[aria-label='All branches']")
+    refute has_element?(all, "#header-branch-all")
     assert has_element?(all, ~s(#main-sidebar a[href="/staff/dashboard"]))
     refute has_element?(all, ~s(#main-sidebar a[href="/staff/b/#{ctx.own.slug}/dashboard"]))
 
@@ -163,6 +181,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
   end
 
   test "settings summary changes only URL scope and discards obsolete filters", ctx do
+    grant_franchise_read(ctx.staff)
     source = "/staff/settings?branch=#{ctx.own.slug}&filter=attention&page=3&selected=old"
 
     assert {:ok, %{path: branch_path}} =
@@ -206,6 +225,30 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
     end
   end
 
+  test "client switch preserves the shared card and allowed list filters", ctx do
+    client = insert(:client)
+
+    for path <- [
+          "/staff/clients?search=Shared&filters%5B0%5D%5Bfield%5D=status&filters%5B0%5D%5Bop%5D=%3D%3D&filters%5B0%5D%5Bvalue%5D=active&order_by%5B%5D=name&order_by%5B%5D=id",
+          "/staff/clients/#{client.id}?search=Shared&page=2&orders_page=3",
+          "/staff/clients/#{client.id}/edit?search=Shared&page=2"
+        ] do
+      assert {:ok, %{path: switched, label: nil}} =
+               StaffBranchPath.transition(path, {:branch, ctx.second.slug})
+
+      assert URI.parse(switched).path == URI.parse(path).path
+
+      assert Enum.to_list(URI.query_decoder(URI.parse(switched).query)) ==
+               Enum.to_list(URI.query_decoder(URI.parse(path).query))
+    end
+
+    assert {:ok, %{path: "/staff/clients?search=Shared"}} =
+             StaffBranchPath.transition(
+               "/staff/clients?search=Shared&branch=foreign&unexpected=1",
+               {:branch, ctx.second.slug}
+             )
+  end
+
   test "Yandex Eda keeps branch restaurants separate from shared credentials", ctx do
     restaurant = "/staff/b/#{ctx.own.slug}/integrations/yandex-eda"
     next_restaurant = "/staff/b/#{ctx.second.slug}/integrations/yandex-eda"
@@ -220,6 +263,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
 
   test "controller requires an explicit overview choice and rejects arbitrary destinations",
        ctx do
+    grant_franchise_read(ctx.staff)
     source = "/staff/branches/#{ctx.own.slug}/edit/hours"
 
     conn =
@@ -275,6 +319,8 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
   end
 
   test "network navigation requires an explicit branch despite a saved branch", ctx do
+    grant_franchise_read(ctx.staff)
+
     conn =
       init_test_session(ctx.conn, %{
         "staff_id" => ctx.staff.id,
@@ -300,6 +346,16 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
 
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{ctx.own}/products")
     assert has_element?(scoped, "#nav-section-main a[href='/staff/b/#{ctx.own.slug}/products']")
+  end
+
+  defp grant_franchise_read(staff) do
+    role = Repo.get!(Delivest.Identity.Role, staff.role_id)
+
+    role
+    |> Ecto.Changeset.change(permissions: role.permissions ++ ["franchise.read"])
+    |> Repo.update!()
+
+    Cachex.del(:staff_cache, staff.id)
   end
 
   test "chooser targets and return paths are allowlisted", ctx do

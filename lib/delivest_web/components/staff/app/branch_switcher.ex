@@ -7,11 +7,9 @@ defmodule DelivestWeb.BranchSwitcher do
   attr :from, :string, default: nil
   attr :aggregate, :boolean, default: false
   attr :aggregate_label, :string, default: nil
-  attr :network_allowed, :boolean, default: true
 
   def branch_switcher(assigns) do
     source = assigns.from || "/staff/dashboard"
-    network = DelivestWeb.StaffBranchPath.transition(source, :network)
 
     branch_links =
       Enum.map(assigns.branches, fn branch ->
@@ -19,24 +17,15 @@ defmodule DelivestWeb.BranchSwitcher do
         {branch, switch_path(branch.id, source, transition), switch_label(transition)}
       end)
 
-    network_label = gettext("All branches")
-
     options =
       Enum.map(branch_links, fn {branch, _, _} ->
         %{id: "header-branch-#{branch.id}", label: branch.name}
       end)
 
-    options =
-      if assigns.network_allowed,
-        do: [%{id: "header-branch-all", label: network_label} | options],
-        else: options
-
     assigns =
       assign(assigns,
         branch_links: branch_links,
         options: Jason.encode!(options),
-        network_path: network_path(source, network),
-        network_label: network_label,
         scope_label:
           if(assigns.current_branch,
             do: assigns.current_branch.name,
@@ -51,15 +40,15 @@ defmodule DelivestWeb.BranchSwitcher do
 
     ~H"""
     <div
-      :if={length(@branches) == 1 and not @network_allowed}
+      :if={length(@branches) <= 1}
       id="header-branch-static"
       class="staff-branch-static"
     >
       <.icon name="hero-building-storefront" class="size-4 text-base-content/70" />
-      <span class="truncate">{hd(@branches).name}</span>
+      <span class="truncate">{if @branches == [], do: @scope_label, else: hd(@branches).name}</span>
     </div>
     <details
-      :if={length(@branches) != 1 or @network_allowed}
+      :if={length(@branches) > 1}
       id="header-branch"
       phx-mounted={JS.ignore_attributes(["open"])}
       class="staff-branch-switcher"
@@ -113,23 +102,6 @@ defmodule DelivestWeb.BranchSwitcher do
         </div>
 
         <ul class="staff-branch-options">
-          <li :if={@network_allowed}>
-            <.link
-              id="header-branch-all"
-              data-branch-option={@network_label}
-              href={@network_path}
-              aria-current={is_nil(@current_branch) && "true"}
-              class={["staff-dropdown-item", is_nil(@current_branch) && "staff-menu-active"]}
-            >
-              <.icon name="hero-building-office-2" class="size-4 shrink-0 staff-muted" />
-              <span class="min-w-0 flex-1 truncate">{@network_label}</span>
-              <.icon
-                :if={is_nil(@current_branch)}
-                name="hero-check"
-                class="size-4 shrink-0"
-              />
-            </.link>
-          </li>
           <li :for={{branch, path, label} <- @branch_links}>
             <.link
               id={"header-branch-#{branch.id}"}
@@ -216,13 +188,6 @@ defmodule DelivestWeb.BranchSwitcher do
     </script>
     """
   end
-
-  defp network_path(source, {:ok, _}), do: ~p"/staff/branches/all?#{%{from: source}}"
-
-  defp network_path(source, {:choice, _}),
-    do: ~p"/staff/branches/all?#{%{from: source, fallback: "overview"}}"
-
-  defp network_path(_source, _), do: ~p"/staff/branches/all"
 
   defp switch_path(id, source, {:ok, _}),
     do: ~p"/staff/branches/select/#{id}?#{%{from: source}}"

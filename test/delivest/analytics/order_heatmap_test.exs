@@ -12,7 +12,7 @@ defmodule Delivest.Analytics.OrderHeatmapTest do
     b = insert(:branch, is_active: true)
 
     staff =
-      insert(:staff, role: insert(:role, permissions: ["statistics.read", "statistics.network"]))
+      insert(:staff, role: insert(:role, permissions: ["statistics.read", "franchise.read"]))
 
     insert(:staff_branch, staff: staff, branch: a)
     insert(:staff_branch, staff: staff, branch: b)
@@ -117,10 +117,18 @@ defmodule Delivest.Analytics.OrderHeatmapTest do
     assert %{total: 2, dates: 4, average: 0.5} =
              Enum.find(network.cells, &(&1.day == 1 and &1.hour == 1))
 
-    assert {:ok, scoped} = OrderHeatmap.read(staff, :network, period, "all", a.id)
+    assert {:ok, same_with_known_id} = OrderHeatmap.read(staff, :network, period, "all", a.id)
 
-    assert %{total: 1, dates: 4, average: 0.25} =
-             Enum.find(scoped.cells, &(&1.day == 1 and &1.hour == 1))
+    assert {:ok, same_with_foreign_id} =
+             OrderHeatmap.read(staff, :network, period, "all", Ecto.UUID.generate())
+
+    assert same_with_known_id.cells == network.cells
+    assert same_with_foreign_id.cells == network.cells
+    assert {:ok, details} = OrderHeatmap.detail(staff, :network, period, "all", 1, 1)
+    assert {:ok, ^details} = OrderHeatmap.detail(staff, :network, period, "all", 1, 1, a.id)
+
+    assert {:ok, ^details} =
+             OrderHeatmap.detail(staff, :network, period, "all", 1, 1, Ecto.UUID.generate())
   end
 
   test "invalid range, fulfillment and foreign detail are rejected", %{a: a, staff: staff} do
@@ -132,9 +140,13 @@ defmodule Delivest.Analytics.OrderHeatmapTest do
 
     assert {:error, :invalid_fulfillment} = OrderHeatmap.read(staff, :network, period, "other")
     assert {:error, :forbidden} = OrderHeatmap.read(staff, {:branch, outsider.id}, period)
-    assert {:error, :forbidden} = OrderHeatmap.read(staff, :network, period, "all", outsider.id)
 
-    assert {:error, :forbidden} =
+    assert {:ok, unfiltered} = OrderHeatmap.read(staff, :network, period)
+    assert {:ok, ^unfiltered} = OrderHeatmap.read(staff, :network, period, "all", outsider.id)
+
+    assert {:ok, details} = OrderHeatmap.detail(staff, :network, period, "all", 1, 1)
+
+    assert {:ok, ^details} =
              OrderHeatmap.detail(staff, :network, period, "all", 1, 1, outsider.id)
 
     assert {:error, :forbidden} =
@@ -143,17 +155,25 @@ defmodule Delivest.Analytics.OrderHeatmapTest do
     assert {:error, :invalid_cell} = OrderHeatmap.detail(staff, :network, period, "all", 8, 24)
   end
 
-  test "network with no assigned branches stays empty and keeps zero denominators" do
+  test "franchise reader without assignments still reads the complete empty network" do
     staff =
-      insert(:staff, role: insert(:role, permissions: ["statistics.read", "statistics.network"]))
+      insert(:staff, role: insert(:role, permissions: ["statistics.read", "franchise.read"]))
 
     staff = Repo.preload(staff, [:role, :branches])
     period = {~D[2026-10-26], ~D[2026-11-22]}
 
-    assert {:ok, %{state: :no_branches, branches: [], cells: cells}} =
+    assert {:ok, %{branches: branches, cells: cells}} =
              OrderHeatmap.read(staff, :network, period)
+
+    assert MapSet.new(branches, & &1.id) ==
+             MapSet.new(Delivest.Identity.list_franchise_branches(), & &1.id)
 
     assert length(cells) == 168
     assert Enum.all?(cells, &(&1.total == 0 and &1.dates == 4))
+
+    old_flag =
+      insert(:staff, role: insert(:role, permissions: ["statistics.read", "statistics.network"]))
+
+    assert {:error, :forbidden} = OrderHeatmap.read(old_flag, :network, period)
   end
 end

@@ -3,8 +3,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Placeholder do
 
   alias Delivest.Identity
 
-  on_mount {DelivestWeb.Hooks.Permission, "statistics.read"}
-  on_mount {DelivestWeb.Hooks.Permission, "statistics.network"}
+  on_mount {DelivestWeb.Hooks.Permission, "franchise.read"}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -14,7 +13,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Placeholder do
   defp recheck_permissions(event, socket) when event in [:role_updated, :staff_updated] do
     staff = socket.assigns.current_staff
 
-    if Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network") do
+    if Identity.can_view_franchise?(staff) do
       {:cont, socket}
     else
       {:halt,

@@ -6,6 +6,7 @@ defmodule DelivestWeb.Staff.ClientLive.ClientsTest do
   import Delivest.OrderFixtures
 
   alias Delivest.Identity
+  alias Delivest.Repo
 
   describe "clients management page" do
     test "renders the clients page and list view for an admin staff member", %{conn: conn} do
@@ -104,5 +105,73 @@ defmodule DelivestWeb.Staff.ClientLive.ClientsTest do
     assert has_element?(card, "#staff-page-header", "Shared Updated")
     assert {:ok, updated} = Identity.get_client(List.last(staff), first_client.id)
     assert updated.name == "Shared Updated"
+  end
+
+  test "switching the working branch keeps the shared search and client card", %{conn: conn} do
+    first = insert(:branch)
+    second = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["clients.read", "orders.read"]))
+    insert(:staff_branch, staff: staff, branch: first)
+    insert(:staff_branch, staff: staff, branch: second)
+    client = insert(:client, name: "Shared Alice")
+    blocked = insert(:client, name: "Shared Blocked", status: :blocked)
+
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+    {:ok, neutral, _} = live(conn, ~p"/staff/clients")
+    assert has_element?(neutral, "#header-branch summary[aria-label='Network']")
+
+    conn = get(conn, "/staff/branches/select/#{first.id}")
+    assert redirected_to(conn) == "/staff/b/#{first.slug}/orders"
+    conn = recycle(conn)
+
+    status_filter =
+      "filters%5B0%5D%5Bfield%5D=status&filters%5B0%5D%5Bop%5D=%3D%3D&filters%5B0%5D%5Bvalue%5D=active"
+
+    list_path = "/staff/clients?search=Shared&page_size=20&#{status_filter}"
+    {:ok, list, _} = live(conn, list_path)
+    assert has_element?(list, "#header-branch summary[aria-label='#{first.name}']")
+    assert has_element?(list, ~s{#clients a[href^="/staff/clients/#{client.id}"]})
+    refute has_element?(list, ~s{#clients a[href^="/staff/clients/#{blocked.id}"]})
+
+    second_link =
+      "/staff/branches/select/#{second.id}?" <> URI.encode_query(%{"from" => list_path})
+
+    assert has_element?(list, "#header-branch-#{second.id}[href='#{second_link}']")
+    refute has_element?(list, "#header-branch-#{second.id} .staff-branch-fallback")
+
+    conn = get(conn, second_link)
+    assert URI.parse(redirected_to(conn)).path == "/staff/clients"
+
+    assert URI.decode_query(URI.parse(redirected_to(conn)).query) ==
+             URI.decode_query(URI.parse(list_path).query)
+
+    assert Repo.reload!(staff).last_selected_branch_id == second.id
+    conn = recycle(conn)
+
+    {:ok, searched, _} = live(conn, list_path)
+    assert has_element?(searched, "#header-branch summary[aria-label='#{second.name}']")
+    assert has_element?(searched, ~s{#clients a[href^="/staff/clients/#{client.id}"]})
+    refute has_element?(searched, ~s{#clients a[href^="/staff/clients/#{blocked.id}"]})
+
+    card_path = "/staff/clients/#{client.id}?search=Shared&page=2&#{status_filter}"
+    {:ok, card, _} = live(conn, card_path)
+    assert has_element?(card, "#header-branch summary[aria-label='#{second.name}']")
+
+    first_link =
+      "/staff/branches/select/#{first.id}?" <> URI.encode_query(%{"from" => card_path})
+
+    assert has_element?(card, "#header-branch-#{first.id}[href='#{first_link}']")
+    refute has_element?(card, "#header-branch-#{first.id} .staff-branch-fallback")
+
+    conn = get(conn, first_link)
+    assert URI.parse(redirected_to(conn)).path == "/staff/clients/#{client.id}"
+
+    assert URI.decode_query(URI.parse(redirected_to(conn)).query) ==
+             URI.decode_query(URI.parse(card_path).query)
+
+    assert Repo.reload!(staff).last_selected_branch_id == first.id
+    {:ok, same_card, _} = live(recycle(conn), card_path)
+    assert has_element?(same_card, "#staff-page-header", client.name)
+    assert has_element?(same_card, "#header-branch summary[aria-label='#{first.name}']")
   end
 end
