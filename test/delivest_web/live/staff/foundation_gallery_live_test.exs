@@ -8,6 +8,36 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
     %{conn: init_test_session(conn, %{"staff_id" => staff.id})}
   end
 
+  test "section tabs gallery covers independent, empty, single, and disappearing panels", %{
+    conn: conn
+  } do
+    {:ok, view, _} = live(conn, "/staff/foundation-gallery")
+    assert has_element?(view, "#gallery-demo-tabs-a-tab-first")
+    assert has_element?(view, "#gallery-demo-tabs-a-tab-second")
+    assert has_element?(view, "#gallery-demo-tabs-a-tab-third")
+    assert has_element?(view, "#gallery-demo-tabs-b-tab-one")
+    assert has_element?(view, "#gallery-demo-tabs-b-tab-two")
+    assert has_element?(view, "#gallery-demo-tabs-a-panel-first input[required]")
+    view |> element("#gallery-tabs-mode-0") |> render_click()
+    refute has_element?(view, "#gallery-demo-tabs-a [role=tablist]")
+    assert has_element?(view, "#gallery-demo-tabs-a .staff-section-empty")
+    view |> element("#gallery-tabs-mode-1") |> render_click()
+    refute has_element?(view, "#gallery-demo-tabs-a [role=tablist]")
+    assert has_element?(view, "#gallery-demo-tabs-a-panel-first")
+    view |> element("#gallery-tabs-mode-4") |> render_click()
+    assert has_element?(view, "#gallery-demo-tabs-a-tab-second[data-server-errors=true]")
+    assert has_element?(view, "#gallery-demo-tabs-a-panel-second input[aria-invalid=true]")
+    view |> form("#gallery-tabs-form", required: "preserved") |> render_change()
+    view |> form("#gallery-tabs-form", required: "preserved") |> render_submit()
+    assert has_element?(view, "#gallery-tabs-saves", "0")
+    assert has_element?(view, "#gallery-tabs-error[role=alert]")
+    view |> element("#gallery-tabs-mode-5") |> render_click()
+    assert has_element?(view, "#gallery-demo-tabs-a-tab-third")
+    assert has_element?(view, "#gallery-tabs-required[value=preserved]")
+    view |> form("#gallery-tabs-form", required: "preserved") |> render_submit()
+    assert has_element?(view, "#gallery-tabs-saves", "1")
+  end
+
   test "gallery route requires staff", %{conn: _conn} do
     assert {:error, {:redirect, %{to: "/staff/auth/login"}}} =
              live(Phoenix.ConnTest.build_conn(), "/staff/foundation-gallery")

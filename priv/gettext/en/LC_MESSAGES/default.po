@@ -13292,3 +13292,21 @@ msgstr "Gift"
 
 msgid "Choose a promo code"
 msgstr "Choose a promo code"
+
+msgid "Frontpad settings"
+msgstr "Frontpad settings"
+
+msgid "Sending orders"
+msgstr "Sending orders"
+
+msgid "Statuses"
+msgstr "Statuses"
+
+msgid "Order marks"
+msgstr "Order marks"
+
+msgid "No sections available"
+msgstr "No sections available"
+
+msgid "Branch sections"
+msgstr "Branch sections"

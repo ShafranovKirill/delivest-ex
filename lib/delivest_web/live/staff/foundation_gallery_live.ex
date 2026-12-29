@@ -113,6 +113,10 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
        bulk_result: nil,
        shadcn_selection: nil,
        component_saves: 0,
+       demo_tabs_mode: 3,
+       demo_tabs_saves: 0,
+       demo_tabs_draft: %{"required" => "", "second" => ""},
+       demo_tabs_error: nil,
        columns: @columns,
        integrations: integration_fixtures()
      )
@@ -185,6 +189,39 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
        allow_leave: false,
        bulk_pending: false
      )}
+  end
+
+  @impl true
+  def handle_event("demo_tabs_change", params, socket) do
+    {:noreply,
+     assign(socket,
+       demo_tabs_draft:
+         Map.merge(socket.assigns.demo_tabs_draft, Map.take(params, ["required", "second"]))
+     )}
+  end
+
+  def handle_event("demo_tabs_save", params, socket) do
+    draft = Map.merge(socket.assigns.demo_tabs_draft, Map.take(params, ["required", "second"]))
+
+    cond do
+      String.trim(draft["required"]) == "" ->
+        {:noreply,
+         assign(socket, demo_tabs_draft: draft, demo_tabs_error: gettext("Required value"))}
+
+      socket.assigns.demo_tabs_mode == 4 ->
+        {:noreply,
+         assign(socket, demo_tabs_draft: draft, demo_tabs_error: gettext("Second value"))}
+
+      true ->
+        {:noreply,
+         socket
+         |> assign(demo_tabs_draft: draft, demo_tabs_error: nil)
+         |> update(:demo_tabs_saves, &(&1 + 1))}
+    end
+  end
+
+  def handle_event("demo_tabs_mode", %{"mode" => mode}, socket) do
+    {:noreply, assign(socket, demo_tabs_mode: String.to_integer(mode))}
   end
 
   @impl true
@@ -687,6 +724,94 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
   def render(assigns) do
     ~H"""
     <div id="foundation-gallery" class="foundation-workspace space-y-6" data-density={@density}>
+      <DelivestWeb.Staff.SubsectionNavigation.content_layout
+        id="gallery-anchor-navigation"
+        label={gettext("Sequential sections")}
+        entries={[
+          %{
+            id: "gallery-anchor-first-link",
+            label: gettext("First"),
+            path: "#gallery-anchor-first",
+            active: false
+          },
+          %{
+            id: "gallery-anchor-second-link",
+            label: gettext("Second"),
+            path: "#gallery-anchor-second",
+            active: false
+          }
+        ]}
+      >
+        <section id="gallery-anchor-first" tabindex="-1">
+          <h2 id="gallery-anchor-first-heading" tabindex="-1">{gettext("First")}</h2>
+        </section>
+        <section id="gallery-anchor-second" tabindex="-1">
+          <h2 id="gallery-anchor-second-heading" tabindex="-1">{gettext("Second")}</h2>
+        </section>
+      </DelivestWeb.Staff.SubsectionNavigation.content_layout>
+      <section id="gallery-section-tabs-demo" class="staff-card bg-base-100 p-4">
+        <h2 class="font-semibold">{gettext("Section tabs contract")}</h2>
+        <div class="flex gap-2">
+          <.button
+            :for={mode <- 0..5}
+            id={"gallery-tabs-mode-#{mode}"}
+            type="button"
+            phx-click="demo_tabs_mode"
+            phx-value-mode={mode}
+            variant="outline"
+          >{mode}</.button>
+        </div>
+        <form id="gallery-tabs-form" phx-change="demo_tabs_change" phx-submit="demo_tabs_save">
+          <DelivestWeb.Staff.SectionTabs.section_tabs
+            id="gallery-demo-tabs-a"
+            label={gettext("Demo sections")}
+          >
+            <:panel :if={@demo_tabs_mode == 5} key="third" label={gettext("Third")}>
+              Third panel
+            </:panel>
+            <:panel :if={@demo_tabs_mode > 0} key="first" label={gettext("First")}>
+              <.input
+                id="gallery-tabs-required"
+                name="required"
+                value={@demo_tabs_draft["required"]}
+                label={gettext("Required value")}
+                required
+              />
+            </:panel>
+            <:panel
+              :if={@demo_tabs_mode > 1}
+              key="second"
+              label={gettext("Second")}
+              errors={@demo_tabs_mode == 4}
+            >
+              <.input
+                id="gallery-tabs-invalid"
+                name="second"
+                value={@demo_tabs_draft["second"]}
+                label={gettext("Second value")}
+                aria-invalid={to_string(@demo_tabs_mode == 4)}
+              />
+            </:panel>
+            <:panel
+              :if={@demo_tabs_mode > 2 and @demo_tabs_mode != 5}
+              key="third"
+              label={gettext("Third")}
+            >
+              Third panel
+            </:panel>
+          </DelivestWeb.Staff.SectionTabs.section_tabs>
+          <.button id="gallery-tabs-submit" type="submit" variant="primary">{gettext("Submit")}</.button>
+          <output id="gallery-tabs-saves">{@demo_tabs_saves}</output>
+          <p :if={@demo_tabs_error} id="gallery-tabs-error" role="alert">{@demo_tabs_error}</p>
+        </form>
+        <DelivestWeb.Staff.SectionTabs.section_tabs
+          id="gallery-demo-tabs-b"
+          label={gettext("Independent sections")}
+        >
+          <:panel key="one" label={gettext("One")}>One panel</:panel>
+          <:panel key="two" label={gettext("Two")}>Two panel</:panel>
+        </DelivestWeb.Staff.SectionTabs.section_tabs>
+      </section>
       <.workspace_header
         id="gallery-header"
         title={page_title(@gallery_view)}

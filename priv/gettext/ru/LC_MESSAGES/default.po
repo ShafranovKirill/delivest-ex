@@ -15000,3 +15000,21 @@ msgstr "Укажите начало и конец"
 
 msgid "Assigned when the branch is created"
 msgstr "Назначается при создании филиала"
+
+msgid "Frontpad settings"
+msgstr "Настройки Frontpad"
+
+msgid "Sending orders"
+msgstr "Передача заказов"
+
+msgid "Statuses"
+msgstr "Статусы"
+
+msgid "Order marks"
+msgstr "Метки"
+
+msgid "No sections available"
+msgstr "Нет доступных разделов"
+
+msgid "Branch sections"
+msgstr "Разделы филиала"

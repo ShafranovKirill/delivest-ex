@@ -5,6 +5,7 @@ defmodule DelivestWeb.Staff.SubsectionNavigation do
   attr :label, :string, required: true
   attr :entries, :list, required: true
   attr :sidebar, :boolean, default: false
+  attr :content, :boolean, default: false
 
   def subsection_navigation(assigns) do
     ~H"""
@@ -37,18 +38,38 @@ defmodule DelivestWeb.Staff.SubsectionNavigation do
       id={@id}
       phx-hook="ActiveSectionNav"
       aria-label={@label}
-      class="staff-subsection-tabs staff-tabs staff-tabs-box rounded-none max-w-full flex-nowrap overflow-x-auto whitespace-nowrap"
+      class={[
+        @content && "staff-content-nav",
+        "staff-subsection-tabs staff-tabs staff-tabs-box rounded-none max-w-full flex-nowrap overflow-x-auto whitespace-nowrap"
+      ]}
     >
       <.link
         :for={entry <- @entries}
         id={entry.id}
-        navigate={entry.path}
+        navigate={if(String.starts_with?(entry.path, "#"), do: nil, else: entry.path)}
+        href={if(String.starts_with?(entry.path, "#"), do: entry.path)}
         class={["staff-tab shrink-0", entry.active && "staff-tab-active"]}
         aria-current={entry.active && "page"}
       >
         {entry.label}
       </.link>
     </nav>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  attr :entries, :list, required: true
+  slot :inner_block, required: true
+
+  def content_layout(assigns) do
+    ~H"""
+    <div class="staff-content-navigation">
+      <div class={["staff-content-layout", @entries == [] && "staff-content-layout-no-nav"]}>
+        <.subsection_navigation id={@id} label={@label} entries={@entries} content />
+        <div class="staff-content-surface">{render_slot(@inner_block)}</div>
+      </div>
+    </div>
     """
   end
 

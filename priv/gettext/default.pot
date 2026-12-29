@@ -15852,3 +15852,21 @@ msgstr ""
 
 msgid "Address not specified"
 msgstr ""
+
+msgid "Frontpad settings"
+msgstr ""
+
+msgid "Sending orders"
+msgstr ""
+
+msgid "Statuses"
+msgstr ""
+
+msgid "Order marks"
+msgstr ""
+
+msgid "No sections available"
+msgstr ""
+
+msgid "Branch sections"
+msgstr ""

@@ -3,9 +3,16 @@ export const ActiveSectionNav = {
     this.resizeObserver = new ResizeObserver(() => this.revealActiveTab());
     this.resizeObserver.observe(this.el);
     this.revealActiveTab();
+    this.anchorClick = (event) => {
+      const link = event.target.closest('a[href^="#"]');
+      if (!link || !this.el.contains(link)) return;
+      const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      if (target) requestAnimationFrame(() => target.focus({preventScroll: true}));
+    };
+    this.el.addEventListener('click', this.anchorClick);
   },
   updated() { this.revealActiveTab(); },
-  destroyed() { this.resizeObserver.disconnect(); },
+  destroyed() { this.resizeObserver.disconnect(); this.el.removeEventListener('click', this.anchorClick); },
   revealActiveTab() {
     const active = this.el.querySelector('[aria-current="page"]');
     if (!active || !active.getClientRects().length) return;

@@ -12,7 +12,7 @@ defmodule DelivestWeb.Staff.SettingsComponents do
   attr :current_path, :string, default: nil
   attr :scope_branch, :any, default: nil
   attr :return_source, :string, default: nil
-  attr :variant, :atom, default: :horizontal, values: [:horizontal, :sidebar]
+  attr :variant, :atom, default: :horizontal, values: [:horizontal, :sidebar, :content]
   attr :id_prefix, :string, default: ""
 
   def settings_navigation(assigns) do
@@ -70,7 +70,8 @@ defmodule DelivestWeb.Staff.SettingsComponents do
       id={"#{@id_prefix}settings-navigation"}
       label={gettext("Settings")}
       entries={@entries}
-      sidebar={@id_prefix == "sidebar-"}
+      sidebar={@variant == :sidebar or @id_prefix == "sidebar-"}
+      content={@variant == :content}
     />
     """
   end

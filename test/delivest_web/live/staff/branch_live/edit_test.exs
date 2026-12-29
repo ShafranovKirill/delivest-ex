@@ -17,6 +17,13 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
 
     {:ok, lv, html} = live(conn, ~p"/staff/branches/split/edit")
     refute html =~ "branch-form"
+
+    assert has_element?(
+             lv,
+             "#branch-content-navigation a[href='/staff/branches/split/edit/general']"
+           )
+
+    assert has_element?(lv, "#branch-topic-0")
     assert has_element?(lv, "#branch-delivery-card[href='/staff/b/split/delivery']")
 
     for section <-
