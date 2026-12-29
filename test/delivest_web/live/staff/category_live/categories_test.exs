@@ -97,6 +97,21 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
     assert Repo.reload!(foreign).order == 1.0
   end
 
+  test "foreign category id cannot open or change a branch category", %{
+    conn: conn,
+    branch: branch
+  } do
+    other_branch = insert(:branch)
+    foreign = insert(:category, name: "Foreign")
+    {:ok, _} = Relations.create_relation(Repo, "Branch", other_branch.id, "Category", foreign.id)
+
+    assert {:error, {:live_redirect, %{to: target}}} =
+             live(conn, ~p"/staff/b/#{branch}/categories/#{foreign.id}/edit")
+
+    assert target == ~p"/staff/b/#{branch}/categories"
+    assert Repo.reload!(foreign).name == "Foreign"
+  end
+
   test "category editor keeps draft when write permission is revoked", %{conn: conn} do
     branch = insert(:branch)
     role = insert(:role, permissions: ["categories.read", "categories.update"])

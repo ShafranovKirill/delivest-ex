@@ -386,7 +386,7 @@ defmodule Delivest.Net.ProductOperationsTest do
     foreign = insert(:branch)
     foreign_product = insert_branch_product(foreign.id, name: "Foreign")
 
-    assert {:ok, preview} =
+    assert {:error, :forbidden} =
              ProductOperations.copy_preview(
                ctx.staff,
                [foreign_product.id],
@@ -394,7 +394,16 @@ defmodule Delivest.Net.ProductOperationsTest do
                ctx.target.id
              )
 
-    assert preview.rows == []
+    source_product = insert_branch_product(ctx.source.id, name: "Source")
+
+    assert {:error, :forbidden} =
+             ProductOperations.copy_preview(
+               ctx.staff,
+               [source_product.id, foreign_product.id],
+               ctx.source.id,
+               ctx.target.id
+             )
+
     reader = insert(:staff, role: insert(:role, permissions: ["products.read"]))
     insert(:staff_branch, staff: reader, branch: ctx.source)
 

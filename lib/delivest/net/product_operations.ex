@@ -24,6 +24,8 @@ defmodule Delivest.Net.ProductOperations do
   @bool_fields ~w(is_active suggested)
 
   def export(staff, branch_id) do
+    staff = Identity.fresh_staff(staff)
+
     with :ok <- Identity.authorize(staff, "products.read", branch_id) do
       ids = Relations.list_target_ids("Branch", branch_id, "Product")
 
@@ -38,29 +40,38 @@ defmodule Delivest.Net.ProductOperations do
   end
 
   def copy_preview(staff, selection, source_id, target_id) do
+    staff = Identity.fresh_staff(staff)
+
     with :ok <- Identity.authorize(staff, "products.read", source_id),
          :ok <- Identity.authorize(staff, "products.create", target_id),
          :ok <- target_menu_guard(target_id),
          :ok <- different(source_id, target_id) do
       ids = Relations.list_target_ids("Branch", source_id, "Product")
 
-      query =
-        from p in Product, where: p.id in ^ids and is_nil(p.deleted_at), order_by: [asc: p.name]
+      if selection != :all and
+           (not is_list(selection) or Enum.any?(selection, &(&1 not in ids))) do
+        {:error, :forbidden}
+      else
+        query =
+          from p in Product, where: p.id in ^ids and is_nil(p.deleted_at), order_by: [asc: p.name]
 
-      query = if selection == :all, do: query, else: where(query, [p], p.id in ^selection)
+        query = if selection == :all, do: query, else: where(query, [p], p.id in ^selection)
 
-      rows =
-        Repo.all(query)
-        |> Enum.with_index(1)
-        |> Enum.map(fn {product, line} ->
-          %{line: line, values: export_row(product), source_version: fingerprint(product)}
-        end)
+        rows =
+          Repo.all(query)
+          |> Enum.with_index(1)
+          |> Enum.map(fn {product, line} ->
+            %{line: line, values: export_row(product), source_version: fingerprint(product)}
+          end)
 
-      preview(staff, target_id, rows, source_id)
+        preview(staff, target_id, rows, source_id)
+      end
     end
   end
 
   def import_preview(staff, target_id, binary) do
+    staff = Identity.fresh_staff(staff)
+
     with :ok <- import_enabled(target_id),
          :ok <- Identity.authorize(staff, "products.create", target_id),
          :ok <- target_menu_guard(target_id),
@@ -74,6 +85,8 @@ defmodule Delivest.Net.ProductOperations do
         %{branch_id: branch_id, rows: rows, source_branch_id: source_id} = preview,
         choices \\ %{}
       ) do
+    staff = Identity.fresh_staff(staff)
+
     with :ok <- operation_enabled(staff, preview),
          :ok <- Identity.authorize(staff, "products.create", branch_id),
          :ok <- target_menu_guard(branch_id),

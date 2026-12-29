@@ -2,7 +2,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
   use DelivestWeb, :live_component
 
   alias Delivest.Integrations.Crm
-  alias Delivest.Net.MenuImport
+  alias Delivest.Net
 
   @impl true
   def mount(socket), do: {:ok, assign(socket, menu: nil, plan: nil, provider: nil, error: nil)}
@@ -15,7 +15,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
          assign(socket,
            provider: provider,
            menu: menu,
-           plan: MenuImport.diff(socket.assigns.branch_id, provider, menu),
+           plan: Net.menu_import_diff(socket.assigns.branch_id, provider, menu),
            error: nil
          )}
 
@@ -27,7 +27,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
   def handle_event("apply", _params, %{assigns: %{menu: menu}} = socket) when not is_nil(menu) do
     %{staff: staff, branch_id: branch_id, provider: provider} = socket.assigns
 
-    case MenuImport.apply(staff, branch_id, provider, menu) do
+    case Net.menu_import_apply(staff, branch_id, provider, menu) do
       {:ok, summary} ->
         {:noreply,
          socket

@@ -17,15 +17,16 @@ defmodule DelivestWeb.Staff.ProductLive.BulkTest do
 
   test "pasted table with a header becomes products", %{conn: conn, branch: branch} do
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/products/bulk")
+    prefix = "Bulk #{branch.id} "
 
     text =
       "Название\tЦена\tКатегория\tВес, г\n" <>
-        "Пепперони\t1 590,00 ₽\tПицца\t450 г\n" <>
-        "Маргарита\t490\tпицца\t\n" <>
-        "Кола\t120\tНапитки\t\n" <>
-        "Морс\t90\tНапитки\t\n" <>
-        "Сок\t100\tНапитки\t\n" <>
-        "Чай\t60\tНапитки\t\n"
+        "#{prefix}Пепперони\t1 590,00 ₽\tПицца\t450 г\n" <>
+        "#{prefix}Маргарита\t490\tпицца\t\n" <>
+        "#{prefix}Кола\t120\tНапитки\t\n" <>
+        "#{prefix}Морс\t90\tНапитки\t\n" <>
+        "#{prefix}Сок\t100\tНапитки\t\n" <>
+        "#{prefix}Чай\t60\tНапитки\t\n"
 
     lv
     |> element("#bulk-table")
@@ -45,9 +46,12 @@ defmodule DelivestWeb.Staff.ProductLive.BulkTest do
       |> Map.new(&{&1.name, &1})
 
     assert map_size(products) == 6
-    assert products["Пепперони"].price == 159_000
-    assert products["Пепперони"].weight == 450
-    assert products["Пепперони"].category_id == products["Маргарита"].category_id
+    assert products[prefix <> "Пепперони"].price == 159_000
+    assert products[prefix <> "Пепперони"].weight == 450
+
+    assert products[prefix <> "Пепперони"].category_id ==
+             products[prefix <> "Маргарита"].category_id
+
     assert Enum.all?(products, fn {_name, product} -> product.is_active == false end)
   end
 

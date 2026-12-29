@@ -8,6 +8,8 @@ defmodule Delivest.Net.Products do
   alias Delivest.Relations.EntityRelation
 
   def list_staff_products_for_branch(staff, branch_id, params \\ %{}, opts \\ []) do
+    staff = Identity.fresh_staff(staff)
+
     if Identity.authorize(staff, "products.read", branch_id) == :ok do
       product_ids = Relations.list_target_ids("Branch", branch_id, "Product")
 
@@ -200,6 +202,8 @@ defmodule Delivest.Net.Products do
 
   @doc false
   def persist_create(staff, branch_id, attrs) do
+    staff = Identity.fresh_staff(staff)
+
     if Identity.authorize(staff, "products.create", branch_id) == :ok do
       Multi.new()
       |> Multi.run(:tag_membership, fn _repo, _changes ->
@@ -243,6 +247,8 @@ defmodule Delivest.Net.Products do
   end
 
   def import_products(staff, branch_id, rows) do
+    staff = Identity.fresh_staff(staff)
+
     if Delivest.Features.enabled?("product_import", {:branch, branch_id}) and
          Identity.authorize(staff, "products.create", branch_id) == :ok do
       Repo.transaction(fn ->
@@ -326,6 +332,8 @@ defmodule Delivest.Net.Products do
 
   @doc "Atomically accepts a fresh CRM price for a product owned only by the selected branch."
   def accept_crm_price(staff, branch_id, product_id, external_id, price) do
+    staff = Identity.fresh_staff(staff)
+
     Repo.transaction(fn ->
       product =
         Product
@@ -408,13 +416,17 @@ defmodule Delivest.Net.Products do
   end
 
   @doc false
-  def persist_update(staff, %Product{} = updateble_product, attrs) do
+  def persist_update(staff, %Product{} = updateble_product, attrs, opts \\ []) do
+    staff = Identity.fresh_staff(staff)
     branch_ids = SharedOwnership.branches("Product", updateble_product.id)
     crm_branch_id = Map.get(attrs, "branch_id") || Map.get(attrs, :branch_id)
     crm_ids? = Map.has_key?(attrs, "crm_ids") || Map.has_key?(attrs, :crm_ids)
     loaded = Repo.preload(updateble_product, :external_ids, force: true)
     changeset = Product.changeset(loaded, attrs)
-    shared_change? = Enum.any?(Map.keys(changeset.changes), &(&1 != :crm_ids))
+
+    shared_change? =
+      Keyword.get(opts, :shared_change, false) or
+        Enum.any?(Map.keys(changeset.changes), &(&1 != :crm_ids))
 
     crm_branch_id = crm_branch_id || if(length(branch_ids) == 1, do: hd(branch_ids))
 
@@ -431,18 +443,21 @@ defmodule Delivest.Net.Products do
         else: true
 
     if crm_allowed? and shared_allowed? do
+      affected_branch_ids =
+        if shared_change? or not crm_ids?, do: branch_ids, else: [crm_branch_id]
+
       changeset
       |> maybe_put_crm_ids(crm_branch_id)
       |> then(&if(shared_change?, do: &1 |> put_slug() |> put_order(), else: &1))
       |> then(fn changeset ->
-        SharedOwnership.write(branch_ids, fn ->
+        SharedOwnership.write(affected_branch_ids, fn ->
           lock_tag_changes(changeset.changes)
           Repo.update(changeset)
         end)
       end)
       |> case do
         {:ok, updated_product} ->
-          {:ok, {updated_product, branch_ids}}
+          {:ok, {updated_product, affected_branch_ids}}
 
         {:error, changeset} ->
           {:error, ProductCrmIds.lift_errors(changeset)}
@@ -527,6 +542,8 @@ defmodule Delivest.Net.Products do
   end
 
   def update_product_order(staff, %Product{} = product, above_order, below_order) do
+    staff = Identity.fresh_staff(staff)
+
     if SharedOwnership.authorize(staff, "products.update", "Product", product.id) == :ok do
       branch_ids = SharedOwnership.branches("Product", product.id)
 
@@ -595,6 +612,8 @@ defmodule Delivest.Net.Products do
   end
 
   defp do_soft_delete_product(staff, %Product{} = product) do
+    staff = Identity.fresh_staff(staff)
+
     if SharedOwnership.authorize(staff, "products.delete", "Product", product.id) == :ok do
       branch_ids = SharedOwnership.branches("Product", product.id)
 
@@ -615,10 +634,12 @@ defmodule Delivest.Net.Products do
   end
 
   def soft_delete_products(staff, branch_id, ids) when is_list(ids) do
+    staff = Identity.fresh_staff(staff)
     branch_product_ids = Relations.list_target_ids("Branch", branch_id, "Product")
-    selected_ids = Enum.filter(ids, &(&1 in branch_product_ids))
+    selected_ids = Enum.uniq(ids)
 
-    if Identity.authorize(staff, "products.delete", branch_id) == :ok and
+    if Enum.all?(selected_ids, &(&1 in branch_product_ids)) and
+         Identity.authorize(staff, "products.delete", branch_id) == :ok and
          Enum.all?(
            selected_ids,
            &(SharedOwnership.authorize(staff, "products.delete", "Product", &1) == :ok)

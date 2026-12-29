@@ -278,7 +278,22 @@ defmodule Delivest.Net.ProductsTest do
   end
 
   describe "soft_delete_products/3" do
-    test "deletes only selected products of the branch" do
+    test "rejects a stale role after its write permission is revoked" do
+      staff = staff_with_permissions(["products.delete"])
+      branch = insert(:branch)
+      insert(:staff_branch, staff: staff, branch: branch)
+      product = insert_product()
+
+      assert {:ok, _} =
+               Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
+
+      staff.role |> Ecto.Changeset.change(permissions: []) |> Repo.update!()
+
+      assert {:error, :forbidden} = Net.soft_delete_products(staff, branch.id, [product.id])
+      assert is_nil(Repo.get!(Product, product.id).deleted_at)
+    end
+
+    test "rejects a mixed batch without deleting branch products" do
       staff = staff_with_permissions(["products.delete"])
       branch = insert(:branch)
       insert(:staff_branch, staff: staff, branch: branch)
@@ -291,11 +306,10 @@ defmodule Delivest.Net.ProductsTest do
                  Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
       end
 
-      assert {:ok, [deleted]} =
+      assert {:error, :forbidden} =
                Net.soft_delete_products(staff, branch.id, [selected.id, foreign.id])
 
-      assert deleted.id == selected.id
-      assert %DateTime{} = Repo.get!(Product, selected.id).deleted_at
+      assert is_nil(Repo.get!(Product, selected.id).deleted_at)
       assert is_nil(Repo.get!(Product, kept.id).deleted_at)
       assert is_nil(Repo.get!(Product, foreign.id).deleted_at)
     end
@@ -480,11 +494,22 @@ defmodule Delivest.Net.ProductsTest do
 
       Relations.create_relation(Repo, "Branch", b.id, "Product", product.id)
 
+      Phoenix.PubSub.subscribe(Delivest.PubSub, "branch_products:#{a.id}")
+      Phoenix.PubSub.subscribe(Delivest.PubSub, "branch_products:#{b.id}")
+      a_version = Repo.reload!(a).catalog_version
+      b_version = Repo.reload!(b).catalog_version
+
       assert {:ok, _} =
                Net.update_product(editor, product, %{
                  "branch_id" => b.id,
                  "crm_ids" => %{"frontpad" => "B"}
                })
+
+      assert Repo.reload!(a).catalog_version == a_version
+      assert Repo.reload!(b).catalog_version == b_version + 1
+      assert_receive {:product_updated, %{id: product_id}}
+      assert product_id == product.id
+      refute_receive {:product_updated, _}
 
       assert {:error, :forbidden} =
                Net.update_product(editor, product, %{

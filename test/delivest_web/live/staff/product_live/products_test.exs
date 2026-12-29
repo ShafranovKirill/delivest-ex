@@ -7,6 +7,35 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
   alias Delivest.{Repo, Relations}
   alias DelivestWeb.Staff.ProductLive.ProductTags
 
+  test "foreign product id cannot open branch editor", %{conn: conn} do
+    branch = insert(:branch)
+    other_branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    foreign = insert_branch_product(other_branch.id, name: "Foreign product")
+    local = insert_branch_product(branch.id, name: "Local product")
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/products")
+    assert has_element?(view, "#product-row-#{local.id}")
+    refute has_element?(view, "#product-row-#{foreign.id}")
+
+    render_hook(view, "delete_click", %{"id" => foreign.id})
+    render_hook(view, "confirm_delete", %{})
+    render_hook(view, "select_products", %{"ids" => [local.id, foreign.id]})
+    refute has_element?(view, "#product-selection-bar")
+    render_hook(view, "bulk_delete_click", %{})
+    render_hook(view, "confirm_bulk_delete", %{})
+
+    assert is_nil(Repo.reload!(local).deleted_at)
+    assert is_nil(Repo.reload!(foreign).deleted_at)
+
+    assert {:error, {:live_redirect, %{to: target}}} =
+             live(conn, ~p"/staff/b/#{branch}/products/#{foreign.id}/edit")
+
+    assert target == ~p"/staff/b/#{branch}/products"
+    assert Repo.reload!(foreign).name == "Foreign product"
+  end
+
   test "the product editor saves a combo group with a branch dish and a surcharge", %{conn: conn} do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
@@ -178,6 +207,42 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
     lv |> form("#product-form", product: %{name: "New", price: 100}) |> render_submit()
     assert has_element?(lv, "#product-save-error")
     assert Repo.get!(Delivest.Net.Product, product.id).name == "Old"
+  end
+
+  test "shared product external ID badge follows the current branch", %{conn: conn} do
+    own = insert(:branch)
+    other = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    product = insert(:product, name: "Shared badge", description: nil)
+    Relations.create_relation(Repo, "Branch", own.id, "Product", product.id)
+    Relations.create_relation(Repo, "Branch", other.id, "Product", product.id)
+
+    Repo.insert!(%Delivest.Net.ProductExternalId{
+      entity_id: product.id,
+      entity_type: "product",
+      branch_id: other.id,
+      provider: "iiko",
+      external_id: "OTHER-ONLY"
+    })
+
+    own_conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => own.id})
+    {:ok, own_view, _} = live(own_conn, ~p"/staff/b/#{own}/products")
+
+    refute has_element?(
+             own_view,
+             "td[data-label='External ID'] .staff-badge"
+           )
+
+    other_conn =
+      init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => other.id})
+
+    {:ok, other_view, _} = live(other_conn, ~p"/staff/b/#{other}/products")
+    assert has_element?(other_view, "#product-row-#{product.id}")
+
+    assert has_element?(
+             other_view,
+             "td[data-label='External ID'] .staff-badge"
+           )
   end
 
   test "branch editor cannot attach groups while saving a shared product", %{conn: conn} do
@@ -647,6 +712,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       assert has_element?(lv, "#products input[value='#{product.id}']:checked")
 
       render_hook(lv, "select_products", %{"ids" => [product.id, hidden.id]})
+      refute has_element?(lv, "#product-selection-bar")
+      render_hook(lv, "select_products", %{"ids" => [product.id]})
       assert has_element?(lv, "#product-selection-bar", "Selected 1 on this page")
       assert has_element?(lv, "#product-selection-bar-clear")
       render_hook(lv, "confirm_bulk_delete", %{})

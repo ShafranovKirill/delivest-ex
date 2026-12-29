@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.ProductLive.Products do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Gateway, Identity, Media, Money, Repo, Net}
+  alias Delivest.{Gateway, Identity, Media, Money, Net}
   alias Delivest.Net.{Combos, Modifiers, Product, ProductCrmIds, Stops}
   alias DelivestWeb.Staff.ProductLive.ProductFormComponent
 
@@ -13,7 +13,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   @impl true
   def mount(_params, _session, socket) do
     branch_id = socket.assigns.current_branch.id
-    categories = Net.list_branch_categories(branch_id)
+    categories = Net.staff_category_options(socket.assigns.current_staff, branch_id)
 
     if connected?(socket) and branch_id do
       Delivest.Net.Products.subscribe_branch(branch_id)
@@ -99,6 +99,9 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           {:noreply, socket}
         end
 
+      {:error, :forbidden} ->
+        {:noreply, clear_revoked_catalog(socket)}
+
       {:error, _meta} ->
         {:noreply, push_patch(socket, to: ~p"/staff/b/#{socket.assigns.current_branch}/products")}
     end
@@ -136,7 +139,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   defp apply_action(socket, :new, _params) do
-    if Identity.can?(socket.assigns.current_staff, "products.create") and
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.create"
+       ) and
          not socket.assigns.crm_menu do
       assign(socket, page_title: gettext("Create product"), product: %Product{})
     else
@@ -147,8 +154,12 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   defp apply_action(socket, :edit, %{"id" => id}) do
-    if Identity.can?(socket.assigns.current_staff, "products.update") do
-      case Net.get_branch_product(socket.assigns.branch_id, id,
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.update"
+       ) do
+      case Net.staff_product(socket.assigns.current_staff, socket.assigns.branch_id, id,
              preload: [:category, :external_ids]
            ) do
         {:ok, product} ->
@@ -168,7 +179,9 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   defp apply_action(socket, :show, %{"id" => id}) do
-    case Net.get_branch_product(socket.assigns.branch_id, id, preload: [:category, :external_ids]) do
+    case Net.staff_product(socket.assigns.current_staff, socket.assigns.branch_id, id,
+           preload: [:category, :external_ids]
+         ) do
       {:ok, product} ->
         assign(socket,
           page_title: product.name,
@@ -187,13 +200,20 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
 
   def handle_event("select_products", params, socket) do
     ids =
-      if Identity.can?(socket.assigns.current_staff, "products.delete") and
+      if Net.staff_catalog_authorized?(
+           socket.assigns.current_staff,
+           socket.assigns.branch_id,
+           "products.delete"
+         ) and
            not socket.assigns.crm_menu do
-        params
-        |> Map.get("ids")
-        |> List.wrap()
-        |> Enum.uniq()
-        |> Enum.filter(&(is_binary(&1) and MapSet.member?(socket.assigns.page_product_ids, &1)))
+        ids = params |> Map.get("ids") |> List.wrap() |> Enum.uniq()
+
+        if Enum.all?(
+             ids,
+             &(is_binary(&1) and MapSet.member?(socket.assigns.page_product_ids, &1))
+           ),
+           do: ids,
+           else: []
       else
         []
       end
@@ -202,7 +222,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   def handle_event("select_product_page", _, socket) do
-    if Identity.can?(socket.assigns.current_staff, "products.delete") and
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.delete"
+       ) and
          not socket.assigns.crm_menu do
       {:noreply,
        socket
@@ -273,9 +297,15 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   def handle_event("delete_click", %{"id" => id}, socket) do
-    with true <- Identity.can?(socket.assigns.current_staff, "products.delete"),
+    with true <-
+           Net.staff_catalog_authorized?(
+             socket.assigns.current_staff,
+             socket.assigns.branch_id,
+             "products.delete"
+           ),
          false <- socket.assigns.crm_menu,
-         {:ok, product} <- Net.get_branch_product(socket.assigns.branch_id, id) do
+         {:ok, product} <-
+           Net.staff_product(socket.assigns.current_staff, socket.assigns.branch_id, id) do
       {:noreply, assign(socket, product_to_delete: product)}
     else
       _ ->
@@ -319,7 +349,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
      assign(socket,
        bulk_delete_open:
          socket.assigns.selected_ids != [] and not socket.assigns.crm_menu and
-           Identity.can?(socket.assigns.current_staff, "products.delete")
+           Net.staff_catalog_authorized?(
+             socket.assigns.current_staff,
+             socket.assigns.branch_id,
+             "products.delete"
+           )
      )}
   end
 
@@ -339,7 +373,9 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
       ) do
     %{branch_id: branch_id, selected_ids: ids} = socket.assigns
     staff = Identity.fresh_staff(socket.assigns.current_staff)
-    ids = Enum.filter(ids, &MapSet.member?(socket.assigns.page_product_ids, &1))
+
+    ids =
+      if Enum.all?(ids, &MapSet.member?(socket.assigns.page_product_ids, &1)), do: ids, else: []
 
     case Net.soft_delete_products(staff, branch_id, ids) do
       {:ok, deleted} ->
@@ -440,20 +476,18 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   @impl true
-  def handle_info({:product_created, product}, socket) do
-    product_with_assoc = Repo.preload(product, [:category, :external_ids])
-    {:noreply, stream_insert(socket, :products, product_with_assoc, at: 0)}
+  def handle_info({:product_created, _product}, socket) do
+    refresh_catalog_event(socket)
   end
 
   @impl true
-  def handle_info({:product_updated, product}, socket) do
-    product_with_assoc = Repo.preload(product, [:category, :external_ids])
-    {:noreply, stream_insert(socket, :products, product_with_assoc)}
+  def handle_info({:product_updated, _product}, socket) do
+    refresh_catalog_event(socket)
   end
 
   @impl true
-  def handle_info({:product_deleted, product}, socket) do
-    {:noreply, stream_delete(socket, :products, product)}
+  def handle_info({:product_deleted, _product}, socket) do
+    refresh_catalog_event(socket)
   end
 
   @impl true
@@ -469,6 +503,35 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
       |> assign(:form_version, socket.assigns.form_version + 1)
 
     {:noreply, socket}
+  end
+
+  defp refresh_catalog_event(socket) do
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.read"
+       ) do
+      if socket.assigns.live_action in [:edit, :new],
+        do: {:noreply, socket},
+        else: handle_params(socket.assigns.params, nil, socket)
+    else
+      {:noreply, clear_revoked_catalog(socket)}
+    end
+  end
+
+  defp clear_revoked_catalog(socket) do
+    socket
+    |> assign(
+      page_products: [],
+      page_product_ids: MapSet.new(),
+      selected_ids: [],
+      product: nil,
+      product_to_delete: nil,
+      categories: [],
+      bulk_delete_open: false
+    )
+    |> stream(:products, [], reset: true)
+    |> redirect(to: ~p"/staff")
   end
 
   defp maybe_add_filter(filters, _field, _op, val) when val in [nil, ""], do: filters
@@ -1040,7 +1103,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("External ID")} secondary>
-            <%= if prod.external_ids != [] do %>
+            <%= if Enum.any?(prod.external_ids, &(&1.branch_id == @branch_id)) do %>
               <span class="text-xs staff-badge staff-badge-outline">{gettext("Specified")}</span>
             <% else %>
               <span class="text-xs opacity-40">—</span>

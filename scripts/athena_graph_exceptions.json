@@ -5965,13 +5965,6 @@
   },
   {
     "consumer": "lib/delivest/site_snapshot/apply.ex",
-    "target": "lib/delivest/net/category.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/apply.ex",
     "target": "lib/delivest/net/modifier.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
@@ -5980,13 +5973,6 @@
   {
     "consumer": "lib/delivest/site_snapshot/apply.ex",
     "target": "lib/delivest/net/modifier_group.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/apply.ex",
-    "target": "lib/delivest/net/product.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -8036,13 +8022,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest_web/live/staff/integration_live/menu_import_component.ex",
-    "target": "lib/delivest/net/menu_import.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest_web/live/staff/integration_live/presentation.ex",
     "target": "lib/delivest/fiscal/branch_settings.ex",
     "reason": "web_internal",
@@ -8949,13 +8928,6 @@
     "consumer": "lib/delivest_web/live/staff/product_live/products.ex",
     "target": "lib/delivest/net/stops.ex",
     "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/product_live/products.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
   },

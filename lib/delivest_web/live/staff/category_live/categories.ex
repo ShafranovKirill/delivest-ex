@@ -12,7 +12,7 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     branch_id = socket.assigns.current_branch.id
 
     categories =
-      Net.list_staff_categories_for_branch(staff, branch_id)
+      staff_categories(staff, branch_id)
 
     {:ok,
      socket
@@ -31,16 +31,24 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     staff = socket.assigns.current_staff
     branch_id = socket.assigns.branch_id
 
-    categories =
-      if branch_id, do: Net.list_staff_categories_for_branch(staff, branch_id), else: []
+    case Net.list_staff_categories_for_branch(staff, branch_id) do
+      {:error, :forbidden} ->
+        {:noreply, clear_revoked_catalog(socket)}
 
-    socket = assign(socket, categories: categories, ordering_category: nil, ordering_products: [])
+      categories ->
+        socket =
+          assign(socket, categories: categories, ordering_category: nil, ordering_products: [])
 
-    {:noreply, apply_action(socket, socket.assigns.live_action, params)}
+        {:noreply, apply_action(socket, socket.assigns.live_action, params)}
+    end
   end
 
   defp apply_action(socket, :new, _params) do
-    if Identity.can?(socket.assigns.current_staff, "categories.create") do
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "categories.create"
+       ) do
       assign(socket, page_title: gettext("Create category"), category: %Category{})
     else
       socket
@@ -50,8 +58,12 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   end
 
   defp apply_action(socket, :edit, %{"id" => id}) do
-    if Identity.can?(socket.assigns.current_staff, "categories.update") do
-      case Net.get_branch_category(socket.assigns.branch_id, id) do
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "categories.update"
+       ) do
+      case Net.staff_category(socket.assigns.current_staff, socket.assigns.branch_id, id) do
         {:ok, category} ->
           assign(socket, page_title: gettext("Edit category"), category: category)
 
@@ -66,14 +78,23 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   end
 
   defp apply_action(socket, :products, %{"id" => id}) do
-    if Identity.can?(socket.assigns.current_staff, "products.update") do
-      case Net.get_branch_category(socket.assigns.branch_id, id) do
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.update"
+       ) do
+      case Net.staff_category(socket.assigns.current_staff, socket.assigns.branch_id, id) do
         {:ok, category} ->
           assign(socket,
             page_title: gettext("Products order"),
             category: nil,
             ordering_category: category,
-            ordering_products: Net.list_category_products(socket.assigns.branch_id, category.id)
+            ordering_products:
+              Net.staff_category_products(
+                socket.assigns.current_staff,
+                socket.assigns.branch_id,
+                category.id
+              )
           )
 
         _ ->
@@ -99,9 +120,9 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     staff = Identity.fresh_staff(socket.assigns.current_staff)
     branch_id = socket.assigns.branch_id
 
-    with {:ok, category} <- Net.get_branch_category(socket.assigns.branch_id, id),
+    with {:ok, category} <- Net.staff_category(staff, socket.assigns.branch_id, id),
          {:ok, _updated} <- Net.update_category_order(staff, category, above_order, below_order) do
-      categories = Net.list_staff_categories_for_branch(staff, branch_id)
+      categories = staff_categories(staff, branch_id)
       {:noreply, assign(socket, categories: categories)}
     else
       _ ->
@@ -122,7 +143,9 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
            Enum.find(socket.assigns.ordering_products, &(&1.id == id)),
          {:ok, _updated} <- Net.update_product_order(staff, product, above_order, below_order) do
       {:noreply,
-       assign(socket, ordering_products: Net.list_category_products(branch_id, category.id))}
+       assign(socket,
+         ordering_products: Net.staff_category_products(staff, branch_id, category.id)
+       )}
     else
       _ ->
         {:noreply, put_flash(socket, :error, gettext("Failed to reorder product"))}
@@ -141,10 +164,10 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
 
   @impl true
   def handle_event("delete_click", %{"id" => id}, socket) do
-    staff = socket.assigns.current_staff
+    staff = Identity.fresh_staff(socket.assigns.current_staff)
 
-    if Identity.can?(staff, "categories.delete") do
-      case Net.get_branch_category(socket.assigns.branch_id, id) do
+    if Net.staff_catalog_authorized?(staff, socket.assigns.branch_id, "categories.delete") do
+      case Net.staff_category(staff, socket.assigns.branch_id, id) do
         {:ok, category} -> {:noreply, assign(socket, category_to_delete: category)}
         _ -> {:noreply, socket}
       end
@@ -161,7 +184,7 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
       ) do
     case Net.delete_category(Identity.fresh_staff(assigns.current_staff), category) do
       {:ok, _} ->
-        categories = Net.list_category_for_branch(branch_id)
+        categories = staff_categories(assigns.current_staff, branch_id)
 
         {:noreply,
          socket
@@ -187,12 +210,31 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     branch_id = socket.assigns.branch_id
 
     # Перезагружаем актуальный отсортированный список категорий
-    categories = Net.list_staff_categories_for_branch(socket.assigns.current_staff, branch_id)
+    categories = staff_categories(socket.assigns.current_staff, branch_id)
 
     {:noreply,
      socket
      |> put_flash(:info, gettext("Category saved successfully"))
      |> assign(categories: categories)}
+  end
+
+  defp staff_categories(staff, branch_id) do
+    case Net.list_staff_categories_for_branch(staff, branch_id) do
+      categories when is_list(categories) -> categories
+      _ -> []
+    end
+  end
+
+  defp clear_revoked_catalog(socket) do
+    socket
+    |> assign(
+      categories: [],
+      category: nil,
+      category_to_delete: nil,
+      ordering_category: nil,
+      ordering_products: []
+    )
+    |> redirect(to: ~p"/staff")
   end
 
   defp move_row(socket, rows, event, id, direction) do

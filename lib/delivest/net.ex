@@ -1,5 +1,42 @@
 defmodule Delivest.Net do
-  alias Delivest.Net.{Catalogs, Categories, ProductCopier, Products, ProductTags, Stocks}
+  alias Delivest.Net.{
+    Catalogs,
+    Categories,
+    ProductCopier,
+    Products,
+    ProductTags,
+    StaffCatalog,
+    Stocks
+  }
+
+  defdelegate staff_catalog_authorized?(staff, branch_id, permission),
+    to: StaffCatalog,
+    as: :authorized?
+
+  defdelegate staff_category_options(staff, branch_id), to: StaffCatalog, as: :category_options
+
+  defdelegate staff_category_products(staff, branch_id, category_id),
+    to: StaffCatalog,
+    as: :category_products
+
+  defdelegate staff_product(staff, branch_id, id, opts \\ []), to: StaffCatalog, as: :product
+  defdelegate staff_category(staff, branch_id, id), to: StaffCatalog, as: :category
+
+  defdelegate menu_import_diff(branch_id, provider, menu),
+    to: Delivest.Net.MenuImport,
+    as: :diff
+
+  defdelegate menu_import_apply(staff, branch_id, provider, menu),
+    to: Delivest.Net.MenuImport,
+    as: :apply
+
+  defdelegate snapshot_put_category(staff, item, fields, branch_ids),
+    to: Delivest.Net.SnapshotCatalog,
+    as: :put_category
+
+  defdelegate snapshot_put_product(staff, item, fields, branch_ids),
+    to: Delivest.Net.SnapshotCatalog,
+    as: :put_product
 
   defdelegate list_category_for_branch(branch_id, opts \\ []), to: Categories
   defdelegate list_staff_categories_for_branch(staff, branch_id, opts \\ []), to: Categories
