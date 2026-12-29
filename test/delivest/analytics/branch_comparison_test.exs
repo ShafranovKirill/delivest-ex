@@ -17,4 +17,17 @@ defmodule Delivest.Analytics.BranchComparisonTest do
     assert {b.value, c.value, a.value} == {100, 100, nil}
     assert Enum.map(BranchComparison.rows(rows, period, "revenue"), & &1.branch_id) == ~w(b c a)
   end
+
+  test "unavailable branches stay visible after measured zero branches" do
+    rows = [
+      %{branch_id: "missing", name: "Missing", counts: nil, available?: false},
+      %{branch_id: "zero", name: "Zero", counts: %{"revenue" => 0, "completed" => 0}}
+    ]
+
+    assert [zero, missing] =
+             BranchComparison.rows(rows, {~D[2026-11-01], ~D[2026-11-14]}, "revenue")
+
+    assert zero.value == 0
+    assert missing.value == nil
+  end
 end

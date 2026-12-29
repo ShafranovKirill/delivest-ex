@@ -13514,6 +13514,15 @@ msgstr "Суммы по категориям указаны до возврат�
 msgid "Completed orders by local creation date. Successful refunds reduce sales for the original order date."
 msgstr "Завершённые заказы учитываются по местной дате создания. Успешные возвраты уменьшают выручку за дату исходного заказа."
 
+msgid "Completed orders by network time zone creation date. Successful refunds reduce sales for the original order date."
+msgstr "Завершённые заказы учитываются по дате создания в часовом поясе сети. Успешные возвраты уменьшают выручку за дату исходного заказа."
+
+msgid "Dash marks a branch where this report is unavailable."
+msgstr "Прочерк означает, что отчёт по филиалу недоступен."
+
+msgid "The buyer is unverified for %{count} orders. Orders and revenue are included; unique buyer figures are incomplete."
+msgstr "Для %{count} заказов покупатель не подтверждён. Заказы и выручка учтены; данные об уникальных покупателях неполные."
+
 #: lib/delivest_web/live/staff/statistics_live/index.ex:1103
 #, elixir-autogen, elixir-format
 msgid "Identified orders"
@@ -15018,3 +15027,8 @@ msgstr "Нет доступных разделов"
 
 msgid "Branch sections"
 msgstr "Разделы филиала"
+msgid "Operations"
+msgstr "Операции"
+
+msgid "Advertising"
+msgstr "Реклама"

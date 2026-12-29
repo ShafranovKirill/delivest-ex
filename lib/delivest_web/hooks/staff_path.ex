@@ -50,6 +50,18 @@ defmodule DelivestWeb.Hooks.StaffPath do
   end
 
   @pages [
+    {"/staff/network/advertising", :network_advertising},
+    {"/staff/network/cancellations", :network_cancellations},
+    {"/staff/network/comparison", :network_comparison},
+    {"/staff/network/products", :network_products},
+    {"/staff/network/categories", :network_categories},
+    {"/staff/network/customers", :network_customers},
+    {"/staff/network/channels", :network_channels},
+    {"/staff/network/sources", :network_sources},
+    {"/staff/network/funnel", :network_funnel},
+    {"/staff/network/orders", :network_orders},
+    {"/staff/network/sales", :network_sales},
+    {"/staff/network", :network_summary},
     {"/staff/dashboard", :dashboard},
     {"/staff/statistics", :statistics},
     {"/staff/analytics/advertising", :analytics_sources},

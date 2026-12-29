@@ -102,11 +102,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
     conn =
       init_test_session(ctx.conn, %{"staff_id" => ctx.staff.id, "active_branch_id" => ctx.own.id})
 
-    {:ok, all, _} = live(conn, ~p"/staff/dashboard")
-    assert has_element?(all, "#header-branch summary[aria-label='All branches']")
-    refute has_element?(all, "#header-branch-all")
-    assert has_element?(all, ~s(#main-sidebar a[href="/staff/dashboard"]))
-    refute has_element?(all, ~s(#main-sidebar a[href="/staff/b/#{ctx.own.slug}/dashboard"]))
+    assert {:error, {:redirect, %{to: "/staff/network"}}} = live(conn, ~p"/staff/dashboard")
 
     conn = get(conn, ~p"/staff/branches/all")
     assert redirected_to(conn) == ~p"/staff/dashboard"
@@ -154,7 +150,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
   end
 
   test "network counterparts and explicit fallback do not silently change sections", ctx do
-    assert {:ok, %{path: "/staff/statistics?period=today"}} =
+    assert {:ok, %{path: "/staff/network/sales?period=today"}} =
              StaffBranchPath.transition(
                "/staff/b/#{ctx.own.slug}/statistics?period=today&link_id=old",
                :network
@@ -170,7 +166,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
 
     assert overview_path == "/staff/b/#{ctx.second.slug}/dashboard"
 
-    assert {:choice, %{stay: stay_path, overview: "/staff/dashboard"}} =
+    assert {:choice, %{stay: stay_path, overview: "/staff/network"}} =
              StaffBranchPath.transition("/staff/b/#{ctx.own.slug}/products", :network)
 
     assert stay_path == "/staff/b/#{ctx.own.slug}/products"
@@ -284,7 +280,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
         "/staff/branches/all?" <> URI.encode_query(%{"from" => from, "fallback" => "overview"})
       )
 
-    assert redirected_to(conn) == "/staff/dashboard"
+    assert redirected_to(conn) == "/staff/network"
 
     network_from = "/staff/franchise/brand"
 
@@ -327,18 +323,8 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
         "active_branch_id" => ctx.own.id
       })
 
-    {:ok, network, _} = live(conn, ~p"/staff/dashboard")
-    assert has_element?(network, "#nav-section-main a[href='/staff/dashboard']")
-
-    assert Enum.any?([ctx.own, ctx.second], fn branch ->
-             chooser =
-               StaffBranchPath.selection_path(
-                 "/staff/b/#{branch.slug}/products",
-                 "/staff/dashboard"
-               )
-
-             has_element?(network, "#nav-section-main a[href='#{chooser}']")
-           end)
+    {:ok, network, _} = live(conn, ~p"/staff/network")
+    assert has_element?(network, "#sidebar-group-network_reports")
 
     for branch <- [ctx.own, ctx.second] do
       refute has_element?(network, "#nav-section-main a[href='/staff/b/#{branch.slug}/products']")
@@ -437,11 +423,9 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
            }
 
     network =
-      StaffBranchPath.contextual_navigation_path("/staff/statistics", nil, "/staff/dashboard")
+      StaffBranchPath.contextual_navigation_path("/staff/network/sales", nil, "/staff/network")
 
-    network_params = URI.decode_query(URI.parse(network).query)
-    assert URI.parse(network).path == "/staff/branches/select"
-    assert network_params == %{"from" => "/staff/statistics", "return_to" => "/staff/dashboard"}
+    assert network == "/staff/network/sales"
 
     inside =
       "/staff/b/#{ctx.own.slug}/analytics/sources?period=custom&from=2026-11-01&to=2026-11-07"
@@ -453,11 +437,11 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
            ) ==
              "/staff/b/#{ctx.own.slug}/analytics/funnel?from=2026-11-01&period=custom&to=2026-11-07"
 
-    assert StaffBranchPath.contextual_navigation_path("/staff/analytics/advertising", nil, orders) ==
-             "/staff/analytics/advertising"
+    assert StaffBranchPath.contextual_navigation_path("/staff/network/advertising", nil, orders) ==
+             "/staff/network/advertising"
   end
 
-  test "network analytics chooser retains safe destinations and rejects forged returns", ctx do
+  test "legacy analytics chooser canonicalizes destinations and rejects forged returns", ctx do
     source = "/staff/analytics/sources?period=custom&from=2026-11-01&to=2026-11-07&unexpected=1"
 
     assert {:ok, %{source: canonical, return_to: back}} =
@@ -466,13 +450,10 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
                "/staff/b/#{ctx.own.slug}/orders?status=new&evil=1"
              )
 
-    assert canonical == "/staff/analytics/sources?from=2026-11-01&period=custom&to=2026-11-07"
-    assert back == "/staff/b/#{ctx.own.slug}/orders?status=new"
+    assert canonical == "/staff/network/sources?from=2026-11-01&period=custom&to=2026-11-07"
+    assert back == "/staff/dashboard"
 
-    assert {:ok, destination} = StaffBranchPath.selection_destination(canonical, ctx.second.slug)
-
-    assert destination ==
-             "/staff/b/#{ctx.second.slug}/analytics/sources?from=2026-11-01&period=custom&to=2026-11-07"
+    assert :error == StaffBranchPath.selection_destination(canonical, ctx.second.slug)
 
     assert {:ok, %{return_to: "/staff/dashboard"}} =
              StaffBranchPath.selection_intent(source, "https://evil.example/")

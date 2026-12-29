@@ -13,6 +13,19 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
 
   @base_tabs ~w(overview sales products categories orders cancelled refunds)
   @report_tabs ~w(funnel sources customers channels comparison franchise)
+  @network_actions %{
+    network_summary: "overview",
+    network_comparison: "franchise",
+    network_sales: "sales",
+    network_products: "products",
+    network_categories: "categories",
+    network_orders: "orders",
+    network_cancellations: "cancelled",
+    network_channels: "channels",
+    network_sources: "sources",
+    network_funnel: "funnel",
+    network_customers: "customers"
+  }
 
   @impl true
   def mount(_params, _session, socket) do
@@ -26,7 +39,8 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
        refresh_timer: nil,
        refresh_epoch: 0,
        refresh_attempts: 0,
-       refresh_retry?: false
+       refresh_retry?: false,
+       report_error: nil
      )
      |> attach_hook(:analytics_scope_permissions, :handle_info, &recheck_permissions/2)}
   end
@@ -72,8 +86,34 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     global? = not String.starts_with?(URI.parse(url).path, "/staff/b/")
     staff = socket.assigns.current_staff
     branch = socket.assigns[:current_branch]
+    action = socket.assigns.live_action
 
     cond do
+      global? and not Map.has_key?(@network_actions, action) and
+          (Map.has_key?(params, "branch_id") or Map.has_key?(params, "branch_ids")) ->
+        branch_id = params["branch_id"]
+        allowed = Identity.list_branch_for_staff(staff)
+        selected = if is_binary(branch_id), do: Enum.find(allowed, &(&1.id == branch_id))
+
+        if selected && Identity.authorize(staff, "statistics.read", selected.id) == :ok do
+          section = params["section"]
+
+          route =
+            if section in ~w(channels sources funnel customers),
+              do: "/analytics/#{section}",
+              else: "/statistics"
+
+          query =
+            params |> Map.drop(~w(branch_id branch_ids branch_slug section)) |> scalar_query()
+
+          {:noreply,
+           redirect(socket,
+             to: "/staff/b/#{selected.slug}" <> route <> "?" <> Plug.Conn.Query.encode(query)
+           )}
+        else
+          {:noreply, redirect(socket, to: DelivestWeb.StaffBranchPath.home(nil))}
+        end
+
       global? and not Identity.can_view_franchise?(staff) ->
         {:noreply, redirect(socket, to: DelivestWeb.StaffBranchPath.home(nil))}
 
@@ -81,14 +121,42 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           (is_nil(branch) or Identity.authorize(staff, "statistics.read", branch.id) != :ok) ->
         {:noreply, redirect(socket, to: DelivestWeb.StaffBranchPath.home(branch))}
 
-      global? and (Map.has_key?(params, "branch_id") or Map.has_key?(params, "branch_ids")) ->
+      global? and not Map.has_key?(@network_actions, action) ->
+        legacy =
+          if params["section"] == "comparison",
+            do: "franchise",
+            else: params["section"] || params["tab"] || "overview"
+
+        tab =
+          cond do
+            legacy == "comparison" -> "sales"
+            legacy in Map.values(@network_actions) -> legacy
+            true -> "overview"
+          end
+
         query =
           params
-          |> Map.drop(["branch_id", "branch_ids", "branch_slug", "section"])
+          |> Map.drop(~w(tab section branch_id branch_ids branch_slug heatmap_branch))
+          |> scalar_query()
+          |> then(fn query ->
+            if legacy == "comparison", do: Map.put_new(query, "compare", "true"), else: query
+          end)
+
+        path = network_path(tab)
+        {:noreply, redirect(socket, to: path <> "?" <> Plug.Conn.Query.encode(query))}
+
+      global? and
+          Enum.any?(
+            ~w(tab section branch_slug heatmap_branch branch_id branch_ids),
+            &Map.has_key?(params, &1)
+          ) ->
+        query =
+          params
+          |> Map.drop(~w(tab section branch_slug heatmap_branch branch_id branch_ids))
           |> scalar_query()
 
-        path = URI.parse(url).path
-        {:noreply, redirect(socket, to: path <> "?" <> Plug.Conn.Query.encode(query))}
+        {:noreply,
+         redirect(socket, to: URI.parse(url).path <> "?" <> Plug.Conn.Query.encode(query))}
 
       true ->
         handle_authorized_params(params, url, socket)
@@ -104,11 +172,23 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         refresh_epoch: socket.assigns.refresh_epoch + 1,
         refresh_attempts: 0,
         refresh_retry?: false,
+        report_error: nil,
         heatmap_detail: nil
       )
 
     global? = not String.starts_with?(URI.parse(url).path, "/staff/b/")
-    section = params["section"]
+    network_tab = Map.get(@network_actions, socket.assigns.live_action)
+
+    params =
+      if network_tab,
+        do: Map.drop(params, ~w(tab section branch_id branch_ids heatmap_branch)),
+        else: params
+
+    section =
+      if network_tab in @report_tabs,
+        do: if(network_tab == "franchise", do: "comparison", else: network_tab),
+        else: params["section"]
+
     legacy_tab = params["tab"]
     branch = if global?, do: nil, else: socket.assigns.current_branch
 
@@ -140,7 +220,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
          redirect(socket, to: prefix <> destination <> "?" <> Plug.Conn.Query.encode(query))}
 
       section != nil and section not in ~w(channels sources funnel customers comparison) ->
-        {:noreply, redirect(socket, to: "/staff/statistics")}
+        {:noreply, redirect(socket, to: overview_path(socket.assigns))}
 
       section != nil and visible_tabs(socket) == [] ->
         query =
@@ -152,15 +232,23 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         prefix = if branch, do: "/staff/b/#{branch.slug}", else: "/staff"
 
         {:noreply,
-         redirect(socket, to: prefix <> "/statistics?" <> Plug.Conn.Query.encode(query))}
+         redirect(socket,
+           to:
+             prefix <>
+               if(branch, do: "/statistics?", else: "/network?") <> Plug.Conn.Query.encode(query)
+         )}
 
       true ->
         visible_tabs = visible_tabs(socket)
 
         tab =
-          if params["tab"] in visible_tabs,
-            do: params["tab"],
-            else: if(section, do: List.first(visible_tabs), else: "sales")
+          if network_tab,
+            do: network_tab,
+            else:
+              if(params["tab"] in visible_tabs,
+                do: params["tab"],
+                else: if(section, do: List.first(visible_tabs), else: "sales")
+              )
 
         preset =
           if params["period"] in Analytics.presets(),
@@ -210,6 +298,9 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
            comparison_to: safe_date_param(params["compare_to"]),
            page_title:
              cond do
+               network_tab == "overview" -> pgettext("sales statistics", "Summary")
+               network_tab == "sales" -> gettext("Sales")
+               network_tab -> tab_label(network_tab)
                section -> tab_label(if(section == "comparison", do: "franchise", else: section))
                tab == "sales" -> gettext("Sales")
                true -> gettext("Statistics")
@@ -652,11 +743,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
          {:ok, delivery_quality} <-
            DeliveryQuality.read(assigns.current_staff, scope, assigns.period) do
       socket
-      |> assign(overview: overview, delivery_quality: delivery_quality, delivery_detail: nil)
+      |> assign(
+        overview: overview,
+        delivery_quality: delivery_quality,
+        delivery_detail: nil,
+        report_error: nil
+      )
       |> load_heatmap()
       |> schedule_report_refresh()
     else
-      {:error, _} -> put_flash(socket, :error, gettext("Statistics are unavailable"))
+      {:error, _} -> assign(socket, report_error: gettext("Statistics are unavailable"))
     end
   end
 
@@ -673,10 +769,13 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
 
     case Overview.orders(assigns.current_staff, scope, assigns.period, kind, page: page) do
       {:ok, result} ->
-        assign(socket, order_drilldown: result)
+        assign(socket, order_drilldown: result, report_error: nil)
 
       {:error, _} ->
-        assign(socket, order_drilldown: %{rows: [], page: 1, pages: 1, total_rows: 0})
+        assign(socket,
+          order_drilldown: %{rows: [], page: 1, pages: 1, total_rows: 0},
+          report_error: gettext("Statistics are unavailable")
+        )
     end
   end
 
@@ -703,6 +802,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
            Overview.details(assigns.current_staff, scope, assigns.period, :categories) do
       assign(socket,
         overview: overview,
+        report_error: nil,
         by_fulfillment: fulfillment,
         by_payment: payment,
         by_source: sources,
@@ -713,25 +813,35 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       |> load_heatmap()
       |> schedule_report_refresh()
     else
-      _ -> put_flash(socket, :error, gettext("Statistics are unavailable"))
+      _ -> assign(socket, report_error: gettext("Statistics are unavailable"))
     end
   end
 
   defp load_tab(%{assigns: %{tab: "products"}} = socket) do
     assigns = socket.assigns
     scope = if(assigns.current_branch, do: {:branch, assigns.current_branch.id}, else: :network)
-    {:ok, products} = Overview.details(assigns.current_staff, scope, assigns.period, :products)
-    assign(socket, products: sort_details(products, assigns.sort)) |> schedule_report_refresh()
+
+    case Overview.details(assigns.current_staff, scope, assigns.period, :products) do
+      {:ok, products} ->
+        assign(socket, products: sort_details(products, assigns.sort), report_error: nil)
+        |> schedule_report_refresh()
+
+      {:error, _} ->
+        assign(socket, report_error: gettext("Statistics are unavailable"))
+    end
   end
 
   defp load_tab(%{assigns: %{tab: "categories"}} = socket) do
     assigns = socket.assigns
     scope = if(assigns.current_branch, do: {:branch, assigns.current_branch.id}, else: :network)
 
-    {:ok, categories} =
-      Overview.details(assigns.current_staff, scope, assigns.period, :categories)
+    case Overview.details(assigns.current_staff, scope, assigns.period, :categories) do
+      {:ok, categories} ->
+        assign(socket, categories: categories, report_error: nil) |> schedule_report_refresh()
 
-    assign(socket, categories: categories) |> schedule_report_refresh()
+      {:error, _} ->
+        assign(socket, report_error: gettext("Statistics are unavailable"))
+    end
   end
 
   defp load_tab(%{assigns: %{tab: tab}} = socket) when tab in @report_tabs do
@@ -958,14 +1068,26 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   end
 
   defp drilldown_path(assigns, tab),
-    do: statistics_path(assigns, Map.put(period_query(assigns), "tab", tab))
+    do: statistics_path(assigns, Map.put(period_query(assigns), "tab", tab), tab)
 
   defp overview_path(assigns) do
     prefix =
       if(assigns.current_branch, do: "/staff/b/#{assigns.current_branch.slug}", else: "/staff")
 
-    prefix <> "/statistics?" <> Plug.Conn.Query.encode(period_query(assigns))
+    prefix <>
+      if(assigns.current_branch, do: "/statistics?", else: "/network?") <>
+      Plug.Conn.Query.encode(period_query(assigns))
   end
+
+  defp network_path("overview"), do: "/staff/network"
+  defp network_path("franchise"), do: "/staff/network/comparison"
+  defp network_path("cancelled"), do: "/staff/network/cancellations"
+
+  defp network_path(tab)
+       when tab in ~w(sales products categories orders channels sources funnel customers),
+       do: "/staff/network/#{tab}"
+
+  defp network_path(_), do: "/staff/network"
 
   defp order_path(assigns, row) do
     if Identity.authorize(assigns.current_staff, "orders.read", row.branch_id) == :ok do
@@ -975,13 +1097,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   end
 
   defp report_path(assigns, "comparison"),
-    do: "/staff/analytics/comparison?" <> Plug.Conn.Query.encode(period_query(assigns))
+    do: network_path("franchise") <> "?" <> Plug.Conn.Query.encode(period_query(assigns))
 
   defp report_path(assigns, report) do
     prefix =
       if(assigns.current_branch, do: "/staff/b/#{assigns.current_branch.slug}", else: "/staff")
 
-    prefix <> "/analytics/#{report}?" <> Plug.Conn.Query.encode(period_query(assigns))
+    route = if assigns.current_branch, do: "/analytics/#{report}", else: "/network/#{report}"
+    prefix <> route <> "?" <> Plug.Conn.Query.encode(period_query(assigns))
   end
 
   defp fulfillment_label("other"), do: gettext("Other")
@@ -1012,7 +1135,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     >
       <div class="min-w-0 shrink-0">
         <div class="relative flex items-center gap-2">
-          <h2 class="text-2xl font-semibold leading-tight">{@page_title}</h2>
+          <h2 :if={@current_branch} class="text-2xl font-semibold leading-tight">{@page_title}</h2>
           <details :if={@section} id="statistics-report-description">
             <summary
               aria-label={gettext("Report description")}
@@ -1030,6 +1153,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           {if(@current_branch, do: @current_branch.name, else: gettext("All branches"))} · {format_period(
             @period
           )}
+          <span :if={is_nil(@current_branch)}> · {gettext("Time zone")}: {Delivest.LocalTime.timezone()}</span>
         </p>
         <p
           :if={@tab in ~w(overview sales) and is_nil(@period_error) and assigns[:overview]}
@@ -1053,7 +1177,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
               id="statistics-period"
               name="period"
               aria-label={gettext("Period")}
-              class="staff-select staff-select-sm w-40"
+              class="staff-select staff-select-sm w-56 max-w-full"
             >
               <option :for={preset <- Analytics.presets()} value={preset} selected={preset == @preset}>
                 {preset_label(preset)}
@@ -1152,8 +1276,17 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
 
     ~H"""
     <div class="statistics-surface space-y-4">
+      <section
+        :if={@report_error}
+        id="statistics-report-error"
+        role="alert"
+        class="rounded-box border border-error/30 bg-error/10 p-4"
+      >
+        <p>{@report_error}</p>
+        <.button type="button" phx-click="refresh_report" variant="outline">{gettext("Retry")}</.button>
+      </section>
       <nav
-        :if={@section in ~w(sources funnel)}
+        :if={@section in ~w(sources funnel) and @current_branch}
         id="sources-advertising-tabs"
         class="staff-tabs staff-tabs-box staff-tabs-sm max-w-full flex-nowrap overflow-x-auto"
       >
@@ -1174,7 +1307,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
             Identity.can_view_franchise?(@current_staff) and
               Features.enabled?("yandex_costs", :franchise)
           }
-          navigate={"/staff/analytics/advertising?" <> URI.encode_query(%{"period" => @preset, "from" => elem(@period, 0), "to" => elem(@period, 1)})}
+          navigate={"/staff/network/advertising?" <> URI.encode_query(%{"period" => @preset, "from" => elem(@period, 0), "to" => elem(@period, 1)})}
           class="staff-tab"
         >{gettext("Campaigns")}</.link>
       </nav>
@@ -1284,7 +1417,10 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       </p>
 
       <section
-        :if={@tab == "overview" and is_nil(@period_error) and assigns[:overview]}
+        :if={
+          @tab == "overview" and is_nil(@period_error) and is_nil(@report_error) and
+            assigns[:overview]
+        }
         id="statistics-overview"
         class="space-y-5"
       >
@@ -1310,9 +1446,15 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           class="staff-button staff-button-sm staff-button-outline"
         >{gettext("Try again")}</button>
         <p class="text-xs text-base-content/60">
-          {gettext(
-            "Completed orders by local creation date. Successful refunds reduce sales for the original order date."
-          )}
+          {if @current_branch,
+            do:
+              gettext(
+                "Completed orders by local creation date. Successful refunds reduce sales for the original order date."
+              ),
+            else:
+              gettext(
+                "Completed orders by network time zone creation date. Successful refunds reduce sales for the original order date."
+              )}
         </p>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <.link
@@ -1329,7 +1471,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
             </.stat_card>
           </.link>
           <.link
-            :if={Identity.can?(@current_staff, "orders.read")}
+            :if={is_nil(@current_branch) or Identity.can?(@current_staff, "orders.read")}
             id="statistics-orders-link"
             patch={drilldown_path(assigns, "orders")}
             class="block rounded-box focus-visible:outline-2 focus-visible:outline-primary"
@@ -1342,7 +1484,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
               {@overview.summary.orders_count}
             </.stat_card>
           </.link>
-          <div :if={!Identity.can?(@current_staff, "orders.read")}>
+          <div :if={@current_branch && !Identity.can?(@current_staff, "orders.read")}>
             <.stat_card
               icon="hero-shopping-bag"
               label={gettext("Completed orders")}
@@ -1432,7 +1574,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
               <strong>{OrderHelpers.money(@overview.summary.refund_amount)}</strong>
             </p>
             <div
-              :if={Identity.can?(@current_staff, "orders.read")}
+              :if={is_nil(@current_branch) or Identity.can?(@current_staff, "orders.read")}
               class="mt-2 flex flex-wrap gap-3 text-xs"
             >
               <.link
@@ -1441,6 +1583,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
                 class="staff-link staff-link-primary"
               >{gettext("Cancellation details")}</.link>
               <.link
+                :if={@current_branch}
                 id="statistics-refunds-link"
                 patch={drilldown_path(assigns, "refunds")}
                 class="staff-link staff-link-primary"
@@ -1546,12 +1689,12 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         ranking_rows={assigns[:comparison_rows] || []}
         ranking_metric={@comparison_metric}
         period={@period}
-        branch_path={fn id -> branch_overview_path(assigns, id) end}
+        branch_path={fn id -> if(@current_branch, do: branch_overview_path(assigns, id)) end}
         page_path={fn query -> tab_path(assigns, @tab, query) end}
       />
 
       <section
-        :if={@tab == "sales" and is_nil(@period_error)}
+        :if={@tab == "sales" and is_nil(@period_error) and is_nil(@report_error)}
         id="statistics-sales-detail"
         class="space-y-4"
       >
@@ -1771,7 +1914,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       </section>
 
       <section
-        :if={@tab == "products" and is_nil(@period_error)}
+        :if={@tab == "products" and is_nil(@period_error) and is_nil(@report_error)}
         id="statistics-products-detail"
         class="space-y-3"
       >
@@ -1810,7 +1953,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       </section>
 
       <section
-        :if={@tab == "categories" and is_nil(@period_error)}
+        :if={@tab == "categories" and is_nil(@period_error) and is_nil(@report_error)}
         id="statistics-categories-detail"
         class="space-y-3"
       >

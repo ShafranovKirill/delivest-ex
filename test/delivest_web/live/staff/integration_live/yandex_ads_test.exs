@@ -1,6 +1,8 @@
 defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
   use DelivestWeb.ConnCase, async: false
 
+  @moduletag :repeatable_read
+
   import Phoenix.LiveViewTest
   import Delivest.Factory
 
@@ -204,12 +206,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
   end
 
   test "network advertising report distinguishes missing import from zero spend", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/staff/analytics/advertising")
+    {:ok, view, _html} = live(conn, ~p"/staff/network/advertising")
     assert has_element?(view, "#advertising-no-costs")
     assert has_element?(view, "#advertising-coverage")
     assert has_element?(view, "#advertising-period")
-    assert has_element?(view, "#advertising-import")
-    assert has_element?(view, "#advertising-order-report[href^='/staff/analytics/comparison?']")
+    refute has_element?(view, "#advertising-import")
+    assert has_element?(view, "#advertising-order-report[href^='/staff/network/comparison?']")
   end
 
   test "branch-only statistics permission does not expose account costs", %{
@@ -219,7 +221,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
     staff = insert(:staff, role: insert(:role, permissions: ["statistics.read"]))
     insert(:staff_branch, staff: staff, branch: branch)
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
-    assert {:error, _} = live(conn, ~p"/staff/analytics/advertising")
+    assert {:error, _} = live(conn, ~p"/staff/network/advertising")
   end
 
   test "integration settings own delivery diagnostics and mapping controls", %{
@@ -245,7 +247,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
     assert has_element?(settings_view, "#yandex-campaign-mappings #advertising-binding-form")
     assert has_element?(settings_view, "#advertising-binding-search")
 
-    {:ok, report_view, _} = live(conn, ~p"/staff/analytics/advertising")
+    {:ok, report_view, _} = live(conn, ~p"/staff/network/advertising")
     assert has_element?(report_view, "#advertising-delivery-health")
     assert has_element?(report_view, "#advertising-diagnostics-settings")
     assert has_element?(report_view, "#advertising-mapping-settings")
@@ -260,14 +262,14 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
     staff: admin
   } do
     staff =
-      insert(:staff, role: insert(:role, permissions: ["statistics.read", "statistics.network"]))
+      insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
 
     for accessible_branch <- Identity.list_branch_for_staff(Repo.preload(admin, :role)) do
       insert(:staff_branch, staff: staff, branch: accessible_branch)
     end
 
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
-    {:ok, view, _} = live(conn, ~p"/staff/analytics/advertising")
+    {:ok, view, _} = live(conn, ~p"/staff/network/advertising")
     assert has_element?(view, "#advertising-campaign-report")
     refute has_element?(view, "#advertising-binding-form")
     refute has_element?(view, "#advertising-mapping-settings")
@@ -317,10 +319,18 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
     assert {:ok, %{bindings: []}} = YandexAds.Campaigns.list(staff)
   end
 
-  test "advertising period is shareable and survives refresh and tab navigation", %{conn: conn} do
-    {:ok, view, _} = live(conn, ~p"/staff/analytics/advertising")
+  test "advertising period is shareable and survives refresh and tab navigation", %{
+    conn: conn,
+    branch: branch
+  } do
+    assert {:ok, _} = Features.configure("analytics_links", :franchise, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("analytics_links", {:branch, branch.id}, true, actor: "test")
+
+    {:ok, view, _} = live(conn, ~p"/staff/network/advertising")
     query = %{period: "custom", from: "2026-10-01", to: "2026-10-08"}
-    path = ~p"/staff/analytics/advertising?#{query}"
+    path = ~p"/staff/network/advertising?#{query}"
 
     view
     |> form("#advertising-period", period: %{from: query.from, to: query.to})
@@ -330,7 +340,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
 
     assert has_element?(
              view,
-             "#sources-advertising-tabs a[href*='from=2026-10-01'][href*='to=2026-10-08']"
+             "#sidebar-section-nav-network_sources[href*='from=2026-10-01'][href*='to=2026-10-08']"
            )
 
     view |> element("#advertising-refresh") |> render_click()
@@ -347,20 +357,20 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
              "#advertising-period input[name='period[to]'][value='2026-10-08']"
            )
 
-    render_patch(view, ~p"/staff/analytics/advertising?period=today")
+    render_patch(view, ~p"/staff/network/advertising?period=today")
     today = Delivest.LocalTime.today(Delivest.LocalTime.timezone(nil)) |> Date.to_iso8601()
     assert has_element?(view, "#advertising-period input[name='period[from]'][value='#{today}']")
   end
 
   test "unavailable F04 state renders dated canonical comparison link", %{conn: conn} do
     {:ok, view, _} =
-      live(conn, ~p"/staff/analytics/advertising?period=custom&from=2026-10-01&to=2026-10-08")
+      live(conn, ~p"/staff/network/advertising?period=custom&from=2026-10-01&to=2026-10-08")
 
     assert has_element?(view, "#advertising-f04-state")
 
     assert has_element?(
              view,
-             "#advertising-order-report[href^='/staff/analytics/comparison?'][href*='from=2026-10-01'][href*='to=2026-10-08']"
+             "#advertising-order-report[href^='/staff/network/comparison?'][href*='from=2026-10-01'][href*='to=2026-10-08']"
            )
   end
 end

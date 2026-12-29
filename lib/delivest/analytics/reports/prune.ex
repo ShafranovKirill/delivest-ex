@@ -5,7 +5,7 @@ defmodule Delivest.Analytics.Reports.Prune do
   @batch 500
   def batch_size, do: @batch
 
-  # Report dates are branch-local calendar days; retention uses a UTC calendar-date
+  # Report dates use their bucket calendar; retention uses a UTC calendar-date
   # cutoff shifted by 36 months, with Date.shift's end-of-month clamping.
   def prune(now \\ Date.utc_today()) do
     oldest = Date.shift(now, month: -36)

@@ -12,7 +12,7 @@ defmodule Delivest.Analytics.OverviewDetails do
     with :ok <- Overview.valid_period(period),
          {:ok, branches} <- Overview.authorized_branches(staff, scope) do
       ids = Enum.map(branches, &Ecto.UUID.dump!(&1.id))
-      {:ok, rows(kind, ids, from, to, branches)}
+      {:ok, rows(kind, ids, from, to, branches, scope)}
     end
   end
 
@@ -29,7 +29,7 @@ defmodule Delivest.Analytics.OverviewDetails do
       ids = Enum.map(branches, &Ecto.UUID.dump!(&1.id))
       page = opts |> Keyword.get(:page, 1) |> sane_page()
       size = opts |> Keyword.get(:limit, 50) |> sane_size()
-      {total, rows} = order_rows(ids, from, to, kind, page, size)
+      {total, rows} = order_rows(ids, from, to, kind, page, size, scope)
       {:ok, %{rows: rows, page: page, pages: max(ceil(total / size), 1), total_rows: total}}
     else
       _ -> {:error, :forbidden}
@@ -43,11 +43,16 @@ defmodule Delivest.Analytics.OverviewDetails do
   defp sane_size(value) when is_integer(value) and value > 0, do: min(value, 50)
   defp sane_size(_), do: 50
 
-  defp base_sql do
+  defp base_sql(scope) do
+    zone =
+      if scope == :network,
+        do: "COALESCE(fs.timezone,'Europe/Moscow')",
+        else: "COALESCE(bi.timezone,fs.timezone,'Europe/Moscow')"
+
     """
     WITH scoped AS (
       SELECT o.*,b.name branch_name,
-        (timezone(COALESCE(bi.timezone,fs.timezone,'Europe/Moscow'),timezone('UTC',o.inserted_at))) local_at
+        (timezone(#{zone},timezone('UTC',o.inserted_at))) local_at
       FROM orders o JOIN branches b ON b.id=o.branch_id
       LEFT JOIN branch_info bi ON bi.branch_id=o.branch_id
       CROSS JOIN (SELECT timezone FROM franchise_settings LIMIT 1) fs
@@ -64,7 +69,7 @@ defmodule Delivest.Analytics.OverviewDetails do
     """
   end
 
-  defp rows(kind, ids, from, to, _branches) when kind in [:products, :categories] do
+  defp rows(kind, ids, from, to, _branches, scope) when kind in [:products, :categories] do
     {key, title} =
       case kind do
         :products -> {"i.product_id::text", "max(i.title)"}
@@ -72,7 +77,7 @@ defmodule Delivest.Analytics.OverviewDetails do
       end
 
     Repo.query!(
-      base_sql() <>
+      base_sql(scope) <>
         """
         SELECT #{key},#{title},sum(i.price*i.quantity)::bigint,
           count(DISTINCT s.id)::bigint,sum(i.quantity)::bigint
@@ -94,7 +99,7 @@ defmodule Delivest.Analytics.OverviewDetails do
     end)
   end
 
-  defp rows(kind, ids, from, to, branches) do
+  defp rows(kind, ids, from, to, branches, scope) do
     base_key =
       case kind do
         :hourly -> "extract(hour from s.local_at)::int"
@@ -143,7 +148,7 @@ defmodule Delivest.Analytics.OverviewDetails do
       end
 
     Repo.query!(
-      base_sql() <>
+      base_sql(scope) <>
         """
         SELECT #{key},COALESCE(sum(GREATEST(s.total_amount-COALESCE(f.amount,0),0)),0)::bigint,
           count(*)::bigint
@@ -155,7 +160,7 @@ defmodule Delivest.Analytics.OverviewDetails do
     |> Enum.map(fn [key, revenue, orders] -> %{key: key, revenue: revenue, orders: orders} end)
   end
 
-  defp order_rows(ids, from, to, kind, page, size) do
+  defp order_rows(ids, from, to, kind, page, size, scope) do
     condition =
       case kind do
         :completed -> "s.status='completed'"
@@ -164,7 +169,7 @@ defmodule Delivest.Analytics.OverviewDetails do
       end
 
     sql =
-      base_sql() <>
+      base_sql(scope) <>
         """
         SELECT s.id::text,s.number,s.branch_id::text,s.branch_name,s.status::text,
           s.total_amount,COALESCE(f.amount,0),
@@ -187,7 +192,7 @@ defmodule Delivest.Analytics.OverviewDetails do
         [] ->
           [[count]] =
             Repo.query!(
-              base_sql() <>
+              base_sql(scope) <>
                 "SELECT count(*)::bigint FROM selected s LEFT JOIN refunds f ON f.order_id=s.id WHERE #{condition}",
               [ids, from, to]
             ).rows

@@ -85,25 +85,26 @@ defmodule Delivest.Integrations.YandexAds.CampaignsTest do
   defp publish(branch, rows, day \\ @day) do
     snapshot = Ecto.UUID.generate()
     now = YandexAds.now()
+    feature = Refresh.network_feature("analytics_links")
 
     Repo.query!(
       """
       INSERT INTO analytics_report_snapshots
         (id,feature,branch_id,day,revision,franchise_generation,branch_generation,source_asof,inserted_at)
-      VALUES ($1::text::uuid,'analytics_links',$2::text::uuid,$3,1,1,1,$4,$4)
+      VALUES ($1::text::uuid,$5,$2::text::uuid,$3,1,1,1,$4,$4)
       """,
-      [snapshot, branch.id, day, now]
+      [snapshot, branch.id, day, now, feature]
     )
 
     Repo.query!(
       """
       INSERT INTO analytics_report_states
         (feature,branch_id,day,revision,snapshot_id,published_at,source_asof,inserted_at,updated_at)
-      VALUES ('analytics_links',$1::text::uuid,$2,1,$3::text::uuid,$4,$4,$4,$4)
+      VALUES ($5,$1::text::uuid,$2,1,$3::text::uuid,$4,$4,$4,$4)
       ON CONFLICT (feature,branch_id,day) DO UPDATE SET revision=1,snapshot_id=EXCLUDED.snapshot_id,
         published_at=EXCLUDED.published_at,source_asof=EXCLUDED.source_asof
       """,
-      [branch.id, day, snapshot, now]
+      [branch.id, day, snapshot, now, feature]
     )
 
     for row <- rows do
@@ -156,7 +157,15 @@ defmodule Delivest.Integrations.YandexAds.CampaignsTest do
     rows = Calculator.link_batch(ctx.branch.id, @day, @zero, 50, false)
     assert [%{counts: %{"completed" => 1, "revenue" => 20_000}}] = rows
     publish(ctx.branch, rows)
-    assert {:ok, %{campaigns: [row], f04_state: :ready}} = Campaigns.report(ctx.admin, @day, @day)
+
+    assert {:ok,
+            %{
+              campaigns: [row],
+              f04_state: :ready,
+              order_period: "franchise_local_order_creation_date",
+              order_timezone: "Europe/Moscow"
+            }} = Campaigns.report(ctx.admin, @day, @day)
+
     assert row.completed_orders == 1
     assert row.net_revenue == 20_000
     assert Decimal.equal?(row.roas, Decimal.new("2"))
@@ -288,7 +297,7 @@ defmodule Delivest.Integrations.YandexAds.CampaignsTest do
     # state deterministic instead of relying on entry timing or bucket order.
     config = Keyword.take(Repo.config(), [:hostname, :port, :username, :password, :database])
     connection = start_supervised!({Postgrex, config})
-    key = "analytics-report:analytics_links:" <> other.id
+    key = "analytics-report:" <> Refresh.network_feature("analytics_links") <> ":" <> other.id
     Postgrex.query!(connection, "SELECT pg_advisory_lock(hashtextextended($1,0))", [key])
 
     assert {:ok,
@@ -308,7 +317,9 @@ defmodule Delivest.Integrations.YandexAds.CampaignsTest do
 
     # A normal read may exhaust its small entry budget under CI load. Complete
     # the unlocked bucket explicitly before checking the fully published report.
-    refute Refresh.on_read("analytics_links", [other.id], {@day, @day}, budget_ms: 30_000)
+    refute Refresh.on_read(Refresh.network_feature("analytics_links"), [other.id], {@day, @day},
+             budget_ms: 30_000
+           )
 
     assert {:ok, %{campaigns: [complete], f04_state: :ready, refresh_pending: false}} =
              Campaigns.report(ctx.admin, @day, @day)

@@ -197,9 +197,12 @@ html[data-staff-ui] .staff-sidebar { background: var(--staff-surface); }
 html[data-staff-ui] .staff-header { background: var(--staff-page); }
 html[data-staff-ui] .staff-header-back-short { display: none; }
 html[data-staff-ui] #staff-header-page-title { flex: 1 1 auto; min-width: 0; }
+html[data-staff-ui] #staff-header-branch:has(#header-network-scope) { gap: .25rem; }
+html[data-staff-ui] #header-network-scope { flex: 0 0 auto; width: auto; }
+html[data-staff-ui] #header-network-return { flex: 1 1 auto; min-width: 0; padding-inline: .5rem; }
 html[data-staff-ui] #staff-header-page-actions { display: flex; flex: none; align-items: center; gap: .5rem; margin-left: auto; }
 html[data-staff-ui] #command-palette-trigger :is(.staff-search-label, kbd) { display: none; }
-html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger, .staff-branch-trigger, #header-branch-static) {
+html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger, .staff-branch-trigger, #header-branch-static, #header-network-scope) {
   height: 2.25rem;
   min-height: 2.25rem;
 }
@@ -267,7 +270,7 @@ html[data-staff-ui]:is([data-sidebar-collapsed], :not(:has(#main-sidebar details
   html[data-staff-ui] #staff-header-page-actions { grid-column: 4; grid-row: 2; max-width: min(45vw, 11rem); overflow-x: auto; }
   html[data-staff-ui] .staff-header-back-long { display: none; }
   html[data-staff-ui] .staff-header-back-short { display: inline; }
-  html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger, .staff-branch-trigger, #header-branch-static) {
+  html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger, .staff-branch-trigger, #header-branch-static, #header-network-scope) {
     height: var(--staff-control-touch-height);
     min-height: var(--staff-control-touch-height);
   }

@@ -13,6 +13,12 @@ The foundation gallery established these contracts in stage 1. Stage 2 installed
 
 The visible page title and primary actions live in `StaffHeader` slots, while content headings start at h2. `staff_app` is the shell for production and gallery pages. `foundation_workspace` remains a gallery hint; production uses `foundation-shell` tokens. `StaffNav` renders local navigation in the shell.
 
+## Network navigation
+
+`StaffNav.network_report_items/1` is the shared source for the first-level “Network overview” group, its 12 existing-report URLs under `/staff/network`, and command search. It returns entries only for `franchise.read` or `admin`, and applies the report feature gates. The group is independent of branch analytics. `StaffNav.network_report_path?/1` identifies the static “Entire network” header; `StaffHeader.network_working_branch/2` resolves the saved or sole permitted working branch before offering a return link. Network pages do not need a selected branch.
+
+`StaffBranchPath.contextual_navigation_path/3` carries the allowed period and comparison range between network reports. It drops branch parameters, so report navigation cannot turn a working branch into a hidden network filter. `SubsectionNavigation` accepts an optional `:group` on each entry; adjacent equal values get one noninteractive label in the sidebar and narrow navigation. Existing entries without `:group` keep the flat presentation.
+
 ## Component catalog
 
 | Responsibility | Component or adapter | Contract |

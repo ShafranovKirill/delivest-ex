@@ -334,7 +334,7 @@ defmodule Delivest.AnalyticsTest do
     assert Enum.all?(Analytics.hourly([], period), &(&1.orders == 0 and &1.revenue == 0))
   end
 
-  test "network series use each branch's local day bounds and hour buckets" do
+  test "network series use one franchise day and hour across mixed branch zones" do
     west = insert(:branch)
     east = insert(:branch)
 
@@ -357,10 +357,10 @@ defmodule Delivest.AnalyticsTest do
     order!(east.id, [{east_product, 1}], ~U[2026-10-19 08:00:00Z])
     scope = [west.id, east.id]
     period = {~D[2026-10-19], ~D[2026-10-19]}
-    assert %{orders_count: 3, revenue: 700} = Analytics.summary(scope, period)
-    assert [%{date: ~D[2026-10-19], orders: 3, revenue: 700}] = Analytics.daily(scope, period)
+    assert %{orders_count: 2, revenue: 400} = Analytics.summary(scope, period)
+    assert [%{date: ~D[2026-10-19], orders: 2, revenue: 400}] = Analytics.daily(scope, period)
     hours = Analytics.hourly(scope, period)
-    assert Enum.at(hours, 1) == %{hour: 1, orders: 1, revenue: 300}
-    assert Enum.at(hours, 13) == %{hour: 13, orders: 2, revenue: 400}
+    assert Enum.at(hours, 11) == %{hour: 11, orders: 1, revenue: 300}
+    assert Enum.at(hours, 13) == %{hour: 13, orders: 1, revenue: 100}
   end
 end

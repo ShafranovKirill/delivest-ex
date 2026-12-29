@@ -375,7 +375,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     insert(:staff_branch, staff: staff, branch: branch)
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
-    {:ok, network, _} = live(conn, ~p"/staff/dashboard")
+    {:ok, network, _} = live(conn, ~p"/staff/network")
     refute has_element?(network, "#main-sidebar #header-new-orders")
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
     assert has_element?(scoped, "#main-sidebar #header-new-orders")

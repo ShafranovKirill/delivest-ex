@@ -135,37 +135,21 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     refute has_element?(view, "#statistics-heatmap-detail tbody a")
   end
 
-  test "network heatmap links only to an explicitly selected accessible branch", %{conn: conn} do
+  test "network heatmap ignores requested branch and does not expose order links", %{conn: conn} do
     {conn, _active_branch} = login(conn, ["statistics.read", "franchise.read", "orders.read"])
     branch = insert(:branch)
-    inaccessible_branch = insert(:branch)
     staff = Delivest.Repo.get!(Delivest.Identity.Staff, Plug.Conn.get_session(conn, "staff_id"))
     insert(:staff_branch, staff: staff, branch: branch)
 
-    {from, _to} = Delivest.Analytics.OrderHeatmap.default_period(:network)
-    date = Date.to_iso8601(from)
     cell = %{"day" => "1", "hour" => "12"}
 
-    {:ok, view, _} = live(conn, ~p"/staff/statistics?tab=overview")
+    {:ok, view, _} = live(conn, ~p"/staff/network")
     render_hook(view, "heatmap_detail", cell)
     assert has_element?(view, "#statistics-heatmap-detail tbody tr")
     refute has_element?(view, "#statistics-heatmap-detail tbody a")
 
-    render_patch(view, ~p"/staff/statistics?tab=overview&heatmap_branch=#{branch.id}")
-    render_hook(view, "heatmap_detail", cell)
-
-    query = %{"period" => "custom", "date_from" => date, "date_to" => date, "hour" => "12"}
-    path = ~p"/staff/b/#{branch}/orders?#{query}"
-    assert has_element?(view, "#statistics-heatmap-detail tbody a[href='#{path}']", date)
-
-    render_patch(
-      view,
-      ~p"/staff/statistics?tab=overview&heatmap_branch=#{inaccessible_branch.id}"
-    )
-
-    render_hook(view, "heatmap_detail", cell)
-    assert has_element?(view, "#statistics-heatmap-detail tbody tr")
-    refute has_element?(view, "#statistics-heatmap-detail tbody a")
+    assert {:error, {:redirect, %{to: "/staff/network?"}}} =
+             live(conn, "/staff/network?heatmap_branch=#{branch.id}")
   end
 
   test "overview rejects partial-week heatmap date range", %{conn: conn} do
@@ -517,10 +501,10 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     reader = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
     reader_conn = init_test_session(recycle(conn), %{"staff_id" => reader.id})
 
-    {:ok, view, _} = live(reader_conn, ~p"/staff/statistics?tab=overview&period=today")
+    {:ok, view, _} = live(reader_conn, ~p"/staff/network?period=today")
     assert :sys.get_state(view.pid).socket.assigns.overview.summary.revenue == 12_000
     assert "orders" in :sys.get_state(view.pid).socket.assigns.visible_tabs
-    {:ok, orders_view, _} = live(reader_conn, ~p"/staff/statistics?tab=orders&period=today")
+    {:ok, orders_view, _} = live(reader_conn, ~p"/staff/network/orders?period=today")
     assert has_element?(orders_view, "#statistics-order-rows")
     refute has_element?(orders_view, "#statistics-order-rows a[href^='/staff/b/']")
     assert {:error, {:redirect, _}} = live(reader_conn, ~p"/staff/b/#{branch}/statistics")
@@ -541,7 +525,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     role = insert(:role, permissions: ["franchise.read"])
     staff = insert(:staff, role: role)
     conn = init_test_session(conn, %{"staff_id" => staff.id})
-    {:ok, view, _} = live(conn, ~p"/staff/statistics")
+    {:ok, view, _} = live(conn, ~p"/staff/network")
 
     role |> Ecto.Changeset.change(permissions: []) |> Delivest.Repo.update!()
     Cachex.del(:staff_cache, staff.id)
@@ -654,7 +638,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     second.id |> order_fixture(price: 20_000) |> completed()
     other.id |> order_fixture(price: 90_000) |> completed()
 
-    {:ok, view, _} = live(conn, ~p"/staff/statistics?tab=overview&period=today")
+    {:ok, view, _} = live(conn, ~p"/staff/network?period=today")
 
     assert has_element?(view, "#statistics-overview-branches")
     refute has_element?(view, "#statistics-network-branch")
@@ -663,7 +647,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     assert {:error, {:redirect, %{to: selected_path}}} =
              live(conn, ~p"/staff/statistics?period=today&branch_id=#{second.id}")
 
-    assert selected_path == "/staff/statistics?period=today"
+    assert selected_path == "/staff/b/#{second.slug}/statistics?period=today"
 
     {:ok, selected, _} = live(conn, ~p"/staff/b/#{second}/statistics?period=today")
     assert :sys.get_state(selected.pid).socket.assigns.overview.summary.revenue == 20_000
@@ -671,14 +655,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     assert {:error, {:redirect, %{to: safe_path}}} =
              live(conn, ~p"/staff/statistics?period=today&branch_id=#{other.id}")
 
-    assert safe_path == "/staff/statistics?period=today"
+    assert safe_path == "/staff"
 
     for query <- [
           "branch_ids[]=#{first.id}&branch_ids[]=#{other.id}",
           "branch_ids=invalid",
           "branch_ids[x]=invalid"
         ] do
-      assert {:error, {:redirect, %{to: "/staff/statistics?period=today"}}} =
+      assert {:error, {:redirect, %{to: "/staff"}}} =
                live(conn, "/staff/statistics?period=today&" <> query)
     end
   end
@@ -761,7 +745,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     assert {:ok, _} =
              Delivest.Features.configure("analytics_franchise", :franchise, true, actor: "host")
 
-    {:ok, view, _} = live(conn, ~p"/staff/statistics?tab=overview&period=today")
+    {:ok, view, _} = live(conn, ~p"/staff/network?period=today")
     send(view.pid, :kitchen_tick)
     send(view.pid, {:branch_orders_changed, branch.id})
     send(view.pid, {:kitchen_presence, branch.id})

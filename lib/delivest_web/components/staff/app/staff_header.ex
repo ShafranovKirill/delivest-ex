@@ -3,6 +3,7 @@ defmodule DelivestWeb.StaffHeader do
 
   attr :current_staff, :map, default: nil
   attr :current_branch, :map, default: nil
+  attr :network_working_branch, :map, default: nil
   attr :staff_branches, :list, default: []
   attr :current_path, :string, default: nil
   attr :current_uri, :string, default: nil
@@ -77,7 +78,16 @@ defmodule DelivestWeb.StaffHeader do
         class="h-6 w-px shrink-0 bg-base-300"
       />
       <div id="staff-header-branch" class="staff-header-branch flex min-w-0 items-center">
+        <div
+          :if={DelivestWeb.StaffNav.network_report_path?(@current_path)}
+          id="header-network-scope"
+          class="staff-branch-static"
+        >
+          <.icon name="hero-globe-alt" class="size-4 text-base-content/70" />
+          <span class="truncate">{gettext("Entire network")}</span>
+        </div>
         <DelivestWeb.BranchSwitcher.branch_switcher
+          :if={!DelivestWeb.StaffNav.network_report_path?(@current_path)}
           current_branch={@switcher_branch}
           branches={@staff_branches}
           section={DelivestWeb.StaffBranchPath.section(@current_path)}
@@ -87,6 +97,15 @@ defmodule DelivestWeb.StaffHeader do
           }
           aggregate_label={if(@current_path == "/staff/dashboard", do: gettext("All branches"))}
         />
+        <.link
+          :if={DelivestWeb.StaffNav.network_report_path?(@current_path) && @network_working_branch}
+          id="header-network-return"
+          navigate={DelivestWeb.StaffBranchPath.home(@network_working_branch)}
+          class="staff-button truncate"
+          title={gettext("Branch overview")}
+        >
+          <span class="truncate">{@network_working_branch.name}</span>
+        </.link>
       </div>
       <h1
         id="staff-header-page-title"
@@ -245,6 +264,15 @@ defmodule DelivestWeb.StaffHeader do
   end
 
   def group_title(_entries, _menu_items, _page, _action), do: nil
+
+  def network_working_branch(staff, path) do
+    if DelivestWeb.StaffNav.network_report_path?(path) do
+      case DelivestWeb.Hooks.StaffActiveBranch.preferred_or_only(staff) do
+        {:ok, branch} -> branch
+        _ -> nil
+      end
+    end
+  end
 
   def header_page_title(menu_items, page_title, page, action)
       when page in [:products, :stops] and action not in [:new, :edit] do

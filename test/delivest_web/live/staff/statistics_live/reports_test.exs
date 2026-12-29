@@ -18,8 +18,15 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
   end
 
-  defp published(branch, feature, rows) do
-    day = LocalTime.today(LocalTime.timezone(branch.id))
+  defp published(branch, feature, rows, opts \\ []) do
+    network? = Keyword.get(opts, :network, false)
+
+    day =
+      LocalTime.today(if(network?, do: LocalTime.timezone(), else: LocalTime.timezone(branch.id)))
+
+    feature =
+      if(network?, do: Delivest.Analytics.Reports.Refresh.network_feature(feature), else: feature)
+
     snapshot = Ecto.UUID.generate()
     now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
 
@@ -83,7 +90,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     {:ok, analyst_branch, _} = live(analyst_conn, ~p"/staff/b/#{branch}/statistics")
     refute has_element?(analyst_branch, "#statistics-tab-franchise")
     manager_conn = login(conn, ["statistics.read", "franchise.read"], branch)
-    {:ok, manager, _} = live(manager_conn, ~p"/staff/analytics/comparison?period=today")
+    {:ok, manager, _} = live(manager_conn, ~p"/staff/network/comparison?period=today")
     assert has_element?(manager, "#statistics-report-state")
     refute has_element?(manager, "#statistics-scope")
     refute has_element?(manager, "select[name=branch_id]")
@@ -96,13 +103,18 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     assert {:ok, _} =
              Features.configure("analytics_franchise", {:branch, branch.id}, true, actor: "host")
 
-    published(branch, "analytics_extended", [
-      {"extended", "channel", "app", %{"completed" => 42, "revenue" => 1400}},
-      {"extended", "channel", "staff", %{"completed" => 2, "revenue" => 300}}
-    ])
+    published(
+      branch,
+      "analytics_extended",
+      [
+        {"extended", "channel", "app", %{"completed" => 42, "revenue" => 1400}},
+        {"extended", "channel", "staff", %{"completed" => 2, "revenue" => 300}}
+      ],
+      network: true
+    )
 
     conn = login(conn, ["statistics.read", "franchise.read"], branch)
-    {:ok, view, _} = live(conn, ~p"/staff/analytics/comparison?period=today&channel=app")
+    {:ok, view, _} = live(conn, ~p"/staff/network/comparison?period=today&channel=app")
     row = "#statistics-branch-#{branch.id}"
 
     assert has_element?(view, "#statistics-ranking-chart[data-chart]")
@@ -230,9 +242,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
       assert {:ok, _} =
                Features.configure("analytics_extended", {:branch, branch.id}, true, actor: "host")
 
-      published(branch, "analytics_extended", [
-        {"extended", "channel", "app", %{"created" => 3, "completed" => 2, "revenue" => 1500}}
-      ])
+      published(
+        branch,
+        "analytics_extended",
+        [
+          {"extended", "channel", "app", %{"created" => 3, "completed" => 2, "revenue" => 1500}}
+        ],
+        network: true
+      )
     end
 
     today = LocalTime.today(LocalTime.timezone(allowed.id))

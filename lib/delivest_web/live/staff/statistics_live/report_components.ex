@@ -92,16 +92,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
           aria-label={gettext("Fulfillment")}
           class="staff-select staff-select-sm"
         />
-        <.input
-          :if={@network?}
-          id="statistics-heatmap-branch-select"
-          name="heatmap_branch"
-          type="select"
-          value={@branch_id}
-          options={[{gettext("All branches"), ""} | Enum.map(@heatmap.branches, &{&1.name, &1.id})]}
-          aria-label={gettext("Detail branch")}
-          class="staff-select staff-select-sm"
-        />
       </.form>
       <p :if={@error} id="statistics-heatmap-period-error" role="alert" class="text-sm text-error">
         {@error}
@@ -201,7 +191,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
               name: &1.name,
               value: &1.value,
               days: &1.calendar_days,
-              completed: &1.counts["completed"]
+              completed: if(&1.counts, do: Map.get(&1.counts, "completed"))
             }
           )
       })
@@ -212,6 +202,12 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
       class="rounded-box border border-base-300 bg-base-100 p-4 space-y-4"
     >
       <h3 class="font-semibold">{gettext("Branch ranking")}</h3>
+      <p
+        :if={Enum.any?(@rows, &(Map.get(&1, :available?) == false))}
+        class="text-xs text-base-content/60"
+      >
+        {gettext("Dash marks a branch where this report is unavailable.")}
+      </p>
       <p class="text-xs text-base-content/60">
         {gettext("Net revenue after successful refunds by order creation date.")} · {Date.to_iso8601(
           elem(@period, 0)
@@ -468,6 +464,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             count: @report.excluded_branches
           )}
         </p>
+        <p
+          :if={Map.get(@report.totals, "unknown_identity_orders", 0) > 0}
+          id="statistics-unknown-identity-coverage"
+          class="text-sm text-warning"
+        >
+          {gettext(
+            "The buyer is unverified for %{count} orders. Orders and revenue are included; unique buyer figures are incomplete.",
+            count: @report.totals["unknown_identity_orders"]
+          )}
+        </p>
       </div>
 
       <div
@@ -507,16 +513,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             <span :if={is_nil(@branch_path.(branch.branch_id))}>{branch.name}</span>
           </:col>
           <:col :let={branch} key="completed" label={gettext("Completed")} numeric>
-            {Map.get(branch.counts, "completed", 0)}
+            {if branch.counts, do: Map.get(branch.counts, "completed", 0), else: "—"}
           </:col>
           <:col :let={branch} key="cancelled" label={gettext("Cancelled")} numeric secondary>
-            {Map.get(branch.counts, "cancelled", 0)}
+            {if branch.counts, do: Map.get(branch.counts, "cancelled", 0), else: "—"}
           </:col>
           <:col :let={branch} key="revenue" label={gettext("Revenue")} numeric>
-            {OrderHelpers.money(Map.get(branch.counts, "revenue", 0))}
+            {if branch.counts, do: OrderHelpers.money(Map.get(branch.counts, "revenue", 0)), else: "—"}
           </:col>
           <:col :let={branch} key="average" label={gettext("Average check")} numeric secondary>
-            {average_check(branch.counts)}
+            {if branch.counts, do: average_check(branch.counts), else: "—"}
           </:col>
           <:col
             :let={branch}
@@ -525,7 +531,9 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             numeric
             secondary
           >
-            {format_average(branch.counts["completed"] / branch.calendar_days)}
+            {if branch.counts,
+              do: format_average(branch.counts["completed"] / branch.calendar_days),
+              else: "—"}
           </:col>
         </.table>
       </div>

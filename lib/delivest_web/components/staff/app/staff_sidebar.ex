@@ -18,9 +18,12 @@ defmodule DelivestWeb.StaffSidebar do
 
   def staff_sidebar(assigns) do
     network_analytics? = DelivestWeb.StaffNav.network_analytics_path?(assigns.current_path)
+    network_report? = DelivestWeb.StaffNav.network_report_path?(assigns.current_path)
 
     navigation_branch =
-      if network_analytics?, do: nil, else: assigns.navigation_branch || assigns.current_branch
+      if network_analytics? or network_report?,
+        do: nil,
+        else: assigns.navigation_branch || assigns.current_branch
 
     navigation_branch = navigation_branch && Delivest.Repo.preload(navigation_branch, :info)
 
@@ -29,7 +32,7 @@ defmodule DelivestWeb.StaffSidebar do
         DelivestWeb.StaffNav.entries(
           assigns.current_staff,
           navigation_branch,
-          if(network_analytics?, do: nil, else: assigns.current_branch)
+          if(network_analytics? or network_report?, do: nil, else: assigns.current_branch)
         )
 
     entries =
@@ -250,6 +253,9 @@ defmodule DelivestWeb.StaffSidebar do
         (is_binary(path) and String.contains?(path, "/products/operations"))
 
   defp group_active?(%{id: :marketing}, :marketing, _path), do: true
+
+  defp group_active?(%{id: :network_reports}, _page, path),
+    do: DelivestWeb.StaffNav.network_report_path?(path)
 
   defp group_active?(group, page, _path),
     do: Enum.any?(group.items, &(page in &1.pages))

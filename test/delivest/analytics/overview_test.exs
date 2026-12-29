@@ -409,4 +409,53 @@ defmodule Delivest.Analytics.OverviewTest do
                "channel" => "frontpad"
              })
   end
+
+  test "network period uses franchise midnight across mixed branch zones", %{
+    a: a,
+    b: b,
+    staff: staff
+  } do
+    Repo.insert!(%Delivest.Identity.Branch.BranchInfo{
+      branch_id: a.id,
+      timezone: "Europe/Moscow"
+    })
+
+    Repo.insert!(%Delivest.Identity.Branch.BranchInfo{
+      branch_id: b.id,
+      timezone: "Europe/Samara"
+    })
+
+    day = Date.add(LocalTime.today("Europe/Moscow"), -1)
+    boundary = LocalTime.start_of_day_utc(Date.add(day, 1), "Europe/Samara")
+    assert DateTime.to_date(DateTime.shift_zone!(boundary, "Europe/Moscow")) == day
+
+    included = order_fixture(b.id, price: 7_000)
+    excluded = order_fixture(b.id, price: 9_000)
+
+    Repo.update!(
+      Ecto.Changeset.change(included,
+        status: :completed,
+        inserted_at: DateTime.add(boundary, 30 * 60)
+      )
+    )
+
+    Repo.update!(
+      Ecto.Changeset.change(excluded,
+        status: :completed,
+        inserted_at: DateTime.add(boundary, -24 * 3600 + 30 * 60)
+      )
+    )
+
+    assert {:ok, network} = Overview.read(staff, :network, {day, day})
+    assert network.timezone == "Europe/Moscow"
+    assert network.summary.revenue == 7_000
+    assert network.summary.orders_count == 1
+    assert Enum.find(network.branches, &(&1.id == b.id)).revenue == 7_000
+
+    assert {:ok, [%{orders: 1, revenue: 7_000}]} =
+             Overview.details(staff, :network, {day, day}, :payment)
+
+    assert {:ok, %{total_rows: 1}} =
+             Overview.orders(staff, :network, {day, day}, :completed)
+  end
 end

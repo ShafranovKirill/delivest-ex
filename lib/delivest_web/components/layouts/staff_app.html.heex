@@ -2,6 +2,9 @@
 <% settings_branch = DelivestWeb.StaffHeader.settings_branch(assigns) %>
 <% actual_scope_branch = DelivestWeb.StaffHeader.scope_branch_from_assigns(assigns) %>
 <% navigation_branch = DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns) %>
+<% network_report = DelivestWeb.StaffNav.network_report_path?(assigns[:current_path]) %>
+<% network_working_branch = DelivestWeb.StaffHeader.network_working_branch(@current_staff, assigns[:current_path]) %>
+<% navigation_branch = if network_report, do: nil, else: navigation_branch %>
 <% chooser_path = assigns[:chooser_navigation_path] %>
 <% section_path = if chooser_path, do: URI.parse(chooser_path).path, else: assigns[:current_path] %>
 <% section_page =
@@ -92,12 +95,13 @@
   <DelivestWeb.StaffHeader.staff_header
     current_staff={@current_staff}
     current_branch={assigns[:current_branch]}
+    network_working_branch={network_working_branch}
     staff_branches={assigns[:staff_branches] || []}
     current_path={assigns[:current_path]}
     current_uri={assigns[:current_uri]}
     settings_branch={settings_branch}
     page_title={DelivestWeb.StaffHeader.header_page_title(menu_items, assigns[:page_title], assigns[:current_page], assigns[:live_action])}
-    group_title={DelivestWeb.StaffHeader.group_title(shared_entries, menu_items, assigns[:current_page], assigns[:live_action])}
+    group_title={if network_report, do: gettext("Network overview"), else: DelivestWeb.StaffHeader.group_title(shared_entries, menu_items, assigns[:current_page], assigns[:live_action])}
     workspace={assigns[:foundation_workspace] || false}
     kitchen_status={assigns[:kitchen_status]}
     kitchen_late_orders={assigns[:kitchen_late_orders] || []}
@@ -124,7 +128,7 @@
           navigation_branch={section_branch}
           current_page={section_page}
           current_path={section_path}
-          prepared_entries={if section_branch == navigation_branch && !DelivestWeb.StaffNav.network_analytics_path?(section_path), do: shared_entries}
+          prepared_entries={if section_branch == navigation_branch && !DelivestWeb.StaffNav.network_analytics_path?(section_path) && !network_report, do: shared_entries}
           scope_branch={section_scope}
           return_source={section_return}
         />

@@ -7,17 +7,19 @@ defmodule Delivest.Analytics.BranchComparison do
     branches
     |> Enum.map(fn branch ->
       value =
-        case metric do
-          "revenue" ->
-            branch.counts["revenue"]
+        if Map.get(branch, :available?, true) do
+          case metric do
+            "revenue" ->
+              branch.counts["revenue"]
 
-          "orders_per_day" ->
-            branch.counts["completed"] / days
+            "orders_per_day" ->
+              branch.counts["completed"] / days
 
-          "avg_check" ->
-            if branch.counts["completed"] > 0,
-              do: round(branch.counts["revenue"] / branch.counts["completed"]),
-              else: nil
+            "avg_check" ->
+              if branch.counts["completed"] > 0,
+                do: round(branch.counts["revenue"] / branch.counts["completed"]),
+                else: nil
+          end
         end
 
       Map.merge(branch, %{value: value, calendar_days: days})

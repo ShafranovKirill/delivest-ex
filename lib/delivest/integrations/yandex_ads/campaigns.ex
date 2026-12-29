@@ -7,12 +7,13 @@ defmodule Delivest.Integrations.YandexAds.Campaigns do
   trusted attribution or prove incremental sales caused by advertising.
   """
   import Ecto.Query
-  alias Delivest.{Audit, Identity, Repo}
+  alias Delivest.{Audit, Identity, LocalTime, Repo}
   alias Delivest.Advertising.Link
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.YandexAds
   alias Delivest.Integrations.YandexAds.Cost
   alias Delivest.Analytics.Reports
+  alias Delivest.Analytics.Reports.Refresh
 
   @warning "Current server mappings apply to historical trusted link receipts; attributed revenue is not causal uplift."
 
@@ -193,7 +194,8 @@ defmodule Delivest.Integrations.YandexAds.Campaigns do
               to,
               Enum.map(f04.branch_ids, &Ecto.UUID.dump!/1),
               limit,
-              offset
+              offset,
+              Refresh.network_feature("analytics_links")
             ])
 
           cost_period_complete = cost_period_complete?(settings, from, to)
@@ -232,7 +234,8 @@ defmodule Delivest.Integrations.YandexAds.Campaigns do
             offset: offset,
             coverage: "trusted_internal_links_current_mapping",
             warning: @warning,
-            order_period: "branch_local_order_creation_date",
+            order_period: "franchise_local_order_creation_date",
+            order_timezone: LocalTime.timezone(),
             cost_period: "direct_campaign_report_date",
             cost_timezone: settings.timezone,
             cost_period_complete: cost_period_complete,
@@ -367,7 +370,7 @@ defmodule Delivest.Integrations.YandexAds.Campaigns do
         COALESCE(SUM((r.counts->>'revenue')::bigint),0)::bigint AS net
       FROM analytics_report_states s JOIN analytics_report_rows r ON r.snapshot_id=s.snapshot_id
       JOIN bindings b ON b.advertising_link_id::text=r.key
-      WHERE s.feature='analytics_links' AND s.branch_id=ANY($4::uuid[])
+      WHERE s.feature=$7 AND s.branch_id=ANY($4::uuid[])
         AND s.day BETWEEN $2 AND $3 AND r.dimension='link'
       GROUP BY b.campaign_id
     ), keys AS (

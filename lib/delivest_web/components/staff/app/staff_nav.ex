@@ -80,9 +80,15 @@ defmodule DelivestWeb.StaffNav do
       Enum.find_value(pages, fn entry -> if entry.id == id, do: entry.path end)
 
     path =
-      if key == "yandex_costs" and Identity.can_view_franchise?(staff),
-        do: ~p"/staff/analytics/advertising",
-        else: path
+      case {key, Identity.can_view_franchise?(staff)} do
+        {"analytics_basic", true} -> "/staff/network/sales"
+        {"analytics_franchise", true} -> "/staff/network/comparison"
+        {"analytics_funnel", true} -> "/staff/network/funnel"
+        {"analytics_links", true} -> "/staff/network/sources"
+        {"analytics_extended", true} -> "/staff/network/customers"
+        {"yandex_costs", true} -> "/staff/network/advertising"
+        _ -> path
+      end
 
     %{label: label, path: path}
   end
@@ -210,7 +216,11 @@ defmodule DelivestWeb.StaffNav do
         []
       end
 
-    (settings_entries(staff, branch) ++ frontpad ++ menu_items(staff, branch) ++ legacy)
+    (settings_entries(staff, branch) ++
+       frontpad ++
+       menu_items(staff, branch) ++
+       network_report_items(staff) ++ legacy)
+    |> Enum.reject(&(is_nil(branch) and &1.id == :statistics))
     |> Enum.filter(&visible_capability?(&1, features))
     |> Enum.uniq_by(& &1.id)
   end
@@ -301,11 +311,17 @@ defmodule DelivestWeb.StaffNav do
 
   def network_analytics_path?(_), do: false
 
+  def network_report_path?(path) when is_binary(path),
+    do: path == "/staff/network" or String.starts_with?(path, "/staff/network/")
+
+  def network_report_path?(_), do: false
+
   def local_navigation_entries(assigns) do
     navigation_branch =
-      if network_analytics_path?(assigns.current_path),
-        do: nil,
-        else: assigns.navigation_branch || assigns.branch
+      if network_analytics_path?(assigns.current_path) or
+           network_report_path?(assigns.current_path),
+         do: nil,
+         else: assigns.navigation_branch || assigns.branch
 
     navigation_branch = navigation_branch && Delivest.Repo.preload(navigation_branch, :info)
 
@@ -325,6 +341,9 @@ defmodule DelivestWeb.StaffNav do
           end)
 
         cond do
+          network_report_path?(assigns.current_path) ->
+            network_report_items(assigns.staff)
+
           not is_nil(active_setting(assigns.current_path)) ->
             []
 
@@ -388,7 +407,8 @@ defmodule DelivestWeb.StaffNav do
               assigns.return_source
             ),
           label: item.label,
-          active: active_local?(item, assigns.current_page, assigns.current_path)
+          active: active_local?(item, assigns.current_page, assigns.current_path),
+          group: Map.get(item, :navigation_group)
         }
       end)
 
@@ -403,7 +423,8 @@ defmodule DelivestWeb.StaffNav do
     item.id == if(current == :bulk, do: :products, else: current || page)
   end
 
-  defp active_local?(item, page, _path), do: page in item.pages
+  defp active_local?(item, page, path),
+    do: page in item.pages or (network_report_path?(path) and item.path == path)
 
   def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source, prepared \\ nil)
 
@@ -535,12 +556,16 @@ defmodule DelivestWeb.StaffNav do
           "hero-user-group",
           Enum.map([:employee, :roles], find)
         ),
-        top.(
-          :analytics,
-          gettext("Analytics"),
-          "hero-chart-bar",
-          [find.(:statistics) | analytics_entries(staff, branch)]
-        )
+        if(branch,
+          do:
+            top.(
+              :analytics,
+              gettext("Analytics"),
+              "hero-chart-bar",
+              [find.(:statistics) | analytics_entries(staff, branch)]
+            )
+        ),
+        network_report_group(staff)
       ]
       |> Enum.reject(&is_nil/1)
 
@@ -553,6 +578,117 @@ defmodule DelivestWeb.StaffNav do
 
   defp primary_label(nil, _label), do: nil
   defp primary_label(item, label), do: %{item | label: label}
+
+  defp network_report_group(staff) do
+    case network_report_items(staff) do
+      [] ->
+        nil
+
+      items ->
+        %{
+          kind: :group,
+          id: :network_reports,
+          label: gettext("Network overview"),
+          icon: "hero-globe-alt",
+          items: items
+        }
+    end
+  end
+
+  def network_report_items(staff) do
+    if Identity.can_view_franchise?(staff) do
+      branch_ids = Enum.map(Identity.list_franchise_branches(), & &1.id)
+
+      enabled =
+        Features.enabled_branches_many(
+          ~w(analytics_basic analytics_extended analytics_franchise analytics_links analytics_funnel),
+          branch_ids
+        )
+
+      [
+        network_report(
+          :network_summary,
+          "",
+          pgettext("sales statistics", "Summary"),
+          gettext("Sales")
+        ),
+        network_report(
+          :network_comparison,
+          "comparison",
+          gettext("Branch comparison"),
+          gettext("Sales")
+        ),
+        network_report(:network_sales, "sales", gettext("Sales"), gettext("Sales")),
+        network_report(:network_products, "products", gettext("Products"), gettext("Sales")),
+        network_report(
+          :network_categories,
+          "categories",
+          gettext("Categories"),
+          gettext("Sales")
+        ),
+        network_report(:network_orders, "orders", gettext("Orders"), gettext("Sales")),
+        network_report(
+          :network_cancellations,
+          "cancellations",
+          gettext("Cancellations"),
+          gettext("Sales")
+        ),
+        network_report(:network_channels, "channels", gettext("Channels"), gettext("Audience")),
+        network_report(:network_sources, "sources", gettext("Sources"), gettext("Audience")),
+        network_report(:network_funnel, "funnel", gettext("Sales funnel"), gettext("Audience")),
+        network_report(:network_customers, "customers", gettext("Buyers"), gettext("Audience")),
+        network_report(
+          :network_advertising,
+          "advertising",
+          gettext("Advertising"),
+          gettext("Operations")
+        )
+      ]
+      |> Enum.filter(&network_report_feature?(&1, enabled))
+    else
+      []
+    end
+  end
+
+  defp network_report(id, suffix, label, navigation_group) do
+    path = if suffix == "", do: "/staff/network", else: "/staff/network/#{suffix}"
+
+    item(id, path, "hero-chart-bar", label)
+    |> Map.merge(%{
+      parent: :network_reports,
+      navigation_group: navigation_group,
+      read_permissions: ["franchise.read"],
+      switch_rule: :network
+    })
+  end
+
+  defp network_report_feature?(%{id: id}, enabled) do
+    case id do
+      :network_comparison ->
+        network_feature_enabled?(enabled, "analytics_franchise")
+
+      :network_channels ->
+        network_feature_enabled?(enabled, "analytics_extended")
+
+      :network_sources ->
+        network_feature_enabled?(enabled, "analytics_links")
+
+      :network_funnel ->
+        network_feature_enabled?(enabled, "analytics_funnel")
+
+      :network_customers ->
+        network_feature_enabled?(enabled, "analytics_extended")
+
+      :network_advertising ->
+        Features.enabled?("yandex_costs", :franchise)
+
+      _ ->
+        network_feature_enabled?(enabled, "analytics_basic")
+    end
+  end
+
+  defp network_feature_enabled?(enabled, key),
+    do: MapSet.size(Map.get(enabled, key, MapSet.new())) > 0
 
   defp legacy_entries(staff, branch, marketing_branch, features) do
     marketing_features = if branch && branch == marketing_branch, do: features

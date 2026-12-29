@@ -73,52 +73,57 @@ defmodule Delivest.Analytics do
   # Closed local days are reused; an incomplete cache always falls back to the
   # original whole-period SQL, never to a partially populated report.
   def summary(scope, period) do
-    Delivest.Analytics.SalesCache.read(scope, period, :summary, [], fn ->
+    cache_read(scope, period, :summary, [], fn ->
       raw_summary(scope, period)
     end)
   end
 
   def crm_split(scope, period) do
-    Delivest.Analytics.SalesCache.read(scope, period, :crm_split, [], fn ->
+    cache_read(scope, period, :crm_split, [], fn ->
       raw_crm_split(scope, period)
     end)
   end
 
   def daily(scope, period) do
-    Delivest.Analytics.SalesCache.read(scope, period, :daily, [], fn ->
+    cache_read(scope, period, :daily, [], fn ->
       raw_daily(scope, period)
     end)
   end
 
   def hourly(scope, period) do
-    Delivest.Analytics.SalesCache.read(scope, period, :hourly, [], fn ->
+    cache_read(scope, period, :hourly, [], fn ->
       raw_hourly(scope, period)
     end)
   end
 
   def categories(scope, period) do
-    Delivest.Analytics.SalesCache.read(scope, period, :categories, [], fn ->
+    cache_read(scope, period, :categories, [], fn ->
       raw_categories(scope, period)
     end)
   end
 
   def status_counts(scope, period) do
-    Delivest.Analytics.SalesCache.read(scope, period, :status_counts, [], fn ->
+    cache_read(scope, period, :status_counts, [], fn ->
       raw_status_counts(scope, period)
     end)
   end
 
   def top_products(scope, period, opts \\ []) do
-    Delivest.Analytics.SalesCache.read(scope, period, :top_products, opts, fn ->
+    cache_read(scope, period, :top_products, opts, fn ->
       raw_top_products(scope, period, opts)
     end)
   end
 
   def breakdown(scope, period, field) when field in [:fulfillment_type, :payment_method] do
-    Delivest.Analytics.SalesCache.read(scope, period, field, [], fn ->
+    cache_read(scope, period, field, [], fn ->
       raw_breakdown(scope, period, field)
     end)
   end
+
+  defp cache_read(scope, _period, _kind, _opts, fetch) when is_list(scope), do: fetch.()
+
+  defp cache_read(scope, period, kind, opts, fetch),
+    do: Delivest.Analytics.SalesCache.read(scope, period, kind, opts, fetch)
 
   @doc false
   def sales_day_payload(branch_id, day) do
@@ -255,7 +260,7 @@ defmodule Delivest.Analytics do
       raise ArgumentError, "daily period must contain 1 to #{@max_period_days} days"
     end
 
-    merge_series(branch_ids, period, :date, &raw_daily/2, Date.range(from, to))
+    raw_daily_query(Enum.uniq(branch_ids), period, LocalTime.timezone())
   end
 
   def raw_daily(branch_id, {from, to} = period) do
@@ -265,10 +270,12 @@ defmodule Delivest.Analytics do
       raise ArgumentError, "daily period must contain 1 to #{@max_period_days} days"
     end
 
-    tz = LocalTime.timezone(branch_id)
+    raw_daily_query(branch_id, period, LocalTime.timezone(branch_id))
+  end
 
+  defp raw_daily_query(scope, {from, to} = period, tz) do
     rows =
-      branch_id
+      scope
       |> sales_orders(period)
       |> group_by([o], selected_as(:day))
       |> select([o], %{
@@ -293,14 +300,16 @@ defmodule Delivest.Analytics do
           %{hour: 0..23, revenue: integer(), orders: integer()}
         ]
   def raw_hourly(branch_ids, period) when is_list(branch_ids) do
-    merge_series(branch_ids, period, :hour, &raw_hourly/2, 0..23)
+    raw_hourly_query(Enum.uniq(branch_ids), period, LocalTime.timezone())
   end
 
   def raw_hourly(branch_id, period) do
-    tz = LocalTime.timezone(branch_id)
+    raw_hourly_query(branch_id, period, LocalTime.timezone(branch_id))
+  end
 
+  defp raw_hourly_query(scope, period, tz) do
     rows =
-      branch_id
+      scope
       |> sales_orders(period)
       |> group_by([o], selected_as(:hour))
       |> select([o], %{
@@ -446,26 +455,17 @@ defmodule Delivest.Analytics do
     |> Map.put(:favourites, favourites)
   end
 
-  # Each authorized branch has its own local calendar-day boundaries. Keeping
-  # the union in SQL preserves weighted averages and distinct item counts.
+  # A list is a network scope: one franchise calendar and one bounded SQL
+  # predicate. Branch scopes retain their own local calendar.
   defp period_orders(branch_ids, {from, to}) when is_list(branch_ids) do
-    scope =
-      branch_ids
-      |> Enum.uniq()
-      |> Enum.reduce(dynamic(false), fn branch_id, scope ->
-        zone = LocalTime.timezone(branch_id)
-        starts_at = LocalTime.start_of_day_utc(from, zone)
-        ends_at = LocalTime.end_of_day_utc(to, zone)
+    zone = LocalTime.timezone()
+    starts_at = LocalTime.start_of_day_utc(from, zone)
+    ends_at = LocalTime.start_of_day_utc(Date.add(to, 1), zone)
 
-        dynamic(
-          [o],
-          ^scope or
-            (o.branch_id == ^branch_id and o.inserted_at >= ^starts_at and
-               o.inserted_at <= ^ends_at)
-        )
-      end)
-
-    from(o in Order, where: is_nil(o.deleted_at), where: ^scope)
+    from(o in Order,
+      where: is_nil(o.deleted_at) and o.branch_id in ^Enum.uniq(branch_ids),
+      where: o.inserted_at >= ^starts_at and o.inserted_at < ^ends_at
+    )
   end
 
   defp period_orders(branch_id, {from, to}) do
@@ -474,23 +474,6 @@ defmodule Delivest.Analytics do
       where: o.inserted_at >= ^LocalTime.start_of_day_utc(from, LocalTime.timezone(branch_id)),
       where: o.inserted_at <= ^LocalTime.end_of_day_utc(to, LocalTime.timezone(branch_id))
     )
-  end
-
-  # Bucket in each branch's timezone before combining the same local dates/hours.
-  defp merge_series(branch_ids, period, key, fetch, buckets) do
-    rows =
-      branch_ids
-      |> Enum.uniq()
-      |> Enum.flat_map(&fetch.(&1, period))
-      |> Enum.reduce(%{}, fn row, rows ->
-        Map.update(rows, Map.fetch!(row, key), row, fn total ->
-          %{total | revenue: total.revenue + row.revenue, orders: total.orders + row.orders}
-        end)
-      end)
-
-    for bucket <- buckets do
-      Map.get(rows, bucket, %{key => bucket, :revenue => 0, :orders => 0})
-    end
   end
 
   defp sales_orders(branch_id, period) do

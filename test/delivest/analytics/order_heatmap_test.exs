@@ -97,7 +97,7 @@ defmodule Delivest.Analytics.OrderHeatmapTest do
     assert Enum.map(details, & &1.total) == [24, 24, 24, 0]
   end
 
-  test "network denominator is calendar dates, branch-local midnight is applied", %{
+  test "network denominator is calendar dates in the franchise timezone", %{
     a: a,
     b: b,
     staff: staff
@@ -112,10 +112,18 @@ defmodule Delivest.Analytics.OrderHeatmapTest do
       )
     end
 
+    Repo.insert!(%BranchInfo{branch_id: b.id, timezone: "Europe/Samara"})
+    local_only = order_fixture(b.id, price: 100)
+    Repo.update!(Ecto.Changeset.change(local_only, inserted_at: ~U[2026-10-25 20:30:00Z]))
+
     assert {:ok, network} = OrderHeatmap.read(staff, :network, period)
 
     assert %{total: 2, dates: 4, average: 0.5} =
              Enum.find(network.cells, &(&1.day == 1 and &1.hour == 1))
+
+    assert Enum.sum(Enum.map(network.cells, & &1.total)) == 2
+    assert {:ok, east} = OrderHeatmap.read(staff, {:branch, b.id}, period)
+    assert Enum.sum(Enum.map(east.cells, & &1.total)) == 2
 
     assert {:ok, same_with_known_id} = OrderHeatmap.read(staff, :network, period, "all", a.id)
 

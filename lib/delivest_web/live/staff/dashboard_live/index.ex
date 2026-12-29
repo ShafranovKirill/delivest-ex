@@ -15,16 +15,25 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
   @reload_delay :timer.seconds(2)
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     staff = socket.assigns.current_staff
 
-    socket =
-      if socket.assigns.live_action == :all,
-        do: assign(socket, :current_branch, nil),
-        else: socket
+    if socket.assigns.live_action == :all do
+      query =
+        params
+        |> Map.take(~w(period from to compare compare_from compare_to))
+        |> Enum.filter(fn {_key, value} -> is_binary(value) end)
+        |> Map.new()
 
-    if socket.assigns.live_action == :all and not Identity.can_view_franchise?(staff) do
-      {:ok, redirect(socket, to: ~p"/staff/branches/select")}
+      destination =
+        if Identity.can_view_franchise?(staff) do
+          ~p"/staff/network" <>
+            if(query == %{}, do: "", else: "?" <> Plug.Conn.Query.encode(query))
+        else
+          ~p"/staff/branches/select"
+        end
+
+      {:ok, redirect(socket, to: destination)}
     else
       branches = dashboard_branches(socket)
       dashboard_layout = DashboardLayout.get(staff.id)
@@ -70,44 +79,6 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
     {:noreply, socket |> assign(reload_scheduled: false) |> load()}
   end
 
-  def handle_info(event, %{assigns: %{live_action: :all}} = socket)
-      when event in [:staff_updated, :role_updated] do
-    staff = socket.assigns.current_staff
-
-    if not Identity.can_view_franchise?(staff) do
-      if connected?(socket),
-        do: Enum.each(socket.assigns.dashboard_branches, &Orders.unsubscribe(&1.id))
-
-      {:noreply, redirect(socket, to: ~p"/staff/branches/select")}
-    else
-      branches = Identity.list_franchise_branches()
-      previous = MapSet.new(socket.assigns.dashboard_branches, & &1.id)
-      current = MapSet.new(branches, & &1.id)
-
-      if connected?(socket) do
-        Enum.each(MapSet.difference(previous, current), &Orders.unsubscribe/1)
-        Enum.each(MapSet.difference(current, previous), &Orders.subscribe/1)
-      end
-
-      {:noreply,
-       socket
-       |> assign(
-         staff_branches: branches,
-         dashboard_branches: branches,
-         branch_by_id: Map.new(branches, &{&1.id, &1}),
-         can_stats:
-           statistics_visible?(socket) and
-             Features.enabled?("analytics_basic", dashboard_scope(socket)),
-         can_orders: Identity.can?(staff, "orders.read"),
-         can_create_order: Identity.can?(staff, "orders.create"),
-         can_clients: Identity.can?(staff, "clients.read"),
-         can_kitchen: Identity.can?(staff, "orders.cook"),
-         can_products: Identity.can?(staff, "products.read")
-       )
-       |> load()}
-    end
-  end
-
   def handle_info(_message, socket), do: {:noreply, socket}
 
   defp dashboard_scope(socket) do
@@ -116,9 +87,6 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
       _ -> :franchise
     end
   end
-
-  defp statistics_visible?(%{assigns: %{live_action: :all, current_staff: staff}}),
-    do: Identity.can_view_franchise?(staff)
 
   defp statistics_visible?(socket),
     do: Identity.can?(socket.assigns.current_staff, "statistics.read")
@@ -225,9 +193,6 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
 
     if stats_allowed? and not visible_hourly?, do: action_href("statistics", assigns)
   end
-
-  defp dashboard_branches(%{assigns: %{live_action: :all}}),
-    do: Identity.list_franchise_branches()
 
   defp dashboard_branches(socket), do: [socket.assigns.current_branch]
 
@@ -564,8 +529,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
           assigns.can_stats
 
         id == "branch_summary" ->
-          assigns.live_action == :all and length(assigns.dashboard_branches) > 1 and
-            (assigns.can_stats or assigns.can_orders)
+          false
 
         id in ["attention", "in_work", "latest_orders"] ->
           assigns.can_orders
@@ -626,7 +590,6 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
 
   defp statistics_action_allowed?(assigns), do: assigns.can_stats
 
-  defp action_href("statistics", %{current_branch: nil}), do: ~p"/staff/statistics"
   defp action_href("new_order", assigns), do: ~p"/staff/b/#{assigns.current_branch}/orders/new"
   defp action_href("orders", assigns), do: ~p"/staff/b/#{assigns.current_branch}/orders"
   defp action_href("statistics", assigns), do: ~p"/staff/b/#{assigns.current_branch}/statistics"

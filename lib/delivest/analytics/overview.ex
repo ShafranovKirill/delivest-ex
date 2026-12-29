@@ -27,10 +27,10 @@ defmodule Delivest.Analytics.Overview do
           do: LocalTime.timezone(hd(ids)),
           else: LocalTime.timezone()
 
-      {rows, updated_at, stale?} = read_daily(ids, period)
+      {rows, updated_at, stale?} = read_daily(ids, period, scope)
       summary = rows |> Enum.map(& &1.metrics) |> sum_metrics()
       daily = days(rows, period)
-      clients = read_clients(ids, period, summary.orders_count)
+      clients = read_clients(ids, period, summary.orders_count, scope)
 
       clients =
         if stale?,
@@ -51,7 +51,8 @@ defmodule Delivest.Analytics.Overview do
           Keyword.get(opts, :comparison_period),
           period,
           zone,
-          Keyword.get(opts, :now, DateTime.utc_now())
+          Keyword.get(opts, :now, DateTime.utc_now()),
+          scope
         )
 
       {:ok,
@@ -145,9 +146,16 @@ defmodule Delivest.Analytics.Overview do
     Map.put(metrics, :version, 1)
   end
 
-  defp read_daily([], _), do: {[], nil, false}
+  defp read_daily([], _, _), do: {[], nil, false}
 
-  defp read_daily(ids, {from, to}) do
+  # Branch rollups have branch-local day keys. They cannot be combined into a
+  # franchise-calendar report, including on historical dates.
+  defp read_daily(ids, period, :network),
+    do: {raw_daily(ids, period, nil, LocalTime.timezone()), DateTime.utc_now(), false}
+
+  defp read_daily(ids, period, _scope), do: read_branch_daily(ids, period)
+
+  defp read_branch_daily(ids, {from, to}) do
     zones =
       Repo.query!(
         "SELECT b.id::text,COALESCE(i.timezone,fs.timezone,'Europe/Moscow') " <>
@@ -243,24 +251,26 @@ defmodule Delivest.Analytics.Overview do
     %{} |> Delivest.Analytics.SalesCacheWorker.new() |> Oban.insert()
   end
 
-  defp raw_daily(ids, period, cutoff \\ nil)
+  defp raw_daily(ids, period, cutoff \\ nil, zone \\ nil)
 
-  defp raw_daily([], _, _), do: []
+  defp raw_daily([], _, _, _), do: []
 
-  defp raw_daily(ids, {from, to}, cutoff) do
+  defp raw_daily(ids, {from, to}, cutoff, zone) do
     Repo.query!(
       """
       WITH scoped AS (
         SELECT o.id,o.branch_id,o.status,o.total_amount,
-          COALESCE(bi.timezone,fs.timezone,'Europe/Moscow') AS zone,
-          timezone(COALESCE(bi.timezone,fs.timezone,'Europe/Moscow'),timezone('UTC',o.inserted_at)) AS local_at,
-          (timezone(COALESCE(bi.timezone,fs.timezone,'Europe/Moscow'),timezone('UTC',o.inserted_at)))::date AS local_day
+          COALESCE($5::text,bi.timezone,fs.timezone,'Europe/Moscow') AS zone,
+          timezone(COALESCE($5::text,bi.timezone,fs.timezone,'Europe/Moscow'),timezone('UTC',o.inserted_at)) AS local_at,
+          (timezone(COALESCE($5::text,bi.timezone,fs.timezone,'Europe/Moscow'),timezone('UTC',o.inserted_at)))::date AS local_day
         FROM orders o
         LEFT JOIN branch_info bi ON bi.branch_id=o.branch_id
         CROSS JOIN (SELECT timezone FROM franchise_settings LIMIT 1) fs
         WHERE o.branch_id=ANY($1::uuid[]) AND o.deleted_at IS NULL
-          AND o.inserted_at >= ($2::date - interval '1 day')
-          AND o.inserted_at < ($3::date + interval '2 days')
+          AND o.inserted_at >= CASE WHEN $5::text IS NULL THEN ($2::date - interval '1 day')
+            ELSE (($2::date::timestamp AT TIME ZONE $5::text) AT TIME ZONE 'UTC') END
+          AND o.inserted_at < CASE WHEN $5::text IS NULL THEN ($3::date + interval '2 days')
+            ELSE ((($3::date + 1)::timestamp AT TIME ZONE $5::text) AT TIME ZONE 'UTC') END
       ), refunds AS (
         SELECT f.order_id,sum(f.amount)::bigint amount,count(*)::bigint n
         FROM order_refunds f JOIN scoped s ON s.id=f.order_id
@@ -280,7 +290,7 @@ defmodule Delivest.Analytics.Overview do
           s.local_at::time <= timezone(s.zone,$4::timestamptz)::time)
       GROUP BY s.branch_id,s.local_day ORDER BY s.local_day,s.branch_id
       """,
-      [Enum.map(ids, &Ecto.UUID.dump!/1), from, to, cutoff]
+      [Enum.map(ids, &Ecto.UUID.dump!/1), from, to, cutoff, zone]
     ).rows
     |> Enum.map(fn [id, day, revenue, completed, cancelled, refund_amount, refund_count] ->
       %{
@@ -341,18 +351,20 @@ defmodule Delivest.Analytics.Overview do
     end)
   end
 
-  defp read_clients([], _, total),
+  defp read_clients([], _, total, _scope),
     do: %{new: 0, returning: 0, identified_orders: 0, total_orders: total, coverage: nil}
 
-  defp read_clients(ids, {from, to}, total) do
+  defp read_clients(ids, {from, to}, total, scope) do
+    zone = if scope == :network, do: LocalTime.timezone(), else: nil
+
     [[identified, new, returning]] =
       Repo.query!(
         """
         WITH scoped AS (
           SELECT o.id,o.inserted_at,r.verified_client_id,
-            COALESCE(bi.timezone,fs.timezone,'Europe/Moscow') AS zone,
-          timezone(COALESCE(bi.timezone,fs.timezone,'Europe/Moscow'),timezone('UTC',o.inserted_at)) AS local_at,
-          (timezone(COALESCE(bi.timezone,fs.timezone,'Europe/Moscow'),timezone('UTC',o.inserted_at)))::date AS local_day
+            COALESCE($4::text,bi.timezone,fs.timezone,'Europe/Moscow') AS zone,
+          timezone(COALESCE($4::text,bi.timezone,fs.timezone,'Europe/Moscow'),timezone('UTC',o.inserted_at)) AS local_at,
+          (timezone(COALESCE($4::text,bi.timezone,fs.timezone,'Europe/Moscow'),timezone('UTC',o.inserted_at)))::date AS local_day
           FROM orders o JOIN analytics_order_identities r ON r.order_id=o.id
           LEFT JOIN branch_info bi ON bi.branch_id=o.branch_id
           CROSS JOIN (SELECT timezone FROM franchise_settings LIMIT 1) fs
@@ -371,7 +383,7 @@ defmodule Delivest.Analytics.Overview do
           count(*) FILTER (WHERE p.first_in_period<>f.first_ever)::bigint
         FROM period_clients p JOIN first_orders f USING (verified_client_id)
         """,
-        [Enum.map(ids, &Ecto.UUID.dump!/1), from, to]
+        [Enum.map(ids, &Ecto.UUID.dump!/1), from, to, zone]
       ).rows
 
     %{
@@ -431,22 +443,23 @@ defmodule Delivest.Analytics.Overview do
     }
   end
 
-  defp comparison(_, nil, _, _, _), do: nil
+  defp comparison(_, nil, _, _, _, _), do: nil
 
   defp comparison(
          ids,
          {%Date{} = from, %Date{} = to} = period,
          {_selected_from, selected_to},
          zone,
-         now
+         now,
+         scope
        ) do
     if authorize_period(from, to) == :ok do
-      {rows, _, stale?} = read_daily(ids, period)
+      {rows, _, stale?} = read_daily(ids, period, scope)
       elapsed? = selected_to == LocalTime.today(zone) and Date.before?(to, selected_to)
 
       rows =
         if elapsed? do
-          partial = raw_daily(ids, {to, to}, now)
+          partial = raw_daily(ids, {to, to}, now, if(scope == :network, do: zone, else: nil))
           Enum.reject(rows, &(&1.day == to)) ++ partial
         else
           rows
@@ -466,5 +479,5 @@ defmodule Delivest.Analytics.Overview do
     end
   end
 
-  defp comparison(_, _, _, _, _), do: nil
+  defp comparison(_, _, _, _, _, _), do: nil
 end

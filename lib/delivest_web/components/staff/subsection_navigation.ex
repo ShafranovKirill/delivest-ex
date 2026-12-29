@@ -8,6 +8,9 @@ defmodule DelivestWeb.Staff.SubsectionNavigation do
   attr :content, :boolean, default: false
 
   def subsection_navigation(assigns) do
+    assigns =
+      assign(assigns, grouped_entries: Enum.chunk_by(assigns.entries, &Map.get(&1, :group)))
+
     ~H"""
     <ul
       :if={@sidebar && @entries != []}
@@ -18,20 +21,28 @@ defmodule DelivestWeb.Staff.SubsectionNavigation do
       data-sidebar="menu-sub"
       class="staff-sidebar-submenu"
     >
-      <li :for={entry <- @entries} data-slot="sidebar-menu-sub-item" data-sidebar="menu-sub-item">
-        <.link
-          id={entry.id}
-          navigate={entry.path}
-          title={entry.label}
-          data-slot="sidebar-menu-sub-button"
-          data-sidebar="menu-sub-button"
-          data-active={to_string(entry.active)}
-          class={["staff-sidebar-sub-button", entry.active && "staff-menu-active"]}
-          aria-current={entry.active && "page"}
+      <%= for group <- @grouped_entries do %>
+        <li
+          :if={hd(group)[:group]}
+          class="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-base-content/70"
         >
-          <span>{entry.label}</span>
-        </.link>
-      </li>
+          {hd(group)[:group]}
+        </li>
+        <li :for={entry <- group} data-slot="sidebar-menu-sub-item" data-sidebar="menu-sub-item">
+          <.link
+            id={entry.id}
+            navigate={entry.path}
+            title={entry.label}
+            data-slot="sidebar-menu-sub-button"
+            data-sidebar="menu-sub-button"
+            data-active={to_string(entry.active)}
+            class={["staff-sidebar-sub-button", entry.active && "staff-menu-active"]}
+            aria-current={entry.active && "page"}
+          >
+            <span>{entry.label}</span>
+          </.link>
+        </li>
+      <% end %>
     </ul>
     <nav
       :if={!@sidebar && @entries != []}
@@ -43,16 +54,22 @@ defmodule DelivestWeb.Staff.SubsectionNavigation do
         "staff-subsection-tabs staff-tabs staff-tabs-box rounded-none max-w-full flex-nowrap overflow-x-auto whitespace-nowrap"
       ]}
     >
-      <.link
-        :for={entry <- @entries}
-        id={entry.id}
-        navigate={if(String.starts_with?(entry.path, "#"), do: nil, else: entry.path)}
-        href={if(String.starts_with?(entry.path, "#"), do: entry.path)}
-        class={["staff-tab shrink-0", entry.active && "staff-tab-active"]}
-        aria-current={entry.active && "page"}
-      >
-        {entry.label}
-      </.link>
+      <%= for group <- @grouped_entries do %>
+        <span
+          :if={hd(group)[:group]}
+          class="self-center px-2 text-xs font-semibold text-base-content/70"
+        >{hd(group)[:group]}</span>
+        <.link
+          :for={entry <- group}
+          id={entry.id}
+          navigate={if(String.starts_with?(entry.path, "#"), do: nil, else: entry.path)}
+          href={if(String.starts_with?(entry.path, "#"), do: entry.path)}
+          class={["staff-tab shrink-0", entry.active && "staff-tab-active"]}
+          aria-current={entry.active && "page"}
+        >
+          {entry.label}
+        </.link>
+      <% end %>
     </nav>
     """
   end

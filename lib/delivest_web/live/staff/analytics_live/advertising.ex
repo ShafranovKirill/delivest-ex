@@ -25,8 +25,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
        refresh_retry?: false,
        can_import: Identity.can?(socket.assigns.current_staff, "admin")
      )
-     |> attach_hook(:advertising_permissions, :handle_info, &recheck_permissions/2)
-     |> load_report()}
+     |> attach_hook(:advertising_permissions, :handle_info, &recheck_permissions/2)}
   end
 
   defp recheck_permissions(event, socket) when event in [:role_updated, :staff_updated] do
@@ -51,19 +50,31 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    {from, to} = Delivest.Analytics.resolve_period(params["period"], params["from"], params["to"])
+    query =
+      params
+      |> Map.take(~w(period from to))
+      |> Enum.filter(fn {_key, value} -> is_binary(value) end)
+      |> Map.new()
 
-    {:noreply,
-     socket
-     |> cancel_refresh()
-     |> assign(
-       from: from,
-       to: to,
-       refresh_epoch: socket.assigns.refresh_epoch + 1,
-       refresh_attempts: 0,
-       refresh_retry?: false
-     )
-     |> load_report()}
+    if socket.assigns.live_action == :index or params != query do
+      suffix = if query == %{}, do: "", else: "?" <> Plug.Conn.Query.encode(query)
+      {:noreply, redirect(socket, to: "/staff/network/advertising" <> suffix)}
+    else
+      {from, to} =
+        Delivest.Analytics.resolve_period(params["period"], params["from"], params["to"])
+
+      {:noreply,
+       socket
+       |> cancel_refresh()
+       |> assign(
+         from: from,
+         to: to,
+         refresh_epoch: socket.assigns.refresh_epoch + 1,
+         refresh_attempts: 0,
+         refresh_retry?: false
+       )
+       |> load_report()}
+    end
   end
 
   @impl true
@@ -76,7 +87,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
        |> assign(error: nil)
        |> push_patch(
          to:
-           ~p"/staff/analytics/advertising?#{%{period: "custom", from: Date.to_iso8601(from), to: Date.to_iso8601(to)}}"
+           ~p"/staff/network/advertising?#{%{period: "custom", from: Date.to_iso8601(from), to: Date.to_iso8601(to)}}"
        )}
     else
       _ -> {:noreply, assign(socket, error: gettext("Choose a period of up to 366 days."))}
@@ -86,29 +97,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
   def handle_event("refresh", _params, socket),
     do: {:noreply, socket |> assign(refresh_attempts: 0, refresh_retry?: false) |> load_report()}
 
-  def handle_event("import", _params, socket) do
-    case YandexAds.request_costs(
-           socket.assigns.current_staff,
-           socket.assigns.from,
-           socket.assigns.to
-         ) do
-      {:ok, _job} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :info,
-           gettext("Cost import queued. Refresh the report after processing.")
-         )}
-
-      {:error, _reason} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :error,
-           gettext("Import unavailable. Check integration settings and access.")
-         )}
-    end
-  end
+  def handle_event("import", _params, socket), do: {:noreply, socket}
 
   defp load_campaigns(socket) do
     report =
@@ -243,9 +232,10 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
       class="mb-3 flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
     >
       <div class="min-w-0 shrink-0">
-        <h2 class="text-2xl font-semibold leading-tight">{gettext("Advertising analytics")}</h2>
         <p class="mt-1 text-xs text-base-content/60">
-          {Calendar.strftime(@from, "%d.%m.%Y")} — {Calendar.strftime(@to, "%d.%m.%Y")}
+          {Calendar.strftime(@from, "%d.%m.%Y")} — {Calendar.strftime(@to, "%d.%m.%Y")} · {gettext(
+            "Time zone"
+          )}: {Delivest.LocalTime.timezone()}
         </p>
       </div>
       <div class="flex flex-wrap items-end gap-2 lg:ml-auto lg:justify-end">
@@ -264,13 +254,6 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
           <button type="submit" class="staff-button staff-button-sm staff-button-primary">{gettext(
             "Apply"
           )}</button>
-          <button
-            :if={@can_import}
-            type="button"
-            phx-click="import"
-            id="advertising-import"
-            class="staff-button staff-button-sm staff-button-outline"
-          >{gettext("Import costs")}</button>
         </.form>
         <button
           type="button"
@@ -286,17 +269,6 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
   @impl true
   def render(assigns) do
     ~H"""
-    <nav
-      id="sources-advertising-tabs"
-      class="staff-tabs staff-tabs-box staff-tabs-sm mb-3 max-w-full flex-nowrap overflow-x-auto"
-    >
-      <.link
-        navigate={"/staff/analytics/sources?" <> URI.encode_query(%{"period" => "custom", "from" => @from, "to" => @to})}
-        class="staff-tab"
-      >{gettext("Sources")}</.link>
-      <span class="staff-tab staff-tab-active" aria-current="page">{gettext("Campaigns")}</span>
-    </nav>
-
     <div class="space-y-3">
       <p :if={@error} id="advertising-error" role="alert" class="text-error">{@error}</p>
 
@@ -418,7 +390,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
             <.link
               id="advertising-order-report"
               navigate={
-                ~p"/staff/analytics/comparison?#{%{period: "custom", from: Date.to_iso8601(@from), to: Date.to_iso8601(@to)}}"
+                ~p"/staff/network/comparison?#{%{period: "custom", from: Date.to_iso8601(@from), to: Date.to_iso8601(@to)}}"
               }
               class="staff-link"
             >{gettext("Branch comparison")}</.link>
