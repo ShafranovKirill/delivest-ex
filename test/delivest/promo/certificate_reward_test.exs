@@ -316,11 +316,11 @@ defmodule Delivest.Promo.CertificateRewardTest do
             })
 
           {_, "/v3/payments/pay-1"} ->
-            Req.Test.json(conn, %{"status" => "waiting_for_capture"})
+            Req.Test.json(conn, %{"id" => "pay-1", "status" => "waiting_for_capture"})
 
           {_, "/v3/payments/pay-1/cancel"} ->
             send(pid, :released)
-            Req.Test.json(conn, %{"status" => "canceled"})
+            Req.Test.json(conn, %{"id" => "pay-1", "status" => "canceled"})
         end
       end)
 

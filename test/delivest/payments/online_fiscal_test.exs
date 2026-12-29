@@ -226,8 +226,11 @@ defmodule Delivest.Payments.OnlineFiscalTest do
     _ = sell_bodies()
     drain()
 
-    assert [%{stage: :full_prepayment}, final = %{kind: :sell, stage: :full_payment, amount: 300}] =
-             Fiscal.list(ctx.order.id)
+    assert [_, _] = receipts = Fiscal.list(ctx.order.id)
+    assert prepayment_receipt = Enum.find(receipts, &(&1.stage == :full_prepayment))
+    assert %{kind: :sell, amount: 300} = prepayment_receipt
+    assert final = Enum.find(receipts, &(&1.stage == :full_payment))
+    assert %{kind: :sell, amount: 300} = final
 
     assert [%{"receipt" => receipt}] = sell_bodies()
     assert [%{"payment_method" => "full_payment"}] = receipt["items"]
@@ -309,10 +312,270 @@ defmodule Delivest.Payments.OnlineFiscalTest do
     end
 
     drain()
-    assert [%{kind: :sell}, %{kind: :sell_refund, status: :done}] = Fiscal.list(ctx.order.id)
+    assert [_, _] = receipts = Fiscal.list(ctx.order.id)
+    assert Enum.any?(receipts, &(&1.id == sale.id and &1.kind == :sell))
+    assert Enum.any?(receipts, &(&1.kind == :sell_refund and &1.status == :done))
 
     assert [%{status: :succeeded, external_id: "recovered", reconciliation_error: nil}] =
              Repo.all(Refund)
+  end
+
+  test "simultaneous refund webhook and poller create one fiscal document and one print", ctx do
+    sale = capture_before_receipt(ctx)
+    assert {:ok, %{status: :done}} = Fiscal.register(sale)
+    [payment] = Payments.list(ctx.order.id)
+    assert {:ok, refund} = Payments.refund(payment, 300)
+
+    calls = start_supervised!({Agent, fn -> %{refund_post: 0, refund_get: 0, atol_post: 0} end})
+    parent = self()
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      case {conn.method, conn.request_path} do
+        {"POST", "/v3/refunds"} ->
+          Agent.update(calls, &Map.update!(&1, :refund_post, fn count -> count + 1 end))
+          reply(conn)
+
+        {"GET", "/v3/refunds/refund-1"} ->
+          call_number =
+            Agent.get_and_update(calls, fn state ->
+              {state.refund_get + 1, %{state | refund_get: state.refund_get + 1}}
+            end)
+
+          if call_number <= 2 do
+            send(parent, {:refund_lookup, self()})
+
+            receive do
+              :release_refund_lookup -> :ok
+            end
+          end
+
+          Req.Test.json(conn, %{
+            "id" => "refund-1",
+            "payment_id" => payment.external_id,
+            "status" => "succeeded",
+            "amount" => rub("3.00")
+          })
+
+        {"POST", path} ->
+          if String.contains?(path, "/sell") do
+            Agent.update(calls, &Map.update!(&1, :atol_post, fn count -> count + 1 end))
+          end
+
+          reply(conn)
+
+        _ ->
+          reply(conn)
+      end
+    end)
+
+    assert :ok = Online.RefundWorker.perform(%Oban.Job{args: %{"refund_id" => refund.id}})
+    assert %{status: :pending, external_id: "refund-1"} = Repo.reload!(refund)
+    assert %{refund_post: 1, refund_get: 0, atol_post: 0} = Agent.get(calls, & &1)
+
+    later = DateTime.add(DateTime.utc_now(), 300)
+
+    webhook = %{
+      payload: %{"event" => "refund.succeeded", "object" => %{"id" => "refund-1"}}
+    }
+
+    poller =
+      spawn_refund_racer(fn -> Online.PollWorker.poll_refunds(later) end)
+
+    callback =
+      spawn_refund_racer(fn -> Yookassa.Webhook.handle_inbox(webhook) end)
+
+    for pid <- [poller, callback] do
+      :ok = Req.Test.allow(Delivest.HTTP.Client, self(), pid)
+      send(pid, :go)
+    end
+
+    assert_receive {:refund_lookup, first}, 5_000
+    assert_receive {:refund_lookup, second}, 5_000
+    send(first, :release_refund_lookup)
+    send(second, :release_refund_lookup)
+
+    assert_receive {:refund_racer, ^poller, [{"refund-1", {:ok, %{status: :succeeded}}}]},
+                   5_000
+
+    assert_receive {:refund_racer, ^callback, :ok}, 5_000
+    assert %{refund_post: 1, refund_get: 2, atol_post: 0} = Agent.get(calls, & &1)
+    assert [%{status: :succeeded, amount: 300, external_id: "refund-1"}] = Repo.all(Refund)
+    assert Payments.refund_left(payment) == 0
+    assert Payments.due(ctx.order) == 300
+
+    refund_jobs =
+      Repo.all(
+        from(j in Oban.Job,
+          where: j.worker == "Delivest.Fiscal.RefundWorker",
+          where: fragment("?->>'refund_id' = ?", j.args, ^refund.id)
+        )
+      )
+
+    assert [_] = refund_jobs
+    assert :ok = RefundWorker.perform(%Oban.Job{args: %{"refund_id" => refund.id}})
+    assert :ok = RefundWorker.perform(%Oban.Job{args: %{"refund_id" => refund.id}})
+    assert [_, _] = receipts = Fiscal.list(ctx.order.id)
+    assert Enum.any?(receipts, &(&1.id == sale.id))
+    assert refund_receipt = Enum.find(receipts, &(&1.kind == :sell_refund))
+    assert %{kind: :sell_refund, payment_refund_id: refund_id, amount: 300} = refund_receipt
+    assert refund_id == refund.id
+    assert %{"receipt" => %{"total" => 3}} = refund_receipt.request
+
+    assert 1 ==
+             Repo.aggregate(
+               from(j in Oban.Job,
+                 where: j.worker == "Delivest.Fiscal.RegisterWorker",
+                 where: fragment("?->>'receipt_id' = ?", j.args, ^refund_receipt.id)
+               ),
+               :count
+             )
+
+    assert %{atol_post: 0} = Agent.get(calls, & &1)
+
+    {:ok, _} = Delivest.Franchise.SettingsStore.save(%{fiscal_enabled: false})
+    assert {:error, :not_own} = Fiscal.issue(ctx.order, [payment])
+
+    set_atol_enabled(false)
+
+    assert {:snooze, 300} =
+             Delivest.Fiscal.RegisterWorker.perform(%Oban.Job{
+               args: %{"receipt_id" => refund_receipt.id}
+             })
+
+    assert [%{id: receipt_id, status: :pending, payment_refund_id: refund_id}] =
+             Fiscal.list(ctx.order.id) |> Enum.filter(&(&1.kind == :sell_refund))
+
+    assert receipt_id == refund_receipt.id
+    assert refund_id == refund.id
+    assert %{refund_post: 1, atol_post: 0} = Agent.get(calls, & &1)
+    set_atol_enabled(true)
+
+    assert :ok =
+             Delivest.Fiscal.RegisterWorker.perform(%Oban.Job{
+               args: %{"receipt_id" => refund_receipt.id}
+             })
+
+    assert :ok =
+             Delivest.Fiscal.RegisterWorker.perform(%Oban.Job{
+               args: %{"receipt_id" => refund_receipt.id}
+             })
+
+    assert :ok = Yookassa.Webhook.handle_inbox(webhook)
+    assert %{refund_post: 1, refund_get: 3, atol_post: 1} = Agent.get(calls, & &1)
+    assert [_, _] = receipts = Fiscal.list(ctx.order.id)
+    assert Enum.any?(receipts, &(&1.id == sale.id and &1.kind == :sell))
+    assert Enum.any?(receipts, &(&1.id == refund_receipt.id and &1.status == :done))
+    assert [_] = Repo.all(Refund)
+    assert Payments.due(ctx.order) == 300
+
+    today = DateTime.now!("Europe/Moscow") |> DateTime.to_date()
+
+    assert {:ok, %{summary: %{paid: 300, refunded: 300, difference: 0}}} =
+             Delivest.Analytics.NetworkOperations.read(ctx.staff, "money", {today, today})
+
+    printable = Repo.preload(ctx.order, items: :modifiers)
+    preset = Delivest.Printing.Preset.default(:customer)
+    first_html = Delivest.Printing.html(printable, :customer, preset)
+    assert first_html == Delivest.Printing.html(printable, :customer, preset)
+    assert first_html =~ Delivest.Money.format(ctx.order.total_amount)
+    assert %{refund_post: 1, refund_get: 3, atol_post: 1} = Agent.get(calls, & &1)
+  end
+
+  defp spawn_refund_racer(action) do
+    parent = self()
+
+    spawn(fn ->
+      receive do
+        :go -> send(parent, {:refund_racer, self(), action.()})
+      end
+    end)
+  end
+
+  defp set_atol_enabled(enabled) do
+    Repo.insert!(
+      %Delivest.Features.Gate{
+        feature: "integration_atol",
+        scope_key: "franchise",
+        enabled: enabled
+      },
+      on_conflict: {:replace, [:enabled]},
+      conflict_target: [:feature, :scope_key]
+    )
+  end
+
+  test "simultaneous payment webhook and poller keep one paid transition after a late cancel",
+       ctx do
+    payment =
+      Repo.reload!(ctx.payment)
+      |> Ecto.Changeset.change(status: :pending)
+      |> Repo.update!()
+
+    calls = start_supervised!({Agent, fn -> %{get: 0, remote_status: "succeeded"} end})
+    parent = self()
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      if {conn.method, conn.request_path} == {"GET", "/v3/payments/pay-1"} do
+        {call_number, status} =
+          Agent.get_and_update(calls, fn state ->
+            {{state.get + 1, state.remote_status}, %{state | get: state.get + 1}}
+          end)
+
+        if call_number <= 2 do
+          send(parent, {:payment_lookup, self()})
+
+          receive do
+            :release_payment_lookup -> :ok
+          end
+        end
+
+        Req.Test.json(conn, %{"id" => "pay-1", "status" => status, "amount" => rub("3.00")})
+      else
+        reply(conn)
+      end
+    end)
+
+    later = DateTime.add(DateTime.utc_now(), 300)
+
+    webhook = %{
+      payload: %{"event" => "payment.succeeded", "object" => %{"id" => "pay-1"}}
+    }
+
+    poller = spawn_refund_racer(fn -> Online.PollWorker.poll(later) end)
+    callback = spawn_refund_racer(fn -> Yookassa.Webhook.handle_inbox(webhook) end)
+
+    for pid <- [poller, callback] do
+      :ok = Req.Test.allow(Delivest.HTTP.Client, self(), pid)
+      send(pid, :go)
+    end
+
+    assert_receive {:payment_lookup, first}, 5_000
+    assert_receive {:payment_lookup, second}, 5_000
+    send(first, :release_payment_lookup)
+    send(second, :release_payment_lookup)
+
+    assert_receive {:refund_racer, ^poller, [{"pay-1", {:ok, _}}]}, 5_000
+    assert_receive {:refund_racer, ^callback, :ok}, 5_000
+    assert %{status: :paid, amount: 300} = Repo.reload!(payment)
+
+    paid_events =
+      Delivest.Events.list("order", ctx.order.id)
+      |> Enum.filter(&(&1.type == "order.payment_changed" and &1.payload["change"] == "paid"))
+
+    assert [_] = paid_events
+    assert %{get: 2} = Agent.get(calls, & &1)
+
+    Agent.update(calls, &Map.put(&1, :remote_status, "canceled"))
+    assert {:ok, :unchanged} = Online.sync("pay-1")
+    assert :ok = Yookassa.Webhook.handle_inbox(webhook)
+    assert %{status: :paid, amount: 300} = Repo.reload!(payment)
+
+    assert [_] =
+             Delivest.Events.list("order", ctx.order.id)
+             |> Enum.filter(
+               &(&1.type == "order.payment_changed" and &1.payload["change"] == "paid")
+             )
+
+    assert %{get: 4} = Agent.get(calls, & &1)
   end
 
   test "a refund prints a refund receipt", ctx do

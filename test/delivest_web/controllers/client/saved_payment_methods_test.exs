@@ -312,6 +312,44 @@ defmodule DelivestWeb.Client.SavedPaymentMethodsTest do
              Repo.all(from p in Payment, where: p.order_id == ^order.id)
   end
 
+  test "definite rejection without key abandons a plain online order", context do
+    Req.Test.stub(Delivest.HTTP.Client, fn req ->
+      req |> Plug.Conn.put_status(400) |> Req.Test.json(%{"type" => "error"})
+    end)
+
+    assert %{"error" => "payment_unavailable"} =
+             context.conn |> post(~p"/client/orders", attrs(context)) |> json_response(502)
+
+    order = Repo.get_by!(Order, cart_id: context.cart_id)
+    assert order.status == :cancelled
+
+    assert [%Payment{status: :cancelled}] =
+             Repo.all(from p in Payment, where: p.order_id == ^order.id)
+  end
+
+  test "definite rejection without key preserves saved method context", context do
+    saved = method(context.client.id)
+
+    Req.Test.stub(Delivest.HTTP.Client, fn req ->
+      req |> Plug.Conn.put_status(400) |> Req.Test.json(%{"type" => "error"})
+    end)
+
+    assert %{"error" => "payment_unavailable"} =
+             context.conn
+             |> post(
+               ~p"/client/orders",
+               Map.put(attrs(context), "saved_payment_method_id", saved.id)
+             )
+             |> json_response(502)
+
+    order = Repo.get_by!(Order, cart_id: context.cart_id)
+    assert order.status == :created
+    assert order.awaiting_payment
+
+    assert [%Payment{status: :pending}] =
+             Repo.all(from p in Payment, where: p.order_id == ^order.id)
+  end
+
   test "saved method supports immediate authorization without redirect", context do
     saved = method(context.client.id)
     test_pid = self()

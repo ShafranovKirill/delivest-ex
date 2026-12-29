@@ -694,13 +694,6 @@
   },
   {
     "consumer": "fiscal",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "fiscal",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "fiscal",
     "target": "audit",
     "reason": "context_cycle",
     "owner": "fiscal",
@@ -4621,28 +4614,7 @@
   },
   {
     "consumer": "lib/delivest/oms/checkout.ex",
-    "target": "lib/delivest/integrations/yookassa.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/checkout.ex",
     "target": "lib/delivest/mobile/session.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/checkout.ex",
-    "target": "lib/delivest/payments/online.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/checkout.ex",
-    "target": "lib/delivest/payments/saved_methods.ex",
     "reason": "internal_context",
     "owner": "oms",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -4846,13 +4818,6 @@
   {
     "consumer": "lib/delivest/oms/orders.ex",
     "target": "lib/delivest/integrations/crm.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/orders.ex",
-    "target": "lib/delivest/payments/online.ex",
     "reason": "internal_context",
     "owner": "oms",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -5224,13 +5189,6 @@
   {
     "consumer": "lib/delivest/payments/online.ex",
     "target": "lib/delivest/oms/orders.ex",
-    "reason": "internal_context",
-    "owner": "payments",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/payments/online.ex",
-    "target": "lib/delivest/oms/orders/notifier.ex",
     "reason": "internal_context",
     "owner": "payments",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -10161,13 +10119,6 @@
     "target": "storefront",
     "reason": "context_cycle",
     "owner": "oms",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "payments",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "payments",
     "remove_when": "break cycle or remove direction"
   },
   {
