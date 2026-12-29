@@ -1,0 +1,1829 @@
+{
+  "scope": "lib/delivest_web/live/staff/**/*.{ex,heex}",
+  "patterns": {
+    "button_class": "staff-button-(?:ghost|primary|outline|danger)\\b",
+    "input": "<\\.input\\b",
+    "section": "<\\.form_section\\b",
+    "actions": "<\\.(?:editor_actions|form_actions)\\b",
+    "table": "<\\.(?:data_table|table)\\b",
+    "html_button": "<button\\b",
+    "form": "<\\.form\\b",
+    "error_summary": "<\\.error_summary\\b"
+  },
+  "baseline": {
+    "button_class": 445,
+    "input": 343,
+    "section": 28,
+    "actions": 3,
+    "table": 81,
+    "html_button": 369,
+    "form": 79,
+    "error_summary": 14
+  },
+  "files_scanned": 177,
+  "totals": {
+    "button_class": 19,
+    "input": 366,
+    "section": 36,
+    "actions": 5,
+    "table": 88,
+    "html_button": 30,
+    "form": 82,
+    "error_summary": 14
+  },
+  "files_with_matches": {
+    "button_class": 13,
+    "input": 64,
+    "section": 18,
+    "actions": 4,
+    "table": 60,
+    "html_button": 20,
+    "form": 60,
+    "error_summary": 14
+  },
+  "css_color_literals": {
+    "assets/css/staff_catalog_clients.css": 0,
+    "assets/css/staff_components.css": 7,
+    "assets/css/staff_form_controls.css": 1,
+    "assets/css/staff_foundation.css": 0,
+    "assets/css/staff_operations.css": 3,
+    "assets/css/staff_operations_tail.css": 0,
+    "assets/css/staff_shadcn.css": 3,
+    "assets/css/staff_sidebar.css": 1,
+    "assets/css/staff_sidebar_menus.css": 2,
+    "assets/css/staff_theme.css": 50,
+    "assets/css/staff_workspaces.css": 0
+  },
+  "files": {
+    "lib/delivest_web/live/staff/advertising_live/index.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/analytics_live/advertising.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 2,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/analytics_live/placeholder.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/auth_live/login.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/branch_form.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/branch_form_component.ex": {
+      "button_class": 0,
+      "input": 16,
+      "section": 1,
+      "actions": 0,
+      "table": 2,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/branch_live/branch_select.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/branches.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/edit.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 1,
+      "form": 2,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/intake_controls.ex": {
+      "button_class": 1,
+      "input": 6,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 1,
+      "form": 2,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/location.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/location_fields.ex": {
+      "button_class": 0,
+      "input": 7,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 1,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/preorder_preview.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/sections.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/settings_actions.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/special_hours_component.ex": {
+      "button_class": 0,
+      "input": 6,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/timing_component.ex": {
+      "button_class": 0,
+      "input": 6,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/branch_live/working_hours_component.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/category_live/categories.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/category_live/category_form_component.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/client_live/client_codes_component.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/client_live/client_form_component.ex": {
+      "button_class": 0,
+      "input": 4,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/client_live/clients.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/client_live/show.ex": {
+      "button_class": 1,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 1,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/courier_live/board.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/courier_live/index.ex": {
+      "button_class": 2,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/courier_live/location_components.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/dashboard_live/day_label.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/dashboard_live/editor.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/dashboard_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/dashboard_live/widgets.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/delivery_live/address.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/delivery_live/couriers.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/delivery_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/delivery_live/zone_fields.ex": {
+      "button_class": 0,
+      "input": 3,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/delivery_live/zone_panel.ex": {
+      "button_class": 0,
+      "input": 5,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 1,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/delivery_live/zones.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/diagnostics_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/finance_live/payments.ex": {
+      "button_class": 0,
+      "input": 4,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/finance_live/transactions.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/foundation/form_state.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/foundation/list_state.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/foundation_gallery_live.ex": {
+      "button_class": 0,
+      "input": 29,
+      "section": 5,
+      "actions": 2,
+      "table": 1,
+      "html_button": 0,
+      "form": 3,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/franchise_live/android.ex": {
+      "button_class": 0,
+      "input": 9,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/franchise_live/checkout_sign_in_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/franchise_live/document_form_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 1,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/franchise_live/franchise_helpers.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/franchise_live/image_uploads.ex": {
+      "button_class": 1,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/franchise_live/images_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/franchise_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 3,
+      "html_button": 0,
+      "form": 2,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/franchise_live/logo_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/franchise_live/sections.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/franchise_live/settings_form_component.ex": {
+      "button_class": 0,
+      "input": 17,
+      "section": 6,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 2,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/integration_live/dadata.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 1,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/fiscal.ex": {
+      "button_class": 0,
+      "input": 13,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/frontpad/catalog_components.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 2,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/frontpad/setup.ex": {
+      "button_class": 0,
+      "input": 9,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/frontpad/stop_refresh.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/frontpad.ex": {
+      "button_class": 0,
+      "input": 1,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/health_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/iiko.ex": {
+      "button_class": 0,
+      "input": 9,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/journal_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/menu_import_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/presentation.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/recovery.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 3,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/rkeeper.ex": {
+      "button_class": 0,
+      "input": 11,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/routes.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 1,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/state_components.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/vk_ads.ex": {
+      "button_class": 0,
+      "input": 3,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yandex_ads.ex": {
+      "button_class": 0,
+      "input": 20,
+      "section": 0,
+      "actions": 0,
+      "table": 3,
+      "html_button": 0,
+      "form": 4,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yandex_delivery.ex": {
+      "button_class": 0,
+      "input": 7,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yandex_eda.ex": {
+      "button_class": 0,
+      "input": 6,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yandex_eda_access.ex": {
+      "button_class": 0,
+      "input": 3,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yandex_eda_busy.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yandex_eda_menu.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yandex_eda_pause.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yandex_eda_reconciliation.ex": {
+      "button_class": 0,
+      "input": 1,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yandex_eda_shared.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/ycart.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/yookassa.ex": {
+      "button_class": 0,
+      "input": 3,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/integration_live/zvonok.ex": {
+      "button_class": 0,
+      "input": 5,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/kitchen_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/log_live/components/entries_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/log_live/components/events_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/log_live/event_text.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/log_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/log_live/query.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/loyalty_live/index.ex": {
+      "button_class": 0,
+      "input": 4,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/marketing_live/bonus_settings_component.ex": {
+      "button_class": 0,
+      "input": 3,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/marketing_live/bonuses.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/marketing_live/hub.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/marketing_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/marketing_live/navigation.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/marketing_live/policy_draft.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/marketing_live/policy_editor.ex": {
+      "button_class": 0,
+      "input": 18,
+      "section": 0,
+      "actions": 0,
+      "table": 2,
+      "html_button": 2,
+      "form": 7,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/marketing_live/policy_preview.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/marketing_live/policy_report.ex": {
+      "button_class": 0,
+      "input": 3,
+      "section": 0,
+      "actions": 0,
+      "table": 3,
+      "html_button": 1,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/menu_live/popular.ex": {
+      "button_class": 0,
+      "input": 4,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/network_operations_live.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 7,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/cancel_reasons.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/cart_context.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/action_dialog.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/cancel_order_modal.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/cart_component.ex": {
+      "button_class": 0,
+      "input": 1,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 1,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/catalog_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 2,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/client_panel.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/details_component.ex": {
+      "button_class": 0,
+      "input": 10,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/order_live/components/footer_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/order_card/queue.html.heex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/order_card_component.ex": {
+      "button_class": 2,
+      "input": 3,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 1,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/order_clock.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/order_customer_modal.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/order_delivery.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/order_payments.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/order_receipts.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/orders_toolbar.ex": {
+      "button_class": 2,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/revert_status_modal.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/segmented.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/status_tabs.ex": {
+      "button_class": 1,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/components/tabs_component.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 2,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/known_client.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/next_step.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/order_draft.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/order_form.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/order_helpers.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/orders.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/orders_query.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/save_errors.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/order_live/status_errors.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/pos_live/index.ex": {
+      "button_class": 1,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 1,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/branch_products.ex": {
+      "button_class": 0,
+      "input": 1,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/bulk.ex": {
+      "button_class": 1,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/bulk_rows.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/collections.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/modifiers.ex": {
+      "button_class": 0,
+      "input": 9,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/operations.ex": {
+      "button_class": 0,
+      "input": 1,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 3,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/product_form_component.ex": {
+      "button_class": 0,
+      "input": 20,
+      "section": 8,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/product_live/product_picker.ex": {
+      "button_class": 0,
+      "input": 1,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 1,
+      "form": 2,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/product_tags.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/products.ex": {
+      "button_class": 1,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 4,
+      "html_button": 1,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/stop_control.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/stop_list.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/suggested.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/product_live/tags.ex": {
+      "button_class": 1,
+      "input": 1,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/issued_codes_component.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/product_sale.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/product_sale_form_component.ex": {
+      "button_class": 1,
+      "input": 1,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 1,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex": {
+      "button_class": 4,
+      "input": 22,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 2,
+      "form": 1,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/promotion_helpers.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/promotions.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/reason_text.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/rules_builder.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/rules_help.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/promotion_live/rules_text.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/receipt_live/fiscal_settings.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/receipt_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/receipt_live/printing.ex": {
+      "button_class": 0,
+      "input": 3,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 6,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/receipt_live/printing_layout.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/receipt_live/printing_preview.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/role_live/role_form_component.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 2,
+      "actions": 1,
+      "table": 1,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/role_live/roles.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/segment_live/audience_components.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 2,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/segment_live/draft.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/segment_live/index.ex": {
+      "button_class": 0,
+      "input": 8,
+      "section": 0,
+      "actions": 0,
+      "table": 2,
+      "html_button": 0,
+      "form": 2,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/settings_live/data_transfer.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/settings_live/home.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/settings_live/index.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 1,
+      "actions": 0,
+      "table": 1,
+      "html_button": 1,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/staff_live/staff_form_component.ex": {
+      "button_class": 0,
+      "input": 6,
+      "section": 2,
+      "actions": 1,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/staff_live/staffs.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/statistics_live/filter_state.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/statistics_live/index.ex": {
+      "button_class": 0,
+      "input": 6,
+      "section": 0,
+      "actions": 0,
+      "table": 4,
+      "html_button": 0,
+      "form": 3,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/statistics_live/report_components.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 0,
+      "actions": 0,
+      "table": 3,
+      "html_button": 2,
+      "form": 2,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/statistics_live/sales_chart.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/stock_live/stock_form_component.ex": {
+      "button_class": 0,
+      "input": 2,
+      "section": 1,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 1,
+      "error_summary": 1
+    },
+    "lib/delivest_web/live/staff/stock_live/stocks.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 1,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/timezone_options.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
+      "error_summary": 0
+    }
+  }
+}

@@ -24,6 +24,10 @@ def in_scope(path):
     return (
         path.startswith(("lib/delivest_web/live/staff/", "lib/delivest_web/components/staff/"))
         or path == "lib/delivest_web/components/core_components.ex"
+        or path in {
+            "lib/delivest_web/components/layouts.ex",
+            "lib/delivest_web/components/layouts/staff_app.html.heex",
+        }
         or (path.startswith("assets/css/staff") and path.endswith(".css"))
     ) and path.endswith((".ex", ".heex", ".css"))
 
@@ -86,6 +90,11 @@ def main():
         assert len(scan("+++ b/lib/delivest_web/live/staff/x.ex\n+class=\"staff-button staff-button-sm staff-button-primary\"")) == 1
         assert len(scan("+++ b/lib/delivest_web/live/staff/x.ex\n+class=\"staff-button-primary staff-button\"")) == 1
         assert len(scan("+++ b/lib/delivest_web/live/staff/x.ex\n+class={[\n+  \"staff-button staff-button-sm\",\n+  \"staff-button-primary\"\n+] }")) == 1
+        layout = "+++ b/lib/delivest_web/components/layouts/staff_app.html.heex\n"
+        assert len(scan(layout + '+<button class="staff-button staff-button-primary">Save</button>')) == 1
+        assert len(scan(layout + '+style="color: #123abc"')) == 1
+        assert scan(layout + '+<Core.button variant="primary">Save</Core.button>') == []
+        assert not in_scope("lib/delivest_web/components/layouts/root.html.heex")
         print("admin-ui guard selftest passed")
         return
     baseline = json.loads(BASELINE.read_text())

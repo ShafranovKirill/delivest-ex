@@ -118,6 +118,9 @@ defmodule Delivest.MixProject do
         "deps.unlock --unused",
         "format",
         "admin.inventory --check",
+        "cmd python3 scripts/admin_ui_guard.py --selftest",
+        "cmd python3 scripts/admin_ui_guard.py",
+        "cmd python3 scripts/admin_ui_audit.py --check",
         "credo --strict",
         "test"
       ]

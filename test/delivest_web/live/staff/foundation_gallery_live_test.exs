@@ -213,6 +213,14 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
     assert has_element?(view, "#gallery-baseline-frontpad-saved", "Fixture not saved")
   end
 
+  test "settings recipe renders shared section, row, input and actions", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/staff/foundation-gallery?view=settings")
+
+    assert has_element?(view, "#gallery-baseline-compact-form #gallery-baseline-compact-section")
+    assert has_element?(view, "#gallery-preorder-enabled-row input[role='switch']")
+    assert has_element?(view, "#gallery-baseline-compact-form button[type='submit']")
+  end
+
   test "settings rows keep one visible label and attach descriptions and field errors", %{
     conn: conn
   } do
