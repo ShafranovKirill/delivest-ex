@@ -1,4 +1,6 @@
 defmodule Mix.Tasks.Delivest.StorageSetup do
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   Automatically creates S3 / SeaweedFS buckets and applies public policies to public buckets.
   """

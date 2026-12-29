@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Delivest.CreateAdmin do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
 
   @shortdoc "Creates an administrator with ADMIN_PASSWORD or a generated password"

@@ -15,7 +15,7 @@ defmodule Delivest.MixProject do
         flags: ["-Wno_opaque"],
         ignore_warnings: ".dialyzer_ignore.exs"
       ],
-      compilers: [:leex, :yecc, :phoenix_live_view] ++ Mix.compilers(),
+      compilers: compilers(Mix.env()),
       leex_options: [error_location: :column],
       listeners: [Phoenix.CodeReloader]
     ]
@@ -82,9 +82,13 @@ defmodule Delivest.MixProject do
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:tz, "~> 0.28"},
       {:vix, "~> 0.35"},
-      {:igniter, "~> 0.5", only: [:dev]}
+      {:igniter, "~> 0.5", only: [:dev]},
+      {:boundary, "== 0.11.0", runtime: false}
     ]
   end
+
+  defp compilers(:test), do: [:leex, :yecc, :phoenix_live_view] ++ Mix.compilers()
+  defp compilers(_), do: [:boundary, :leex, :yecc, :phoenix_live_view] ++ Mix.compilers()
 
   # Aliases are shortcuts or tasks specific to the current project.
   # For example, to install project dependencies and perform other setup tasks, run:

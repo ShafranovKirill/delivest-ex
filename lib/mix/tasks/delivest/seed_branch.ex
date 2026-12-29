@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Delivest.SeedBranch do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
 
   @shortdoc "Fills the first branch info and the franchise settings with example data"

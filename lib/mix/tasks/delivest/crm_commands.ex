@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Delivest.CrmCommands do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
 
   @shortdoc "List and resolve durable CRM commands"

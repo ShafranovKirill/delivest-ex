@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Admin.Inventory do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
 
   @shortdoc "Generate or check the source-based staff administration inventory"

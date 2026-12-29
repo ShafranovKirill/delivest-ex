@@ -1,4 +1,6 @@
 defmodule Delivest.Health do
+  use Boundary, top_level?: true
+
   @moduledoc """
   Liveness and readiness facts for the running node.
 
@@ -42,8 +44,7 @@ defmodule Delivest.Health do
   Migration versions present in the build but missing from the database.
   """
   def pending_migrations(expected, applied) do
-    applied = MapSet.new(applied)
-    Enum.reject(expected, &MapSet.member?(applied, &1))
+    Delivest.Health.Migrations.pending(expected, applied)
   end
 
   defp database do
@@ -75,5 +76,14 @@ defmodule Delivest.Health do
       {number, _rest} -> [number]
       :error -> []
     end
+  end
+end
+
+defmodule Delivest.Health.Migrations do
+  @moduledoc false
+
+  def pending(expected, applied) do
+    applied = MapSet.new(applied)
+    Enum.reject(expected, &MapSet.member?(applied, &1))
   end
 end
