@@ -326,12 +326,13 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
         <span>{gettext(
           "Settings changed elsewhere. Your draft is still here; reload current settings to start again."
         )}</span>
-        <button
+        <.button
+          variant="outline"
           type="button"
           phx-click="reload"
           phx-target={@myself}
-          class="staff-button staff-button-sm staff-button-ghost"
-        >{gettext("Reload settings")}</button>
+          class="staff-button-sm"
+        >{gettext("Reload settings")}</.button>
       </div>
       <.form
         for={@form}
@@ -673,9 +674,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
           target={@myself}
         />
         <div :if={@action == :new} class="flex justify-end gap-3 border-t border-base-300 py-4">
-          <.link navigate={~p"/staff/branches"} class="staff-button staff-button-ghost">
+          <.button variant="outline" navigate={~p"/staff/branches"}>
             {gettext("Cancel")}
-          </.link>
+          </.button>
         </div>
       </.form>
 

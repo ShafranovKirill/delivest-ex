@@ -6,6 +6,17 @@ defmodule DelivestWeb.Staff.StaffLive.StaffsTest do
 
   alias Delivest.Repo
 
+  test "legacy employee page size becomes 20 before loading", %{conn: conn} do
+    actor = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    conn = init_test_session(conn, %{"staff_id" => actor.id})
+
+    assert {:error, {:live_redirect, %{to: "/staff/employee?page=1&page_size=20"}}} =
+             live(conn, "/staff/employee?page=1&page_size=25")
+
+    {:ok, view, _} = live(conn, "/staff/employee?page=1&page_size=20")
+    refute has_element?(view, "[data-slot='pagination']")
+  end
+
   test "staff sheet saves phone and returns to the filtered list", %{conn: conn} do
     actor = insert(:staff, role: insert(:role, permissions: ["admin"]))
     role = insert(:role, permissions: ["orders.read"])

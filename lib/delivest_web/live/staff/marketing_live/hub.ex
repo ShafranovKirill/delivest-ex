@@ -62,7 +62,6 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
     ~H"""
     <.page_header
       navigation_label={gettext("Marketing areas")}
-      title={gettext("Marketing")}
       subtitle={gettext("Choose a marketing area and branch.")}
     >
     </.page_header>

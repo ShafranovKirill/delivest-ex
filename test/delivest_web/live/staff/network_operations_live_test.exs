@@ -145,7 +145,13 @@ defmodule DelivestWeb.Staff.NetworkOperationsLiveTest do
     refute has_element?(view, "#network-operations-pagination [data-slot='pagination-nav']")
 
     for legacy_size <- ["10", "25"] do
-      {:ok, legacy, _} = live(conn, path <> "&page=999&page_size=" <> legacy_size)
+      assert {:error, {:redirect, %{to: normalized}}} =
+               live(conn, path <> "&page=999&page_size=" <> legacy_size)
+
+      assert normalized ==
+               "/staff/network/payments?from=2026-11-22&page=999&page_size=20&period=custom&to=2026-11-22"
+
+      {:ok, legacy, _} = live(conn, normalized)
       render_async(legacy)
 
       assert assert_patch(legacy) ==

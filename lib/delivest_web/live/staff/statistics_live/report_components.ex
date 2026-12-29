@@ -61,23 +61,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
         phx-change="heatmap_filter"
         class="flex flex-wrap gap-2"
       >
-        <.input
-          name="heatmap_from"
-          type="date"
-          calendar={false}
-          value={@from}
-          aria-label={gettext("From Monday")}
-          class="staff-input staff-input-sm"
+        <DelivestWeb.Staff.ReportPeriodFields.date_range_fields
+          from_name="heatmap_from"
+          to_name="heatmap_to"
+          from_value={@from}
+          to_value={@to}
+          from_label={gettext("From Monday")}
+          to_label={gettext("Through Sunday")}
+          calendar_id="statistics-heatmap-calendar"
+          input_class="staff-input staff-input-sm"
         />
-        <.input
-          name="heatmap_to"
-          type="date"
-          calendar={false}
-          value={@to}
-          aria-label={gettext("Through Sunday")}
-          class="staff-input staff-input-sm"
-        />
-        <.calendar_control id="statistics-heatmap-calendar" fields={["heatmap_from", "heatmap_to"]} />
         <.input
           id="statistics-fulfillment-select"
           name="fulfillment"
@@ -415,13 +408,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             <h2 :if={@show_title} class="text-lg font-semibold">{@title}</h2>
             <p class="text-sm text-base-content/60">{report_explanation(@tab)}</p>
           </div>
-          <.link
+          <.button
             :if={@tab == "sources" and not is_nil(@current_branch)}
+            variant="outline"
             navigate={~p"/staff/b/#{@current_branch}/advertising-links"}
-            class="staff-button staff-button-sm staff-button-outline"
+            class="staff-button-sm"
           >
             {gettext("Manage advertising links")}
-          </.link>
+          </.button>
         </div>
         <p id="statistics-report-state" class="text-sm" role="status">
           {report_state_label(@report.state)}
@@ -437,13 +431,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
         <p :if={@refresh_retry?} id="statistics-report-refresh-delayed" class="text-sm text-warning">
           {gettext("The report is taking longer to update. Try again shortly.")}
         </p>
-        <button
+        <.button
           :if={@refresh_retry? or report_job_state(@report) == :error}
+          variant="outline"
           id="statistics-report-retry"
           type="button"
           phx-click="refresh_report"
-          class="staff-button staff-button-sm staff-button-outline"
-        >{gettext("Try again")}</button>
+          class="staff-button-sm"
+        >{gettext("Try again")}</.button>
         <p :if={report_job_state(@report) == :error} class="text-sm text-error">
           {gettext("The report could not be updated. Previously collected data remains visible.")}
         </p>

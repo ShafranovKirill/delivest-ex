@@ -2,8 +2,7 @@ defmodule DelivestWeb.Staff.LogLive.Query do
   use DelivestWeb, :verified_routes
 
   @keys ~w(type actor action branch sort level q page page_size)
-  @page_size 25
-  @page_sizes ~w(25 50 100)
+  alias DelivestWeb.Staff.PaginationPolicy
 
   def filters(params) do
     params
@@ -18,8 +17,8 @@ defmodule DelivestWeb.Staff.LogLive.Query do
       {"level", value} ->
         value in ~w(error warning info critical alert emergency)
 
-      {"page_size", value} ->
-        value in @page_sizes
+      {"page_size", _value} ->
+        true
 
       {"page", value} ->
         byte_size(value) <= 9 and match?({number, ""} when number > 0, Integer.parse(value))
@@ -47,8 +46,8 @@ defmodule DelivestWeb.Staff.LogLive.Query do
 
   def flop(scope, filters) do
     %{
-      "page" => Map.get(filters, "page", 1),
-      "page_size" => Map.get(filters, "page_size", @page_size),
+      "page" => PaginationPolicy.page(filters["page"], nil, 20),
+      "page_size" => PaginationPolicy.size(filters["page_size"]),
       "filters" => conditions(scope, filters)
     }
     |> order(scope, filters["sort"])

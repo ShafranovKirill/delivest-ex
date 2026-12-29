@@ -338,12 +338,6 @@ defmodule DelivestWeb.StaffBranchPath do
       {:ok, {:branch_settings, slug, _section}, _query} ->
         canonical_branch_source(source, slug)
 
-      {:ok, {:network, route}, _query} when route in @choosable_analytics_routes ->
-        case transition(source, :network) do
-          {:ok, %{path: path}} -> {:ok, path}
-          _ -> :error
-        end
-
       _ ->
         :error
     end

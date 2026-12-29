@@ -209,12 +209,12 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
   def render(assigns) do
     ~H"""
     <div>
-      <.link
+      <.button
         :if={@stale}
+        variant="outline"
         id="timing-reload"
         href={~p"/staff/branches/#{@branch.slug}/edit/timing"}
-        class="staff-button staff-button-outline"
-      >{gettext("Reload settings")}</.link>
+      >{gettext("Reload settings")}</.button>
       <.form
         for={@form}
         id="branch-timing-form"
@@ -412,11 +412,11 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
               </:col>
               <:action :let={id}>
                 <.button
+                  variant="icon"
                   type="button"
                   phx-click="remove_product"
                   phx-target={@myself}
                   phx-value-id={id}
-                  class="staff-button staff-button-ghost staff-icon-button"
                   aria-label={gettext("Remove time for %{name}", name: @product_names[id])}
                 ><.icon name="hero-x-mark" class="size-4" /></.button>
               </:action>
@@ -439,13 +439,13 @@ defmodule DelivestWeb.Staff.BranchLive.TimingComponent do
                   </option>
                 </select>
               </.select_control>
-              <button
+              <.button
+                variant="outline"
                 id="timing-add-product-button"
                 type="button"
                 phx-click="add_product"
                 phx-target={@myself}
-                class="staff-button staff-button-outline"
-              >{gettext("Add product")}</button>
+              >{gettext("Add product")}</.button>
             </div>
           </div>
           <details

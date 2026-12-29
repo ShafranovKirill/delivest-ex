@@ -58,28 +58,28 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
         )}
       </p>
       <div class="flex gap-2">
-        <button
+        <.button
+          variant="outline"
           id={"#{@id}-check"}
           type="button"
           phx-click="check"
           phx-target={@myself}
           phx-disable-with={gettext("Loading...")}
-          class="staff-button"
         >
           <.icon name="hero-arrow-path" class="size-4" /> {gettext("Check the menu")}
-        </button>
-        <button
+        </.button>
+        <.button
           :if={@plan && @can_edit}
+          variant="primary"
           id={"#{@id}-apply"}
           type="button"
           phx-click="apply"
           phx-target={@myself}
           phx-disable-with={gettext("Saving...")}
           data-confirm={gettext("Apply the menu from the CRM?")}
-          class="staff-button staff-button-primary"
         >
           {gettext("Apply")}
-        </button>
+        </.button>
       </div>
       <p :if={@error} class="text-error">{@error}</p>
 

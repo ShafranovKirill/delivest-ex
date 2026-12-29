@@ -36,56 +36,60 @@ defmodule DelivestWeb.Staff.ProductLive.StopControl do
         {until_label(@manual)}
       </span>
 
-      <button
+      <.button
         :if={@manual && @can_edit && @show_actions}
+        variant="outline"
         type="button"
-        class="staff-button staff-button-ghost staff-button-sm"
+        class="staff-button-sm"
         phx-click="resume"
         phx-value-id={@product.id}
         aria-label={gettext("Lift") <> ": " <> @product.name}
       >
         {gettext("Lift")}
-      </button>
+      </.button>
 
       <div :if={is_nil(@manual) && @can_edit && @show_actions}>
-        <button
+        <.button
+          variant="outline"
           data-slot="dropdown-menu-trigger"
           aria-haspopup="menu"
           aria-controls={"product-stop-periods-#{@product.id}"}
           aria-expanded="false"
           phx-mounted={JS.ignore_attributes(["aria-expanded"])}
           type="button"
-          class="staff-button staff-button-ghost staff-button-sm"
+          class="staff-button-sm"
           popovertarget={"product-stop-periods-#{@product.id}"}
           aria-label={gettext("Stop") <> ": " <> @product.name}
           style={"anchor-name: --stop-periods-#{@product.id}"}
         >
           <.icon name="hero-no-symbol" class="size-4" /> {gettext("Stop")}
-        </button>
+        </.button>
         <.action_menu_content
           id={"product-stop-periods-#{@product.id}"}
           popover="auto"
           class="w-48 rounded-box border border-base-300 bg-base-100 p-1 shadow"
           style={"position-anchor: --stop-periods-#{@product.id}; top: anchor(bottom); right: anchor(right); bottom: auto; left: auto; margin: .25rem 0 0; position-try-fallbacks: flip-block; background: var(--staff-popover-color, var(--color-base-100))"}
         >
-          <button
+          <.button
+            variant="outline"
             type="button"
             phx-click="stop"
             phx-value-id={@product.id}
             phx-value-period="today"
             popovertarget={"product-stop-periods-#{@product.id}"}
             popovertargetaction="hide"
-            class="staff-button staff-button-ghost staff-button-sm w-full justify-start"
-          >{gettext("Until end of day")}</button>
-          <button
+            class="staff-button-sm w-full justify-start"
+          >{gettext("Until end of day")}</.button>
+          <.button
+            variant="outline"
             type="button"
             phx-click="stop"
             phx-value-id={@product.id}
             phx-value-period="until_resumed"
             popovertarget={"product-stop-periods-#{@product.id}"}
             popovertargetaction="hide"
-            class="staff-button staff-button-ghost staff-button-sm w-full justify-start"
-          >{gettext("Until lifted")}</button>
+            class="staff-button-sm w-full justify-start"
+          >{gettext("Until lifted")}</.button>
         </.action_menu_content>
       </div>
     </div>

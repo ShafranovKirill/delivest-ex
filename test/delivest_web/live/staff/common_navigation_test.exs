@@ -456,7 +456,8 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     {:ok, view, _} = live(conn, ~p"/staff/marketing")
     assert has_element?(view, "#marketing-choose-branch")
-    assert has_element?(view, "#staff-page-header h1")
+    assert has_element?(view, "#staff-header-page-title")
+    refute has_element?(view, "#staff-page-header h1")
 
     assert has_element?(
              view,
@@ -602,6 +603,8 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
              clients,
              "#staff-section-navigation.staff-tabs-box.rounded-none .staff-tab-active"
            )
+
+    refute has_element?(clients, "#staff-section-navigation > span")
 
     assert has_element?(clients, "#sidebar-staff-section-navigation .staff-menu-active")
 
@@ -786,7 +789,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
           {~p"/staff/settings/system", "System"},
           {~p"/staff/settings/features", "Capabilities"},
           {~p"/staff/settings/data-transfer", "Data transfer"},
-          {~p"/staff/branches", "Settings for branches"},
+          {~p"/staff/branches", "Branches"},
           {~p"/staff/branches/new", "Create branch"},
           {~p"/staff/branches/#{branch}/edit", "Branch settings"},
           {~p"/staff/branches/#{branch}/edit/preorders", "Preorders"},
@@ -794,7 +797,13 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
         ] do
       {:ok, view, html} = live(conn, path)
 
-      assert has_element?(view, "#staff-header h1", title)
+      if path == ~p"/staff/branches" do
+        assert has_element?(view, "#staff-header h1 .staff-title-page", title)
+        assert has_element?(view, "#staff-header h1 .staff-title-group", "Settings")
+      else
+        assert has_element?(view, "#staff-header h1", title)
+      end
+
       assert html |> LazyHTML.from_fragment() |> LazyHTML.query("h1") |> Enum.count() == 1
       refute has_element?(view, "#staff-main [data-slot='breadcrumb']")
       refute has_element?(view, "#staff-main a[aria-label='Back']")
@@ -812,7 +821,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     branch = insert(:branch)
     {:ok, list, _html} = live(login(conn, ["branches.read"], [branch]), ~p"/staff/branches")
 
-    assert has_element?(list, "#staff-header h1", "Settings for branches")
+    assert has_element?(list, "#staff-header h1 .staff-title-page", "Branches")
     refute has_element?(list, "#branches-toolbar")
   end
 

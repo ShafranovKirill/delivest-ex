@@ -26,25 +26,29 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
     end
   end
 
+  def staff_back_item(_assigns) do
+    path = ~p"/staff/settings"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_toolbar
       compact={assigns[:compact_settings_header] || false}
       id="branches-toolbar"
-      title={gettext("Settings for branches")}
-      back={~p"/staff/settings"}
     >
       <:primary_action :if={
         Identity.can?(@current_staff, "branches.read") and
           Identity.can?(@current_staff, "branches.create")
       }>
-        <.link
+        <.button
+          variant="primary"
           id="create-branch"
           navigate={~p"/staff/branches/new"}
-          class="staff-button staff-button-primary staff-button-sm"
+          class="staff-button-sm"
         >
           {gettext("Create Branch")}
-        </.link>
+        </.button>
       </:primary_action>
     </.page_toolbar>
     """
@@ -78,12 +82,13 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
           {branch_address(branch.info)}
         </:col>
         <:action :let={branch}>
-          <.link
+          <.button
             :if={Sections.overview_access?(@current_staff)}
+            variant="outline"
             id={"branch-edit-#{branch.id}"}
             navigate={~p"/staff/branches/#{branch.slug}/edit"}
-            class="staff-button staff-button-sm staff-button-outline"
-          >{gettext("Settings")}</.link>
+            class="staff-button-sm"
+          >{gettext("Settings")}</.button>
         </:action>
       </.table>
       <.empty_state :if={@branches == []} title={gettext("No results")} />

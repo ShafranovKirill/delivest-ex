@@ -10,21 +10,16 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.Index do
     {:ok, assign(socket, page_title: gettext("Metrics"))}
   end
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_header compact={assigns[:compact_settings_header] || false} title={gettext("Metrics")} />
-    """
-  end
-
   @impl true
   def render(assigns) do
     ~H"""
     <DataSystemNavigation.tabs active={:metrics} staff={@current_staff} />
     <.button
+      variant="outline"
       href={~p"/staff/metrics"}
       target="_blank"
       rel="noopener"
-      class="staff-button staff-button-outline my-4"
+      class="my-4"
     >
       {gettext("Open metrics")}
     </.button>

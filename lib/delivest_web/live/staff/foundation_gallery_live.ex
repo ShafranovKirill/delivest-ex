@@ -812,6 +812,22 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           <:panel key="two" label={gettext("Two")}>Two panel</:panel>
         </DelivestWeb.Staff.SectionTabs.section_tabs>
       </section>
+      <section id="gallery-report-period-demo" class="staff-card bg-base-100 p-4">
+        <h2 class="font-semibold">{gettext("Report period contract")}</h2>
+        <form id="gallery-report-period-form" class="flex flex-wrap items-center gap-2">
+          <DelivestWeb.Staff.ReportPeriodFields.preset_period_fields
+            id="gallery-report-period-select"
+            name="period[period]"
+            value="custom"
+            options={[{gettext("Today"), "today"}, {gettext("Custom dates"), "custom"}]}
+            from_name="period[from]"
+            to_name="period[to]"
+            from_value="2026-12-01"
+            to_value="2026-12-29"
+            calendar_id="gallery-report-period-calendar"
+          />
+        </form>
+      </section>
       <.workspace_header
         id="gallery-header"
         title={page_title(@gallery_view)}
@@ -819,12 +835,12 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
         description="Reusable staff page patterns"
       >
         <:primary>
-          <button
+          <.button
+            variant="primary"
             id="gallery-primary"
             type="button"
-            class="staff-button staff-button-primary"
             phx-click="open_panel"
-          >New item</button>
+          >New item</.button>
         </:primary>
       </.workspace_header>
       <.section_nav
@@ -856,11 +872,11 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
               id="queue-status"
               label="Preparing"
               tone={:warning}
-            /><p>Pickup · 12:30</p><button
-              class="staff-button staff-button-ghost"
+            /><p>Pickup · 12:30</p><.button
+              variant="outline"
               type="button"
               phx-click="open_panel"
-            >View order</button>
+            >View order</.button>
           </article>
         </div>
         <.state_notice
@@ -958,19 +974,19 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           </p>
         </div>
         <div id="gallery-density" class="flex gap-2">
-          <button
+          <.button
+            variant="outline"
             type="button"
             phx-click="density"
             phx-value-value="normal"
             aria-pressed={@density == "normal"}
-            class="staff-button staff-button-ghost"
-          >Normal</button><button
+          >Normal</.button><.button
+            variant="outline"
             type="button"
             phx-click="density"
             phx-value-value="compact"
             aria-pressed={@density == "compact"}
-            class="staff-button staff-button-ghost"
-          >Compact</button>
+          >Compact</.button>
         </div>
         <.column_chooser
           id="gallery-columns"
@@ -1019,13 +1035,13 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
             />
           </:cell>
           <:action :let={row}>
-            <button
+            <.button
+              variant="outline"
               id={"product-action-#{row.id}"}
               type="button"
               phx-click="open_panel"
               aria-label={"Preview #{row.name}"}
-              class="staff-button staff-button-ghost"
-            >Preview</button>
+            >Preview</.button>
           </:action>
         </.data_table>
         <.bulk_action_bar
@@ -1033,12 +1049,12 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           count={ListState.selected_count(@list)}
           clear_event="clear_bulk_selection"
         >
-          <button
+          <.button
+            variant="outline"
             id="gallery-bulk-request"
             type="button"
             phx-click="request_bulk"
-            class="staff-button staff-button-ghost"
-          >Archive selected on this page</button>
+          >Archive selected on this page</.button>
         </.bulk_action_bar>
         <p :if={@bulk_result} id="gallery-bulk-result" role="status">
           {length(@bulk_result)} fixture records accepted
@@ -1060,17 +1076,22 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           kind={:error}
           title="Product not found"
         />
-        <.link patch={@return_path} class="staff-button staff-button-ghost">Back to list</.link>
         <.form_section id="entity-details" title="Details" description="Key data and related records">
           <p>SKU: DEMO-001</p><p>Related categories: Pizza</p>
         </.form_section>
         <.state_notice id="entity-history" kind={:empty} title="No history yet" />
-        <button
-          id="open-product-picker"
-          type="button"
-          phx-click="open_picker"
-          class="staff-button staff-button-ghost"
-        >Select related products</button>
+        <.editor_actions
+          id="gallery-entity-actions"
+          patch={@return_path}
+          cancel_label="Back to list"
+          readonly
+        >
+          <:leading>
+            <.button id="open-product-picker" type="button" variant="outline" phx-click="open_picker">
+              Select related products
+            </.button>
+          </:leading>
+        </.editor_actions>
         <p id="picker-result" role="status">{length(@picker_ids)} related products selected</p>
       </section>
 
@@ -1195,17 +1216,17 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           </.form_section>
           <.form_actions id="branch-actions" state={@form_state}>
             <:recovery>
-              <button
+              <.button
+                variant="outline"
                 id="conflict-retry"
                 type="button"
                 phx-click="conflict_retry"
-                class="staff-button staff-button-ghost"
-              >Review latest and retry</button><button
+              >Review latest and retry</.button><.button
+                variant="outline"
                 id="conflict-reload"
                 type="button"
                 phx-click="conflict_reload"
-                class="staff-button staff-button-ghost"
-              >Reload latest</button>
+              >Reload latest</.button>
             </:recovery>
           </.form_actions>
         </.form>
@@ -1329,7 +1350,7 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
             <p :if={@compact_error} id="gallery-baseline-compact-error" role="alert">
               {@compact_error}
             </p>
-            <button type="submit" class="staff-button staff-button-primary">Save compact baseline</button>
+            <.button variant="primary" type="submit">Save compact baseline</.button>
             <p
               id="gallery-baseline-compact-saved"
               role="status"
@@ -1397,7 +1418,7 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
             <p :if={@frontpad_error} id="gallery-baseline-frontpad-error" role="alert">
               {@frontpad_error}
             </p>
-            <button type="submit" class="staff-button staff-button-primary">Save Frontpad baseline</button>
+            <.button variant="primary" type="submit">Save Frontpad baseline</.button>
             <p
               id="gallery-baseline-frontpad-saved"
               role="status"
@@ -1409,22 +1430,22 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           </.form>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button
+          <.button
+            variant="outline"
             id="simulate-conflict"
             type="button"
             phx-click="simulate_conflict"
-            class="staff-button staff-button-ghost"
-          >Simulate conflict</button><button
+          >Simulate conflict</.button><.button
+            variant="outline"
             id="simulate-read-only"
             type="button"
             phx-click="simulate_read_only"
-            class="staff-button staff-button-ghost"
-          >Simulate view only</button><button
+          >Simulate view only</.button><.button
+            variant="outline"
             id="simulate-server-error"
             type="button"
             phx-click="simulate_server_error"
-            class="staff-button staff-button-ghost"
-          >Simulate server error</button>
+          >Simulate server error</.button>
         </div>
         <h2 class="text-xl font-semibold">Integration states</h2>
         <.feature_card
@@ -1435,16 +1456,16 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           reason="Payment provider unavailable"
         >
           <:action>
-            <button
+            <.button
+              variant="outline"
               id="feature-toggle"
               type="button"
               phx-click="toggle_feature"
-              class="staff-button staff-button-ghost"
             >{if(
               @feature_desired,
               do: "Request disable",
               else: "Request enable"
-            )}</button>
+            )}</.button>
           </:action>
         </.feature_card>
         <div id="integration-states" class="grid gap-4 md:grid-cols-2">
@@ -1464,22 +1485,22 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
             obligations={integration.obligations}
           >
             <:action>
-              <button
+              <.button
                 :if={integration.connection_status != :checking}
+                variant="outline"
                 id={"check-connection-#{integration.id}"}
                 type="button"
                 phx-click="check_connection"
                 phx-value-id={integration.id}
-                class="staff-button staff-button-ghost"
-              >Check fixture connection</button>
-              <button
+              >Check fixture connection</.button>
+              <.button
                 :if={integration.connection_status == :checking}
+                variant="outline"
                 id={"finish-connection-#{integration.id}"}
                 type="button"
                 phx-click="finish_connection_check"
                 phx-value-id={integration.id}
-                class="staff-button staff-button-ghost"
-              >Show fixture result</button>
+              >Show fixture result</.button>
             </:action>
           </.integration_card>
         </div>
@@ -1499,13 +1520,13 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
             class="staff-input w-full"
           />
         </form><:actions>
-          <button
+          <.button
+            variant="primary"
             type="button"
             phx-click="panel_save"
             disabled={@panel_draft == @panel_saved}
-            class="staff-button staff-button-primary"
-          >Save note</button>
-          <button type="button" phx-click="close_panel" class="staff-button staff-button-ghost">Close</button>
+          >Save note</.button>
+          <.button variant="outline" type="button" phx-click="close_panel">Close</.button>
         </:actions>
       </.side_panel>
       <.live_component
@@ -1565,13 +1586,14 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
 
   def staff_header_compact_actions(assigns) do
     ~H"""
-    <button
+    <.button
+      variant="outline"
       id="gallery-header-compact-action"
       type="button"
-      class="staff-button staff-icon-button"
+      class="staff-icon-button"
       aria-label="Open gallery panel"
       phx-click="open_panel"
-    ><.icon name="hero-plus" class="size-4" /></button>
+    ><.icon name="hero-plus" class="size-4" /></.button>
     """
   end
 

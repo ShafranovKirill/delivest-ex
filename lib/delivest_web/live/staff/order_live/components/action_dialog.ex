@@ -30,21 +30,23 @@ defmodule DelivestWeb.Staff.OrderLive.Components.ActionDialog do
         <p :if={@error} role="alert" class="staff-alert staff-alert-error">{@error}</p>
         {render_slot(@inner_block)}
         <div :if={@confirm} class="staff-dialog-footer">
-          <button
+          <.button
+            variant="outline"
             type="button"
             data-dialog-dismiss
             phx-click={@dismiss}
             autofocus
-            class="staff-button staff-button-outline staff-button-sm"
+            class="staff-button-sm"
           >
             {gettext("Cancel")}
-          </button>
-          <button
+          </.button>
+          <.button
+            variant="danger"
             type="button"
             phx-click={@confirm}
             phx-disable-with={gettext("Saving…")}
-            class="staff-button staff-button-danger staff-button-sm"
-          >{@confirm_label}</button>
+            class="staff-button-sm"
+          >{@confirm_label}</.button>
         </div>
       </div>
     </dialog>

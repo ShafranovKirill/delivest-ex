@@ -208,12 +208,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEda do
         do: {if(rate == 0, do: gettext("No VAT"), else: "#{rate}%"), rate}
   end
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-      title={gettext("Yandex Eda")}
       subtitle={
         gettext(
           "Orders from Yandex Eda and Delivery Club come to the app. Yandex reads the menu, the stop list and order statuses from us."
@@ -221,12 +224,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEda do
       }
     >
       <:actions :if={@can_edit_branch}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="yandex-eda-branch"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """
@@ -245,13 +248,14 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEda do
         context={@context}
       />
 
-      <.link
+      <.button
         :if={@can_edit_shared}
+        variant="outline"
         navigate={~p"/staff/integrations/yandex-eda"}
-        class="staff-button staff-button-sm staff-button-outline"
+        class="staff-button-sm"
       >
         {gettext("Shared Yandex Eda access settings")}
-      </.link>
+      </.button>
 
       <.form
         for={@form}

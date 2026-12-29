@@ -39,19 +39,20 @@ defmodule DelivestWeb.Staff.DataSystemNavigation do
       aria-label={gettext("Data and system")}
       class="flex min-w-0 w-full flex-wrap gap-2"
     >
-      <.link
+      <.button
         :for={tab <- @tabs}
+        variant="outline"
         id={"data-system-action-#{tab.id}"}
         navigate={if(tab.id == :events and @events_path, do: @events_path, else: tab.path)}
         class={[
-          "staff-button staff-button-sm staff-button-ghost shrink-0 gap-2",
+          "staff-button-sm shrink-0 gap-2",
           @active == tab.id && "staff-button-active"
         ]}
         aria-current={@active == tab.id && "page"}
       >
         <.icon name={tab.icon} class="size-4" />
         {tab.label}
-      </.link>
+      </.button>
     </nav>
     """
   end

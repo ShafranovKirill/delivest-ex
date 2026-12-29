@@ -441,8 +441,16 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
              "/staff/network/advertising"
   end
 
-  test "legacy analytics chooser canonicalizes destinations and rejects forged returns", ctx do
-    source = "/staff/analytics/sources?period=custom&from=2026-11-01&to=2026-11-07&unexpected=1"
+  test "network analytics skips branch chooser while branch reports preserve filters and sanitize returns",
+       ctx do
+    legacy = "/staff/analytics/sources?period=custom&from=2026-11-01&to=2026-11-07&unexpected=1"
+
+    assert StaffBranchPath.selection_intent(legacy, "/staff/dashboard") == :error
+    assert StaffBranchPath.selection_path(legacy, "/staff/dashboard") == nil
+    assert StaffBranchPath.selection_destination(legacy, ctx.second.slug) == :error
+
+    source =
+      "/staff/b/#{ctx.own.slug}/analytics/sources?period=custom&from=2026-11-01&to=2026-11-07&unexpected=1"
 
     assert {:ok, %{source: canonical, return_to: back}} =
              StaffBranchPath.selection_intent(
@@ -450,10 +458,15 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
                "/staff/b/#{ctx.own.slug}/orders?status=new&evil=1"
              )
 
-    assert canonical == "/staff/network/sources?from=2026-11-01&period=custom&to=2026-11-07"
-    assert back == "/staff/dashboard"
+    assert canonical ==
+             "/staff/b/#{ctx.own.slug}/analytics/sources?from=2026-11-01&period=custom&to=2026-11-07"
 
-    assert :error == StaffBranchPath.selection_destination(canonical, ctx.second.slug)
+    assert back == "/staff/b/#{ctx.own.slug}/orders?status=new"
+
+    assert {:ok, destination} = StaffBranchPath.selection_destination(canonical, ctx.second.slug)
+
+    assert destination ==
+             "/staff/b/#{ctx.second.slug}/analytics/sources?from=2026-11-01&period=custom&to=2026-11-07"
 
     assert {:ok, %{return_to: "/staff/dashboard"}} =
              StaffBranchPath.selection_intent(source, "https://evil.example/")

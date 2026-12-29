@@ -310,8 +310,12 @@ defmodule DelivestWeb.Staff.PosLive.Index do
 
     categories
     |> Enum.filter(&(is_nil(category_id) or &1.id == category_id))
-    |> Enum.flat_map(&(&1.products || []))
-    |> Enum.filter(&(query == "" or String.contains?(String.downcase(&1.name), query)))
+    |> Enum.flat_map(fn category ->
+      Enum.map(category.products || [], &{category.id, &1})
+    end)
+    |> Enum.filter(fn {_category_id, product} ->
+      query == "" or String.contains?(String.downcase(product.name), query)
+    end)
   end
 
   defp bills(total) do
@@ -337,38 +341,37 @@ defmodule DelivestWeb.Staff.PosLive.Index do
       />
       <header class="flex shrink-0 flex-wrap items-center gap-2 border-b border-base-300 bg-base-100 p-2 sm:px-4">
         <div class="mr-auto min-w-0">
-          <h2 class="text-lg font-semibold">{gettext("POS")}</h2>
+          <h2 class="pos-workspace-title text-lg font-semibold">{gettext("POS")}</h2>
           <p class="truncate text-xs text-base-content/60">{@current_branch.name}</p>
         </div>
         <div class="staff-control-group">
-          <button
+          <.button
             id="pos-tab-sale"
+            type="button"
+            variant={if(@screen != :handout, do: "primary", else: "outline")}
             phx-click="screen"
             phx-value-to="sale"
-            class={[
-              "staff-button staff-button-sm staff-control-group-item",
-              @screen != :handout && "staff-button-primary"
-            ]}
+            class="staff-button-sm staff-control-group-item"
           >
             {gettext("Sale")}
-          </button>
-          <button
+          </.button>
+          <.button
             id="pos-tab-handout"
+            type="button"
+            variant={if(@screen == :handout, do: "primary", else: "outline")}
             phx-click="screen"
             phx-value-to="handout"
-            class={[
-              "staff-button staff-button-sm staff-control-group-item",
-              @screen == :handout && "staff-button-primary"
-            ]}
+            class="staff-button-sm staff-control-group-item"
           >
             {gettext("Hand out")}
             <span :if={@ready != []} class="staff-badge staff-badge-sm">{length(@ready)}</span>
-          </button>
+          </.button>
         </div>
-        <button
+        <.button
+          variant="outline"
           id="pos-fullscreen"
           type="button"
-          class="staff-button staff-button-sm staff-button-outline"
+          class="staff-button-sm"
           data-fullscreen-toggle
           aria-label={gettext("Full screen")}
           aria-pressed="false"
@@ -383,40 +386,39 @@ defmodule DelivestWeb.Staff.PosLive.Index do
             <.icon name="hero-arrows-pointing-in" class="size-4" />
             <span class="hidden sm:inline">{gettext("Exit full screen")}</span>
           </span>
-        </button>
-        <.link
+        </.button>
+        <.button
+          variant="outline"
           navigate={~p"/staff/b/#{@current_branch}/orders"}
-          class="staff-button staff-button-ghost staff-button-sm"
+          class="staff-button-sm"
           aria-label={gettext("Exit")}
         >
           <.icon name="hero-arrow-left-on-rectangle" class="size-4" />
           <span class="hidden sm:inline">{gettext("Exit")}</span>
-        </.link>
+        </.button>
       </header>
       <div :if={@screen == :sale} class="flex min-h-0 flex-1">
         <aside class="w-44 shrink-0 space-y-1 overflow-y-auto border-r border-base-300 bg-base-100 p-2">
-          <button
+          <.button
+            type="button"
+            variant={if(is_nil(@category_id), do: "primary", else: "outline")}
             phx-click="category"
             phx-value-id=""
-            class={[
-              "staff-button w-full justify-start",
-              is_nil(@category_id) && "staff-button-primary"
-            ]}
+            class="w-full justify-start"
           >
             {gettext("All")}
-          </button>
-          <button
+          </.button>
+          <.button
             :for={category <- @categories}
+            type="button"
+            variant={if(@category_id == category.id, do: "primary", else: "outline")}
             id={"pos-category-#{category.id}"}
             phx-click="category"
             phx-value-id={category.id}
-            class={[
-              "staff-button w-full h-auto min-h-12 justify-start text-left",
-              @category_id == category.id && "staff-button-primary"
-            ]}
+            class="w-full h-auto min-h-12 justify-start text-left"
           >
             {category.name}
-          </button>
+          </.button>
         </aside>
 
         <section class="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -435,8 +437,8 @@ defmodule DelivestWeb.Staff.PosLive.Index do
           </form>
           <div class="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto p-3 pt-0 md:grid-cols-3 xl:grid-cols-4">
             <button
-              :for={product <- products(@categories, @category_id, @query)}
-              id={"pos-product-#{product.id}"}
+              :for={{category_id, product} <- products(@categories, @category_id, @query)}
+              id={"pos-product-#{category_id}-#{product.id}"}
               phx-click="add"
               phx-value-id={product.id}
               class="flex min-h-24 flex-col justify-between rounded-box border border-base-300 bg-base-100 p-3 text-left active:scale-[0.98]"
@@ -496,19 +498,21 @@ defmodule DelivestWeb.Staff.PosLive.Index do
               </fieldset>
               <p :if={@picker.error} role="alert" class="text-sm text-error">{@picker.error}</p>
               <div class="flex gap-2">
-                <button
+                <.button
+                  variant="outline"
                   type="button"
                   data-dialog-dismiss
                   phx-click="close_picker"
-                  class="staff-button staff-button-lg staff-button-ghost flex-1"
+                  class="staff-button-lg flex-1"
                 >
                   {gettext("Cancel")}
-                </button>
-                <button
+                </.button>
+                <.button
+                  variant="primary"
                   type="submit"
                   phx-disable-with={gettext("Saving...")}
-                  class="staff-button staff-button-lg staff-button-primary flex-1"
-                >{gettext("Add")}</button>
+                  class="staff-button-lg flex-1"
+                >{gettext("Add")}</.button>
               </div>
             </form>
           </dialog>
@@ -522,13 +526,13 @@ defmodule DelivestWeb.Staff.PosLive.Index do
               placeholder={gettext("Promo code")}
               class="staff-input min-w-0 flex-1"
             />
-            <button class="staff-button">{gettext("Apply")}</button>
-            <button
+            <.button type="submit" variant="outline">{gettext("Apply")}</.button>
+            <.button
               :if={@cart.promo_code}
+              variant="outline"
               type="button"
               phx-click="remove_promo"
-              class="staff-button staff-button-ghost"
-            >{gettext("Remove")}</button>
+            >{gettext("Remove")}</.button>
           </form>
           <.check cart={@cart} />
         </div>
@@ -544,28 +548,26 @@ defmodule DelivestWeb.Staff.PosLive.Index do
           {Money.format(@cart.total_amount)}
         </p>
         <div class="grid grid-cols-2 gap-2">
-          <button
+          <.button
             id="pos-method-cash"
+            type="button"
+            variant={if(@method == "cash", do: "primary", else: "outline")}
             phx-click="method"
             phx-value-method="cash"
-            class={[
-              "staff-button staff-button-lg h-20 text-xl",
-              @method == "cash" && "staff-button-primary"
-            ]}
+            class="staff-button-lg h-20 text-xl"
           >
             <.icon name="hero-banknotes" class="size-6" /> {gettext("Cash")}
-          </button>
-          <button
+          </.button>
+          <.button
             id="pos-method-card"
+            type="button"
+            variant={if(@method == "card", do: "primary", else: "outline")}
             phx-click="method"
             phx-value-method="card"
-            class={[
-              "staff-button staff-button-lg h-20 text-xl",
-              @method == "card" && "staff-button-primary"
-            ]}
+            class="staff-button-lg h-20 text-xl"
           >
             <.icon name="hero-credit-card" class="size-6" /> {gettext("Card")}
-          </button>
+          </.button>
         </div>
 
         <div :if={@method == "cash"} class="space-y-3">
@@ -584,14 +586,16 @@ defmodule DelivestWeb.Staff.PosLive.Index do
             />
           </form>
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <button
+            <.button
               :for={bill <- bills(@cart.total_amount)}
+              type="submit"
+              variant="outline"
               phx-click="bill"
               phx-value-amount={bill}
-              class="staff-button staff-button-lg font-mono"
+              class="staff-button-lg font-mono"
             >
               {Money.format(bill)}
-            </button>
+            </.button>
           </div>
           <p
             :if={@cash_given || @cash_invalid}
@@ -612,23 +616,27 @@ defmodule DelivestWeb.Staff.PosLive.Index do
         </div>
 
         <div class="grid grid-cols-3 gap-2">
-          <button
+          <.button
+            type="submit"
+            variant="outline"
             phx-click="screen"
             phx-value-to="sale"
-            class="staff-button staff-button-lg staff-button-ghost"
+            class="staff-button-lg"
           >
             {gettext("Back")}
-          </button>
-          <button
+          </.button>
+          <.button
+            type="submit"
+            variant="outline"
             id="pos-confirm"
             phx-click="confirm"
             phx-value-cart={@cart.id}
             phx-disable-with={gettext("Saving...")}
             disabled={cash_blocked?(assigns)}
-            class="staff-button staff-button-lg staff-button-success col-span-2"
+            class="staff-button-lg staff-button-success col-span-2"
           >
             {gettext("Paid")}
-          </button>
+          </.button>
         </div>
       </div>
 
@@ -643,14 +651,16 @@ defmodule DelivestWeb.Staff.PosLive.Index do
         <p :if={@done.change} id="pos-done-change" class="text-2xl">
           {gettext("Change")} <b class="font-mono">{Money.format(@done.change)}</b>
         </p>
-        <button
+        <.button
+          type="submit"
+          variant="primary"
           id="pos-next"
           phx-click="screen"
           phx-value-to="sale"
-          class="staff-button staff-button-lg staff-button-primary w-64"
+          class="staff-button-lg w-64"
         >
           {gettext("Next order")}
-        </button>
+        </.button>
       </div>
 
       <div :if={@screen == :handout} id="pos-handout" class="min-h-0 flex-1 overflow-y-auto p-4">
@@ -672,16 +682,17 @@ defmodule DelivestWeb.Staff.PosLive.Index do
               <tr :for={order <- @ready}>
                 <td class="px-3 py-2 font-mono text-2xl font-bold">#{Order.short_number(order)}</td>
                 <td class="px-3 py-2 text-right">
-                  <button
+                  <.button
+                    variant="primary"
                     id={"pos-ready-#{order.id}"}
                     type="button"
                     phx-click="hand_out"
                     phx-value-id={order.id}
                     phx-disable-with={gettext("Saving...")}
-                    class="staff-button staff-button-primary whitespace-nowrap"
+                    class="whitespace-nowrap"
                   >
                     {gettext("Hand out")} <span class="sr-only">#{Order.short_number(order)}</span>
-                  </button>
+                  </.button>
                 </td>
               </tr>
             </tbody>
@@ -712,28 +723,26 @@ defmodule DelivestWeb.Staff.PosLive.Index do
       class="flex min-h-0 w-80 flex-1 flex-col overflow-y-auto border-l border-base-300 bg-base-100 xl:w-96"
     >
       <div class="staff-control-group m-3">
-        <button
+        <.button
           id="pos-type-dine_in"
+          type="button"
+          variant={if(@cart.fulfillment_type in [nil, "dine_in"], do: "primary", else: "outline")}
           phx-click="type"
           phx-value-type="dine_in"
-          class={[
-            "staff-button staff-control-group-item flex-1",
-            @cart.fulfillment_type in [nil, "dine_in"] && "staff-button-primary"
-          ]}
+          class="staff-control-group-item flex-1"
         >
           {gettext("Dine in")}
-        </button>
-        <button
+        </.button>
+        <.button
           id="pos-type-pickup"
+          type="button"
+          variant={if(@cart.fulfillment_type == "pickup", do: "primary", else: "outline")}
           phx-click="type"
           phx-value-type="pickup"
-          class={[
-            "staff-button staff-control-group-item flex-1",
-            @cart.fulfillment_type == "pickup" && "staff-button-primary"
-          ]}
+          class="staff-control-group-item flex-1"
         >
           {gettext("Takeaway")}
-        </button>
+        </.button>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-2 sm:px-3">
@@ -764,27 +773,29 @@ defmodule DelivestWeb.Staff.PosLive.Index do
                   role="group"
                   aria-label={gettext("Quantity")}
                 >
-                  <button
+                  <.button
                     :if={!Map.get(item, :gift, false)}
+                    variant="icon"
                     type="button"
                     phx-click="less"
                     phx-value-key={key(item)}
                     aria-label={gettext("Decrease quantity of %{name}", name: item.name)}
-                    class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+                    class="staff-button-sm"
                   >
                     <.icon name="hero-minus" class="size-4" />
-                  </button>
+                  </.button>
                   <span class="w-6 text-center font-mono font-bold">{item.quantity}</span>
-                  <button
+                  <.button
                     :if={!Map.get(item, :gift, false)}
+                    variant="icon"
                     type="button"
                     phx-click="more"
                     phx-value-key={key(item)}
                     aria-label={gettext("Increase quantity of %{name}", name: item.name)}
-                    class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+                    class="staff-button-sm"
                   >
                     <.icon name="hero-plus" class="size-4" />
-                  </button>
+                  </.button>
                 </div>
               </td>
               <td class="whitespace-nowrap px-1 py-2 text-right font-mono">
@@ -803,22 +814,26 @@ defmodule DelivestWeb.Staff.PosLive.Index do
           </span>
         </div>
         <div class="flex gap-2">
-          <button
+          <.button
+            type="submit"
+            variant="outline"
             phx-click="request_clear"
             disabled={@cart.items == []}
             aria-label={gettext("Clear the check")}
-            class="staff-button staff-button-lg staff-button-ghost"
+            class="staff-button-lg"
           >
             <.icon name="hero-trash" class="size-5" />
-          </button>
-          <button
+          </.button>
+          <.button
+            type="submit"
+            variant="primary"
             id="pos-pay"
             phx-click="pay"
             disabled={@cart.items == []}
-            class="staff-button staff-button-lg staff-button-primary flex-1"
+            class="staff-button-lg flex-1"
           >
             {gettext("Pay")}
-          </button>
+          </.button>
         </div>
       </div>
     </aside>

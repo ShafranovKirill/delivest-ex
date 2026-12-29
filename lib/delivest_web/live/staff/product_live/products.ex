@@ -668,138 +668,135 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
     ]
   end
 
-  def staff_breadcrumbs(%{live_action: action} = assigns) when action in [:new, :edit] do
+  def staff_back_item(%{live_action: action} = assigns) when action in [:new, :edit] do
     product_id = if action == :edit && assigns.product, do: assigns.product.id
 
-    [
-      %{
-        id: "product-back-to-list",
-        label: gettext("Products"),
-        path: product_list_path(assigns, product_id),
-        patch: action == :new
-      }
-    ]
+    %{label: gettext("Products"), path: product_list_path(assigns, product_id)}
   end
 
-  def staff_breadcrumbs(%{live_action: :show}), do: []
+  def staff_back_item(%{live_action: :show}), do: false
 
-  def staff_breadcrumbs(_assigns), do: nil
+  def staff_back_item(_assigns), do: false
 
   def staff_page_header(assigns) do
     ~H"""
-    <%= if @live_action in [:new, :edit] do %>
-      <.page_header title={@page_title} title_in_header={false} />
-    <% else %>
-      <.page_toolbar id="products-toolbar" title={gettext("Products")} more_id="product-more-actions">
-        <:filters>
-          <.filter_bar
-            id="products-filter-bar"
-            form_id="products-filter"
-            query={@search}
-            query_name="search"
-            query_placeholder={gettext("Search products...")}
-            reset_path={~p"/staff/b/#{@current_branch}/products"}
-            history_filters={
-              %{
-                category_id: @selected_category_id,
-                is_active: if(@stopped_filter, do: "stopped", else: @selected_status)
-              }
+    <.page_toolbar
+      :if={@live_action not in [:new, :edit]}
+      id="products-toolbar"
+      more_id="product-more-actions"
+    >
+      <:filters>
+        <.filter_bar
+          id="products-filter-bar"
+          form_id="products-filter"
+          query={@search}
+          query_name="search"
+          query_placeholder={gettext("Search products...")}
+          reset_path={~p"/staff/b/#{@current_branch}/products"}
+          history_filters={
+            %{
+              category_id: @selected_category_id,
+              is_active: if(@stopped_filter, do: "stopped", else: @selected_status)
             }
-            active={@selected_category_id != nil or @selected_status != nil or @stopped_filter}
+          }
+          active={@selected_category_id != nil or @selected_status != nil or @stopped_filter}
+          compact
+        >
+          <:filter>
+            <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <.select_control id="product-products-category-id">
+                <select
+                  id="product-products-category-id"
+                  name="category_id"
+                  aria-label={gettext("Category")}
+                  class="staff-select staff-select-sm w-full sm:w-36 shrink-0"
+                >
+                  <option value="">{gettext("All categories")}</option>
+                  <%= for cat <- @categories do %>
+                    <option value={cat.id} selected={@selected_category_id == cat.id}>
+                      {cat.name}
+                    </option>
+                  <% end %>
+                </select>
+              </.select_control>
+              <.select_control id="product-products-is-active">
+                <select
+                  id="product-products-is-active"
+                  name="is_active"
+                  aria-label={gettext("Status")}
+                  class="staff-select staff-select-sm w-full sm:w-36 shrink-0"
+                >
+                  <option value="">{gettext("All statuses")}</option>
+                  <option value="true" selected={@selected_status == true}>
+                    {gettext("Active")}
+                  </option>
+                  <option value="false" selected={@selected_status == false}>
+                    {gettext("Inactive")}
+                  </option>
+                  <option value="stopped" selected={@stopped_filter}>
+                    {gettext("In stop list")}
+                  </option>
+                </select>
+              </.select_control>
+            </div>
+          </:filter>
+        </.filter_bar>
+      </:filters>
+      <:more_actions>
+        <.button
+          variant="outline"
+          id="product-operations-link"
+          navigate={
+            ~p"/staff/b/#{@current_branch}/products/operations?#{build_query_params(assigns, %{})}"
+          }
+          class="staff-button-sm justify-start"
+        >
+          <.icon name="hero-wrench-screwdriver" class="size-4" /> {gettext("Product operations")}
+        </.button>
+        <.button
+          :if={Identity.can?(@current_staff, "products.create") and not @crm_menu}
+          variant="outline"
+          id="bulk-add-products"
+          navigate={~p"/staff/b/#{@current_branch}/products/bulk"}
+          class="staff-button-sm justify-start"
+        >
+          <.icon name="hero-plus" class="size-4" /> {gettext("Bulk add")}
+        </.button>
+        <details class="w-full border-t border-base-300 pt-1">
+          <%!-- admin-ui-guard: specialized native details summary preserves column chooser disclosure semantics. --%>
+          <summary class="staff-button staff-button-outline staff-button-sm w-full cursor-pointer justify-start">
+            <.icon name="hero-adjustments-horizontal" class="size-4" /> {gettext("Visible columns")}
+            <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
+          </summary>
+          <.table_column_chooser
+            id="products"
+            columns={product_columns()}
+            staff_id={to_string(@current_staff.id)}
+            list_id="products"
             compact
-          >
-            <:filter>
-              <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                <.select_control id="product-products-category-id">
-                  <select
-                    id="product-products-category-id"
-                    name="category_id"
-                    aria-label={gettext("Category")}
-                    class="staff-select staff-select-sm w-full sm:w-36 shrink-0"
-                  >
-                    <option value="">{gettext("All categories")}</option>
-                    <%= for cat <- @categories do %>
-                      <option value={cat.id} selected={@selected_category_id == cat.id}>
-                        {cat.name}
-                      </option>
-                    <% end %>
-                  </select>
-                </.select_control>
-                <.select_control id="product-products-is-active">
-                  <select
-                    id="product-products-is-active"
-                    name="is_active"
-                    aria-label={gettext("Status")}
-                    class="staff-select staff-select-sm w-full sm:w-36 shrink-0"
-                  >
-                    <option value="">{gettext("All statuses")}</option>
-                    <option value="true" selected={@selected_status == true}>
-                      {gettext("Active")}
-                    </option>
-                    <option value="false" selected={@selected_status == false}>
-                      {gettext("Inactive")}
-                    </option>
-                    <option value="stopped" selected={@stopped_filter}>
-                      {gettext("In stop list")}
-                    </option>
-                  </select>
-                </.select_control>
-              </div>
-            </:filter>
-          </.filter_bar>
-        </:filters>
-        <:more_actions>
-          <.link
-            id="product-operations-link"
-            navigate={
-              ~p"/staff/b/#{@current_branch}/products/operations?#{build_query_params(assigns, %{})}"
-            }
-            class="staff-button staff-button-ghost staff-button-sm justify-start"
-          >
-            <.icon name="hero-wrench-screwdriver" class="size-4" /> {gettext("Product operations")}
-          </.link>
-          <.link
-            :if={Identity.can?(@current_staff, "products.create") and not @crm_menu}
-            id="bulk-add-products"
-            navigate={~p"/staff/b/#{@current_branch}/products/bulk"}
-            class="staff-button staff-button-ghost staff-button-sm justify-start"
-          >
-            <.icon name="hero-plus" class="size-4" /> {gettext("Bulk add")}
-          </.link>
-          <details class="w-full border-t border-base-300 pt-1">
-            <summary class="staff-button staff-button-ghost staff-button-sm w-full cursor-pointer justify-start">
-              <.icon name="hero-adjustments-horizontal" class="size-4" /> {gettext("Visible columns")}
-              <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
-            </summary>
-            <.table_column_chooser
-              id="products"
-              columns={product_columns()}
-              staff_id={to_string(@current_staff.id)}
-              list_id="products"
-              compact
-            />
-          </details>
-        </:more_actions>
-      </.page_toolbar>
-    <% end %>
+          />
+        </details>
+      </:more_actions>
+    </.page_toolbar>
     """
   end
 
   def staff_header_action(assigns) do
     ~H"""
     <%= if @live_action in [:new, :edit] do %>
-      <button
+      <.button
+        variant="primary"
         type="submit"
         form="product-form"
-        class="staff-button staff-button-primary"
         data-staff-save={if @live_action == :new, do: "create", else: "edit"}
-      >{if @live_action == :new, do: gettext("Create Product"), else: gettext("Save")}</button>
+      >{if @live_action == :new, do: gettext("Create Product"), else: gettext("Save")}</.button>
     <% else %>
       <.button
         :if={Identity.can?(@current_staff, "products.create") and not @crm_menu}
+        variant="primary"
         id="create-product"
         patch={~p"/staff/b/#{@current_branch}/products/new?#{build_query_params(assigns, %{})}"}
-        class="staff-button staff-button-primary staff-button-sm"
+        class="staff-button-sm"
         aria-label={gettext("Create Product")}
       >
         <.icon name="hero-plus" class="size-4" />
@@ -846,12 +843,13 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           }
           class="mb-3 flex flex-wrap items-center gap-2 sm:hidden"
         >
-          <button
+          <.button
+            variant="outline"
             id="product-select-page"
             type="button"
             phx-click="select_product_page"
-            class="staff-button staff-button-ghost staff-button-sm"
-          >{gettext("Select all on this page")}</button>
+            class="staff-button-sm"
+          >{gettext("Select all on this page")}</.button>
           <span class="text-sm text-base-content/70">
             {gettext("%{count} products on this page", count: MapSet.size(@page_product_ids))}
           </span>
@@ -914,7 +912,8 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
               Identity.can?(@current_staff, "products.update") or
                 (Identity.can?(@current_staff, "products.delete") and not @crm_menu)
             }>
-              <button
+              <.button
+                variant="icon"
                 id={"product-row-more-#{prod.id}"}
                 type="button"
                 popovertarget={"product-row-actions-#{prod.id}"}
@@ -923,11 +922,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
                 aria-expanded="false"
                 phx-mounted={JS.ignore_attributes(["aria-expanded"])}
                 aria-controls={"product-row-actions-#{prod.id}"}
-                class="staff-button staff-button-ghost staff-icon-button staff-button-sm"
+                class="staff-button-sm"
                 aria-label={gettext("Actions for %{name}", name: prod.name)}
                 title={gettext("Actions")}
                 style={"anchor-name: --product-actions-#{prod.id}"}
-              ><.icon name="hero-ellipsis-horizontal" class="size-5" /></button>
+              ><.icon name="hero-ellipsis-horizontal" class="size-5" /></.button>
               <.action_menu_content
                 id={"product-row-actions-#{prod.id}"}
                 popover="auto"
@@ -1069,15 +1068,18 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           count={length(@selected_ids)}
           clear_event="clear_selection"
         >
-          <.link
+          <.button
             :if={Identity.can?(@current_staff, "products.create")}
+            variant="outline"
             navigate={~p"/staff/b/#{@current_branch}/products/operations?#{[ids: @selected_ids]}"}
-            class="staff-button staff-button-ghost staff-button-sm"
-          >Копировать выбранные</.link>
+            class="staff-button-sm"
+          >Копировать выбранные</.button>
           <.button
             :if={Identity.can?(@current_staff, "products.delete") and not @crm_menu}
+            variant="outline"
             phx-click="bulk_delete_click"
-            class="staff-button staff-button-ghost staff-button-sm text-error hover:bg-error/10"
+            type="button"
+            class="staff-button-sm text-error hover:bg-error/10"
           >
             <.icon name="hero-trash" class="size-4" />
             {gettext("Delete")}
@@ -1103,19 +1105,19 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
             stops={Map.get(@stops, @product.id, [])}
           />
           <div class="mt-6 flex justify-end gap-2">
-            <.link
+            <.button
+              variant="outline"
               id="product-back-to-list"
               patch={product_list_path(assigns, @product.id)}
-              class="staff-button staff-button-ghost"
-            >{gettext("Back to products")}</.link>
-            <.link
+            >{gettext("Back to products")}</.button>
+            <.button
               :if={Identity.can?(@current_staff, "products.update")}
+              variant="primary"
               id="product-edit-link"
               navigate={
                 ~p"/staff/b/#{@current_branch}/products/#{@product.id}/edit?#{build_query_params(assigns, %{})}"
               }
-              class="staff-button staff-button-primary"
-            >{gettext("Edit")}</.link>
+            >{gettext("Edit")}</.button>
           </div>
         </.slide_over>
       <% end %>

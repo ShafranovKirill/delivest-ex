@@ -174,34 +174,37 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header title={gettext("Kitchen")} subtitle={@current_branch.name}>
+    <.page_header subtitle={@current_branch.name}>
       <:actions>
         <span id="kitchen-clock" class="font-mono text-lg font-bold">
           {clock(@now, @current_branch.id)}
         </span>
-        <button
+        <.button
+          variant="primary"
           id="kitchen-start"
           type="button"
           data-kitchen-start
-          class="staff-button staff-button-primary staff-button-sm"
+          class="staff-button-sm"
         >
           <.icon name="hero-arrows-pointing-out" class="size-4" /> {gettext("Full screen")}
-        </button>
-        <.link
+        </.button>
+        <.button
           :if={
             Identity.can?(@current_staff, "delivery.read") or
               (Identity.can?(@current_staff, "branches.read") and
                  Identity.can?(@current_staff, "branches.update"))
           }
+          variant="outline"
           id="kitchen-order-timing"
           navigate={~p"/staff/branches/#{@current_branch.slug}/edit/timing"}
-          class="staff-button staff-button-outline staff-button-sm"
-        >{gettext("Order timing")}</.link>
-        <.link
+          class="staff-button-sm"
+        >{gettext("Order timing")}</.button>
+        <.button
+          variant="outline"
           id="kitchen-exit"
           navigate={DelivestWeb.KitchenAccess.fallback_path(@current_staff, @current_branch)}
-          class="staff-button staff-button-ghost staff-button-sm"
-        >{gettext("Exit")}</.link>
+          class="staff-button-sm"
+        >{gettext("Exit")}</.button>
       </:actions>
     </.page_header>
     """
@@ -233,14 +236,15 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
           <span id="kitchen-fullscreen-clock" class="font-mono text-2xl font-bold">
             {clock(@now, @current_branch.id)}
           </span>
-          <button
+          <.button
+            variant="outline"
             id="kitchen-stop"
             type="button"
             data-kitchen-stop
-            class="staff-button staff-button-ghost staff-button-sm"
+            class="staff-button-sm"
           >
             <.icon name="hero-arrows-pointing-in" class="size-4" /> {gettext("Exit full screen")}
-          </button>
+          </.button>
         </div>
       </header>
 
@@ -381,29 +385,31 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
       </p>
 
       <div class="p-3">
-        <button
+        <.button
           :if={!@pending}
+          variant="outline"
           id={"ready-#{@order.id}"}
           type="button"
           phx-click="ready"
           phx-value-id={@order.id}
-          class="staff-button staff-button-success staff-button-lg h-16 w-full text-2xl"
+          class="staff-button-success staff-button-lg h-16 w-full text-2xl"
         >
           {gettext("Done")}
-        </button>
+        </.button>
         <div :if={@pending} class="flex items-center gap-3">
           <span class="flex-1 text-center text-2xl font-black text-success">
             {gettext("Done")} ✓
           </span>
-          <button
+          <.button
+            variant="outline"
             id={"undo-#{@order.id}"}
             type="button"
             phx-click="undo"
             phx-value-id={@order.id}
-            class="staff-button staff-button-outline staff-button-lg h-16 text-xl"
+            class="staff-button-lg h-16 text-xl"
           >
             {gettext("Undo")}
-          </button>
+          </.button>
         </div>
       </div>
     </article>

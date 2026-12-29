@@ -42,9 +42,10 @@ defmodule DelivestWeb.KitchenControl do
       name="staff-header-menu"
       phx-mounted={JS.ignore_attributes("open")}
     >
+      <%!-- admin-ui-guard: specialized native details summary preserves keyboard and disclosure behavior. --%>
       <summary
+        class="staff-button staff-button-sm staff-button-outline"
         id="kitchen-late-trigger"
-        class="staff-button staff-button-sm staff-button-ghost"
         aria-label={"#{gettext("The kitchen is late")} · #{length(@orders)}"}
         aria-controls="kitchen-late-orders"
         title={gettext("The kitchen is late")}

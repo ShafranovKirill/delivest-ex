@@ -103,7 +103,7 @@ defmodule DelivestWeb.Staff.SubsectionNavigation do
       data-slot="tabs-list"
       role="group"
       aria-label={gettext("Page sections")}
-      class="inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-box bg-base-200 p-1"
+      class="staff-tabs staff-tabs-box inline-flex w-fit max-w-full gap-1 overflow-x-auto whitespace-nowrap"
     >
       <button
         :for={tab <- @tab}
@@ -114,11 +114,8 @@ defmodule DelivestWeb.Staff.SubsectionNavigation do
         data-state={if @active == tab.value, do: "active", else: "inactive"}
         aria-pressed={to_string(@active == tab.value)}
         class={[
-          "inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary",
-          if(@active == tab.value,
-            do: "bg-base-100 text-base-content shadow-sm",
-            else: "text-base-content/65 hover:text-base-content"
-          )
+          "staff-tab inline-flex shrink-0 items-center gap-2 focus-visible:outline-2 focus-visible:outline-primary",
+          @active == tab.value && "staff-tab-active"
         ]}
       >
         <.icon :if={tab[:icon]} name={tab.icon} class="size-4" />

@@ -33,6 +33,7 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     assert has_element?(lv, "#client-summary")
     assert has_element?(lv, "#client-finance-stats")
     assert has_element?(lv, "#client-order-#{order.id}")
+    refute has_element?(lv, "#client-order-history-pagination")
 
     html = lv |> element("#client-order-#{order.id} button") |> render_click()
     assert html =~ "Edit Order"
@@ -58,7 +59,11 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     order = order_fixture(branch.id, attrs: %{"customer_phone" => "+79991112255"})
     {:ok, lv, _html} = live(conn, ~p"/staff/clients/#{order.client_id}?search=Anna&page=2")
 
-    assert has_element?(lv, "#staff-page-header a[href='/staff/clients?page=2&search=Anna']")
+    assert has_element?(
+             lv,
+             "#staff-header .staff-header-back[href='/staff/clients?page=2&search=Anna']"
+           )
+
     assert has_element?(lv, "a[href='/staff/clients/#{order.client_id}/edit?page=2&search=Anna']")
   end
 
@@ -100,12 +105,22 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     )
 
     refute has_element?(lv, "#client-order-#{latest.id}")
+    refute has_element?(lv, "#client-order-#{oldest.id}")
+    assert has_element?(lv, "#{pagination} a[rel='next']")
+
+    lv |> element(~s{#{pagination} a[rel="next"]}) |> render_click()
+
+    assert_patch(
+      lv,
+      ~p"/staff/clients/#{client.id}?orders_page=3&page=7&return_row=true&search=Anna"
+    )
+
     assert has_element?(lv, "#client-order-#{oldest.id}")
     refute has_element?(lv, "#{pagination} a[rel='next']")
 
     assert has_element?(
              lv,
-             "#staff-page-header a[href='/staff/clients?page=7&search=Anna#clients-#{client.id}']"
+             "#staff-header .staff-header-back[href='/staff/clients?page=7&search=Anna#clients-#{client.id}']"
            )
 
     lv |> element("#client-order-#{oldest.id} button") |> render_click()
@@ -135,7 +150,9 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     refute has_element?(lv, "#client-summary")
     refute has_element?(lv, "#client-finance-stats")
     refute has_element?(lv, "#client-order-history-pagination")
-    assert has_element?(lv, "#staff-page-header")
+    client = Repo.get!(Delivest.Identity.Client, order.client_id)
+    assert has_element?(lv, "#staff-header-page-title", client.name || client.phone)
+    assert has_element?(lv, "#staff-header .staff-header-back[aria-label='Clients']")
   end
 
   test "open card refreshes branch history and financial visibility after access changes" do

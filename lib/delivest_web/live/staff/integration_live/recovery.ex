@@ -205,12 +205,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.Recovery do
     Crm.unknown_syncs_page(staff, branch_id, cursor, Keyword.put(opts, :seen, seen))
   end
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-      title={gettext("Delivery recovery")}
       subtitle={gettext("Compare the provider record before confirming or retrying a delivery.")}
     >
       <:actions>
@@ -335,26 +338,28 @@ defmodule DelivestWeb.Staff.IntegrationLive.Recovery do
               do: gettext("Mark execution confirmed"),
               else: gettext("Retry after checking")}
           </span>
-          <button
+          <.button
+            variant="primary"
             id="recovery-confirm-button"
             type="button"
             phx-click="confirm"
-            class="staff-button staff-button-primary staff-button-sm"
+            class="staff-button-sm"
           >
             {if @pending.action == "done",
               do: gettext("Confirm execution"),
               else: gettext("Confirm retry")}
-          </button>
-          <button
+          </.button>
+          <.button
+            variant="outline"
             autofocus
             data-dialog-dismiss
             id="recovery-cancel-button"
             type="button"
             phx-click="cancel"
-            class="staff-button staff-button-ghost staff-button-sm"
+            class="staff-button-sm"
           >
             {gettext("Cancel")}
-          </button>
+          </.button>
         </div>
       </dialog>
     </div>
@@ -403,9 +408,10 @@ defmodule DelivestWeb.Staff.IntegrationLive.Recovery do
     <div class="flex flex-wrap justify-end gap-2">
       <.button
         :for={{action, label} <- [{"retry", gettext("Retry after checking")}, {"done", @done_label}]}
+        variant="outline"
         id={"#{@kind}-#{action}-#{@dom_id}"}
         type="button"
-        class="staff-button staff-button-outline staff-button-sm"
+        class="staff-button-sm"
         phx-click="choose"
         phx-value-kind={@kind}
         phx-value-id={@record_id}

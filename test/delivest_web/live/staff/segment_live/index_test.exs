@@ -24,7 +24,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     Repo.insert!(%Segment{name: "First visible", kind: :manual, scope: :franchise})
 
     {:ok, single, _} = live(conn, ~p"/staff/segments")
-    assert has_element?(single, "#segments-toolbar h1.sr-only", "Сегменты")
+    assert has_element?(single, "#staff-header-page-title", "Сегменты")
 
     assert has_element?(
              single,
@@ -146,7 +146,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     assert {:ok, []} = Segments.list_members(staff, group.id)
 
     {:ok, detail, _} = live(conn, ~p"/staff/segments/#{group.id}")
-    assert has_element?(detail, "#segments-toolbar h1.sr-only", "Сегменты")
+    assert has_element?(detail, "#staff-header-page-title", "Сегменты")
     assert has_element?(detail, "#segments-toolbar #segment-edit-link")
     refute has_element?(detail, "#segment-clients")
     detail |> element("a[role='tab']", "Клиенты") |> render_click()

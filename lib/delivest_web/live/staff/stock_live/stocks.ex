@@ -195,17 +195,18 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="banners-toolbar" title={gettext("Banners")}>
+    <.page_toolbar id="banners-toolbar">
       <:primary_action>
-        <.link
+        <.button
           :if={Identity.can?(@current_staff, "stocks.create")}
+          variant="primary"
           id="stock-create"
           patch={~p"/staff/b/#{@current_branch}/stocks/new"}
-          class="staff-button staff-button-primary staff-button-sm"
+          class="staff-button-sm"
         >
           <.icon name="hero-plus" class="size-5" />
           {gettext("Create Banner")}
-        </.link>
+        </.button>
       </:primary_action>
     </.page_toolbar>
     """
@@ -284,28 +285,30 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
         </:col>
         <:action :let={stock}>
           <div class="flex items-center gap-1 sm:w-max">
-            <.link
+            <.button
               :if={Identity.can?(@current_staff, "stocks.update")}
+              variant="icon"
               id={"stock-edit-#{stock.id}"}
               patch={~p"/staff/b/#{@current_branch}/stocks/#{stock.id}/edit"}
-              class="staff-button staff-button-sm staff-button-ghost staff-icon-button text-info"
+              class="staff-button-sm text-info"
               title={gettext("Edit")}
               aria-label={gettext("Edit")}
             >
               <.icon name="hero-pencil-square" class="w-5 h-5" />
-            </.link>
+            </.button>
 
-            <button
+            <.button
               :if={Identity.can?(@current_staff, "stocks.delete")}
+              variant="icon"
               type="button"
               phx-click="delete_click"
               phx-value-id={stock.id}
-              class="staff-button staff-button-sm staff-button-ghost staff-icon-button text-error"
+              class="staff-button-sm text-error"
               title={gettext("Delete")}
               aria-label={gettext("Delete")}
             >
               <.icon name="hero-trash" class="w-5 h-5" />
-            </button>
+            </.button>
           </div>
         </:action>
       </.table>

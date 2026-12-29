@@ -434,13 +434,14 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
 
   defp board_url(_branch), do: nil
 
+  def staff_back_item(assigns),
+    do: %{path: back(assigns.branch, assigns.section), label: gettext("Back")}
+
   def staff_page_header(%{section: nil} = assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
       navigation_label={gettext("Settings")}
-      title={@page_title}
-      back={back(@branch, nil)}
     >
       <:actions :if={@can_edit_identity and !@branch.is_active}>
         <.status_badge id="branch-status" tone={:error} label={gettext("Branch is not active")} />
@@ -454,18 +455,16 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
     <.page_header
       compact={assigns[:compact_settings_header] || false}
       navigation_label={gettext("Settings")}
-      title={@page_title}
-      back={back(@branch, @section)}
     >
       <:actions :if={is_nil(@branch.id)}>
-        <button
+        <.button
+          variant="primary"
           id="branch-save"
           type="submit"
           form="branch-form"
           data-staff-save="create"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """
@@ -543,13 +542,13 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
             "Transfer this branch's storefront settings, catalog and images between sites running the same build. The storefront appearance is shared across the destination site."
           )}
         </p>
-        <a
+        <.button
+          variant="outline"
           id="snapshot-export"
           href={~p"/staff/b/#{@branch.slug}/site-snapshot"}
-          class="staff-button staff-button-outline"
         >
           {gettext("Download site snapshot")}
-        </a>
+        </.button>
         <.form
           for={to_form(%{}, as: :snapshot)}
           id="snapshot-import-form"
@@ -588,16 +587,16 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           {gettext("Import target: %{branch}", branch: @branch.name)}
           {"\n" <> branch_address(@branch)}
         </p>
-        <button
+        <.button
           :if={@snapshot_ready}
+          variant="danger"
           id="snapshot-import-confirm"
           type="button"
           phx-click="request_snapshot_import"
           disabled={@snapshot_busy}
-          class="staff-button staff-button-danger"
         >
           {gettext("Import")}
-        </button>
+        </.button>
       </section>
       <.confirm_dialog
         :if={@snapshot_confirm_open}
@@ -654,14 +653,14 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
         </div>
         <p :if={@url} id="board-copy-status" role="status" class="text-sm text-base-content/70"></p>
 
-        <button
+        <.button
+          variant="primary"
           id="board-reset"
           type="button"
           phx-click={if @url, do: "request_board_reset", else: "reset_board_token"}
-          class="staff-button staff-button-primary"
         >
           {if @url, do: gettext("New link"), else: gettext("Create link")}
-        </button>
+        </.button>
       </section>
       <.confirm_dialog
         :if={@board_reset_open}

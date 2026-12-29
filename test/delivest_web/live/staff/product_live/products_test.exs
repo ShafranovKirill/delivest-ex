@@ -159,7 +159,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
            )
 
     assert Enum.empty?(LazyHTML.query(document, "#staff-header #staff-header-context"))
-    assert Enum.any?(LazyHTML.query(document, "main .staff-page-toolbar h1"))
+    assert Enum.any?(LazyHTML.query(document, "#staff-header-page-title"))
     assert Enum.any?(LazyHTML.query(document, "main .staff-page-toolbar-actions"))
   end
 
@@ -582,7 +582,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
              ) == 6
 
       refute has_element?(lv, "#staff-header-context")
-      assert has_element?(lv, "main #products-toolbar h1.sr-only", "Products")
+      assert has_element?(lv, "#staff-header-page-title", "Products")
       assert has_element?(lv, "#products-toolbar #products-filter")
       refute has_element?(lv, "#products-filter button[type='submit']")
       assert has_element?(lv, "#staff-header-page-actions #create-product")
@@ -728,11 +728,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
               )
         end
 
-        if path == "/bulk" do
-          assert has_element?(lv, "main #staff-page-header h1", title)
-        else
-          assert has_element?(lv, "main .staff-page-toolbar h1", title)
-        end
+        assert has_element?(lv, "#staff-header-page-title", title)
 
         refute has_element?(lv, "#staff-header-context")
 

@@ -6,14 +6,15 @@ defmodule DelivestWeb.NewOrdersBell do
 
   def new_orders_bell(assigns) do
     ~H"""
-    <.link
+    <.button
+      variant="icon"
       id="header-new-orders"
       phx-hook=".NewOrdersBell"
       data-count={@count}
       data-notice={gettext("New order")}
       data-notice-body={@branch.name}
       navigate={~p"/staff/b/#{@branch}/orders?status=created"}
-      class="staff-button staff-button-ghost staff-icon-button relative"
+      class="relative"
       aria-label={gettext("Orders awaiting confirmation")}
       title={gettext("Orders awaiting confirmation")}
     >
@@ -25,7 +26,7 @@ defmodule DelivestWeb.NewOrdersBell do
       >
         {@count}
       </span>
-    </.link>
+    </.button>
 
     <script :type={Phoenix.LiveView.ColocatedHook} name=".NewOrdersBell">
       const titlePrefix = /^\(\d+\) /

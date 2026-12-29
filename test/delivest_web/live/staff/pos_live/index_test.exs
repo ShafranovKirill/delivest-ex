@@ -16,12 +16,14 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
       insert(:staff, name: "Ольга", role: build(:role, permissions: ["orders.read", "pos.use"]))
 
     insert(:staff_branch, staff: cashier, branch: branch)
-    product = menu_product(branch, menu_category(branch), price: 25_000)
+    category = menu_category(branch)
+    product = menu_product(branch, category, price: 25_000)
 
     %{
       conn: init_test_session(conn, %{"staff_id" => cashier.id}),
       branch: branch,
       cashier: cashier,
+      category: category,
       product: product
     }
   end
@@ -42,8 +44,8 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
     assert has_element?(lv, "#pos header #pos-fullscreen")
     assert has_element?(lv, "#pos header a[href='/staff/b/#{ctx.branch.slug}/orders']")
 
-    lv |> element("#pos-product-#{ctx.product.id}") |> render_click()
-    lv |> element("#pos-product-#{ctx.product.id}") |> render_click()
+    lv |> element("#pos-product-#{ctx.category.id}-#{ctx.product.id}") |> render_click()
+    lv |> element("#pos-product-#{ctx.category.id}-#{ctx.product.id}") |> render_click()
     lv |> element("#pos-type-pickup") |> render_click()
     assert lv |> element("#pos-check-total") |> render() =~ "500"
 
@@ -72,9 +74,27 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
     assert Repo.reload!(order).status == :completed
   end
 
+  test "popular and category tiles have unique IDs but add the same product", ctx do
+    alias Delivest.Popular.{Entry, Settings}
+
+    Repo.insert!(%Settings{branch_id: ctx.branch.id, mode: :manual, show_in_menu: true})
+    Repo.insert!(%Entry{branch_id: ctx.branch.id, product_id: ctx.product.id})
+    Delivest.Net.Catalogs.clear_menu_cache(ctx.branch.id)
+
+    {:ok, lv, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
+    popular = "#pos-product-00000000-0000-4000-8000-000000000001-#{ctx.product.id}"
+    category = "#pos-product-#{ctx.category.id}-#{ctx.product.id}"
+
+    assert has_element?(lv, popular <> "[phx-value-id='#{ctx.product.id}']")
+    assert has_element?(lv, category <> "[phx-value-id='#{ctx.product.id}']")
+    lv |> element(popular) |> render_click()
+    lv |> element(category) |> render_click()
+    assert lv |> element("#pos-check-total") |> render() =~ "500"
+  end
+
   test "card payment needs no cash", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
-    lv |> element("#pos-product-#{ctx.product.id}") |> render_click()
+    lv |> element("#pos-product-#{ctx.category.id}-#{ctx.product.id}") |> render_click()
     lv |> element("#pos-pay") |> render_click()
     lv |> element("#pos-method-card") |> render_click()
     lv |> element("#pos-confirm") |> render_click()
@@ -85,7 +105,7 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
 
   test "zero cash blocks payment and another tab can recover the committed sale", ctx do
     {:ok, first, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
-    first |> element("#pos-product-#{ctx.product.id}") |> render_click()
+    first |> element("#pos-product-#{ctx.category.id}-#{ctx.product.id}") |> render_click()
 
     {:ok, second, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
     first |> element("#pos-pay") |> render_click()
@@ -130,7 +150,7 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
     end
 
     {:ok, lv, _} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")
-    lv |> element("#pos-product-#{ctx.product.id}") |> render_click()
+    lv |> element("#pos-product-#{ctx.category.id}-#{ctx.product.id}") |> render_click()
     lv |> element("#pos-pay") |> render_click()
     lv |> form("#pos-cash", %{cash: "500"}) |> render_change()
     lv |> element("#pos-confirm") |> render_click()

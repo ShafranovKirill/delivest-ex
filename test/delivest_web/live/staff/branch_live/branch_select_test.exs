@@ -21,8 +21,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
       assert html =~ "Select a branch"
       assert has_element?(lv, "#branch-select-page")
       refute has_element?(lv, "#staff-context-navigation[data-branch-chooser-nav='true']")
-      assert has_element?(lv, "main #staff-page-header h1", "Select a branch")
-      assert render(element(lv, "#staff-page-header")) =~ "Select a branch"
+      assert has_element?(lv, "#staff-header-page-title", "Select a branch")
       assert has_element?(lv, "#branch-select-card-#{branch.id}", "North Branch")
 
       assert has_element?(
@@ -141,7 +140,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
       {:ok, view, _} = live(conn, chooser)
 
       assert has_element?(view, "#branch-select-page")
-      assert has_element?(view, "#staff-page-header a[href='/staff/dashboard']")
+      assert has_element?(view, "#staff-header .staff-header-back[href='/staff/network']")
       refute has_element?(view, "#branch-select-dialog")
       refute has_element?(view, "#branch-select-all")
 
@@ -267,7 +266,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
       live(conn, "/staff/branches/select?modal=true&from=https%3A%2F%2Fevil.example")
 
     refute has_element?(invalid, "#branch-select-dialog")
-    refute has_element?(invalid, "#staff-page-header a")
+    refute has_element?(invalid, "#staff-header .staff-header-back")
     assert has_element?(invalid, "#branch-select-card-#{branch.id}")
 
     chooser =
@@ -277,7 +276,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
       )
 
     {:ok, view, _} = live(conn, chooser)
-    assert has_element?(view, "#staff-page-header a[href='/staff/dashboard']")
+    assert has_element?(view, "#staff-header .staff-header-back[href='/staff/network']")
     refute has_element?(view, "#branch-select-dialog")
 
     legacy = chooser <> "&modal=true"
@@ -334,7 +333,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
       get(network_conn, "/staff/branches/all?" <> URI.encode_query(%{"from" => source}))
 
     assert redirected_to(selected) ==
-             "/staff/statistics?from=2026-11-01&period=custom&to=2026-11-07"
+             "/staff/network/sales?from=2026-11-01&period=custom&to=2026-11-07"
   end
 
   test "general chooser excludes network card for kitchen and branch creation", %{conn: conn} do
@@ -379,7 +378,15 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
              Features.configure("analytics_links", {:branch, enabled.id}, true, actor: "test")
 
     conn = init_test_session(conn, %{"staff_id" => staff.id})
-    source = "/staff/analytics/sources?period=month"
+
+    assert is_nil(
+             DelivestWeb.StaffBranchPath.selection_path(
+               "/staff/analytics/sources?period=month",
+               "/staff/dashboard"
+             )
+           )
+
+    source = "/staff/b/#{enabled.slug}/analytics/sources?period=month"
     chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/dashboard")
     {:ok, view, _} = live(conn, chooser)
 
@@ -397,7 +404,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     assert redirected_to(selected) == "/staff/b/#{enabled.slug}/analytics/sources?period=month"
 
     all = get(conn, "/staff/branches/all?" <> URI.encode_query(%{"from" => source}))
-    assert redirected_to(all) == source
+    assert redirected_to(all) == "/staff/network/sources?period=month"
   end
 
   test "analytics chooser hides network choice without network permission", %{conn: conn} do
@@ -407,7 +414,10 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
     chooser =
-      DelivestWeb.StaffBranchPath.selection_path("/staff/statistics", "/staff/dashboard")
+      DelivestWeb.StaffBranchPath.selection_path(
+        "/staff/b/#{branch.slug}/statistics",
+        "/staff/dashboard"
+      )
 
     {:ok, view, _} = live(conn, chooser)
     assert has_element?(view, "#branch-select-go-#{branch.id}")

@@ -75,12 +75,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.Routes do
   defp source_icon("staff"), do: "hero-computer-desktop"
   defp source_icon(_source), do: "hero-shopping-bag"
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-      title={gettext("Order routes")}
       subtitle={gettext("Where orders come from and which of them go further to the CRM.")}
     />
     """

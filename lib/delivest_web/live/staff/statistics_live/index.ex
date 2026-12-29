@@ -1171,38 +1171,17 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           phx-change="filter"
           class="flex min-w-0 flex-wrap items-center gap-2 [&>fieldset]:mb-0 [&>fieldset]:w-auto"
         >
-          <label for="statistics-period" class="text-xs text-base-content/70">{gettext("Period")}</label>
-          <.select_control id="statistics-period">
-            <select
-              id="statistics-period"
-              name="period"
-              aria-label={gettext("Period")}
-              class="staff-select staff-select-sm w-56 max-w-full"
-            >
-              <option :for={preset <- Analytics.presets()} value={preset} selected={preset == @preset}>
-                {preset_label(preset)}
-              </option>
-            </select>
-          </.select_control>
-          <%= if @preset == "custom" do %>
-            <input
-              type="date"
-              data-range-date
-              aria-label={gettext("From")}
-              name="from"
-              value={@custom_from}
-              class="staff-input staff-input-sm w-36"
-            />
-            <input
-              type="date"
-              data-range-date
-              aria-label={gettext("To")}
-              name="to"
-              value={@custom_to}
-              class="staff-input staff-input-sm w-36"
-            />
-            <.calendar_control id="statistics-period-calendar" fields={["from", "to"]} />
-          <% end %>
+          <DelivestWeb.Staff.ReportPeriodFields.preset_period_fields
+            id="statistics-period"
+            name="period"
+            value={@preset}
+            options={Enum.map(Analytics.presets(), &{preset_label(&1), &1})}
+            from_name="from"
+            to_name="to"
+            from_value={@custom_from}
+            to_value={@custom_to}
+            calendar_id="statistics-period-calendar"
+          />
           <.input
             :if={@tab in ~w(channels comparison franchise)}
             field={@form[:channel]}
@@ -1256,13 +1235,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
             </select>
           </.select_control>
         </.form>
-        <button
+        <.button
           :if={@tab in ~w(overview sales)}
+          variant="outline"
           id="statistics-compare"
           type="button"
           phx-click="open_comparison"
-          class="staff-page-primary-action staff-button staff-button-sm staff-button-outline"
-        >{gettext("Compare periods")}</button>
+          class="staff-page-primary-action staff-button-sm"
+        >{gettext("Compare periods")}</.button>
       </div>
     </div>
     """
@@ -1365,15 +1345,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
               fields={["compare_from", "compare_to"]}
             />
             <div class="flex flex-wrap items-center gap-2 pb-0.5">
-              <button type="submit" class="staff-button staff-button-sm staff-button-primary">{gettext(
+              <.button variant="primary" type="submit" class="staff-button-sm">{gettext(
                 "Apply comparison"
-              )}</button>
-              <button
+              )}</.button>
+              <.button
+                variant="outline"
                 type="button"
                 data-staff-dialog-cancel
                 phx-click="cancel_comparison"
-                class="staff-button staff-button-sm staff-button-ghost"
-              >{gettext("Cancel")}</button>
+                class="staff-button-sm"
+              >{gettext("Cancel")}</.button>
             </div>
           </.form>
         </div>
@@ -1398,14 +1379,15 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         <p :if={@compare?}>
           {gettext("Comparison period")}: <strong>{format_period(@comparison_period)}</strong>
         </p>
-        <button
+        <.button
+          variant="outline"
           id="statistics-close-comparison"
           type="button"
           phx-click="close_comparison"
-          class="staff-button staff-button-sm staff-button-ghost"
+          class="staff-button-sm"
         >
           {gettext("Close comparison")}
-        </button>
+        </.button>
       </div>
 
       <p :if={is_nil(@tab)} id="statistics-choose-branch" class="staff-alert">
@@ -1438,13 +1420,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         >
           {gettext("Some daily totals are updating. The latest published figures are shown.")}
         </p>
-        <button
+        <.button
           :if={@refresh_retry?}
+          variant="outline"
           id="statistics-overview-retry"
           type="button"
           phx-click="refresh_report"
-          class="staff-button staff-button-sm staff-button-outline"
-        >{gettext("Try again")}</button>
+          class="staff-button-sm"
+        >{gettext("Try again")}</.button>
         <p class="text-xs text-base-content/60">
           {if @current_branch,
             do:
@@ -1635,10 +1618,11 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         id="statistics-order-details"
         class="space-y-4"
       >
-        <.link
+        <.button
+          variant="outline"
           patch={drilldown_path(assigns, "overview")}
-          class="staff-button staff-button-sm staff-button-ghost"
-        >{gettext("Back to statistics")}</.link>
+          class="staff-button-sm"
+        >{gettext("Back to statistics")}</.button>
         <h2 class="text-xl font-semibold">{tab_label(@tab)}</h2>
         <p
           :if={@order_drilldown.total_rows == 0}
@@ -1712,13 +1696,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         >
           {gettext("No completed orders in this period")}
         </p>
-        <button
+        <.button
           :if={@refresh_retry?}
+          variant="outline"
           id="statistics-sales-retry"
           type="button"
           phx-click="refresh_report"
-          class="staff-button staff-button-sm staff-button-outline"
-        >{gettext("Try again")}</button>
+          class="staff-button-sm"
+        >{gettext("Try again")}</.button>
         <p class="text-sm text-base-content/70">
           {gettext(
             "Completed orders by local creation date. Successful refunds reduce sales for the original order date."
@@ -1843,19 +1828,21 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           </section>
         </div>
         <nav class="flex flex-wrap gap-2" aria-label={gettext("Sales details")}>
-          <.link
+          <.button
             :if={"channels" in @overview.visibility.reports}
+            variant="outline"
             navigate={report_path(assigns, "channels")}
-            class="staff-button staff-button-sm staff-button-outline"
-          >{tab_label("channels")}</.link>
-          <.link
+            class="staff-button-sm"
+          >{tab_label("channels")}</.button>
+          <.button
             :if={
               Identity.can_view_franchise?(@current_staff) and
                 Features.enabled?("analytics_franchise", :franchise)
             }
+            variant="outline"
             navigate={report_path(assigns, "comparison")}
-            class="staff-button staff-button-sm staff-button-outline"
-          >{gettext("Compare branches")}</.link>
+            class="staff-button-sm"
+          >{gettext("Compare branches")}</.button>
         </nav>
         <div class="grid gap-3 md:grid-cols-2">
           <section
@@ -1918,24 +1905,27 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         id="statistics-products-detail"
         class="space-y-3"
       >
-        <.link
+        <.button
+          variant="outline"
           patch={tab_path(assigns, "sales")}
-          class="staff-button staff-button-sm staff-button-ghost"
-        >{gettext("Back to sales")}</.link>
+          class="staff-button-sm"
+        >{gettext("Back to sales")}</.button>
         <p class="text-sm text-base-content/70">
           {gettext(
             "Product amounts are before refunds; order refunds are shown separately in the sales total."
           )}
         </p>
         <div class="flex flex-wrap gap-2">
-          <.link
+          <.button
             patch={tab_path(assigns, "products", %{"sort" => "revenue"})}
-            class={["staff-button staff-button-sm", @sort == :revenue && "staff-button-primary"]}
-          >{gettext("By revenue")}</.link>
-          <.link
+            variant={if(@sort == :revenue, do: "primary", else: "outline")}
+            class="staff-button-sm"
+          >{gettext("By revenue")}</.button>
+          <.button
             patch={tab_path(assigns, "products", %{"sort" => "quantity"})}
-            class={["staff-button staff-button-sm", @sort == :quantity && "staff-button-primary"]}
-          >{gettext("By quantity")}</.link>
+            variant={if(@sort == :quantity, do: "primary", else: "outline")}
+            class="staff-button-sm"
+          >{gettext("By quantity")}</.button>
         </div>
         <.table
           id="statistics-products"
@@ -1957,10 +1947,11 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         id="statistics-categories-detail"
         class="space-y-3"
       >
-        <.link
+        <.button
+          variant="outline"
           patch={tab_path(assigns, "sales")}
-          class="staff-button staff-button-sm staff-button-ghost"
-        >{gettext("Back to sales")}</.link>
+          class="staff-button-sm"
+        >{gettext("Back to sales")}</.button>
         <p class="text-sm text-base-content/70">
           {gettext(
             "Category amounts are before refunds; order refunds are shown separately in the sales total."

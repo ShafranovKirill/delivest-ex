@@ -42,7 +42,8 @@ defmodule DelivestWeb.StaffHeader do
         id="staff-header-sidebar-controls"
         class="staff-header-sidebar-controls flex shrink-0 items-center gap-1"
       >
-        <button
+        <.button
+          variant="icon"
           id="header-sidebar-toggle"
           type="button"
           data-sidebar-toggle
@@ -55,23 +56,24 @@ defmodule DelivestWeb.StaffHeader do
           aria-expanded="false"
           aria-label={gettext("Expand menu")}
           title={gettext("Expand menu")}
-          class="staff-button staff-icon-button shrink-0"
+          class="shrink-0"
         >
           <.icon name="panel-left" class="size-5" />
-        </button>
+        </.button>
         {render_slot(@compact_actions)}
       </div>
-      <.link
+      <.button
         :for={back <- @back_link}
+        variant="icon"
         navigate={back.to}
-        class="staff-button staff-icon-button staff-header-back"
+        class="staff-header-back"
         aria-label={back.label}
         title={back.label}
       >
         <.icon name="hero-arrow-left" class="size-5" />
         <span class="staff-header-back-long">{back.label}</span>
         <span class="staff-header-back-short">{gettext("Back")}</span>
-      </.link>
+      </.button>
       <span
         id="staff-header-separator"
         aria-hidden="true"
@@ -97,15 +99,16 @@ defmodule DelivestWeb.StaffHeader do
           }
           aggregate_label={if(@current_path == "/staff/dashboard", do: gettext("All branches"))}
         />
-        <.link
+        <.button
           :if={DelivestWeb.StaffNav.network_report_path?(@current_path) && @network_working_branch}
+          variant="outline"
           id="header-network-return"
           navigate={DelivestWeb.StaffBranchPath.home(@network_working_branch)}
-          class="staff-button truncate"
+          class="truncate"
           title={gettext("Branch overview")}
         >
           <span class="truncate">{@network_working_branch.name}</span>
-        </.link>
+        </.button>
       </div>
       <h1
         id="staff-header-page-title"
@@ -138,48 +141,14 @@ defmodule DelivestWeb.StaffHeader do
     """
   end
 
-  attr :ancestors, :list, default: []
-  attr :current, :string, default: nil
+  def back_item(assigns, branch, scope_branch, prepared \\ nil)
 
-  def breadcrumbs(assigns) do
-    ~H"""
-    <nav
-      :if={@ancestors != [] && @current}
-      data-slot="breadcrumb"
-      aria-label={gettext("Breadcrumb")}
-      class="mb-3 text-sm text-base-content/65"
-    >
-      <ol data-slot="breadcrumb-list" class="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-        <%= for item <- @ancestors do %>
-          <li data-slot="breadcrumb-item" class="inline-flex min-w-0 items-center">
-            <.link
-              id={item[:id]}
-              patch={item[:patch] && item.path}
-              navigate={!item[:patch] && item.path}
-              data-slot="breadcrumb-link"
-              class="wrap-anywhere transition-colors hover:text-base-content hover:underline"
-            >{item.label}</.link>
-          </li>
-          <li data-slot="breadcrumb-separator" role="presentation" aria-hidden="true">
-            <.icon name="hero-chevron-right" class="size-3.5" />
-          </li>
-        <% end %>
-        <li data-slot="breadcrumb-item">
-          <span data-slot="breadcrumb-page" aria-current="page" class="font-medium text-base-content">{@current}</span>
-        </li>
-      </ol>
-    </nav>
-    """
-  end
-
-  def breadcrumbs_for(assigns, branch, scope_branch, prepared \\ nil)
-
-  def breadcrumbs_for(%{socket: %{view: view}} = assigns, branch, scope_branch, prepared) do
+  def back_item(%{socket: %{view: view}} = assigns, branch, scope_branch, prepared) do
     custom =
-      if function_exported?(view, :staff_breadcrumbs, 1), do: view.staff_breadcrumbs(assigns)
+      if function_exported?(view, :staff_back_item, 1), do: view.staff_back_item(assigns)
 
-    custom ||
-      DelivestWeb.StaffNav.breadcrumb_ancestors(
+    if is_nil(custom) do
+      DelivestWeb.StaffNav.back_target(
         assigns.current_staff,
         branch,
         assigns[:current_path],
@@ -187,9 +156,17 @@ defmodule DelivestWeb.StaffHeader do
         assigns[:current_uri],
         prepared
       )
+    else
+      custom
+    end
   end
 
-  def breadcrumbs_for(_assigns, _branch, _scope_branch, _prepared), do: []
+  def back_item(_assigns, _branch, _scope_branch, _prepared), do: nil
+
+  def explicit_back?(%{socket: %{view: view}}),
+    do: function_exported?(view, :staff_back_item, 1)
+
+  def explicit_back?(_assigns), do: false
 
   def page_header(%{socket: %{view: view}} = assigns) do
     if function_exported?(view, :staff_page_header, 1), do: view.staff_page_header(assigns)
@@ -243,27 +220,30 @@ defmodule DelivestWeb.StaffHeader do
       ) || List.first(branches)
   end
 
-  def group_title(entries, menu_items, page, action)
-      when page in [
-             :products,
-             :stops,
-             :categories,
-             :modifiers,
-             :tags,
-             :collections,
-             :popular,
-             :suggested
-           ] and action not in [:new, :edit] do
-    entries
-    |> List.wrap()
-    |> Enum.flat_map(& &1.entries)
-    |> Enum.find_value(fn
-      %{id: :menu, label: label} when length(menu_items) > 1 -> label
-      _ -> nil
-    end)
+  @own_title_actions [:new, :edit, :show, :details, :full, :first_order, :sale, :codes]
+
+  def group_title(_entries, _settings_entries, _path, action)
+      when action in @own_title_actions, do: nil
+
+  def group_title(entries, settings_entries, path, _action) do
+    setting = exact_setting_entry(settings_entries, path)
+
+    if setting && length(settings_entries) > 1 do
+      gettext("Settings")
+    else
+      local_group_title(entries, path)
+    end
   end
 
-  def group_title(_entries, _menu_items, _page, _action), do: nil
+  defp local_group_title(entries, path) do
+    case exact_local_entry(entries, path) do
+      %{title_group: group} when not is_nil(group) ->
+        if Enum.count(entries, &(&1.title_group == group)) > 1, do: group
+
+      _ ->
+        nil
+    end
+  end
 
   def network_working_branch(staff, path) do
     if DelivestWeb.StaffNav.network_report_path?(path) do
@@ -274,12 +254,24 @@ defmodule DelivestWeb.StaffHeader do
     end
   end
 
-  def header_page_title(menu_items, page_title, page, action)
-      when page in [:products, :stops] and action not in [:new, :edit] do
-    Enum.find_value(menu_items, fn item -> if item.id == page, do: item.label end) || page_title
+  def header_page_title(_entries, _settings_entries, _path, page_title, action)
+      when action in @own_title_actions,
+      do: page_title
+
+  def header_page_title(entries, settings_entries, path, page_title, _action) do
+    case exact_setting_entry(settings_entries, path) || exact_local_entry(entries, path) do
+      %{label: label} -> label
+      _ -> page_title
+    end
   end
 
-  def header_page_title(_entries, page_title, _page, _action), do: page_title
+  defp exact_setting_entry(entries, path) do
+    Enum.find(entries, fn entry -> entry.active && URI.parse(entry.path).path == path end)
+  end
+
+  defp exact_local_entry(entries, path) do
+    Enum.find(entries, fn entry -> entry.active && URI.parse(entry.path).path == path end)
+  end
 
   def scope_branch_from_assigns(assigns) do
     scope_branch(assigns[:current_path], assigns[:current_branch], settings_branch(assigns))

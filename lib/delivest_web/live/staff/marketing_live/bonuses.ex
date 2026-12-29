@@ -42,19 +42,18 @@ defmodule DelivestWeb.Staff.MarketingLive.Bonuses do
     ~H"""
     <.page_header
       navigation_label={gettext("Marketing areas")}
-      title={gettext("Bonuses")}
       subtitle={gettext("Common bonus rules and branch settings.")}
     >
       <:actions :if={Identity.can?(@current_staff, "franchise.update")}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="common-bonuses-form"
           data-staff-save="edit"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save common settings")}
-        </button>
+        </.button>
       </:actions>
     </.page_header>
     """

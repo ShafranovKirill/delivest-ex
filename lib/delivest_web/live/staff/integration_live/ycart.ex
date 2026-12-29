@@ -1,5 +1,6 @@
 defmodule DelivestWeb.Staff.IntegrationLive.Ycart do
   use DelivestWeb, :live_view
+  import DelivestWeb.Staff.FoundationComponents, only: [form_section: 1, setting_row: 1]
 
   alias Delivest.Identity
   alias Delivest.Identity.Branch.YcartSettings
@@ -69,20 +70,21 @@ defmodule DelivestWeb.Staff.IntegrationLive.Ycart do
   defp assign_form(socket, changeset),
     do: assign(socket, form: to_form(changeset, as: "ycart"))
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header
-      compact={assigns[:compact_settings_header] || false}
-      title={gettext("YCart Settings")}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-    >
+    <.page_header compact={assigns[:compact_settings_header] || false}>
       <:actions :if={@can_edit}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="ycart-settings"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """
@@ -98,22 +100,41 @@ defmodule DelivestWeb.Staff.IntegrationLive.Ycart do
         phx-change="validate"
         data-staff-dirty="save"
         phx-submit="save"
-        class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
+        class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
-        <.input
-          field={@form[:enabled]}
-          type="checkbox"
-          role="switch"
-          class="staff-switch"
-          label={gettext("YCart Enabled")}
-          disabled={not @can_edit}
-        />
-        <.input
-          field={@form[:yandex_org_id]}
-          type="text"
-          label={gettext("Yandex Org ID")}
-          disabled={not @can_edit}
-        />
+        <.form_section id="ycart-connection" title={gettext("Connection")} layout="settings">
+          <.setting_row
+            id="ycart-enabled"
+            label={gettext("YCart Enabled")}
+            control_id="ycart_enabled"
+            variant="switch"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:enabled]}
+                type="checkbox"
+                role="switch"
+                class="staff-switch"
+                disabled={not @can_edit}
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="ycart-org-id"
+            label={gettext("Yandex Org ID")}
+            control_id="ycart_yandex_org_id"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:yandex_org_id]}
+                type="text"
+                disabled={not @can_edit}
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+        </.form_section>
       </.form>
     </div>
     """

@@ -280,10 +280,6 @@ html[data-staff-ui]:is([data-sidebar-collapsed], :not(:has(#main-sidebar details
   }
 }
 
-/* Legacy in-page headings are duplicates of the accessible shell h1. */
-html[data-staff-ui] .foundation-shell :is(.staff-page-header-title, .staff-page-toolbar > h1, .staff-page-header > h1) { display: none; }
-html[data-staff-ui] .foundation-shell :is(.staff-page-header, .staff-page-toolbar):empty { display: none; margin: 0; }
-
 @media (pointer: coarse) {
   html[data-staff-ui] :is(.staff-input, .staff-select, .staff-button) { min-height: var(--staff-control-touch-height); }
   html[data-staff-ui] :is(#header-sidebar-toggle, #command-palette-trigger, .staff-icon-button) { min-width: var(--staff-control-touch-height); }

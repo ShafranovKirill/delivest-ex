@@ -2,6 +2,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.DocumentFormComponent do
   use DelivestWeb, :live_component
 
   alias Delivest.{Franchise, Identity}
+  import DelivestWeb.Staff.FoundationComponents, only: [editor_actions: 1]
 
   @impl true
   def update(assigns, socket) do
@@ -67,27 +68,21 @@ defmodule DelivestWeb.Staff.FranchiseLive.DocumentFormComponent do
         >{@body}</textarea>
         <p :if={@error} class="text-sm text-error">{@error}</p>
 
-        <div class="shrink-0 pt-3 border-t border-base-200 flex items-center gap-3">
-          <button
-            :if={@document.custom}
-            type="button"
-            class="staff-button staff-button-ghost text-warning"
-            phx-click="reset"
-            phx-target={@myself}
-            data-confirm={gettext("Replace the text with the default template?")}
-          >
-            {gettext("Restore template")}
-          </button>
-          <span class="flex-1"></span>
-          <.link patch={@patch} class="staff-button staff-button-ghost">{gettext("Cancel")}</.link>
-          <button
-            type="submit"
-            class="staff-button staff-button-primary"
-            phx-disable-with={gettext("Saving...")}
-          >
-            {gettext("Save")}
-          </button>
-        </div>
+        <.editor_actions id="franchise-document-actions" patch={@patch}>
+          <:leading>
+            <.button
+              :if={@document.custom}
+              type="button"
+              variant="outline"
+              class="text-warning"
+              phx-click="reset"
+              phx-target={@myself}
+              data-confirm={gettext("Replace the text with the default template?")}
+            >
+              {gettext("Restore template")}
+            </.button>
+          </:leading>
+        </.editor_actions>
       </form>
     </div>
     """

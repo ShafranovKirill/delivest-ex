@@ -312,14 +312,9 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
     )
   end
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_header
-      compact={assigns[:compact_settings_header] || false}
-      title={@page_title}
-      back={if @selected_feature, do: capabilities_path(@settings_scope_branch)}
-    />
-    """
+  def staff_back_item(assigns) do
+    path = if assigns.selected_feature, do: capabilities_path(assigns.settings_scope_branch)
+    if path, do: %{path: path, label: gettext("Back")}, else: false
   end
 
   defp capabilities_path(nil), do: ~p"/staff/settings/features"
@@ -508,25 +503,27 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
               </span>
             </:col>
             <:action :let={row}>
-              <.link
+              <.button
                 :if={row.path && settings_available?(row)}
+                variant="outline"
                 navigate={row.path}
-                class="staff-button staff-button-outline staff-button-sm"
+                class="staff-button-sm"
               >
                 {gettext("Open settings")}
-              </.link>
-              <.link
+              </.button>
+              <.button
                 :if={!@selected_feature && !settings_available?(row)}
+                variant="outline"
                 navigate={
                   feature_details_path(
                     if(row.network?, do: nil, else: @settings_scope_branch),
                     row.key
                   )
                 }
-                class="staff-button staff-button-outline staff-button-sm"
+                class="staff-button-sm"
               >
                 {gettext("Availability and dependencies")}
-              </.link>
+              </.button>
               <span
                 :if={row.key == "couriers" && is_nil(row.path)}
                 class="text-xs text-base-content/70"

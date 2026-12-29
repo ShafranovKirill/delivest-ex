@@ -28,6 +28,13 @@ defmodule DelivestWeb.Staff.FinanceLive.TransactionsTest do
     })
   end
 
+  test "legacy register size is canonical before rows load", %{conn: conn, branch: branch} do
+    path = ~p"/staff/b/#{branch}/finance/transactions?page_size=25"
+
+    assert {:error, {:live_redirect, %{to: canonical}}} = live(conn, path)
+    assert canonical == "/staff/b/#{branch.slug}/finance/transactions?page=1&page_size=20"
+  end
+
   test "register links payment to its order and keeps payment settings reachable", %{
     conn: conn,
     branch: branch,
@@ -100,7 +107,7 @@ defmodule DelivestWeb.Staff.FinanceLive.TransactionsTest do
     assert Enum.any?(rows, fn {row, _} -> row.id == inserted.id end)
     assert meta.total == length(rows)
     assert meta.page == 1
-    assert meta.page_size == 25
+    assert meta.page_size == 20
   end
 
   test "finance reader without order access sees the operation but no order link", %{

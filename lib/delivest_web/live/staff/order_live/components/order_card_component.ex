@@ -321,12 +321,12 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
             label="Причина изменения"
             required
           />
-          <button type="submit" class="staff-button staff-button-sm staff-button-primary">
+          <.button variant="primary" type="submit" class="staff-button-sm">
             {if(@order.initial_promised_delivery_at,
               do: "Изменить обещание",
               else: "Подтвердить обещание"
             )}
-          </button>
+          </.button>
         </.form>
       </div>
 
@@ -371,15 +371,16 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
         <span class="font-semibold">
           {gettext("Cancelled by %{channel}", channel: Channels.name(@order.source))}
         </span>
-        <button
+        <.button
+          variant="danger"
           id={"order-acknowledge-cancel-#{@order.id}"}
           type="button"
-          class="staff-button staff-button-danger staff-button-xs ml-auto"
+          class="staff-button-xs ml-auto"
           phx-click="acknowledge_cancel"
           phx-value-id={@order.id}
         >
           {gettext("Got it")}
-        </button>
+        </.button>
       </div>
 
       <p
@@ -430,12 +431,13 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
             class="staff-input staff-input-xs w-32 text-base-content"
             placeholder={gettext("Order number in the CRM")}
           />
-          <button
+          <.button
             type="submit"
-            class="staff-button staff-button-danger staff-button-xs staff-button-outline"
+            variant="danger"
+            class="staff-button-xs"
           >
             {gettext("The order is in the CRM")}
-          </button>
+          </.button>
         </form>
         <form
           :if={
@@ -458,25 +460,27 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
             />
             <span>{gettext("I checked the CRM and confirmed this order does not exist there.")}</span>
           </label>
-          <button
+          <.button
+            variant="danger"
             id={"order-crm-resend-#{@order.id}"}
             type="submit"
-            class="staff-button staff-button-danger staff-button-xs"
+            class="staff-button-xs"
           >
             {gettext("Send again")}
-          </button>
+          </.button>
         </form>
-        <button
+        <.button
           :if={@order.crm.status != "unknown" and !Crm.cash_closed?(@order)}
+          variant="danger"
           id={"order-crm-acknowledge-#{@order.id}"}
           type="button"
-          class="staff-button staff-button-danger staff-button-xs"
+          class="staff-button-xs"
           phx-click="crm_alert"
           phx-value-id={@order.id}
           phx-value-action="acknowledge"
         >
           {gettext("Got it")}
-        </button>
+        </.button>
       </div>
 
       <form
@@ -493,9 +497,9 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
       >
         <input type="hidden" name="order_id" value={@order.id} />
         <input type="hidden" name="action" value="retry_unsent" />
-        <button type="submit" class="staff-button staff-button-warning staff-button-xs">
+        <.button variant="outline" type="submit" class="staff-button-warning staff-button-xs">
           {gettext("Send this order after checking the route")}
-        </button>
+        </.button>
       </form>
 
       <footer class="order-card-footer px-3 sm:px-4 py-2.5 border-t border-base-200 flex flex-wrap items-center gap-2">
@@ -549,27 +553,29 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
           <span :if={promotion.discount > 0}>−{promotion.discount}</span>
         </span>
         <div class="ml-auto flex items-center gap-1">
-          <.link
+          <.button
             :if={
               not @crm_managed and Identity.can?(@current_staff, "orders.create") and
                 Identity.can?(@current_staff, "orders.update")
             }
+            variant="icon"
             navigate={~p"/staff/b/#{@current_branch}/orders/#{@order.id}/edit?#{@return_query}"}
-            class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+            class="staff-button-sm"
             title={gettext("Edit Order")}
           >
             <.icon name="hero-pencil-square" class="size-5" />
-          </.link>
-          <button
+          </.button>
+          <.button
             :if={Identity.can?(@current_staff, "orders.delete")}
+            variant="icon"
             type="button"
             phx-click="delete_click"
             phx-value-id={@order.id}
-            class="staff-button staff-button-ghost staff-button-sm staff-icon-button text-error hover:bg-error/10"
+            class="staff-button-sm text-error hover:bg-error/10"
             title={gettext("Delete Order")}
           >
             <.icon name="hero-trash" class="size-5" />
-          </button>
+          </.button>
         </div>
       </footer>
 
@@ -849,9 +855,9 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
           aria-label={gettext("Courier code")}
           class="staff-input staff-input-xs w-32 font-mono"
         />
-        <button type="submit" class="staff-button staff-button-xs" phx-disable-with="…">
+        <.button variant="outline" type="submit" class="staff-button-xs" phx-disable-with="…">
           {gettext("Check the code")}
-        </button>
+        </.button>
       </form>
       <p
         :if={@feedback}
@@ -994,18 +1000,19 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
       order={@order}
       name={crm_name(@order)}
     />
-    <button
+    <.button
       :if={@next && @part in [:next, :heading]}
+      variant="primary"
       type="button"
       id={"order-next-#{@order.id}"}
-      class="staff-button staff-button-sm staff-button-primary"
+      class="staff-button-sm"
       phx-click="advance"
       phx-value-order-id={@order.id}
       phx-value-to={elem(@next, 0)}
       phx-disable-with={gettext("Saving…")}
     >
       <.icon name="hero-arrow-right-circle" class="size-4" /> {elem(@next, 1)}
-    </button>
+    </.button>
     <details :if={@manual_step && @part in [:next, :heading]} class="w-full">
       <summary class="staff-button staff-button-sm staff-button-outline">
         {manual_delivery_label(@manual_step)}
@@ -1028,32 +1035,32 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
             maxlength="300"
           />
         </label>
-        <button type="submit" class="staff-button staff-button-sm staff-button-primary">{gettext(
-          "Confirm"
-        )}</button>
+        <.button variant="primary" type="submit" class="staff-button-sm">{gettext("Confirm")}</.button>
       </form>
     </details>
-    <button
+    <.button
       :if={@can_cancel and @part == :secondary}
+      variant="outline"
       type="button"
       id={"order-cancel-#{@order.id}"}
-      class="staff-button staff-button-sm staff-button-ghost text-error hover:bg-error/10"
+      class="staff-button-sm text-error hover:bg-error/10"
       phx-click="cancel_click"
       phx-value-order-id={@order.id}
     >
       <.icon name="hero-x-circle" class="size-4" /> {gettext("Cancel")}
-    </button>
-    <button
+    </.button>
+    <.button
       :if={@can_revert and @part == :secondary}
+      variant="icon"
       type="button"
       id={"order-revert-#{@order.id}"}
-      class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
+      class="staff-button-sm"
       phx-click="revert_click"
       phx-value-order-id={@order.id}
       title={gettext("Revert to «%{status}»", status: OrderHelpers.status_label(@last.from))}
     >
       <.icon name="hero-arrow-uturn-left" class="size-4" />
-    </button>
+    </.button>
     """
   end
 

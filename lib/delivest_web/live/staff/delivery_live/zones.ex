@@ -276,22 +276,25 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
     |> Enum.map_join("; ", fn {field, messages} -> "#{field}: #{inspect(messages)}" end)
   end
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/delivery"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      title={gettext("Delivery zones")}
       subtitle={gettext("Delivery price for the site and Yandex Eda.")}
-      back={~p"/staff/b/#{@current_branch}/delivery"}
     >
       <:actions :if={@can_edit}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="delivery-settings"
           data-staff-save="edit"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """

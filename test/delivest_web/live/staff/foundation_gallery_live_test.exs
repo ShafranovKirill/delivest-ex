@@ -38,6 +38,27 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
     assert has_element?(view, "#gallery-tabs-saves", "1")
   end
 
+  test "report period gallery preserves nested names, values, and calendar fields", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/staff/foundation-gallery")
+
+    assert has_element?(
+             view,
+             "#gallery-report-period-select[name='period[period]'] option[value='custom'][selected]"
+           )
+
+    assert has_element?(
+             view,
+             "#gallery-report-period-form input[name='period[from]'][value='2026-12-01']"
+           )
+
+    assert has_element?(
+             view,
+             "#gallery-report-period-form input[name='period[to]'][value='2026-12-29']"
+           )
+
+    assert has_element?(view, "#gallery-report-period-calendar")
+  end
+
   test "gallery route requires staff", %{conn: _conn} do
     assert {:error, {:redirect, %{to: "/staff/auth/login"}}} =
              live(Phoenix.ConnTest.build_conn(), "/staff/foundation-gallery")
@@ -106,7 +127,10 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
 
     {:ok, view, _} = live(conn, url)
     assert has_element?(view, "#gallery-entity h2", "Mushroom soup")
-    assert has_element?(view, "#gallery-entity a[href='#{return}']")
+    assert has_element?(view, "#gallery-entity-actions a[href='#{return}']", "Back to list")
+    assert has_element?(view, "#gallery-entity-actions #open-product-picker")
+    view |> element("#gallery-entity-actions #open-product-picker") |> render_click()
+    assert has_element?(view, "#gallery-product-picker[role='dialog']")
   end
 
   test "branch fixture form validates with domain changeset and keeps draft on error", %{

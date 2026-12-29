@@ -63,16 +63,17 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderDelivery do
         {gettext("Cancelling the Yandex courier is paid: %{price}",
           price: Delivest.Money.format(@cancel_price)
         )}
-        <button
+        <.button
           :if={@can_manage}
+          variant="danger"
           type="button"
           id={"order-confirm-paid-cancel-#{@order.id}"}
-          class="staff-button staff-button-xs staff-button-danger"
+          class="staff-button-xs"
           phx-click="request_paid_cancel"
           phx-value-order-id={@order.id}
         >
           {gettext("Confirm the paid cancel")}
-        </button>
+        </.button>
       </div>
       <div
         :if={
@@ -82,26 +83,28 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderDelivery do
         }
         class="ml-auto flex flex-wrap items-center gap-2"
       >
-        <button
+        <.button
           :if={is_nil(@delivery) and (@own_couriers_enabled or @estimable)}
+          variant="primary"
           type="button"
           id={"order-find-courier-#{@order.id}"}
-          class="staff-button staff-button-xs staff-button-primary"
+          class="staff-button-xs"
           phx-click="find_courier"
           phx-value-order-id={@order.id}
         >
           <.icon name="hero-magnifying-glass" class="size-3.5" /> {gettext("Find a courier")}
-        </button>
-        <button
+        </.button>
+        <.button
           :if={@estimable and is_nil(@delivery)}
+          variant="outline"
           type="button"
           id={"order-estimate-delivery-#{@order.id}"}
-          class="staff-button staff-button-xs staff-button-ghost"
+          class="staff-button-xs"
           phx-click="estimate_delivery"
           phx-value-order-id={@order.id}
         >
           <.icon name="hero-calculator" class="size-3.5" /> {gettext("Estimate delivery")}
-        </button>
+        </.button>
         <form
           :if={
             @own_couriers_enabled and @couriers != [] and
@@ -140,16 +143,17 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderDelivery do
             data-empty={gettext("Nothing found")}
           />
         </form>
-        <button
+        <.button
           :if={@delivery && @delivery.status == :assigned}
+          variant="outline"
           type="button"
           id={"order-unassign-courier-#{@order.id}"}
-          class="staff-button staff-button-xs staff-button-ghost text-error hover:bg-error/10"
+          class="staff-button-xs text-error hover:bg-error/10"
           phx-click="unassign_courier"
           phx-value-order-id={@order.id}
         >
           {gettext("Remove the courier")}
-        </button>
+        </.button>
       </div>
     </div>
     """

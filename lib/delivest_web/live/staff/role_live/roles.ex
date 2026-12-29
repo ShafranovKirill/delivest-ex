@@ -157,33 +157,35 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
   def staff_page_header(assigns) do
     ~H"""
     <%= if @live_action == :index do %>
-      <.page_toolbar id="roles-toolbar" title={gettext("Roles Management")}>
+      <.page_toolbar id="roles-toolbar">
         <:more_actions :if={Identity.can?(@current_staff, "admin")}>
-          <button
+          <.button
+            variant="outline"
             id="seed-roles"
             type="button"
             phx-click="seed_roles"
-            class="staff-button staff-button-ghost staff-button-sm justify-start"
-          >{gettext("Create Base Roles")}</button>
+            class="staff-button-sm justify-start"
+          >{gettext("Create Base Roles")}</.button>
         </:more_actions>
         <:primary_action>
-          <.link
+          <.button
             :if={Identity.can?(@current_staff, "roles.create")}
+            variant="primary"
             id="role-create"
             patch={~p"/staff/roles/new"}
-            class="staff-button staff-button-primary staff-button-sm"
-          >{gettext("Create Role")}</.link>
+            class="staff-button-sm"
+          >{gettext("Create Role")}</.button>
         </:primary_action>
       </.page_toolbar>
     <% else %>
-      <.page_header title={@page_title}>
+      <.page_header>
         <:actions>
-          <.link
+          <.button
             :if={@live_action in [:new, :edit]}
+            variant="outline"
             id="role-back-to-list"
             patch={role_list_path(@role.id)}
-            class="staff-button staff-button-ghost"
-          >{gettext("Back to roles")}</.link>
+          >{gettext("Back to roles")}</.button>
         </:actions>
       </.page_header>
     <% end %>
@@ -216,28 +218,30 @@ defmodule DelivestWeb.Staff.RoleLive.Roles do
             >{role.name}</span>
           </:col>
           <:action :let={role}>
-            <.link
+            <.button
               :if={
                 Identity.can?(@current_staff, "roles.update") and
                   Identity.manages_role?(@current_staff, role)
               }
+              variant="icon"
               patch={~p"/staff/roles/#{role.id}/edit"}
-              class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+              class="staff-button-sm"
               title={gettext("Edit")}
               aria-label={gettext("Edit")}
-            ><.icon name="hero-pencil-square" class="size-4" /></.link>
-            <button
+            ><.icon name="hero-pencil-square" class="size-4" /></.button>
+            <.button
               :if={
                 Identity.can?(@current_staff, "roles.delete") and
                   Identity.manages_role?(@current_staff, role)
               }
+              variant="icon"
               type="button"
               phx-click="delete_click"
               phx-value-id={role.id}
-              class="staff-button staff-button-ghost staff-button-sm staff-icon-button text-error"
+              class="staff-button-sm text-error"
               title={gettext("Delete")}
               aria-label={gettext("Delete")}
-            ><.icon name="hero-trash" class="size-4" /></button>
+            ><.icon name="hero-trash" class="size-4" /></.button>
           </:action>
         </.table>
 

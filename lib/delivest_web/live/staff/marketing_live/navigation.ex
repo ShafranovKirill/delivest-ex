@@ -44,15 +44,13 @@ defmodule DelivestWeb.Staff.MarketingLive.Navigation do
         class="flex flex-wrap items-center gap-2 text-sm"
       >
         <span>{gettext("Branch")}</span>
-        <.link
+        <.button
           :for={branch <- @branches}
           :if={branch_target(@staff, branch, @active)}
           navigate={branch_target(@staff, branch, @active)}
-          class={[
-            "staff-button staff-button-xs",
-            @selected && @selected.id == branch.id && "staff-button-primary"
-          ]}
-        >{branch.name}</.link>
+          variant={if(@selected && @selected.id == branch.id, do: "primary", else: "outline")}
+          class="staff-button-xs"
+        >{branch.name}</.button>
       </div>
       <p
         :if={is_nil(@selected)}

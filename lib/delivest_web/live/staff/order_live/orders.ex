@@ -9,6 +9,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   alias DelivestWeb.Staff.BranchLive.IntakeControls
   alias DelivestWeb.CourierPresence
   alias DelivestWeb.Staff.OrderLive.{OrdersQuery, StatusErrors}
+  alias DelivestWeb.Staff.PaginationPolicy
 
   alias DelivestWeb.Staff.OrderLive.Components.{
     ActionDialog,
@@ -85,20 +86,34 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   def handle_params(params, _url, socket) do
     parsed = OrdersQuery.parse(params, socket.assigns.current_branch.id)
 
-    socket
-    |> assign(
-      selected: parsed.selected,
-      filters: parsed.filters,
-      page: parsed.page,
-      query: parsed.query,
-      shown_id: params["id"],
-      order_customer: nil,
-      paid_cancel: nil,
-      paid_cancel_error: nil,
-      receipt_confirmation: nil,
-      receipt_error: nil
-    )
-    |> load()
+    socket =
+      socket
+      |> assign(
+        selected: parsed.selected,
+        filters: parsed.filters,
+        page: parsed.page,
+        query: parsed.query,
+        shown_id: params["id"],
+        order_customer: nil,
+        paid_cancel: nil,
+        paid_cancel_error: nil,
+        receipt_confirmation: nil,
+        receipt_error: nil
+      )
+
+    normalize_size? =
+      Map.has_key?(params, "page_size") and
+        to_string(params["page_size"]) != to_string(parsed.page.page_size)
+
+    normalize_page? =
+      Map.has_key?(params, "page") and
+        to_string(params["page"]) != to_string(parsed.page.page)
+
+    if normalize_size? or normalize_page? do
+      {:noreply, push_patch(socket, to: orders_path(socket.assigns.current_branch, parsed.query))}
+    else
+      load(socket)
+    end
   end
 
   defp load(socket) do
@@ -124,30 +139,38 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
 
     case result do
       {:ok, {orders, meta, next_cursor}} ->
-        counts = Orders.count_by_status(filters)
+        clamped_page = meta && PaginationPolicy.page(page.page, meta.total_count, page.page_size)
 
-        socket =
-          socket
-          |> assign(
-            meta: meta,
-            list_error: false,
-            queue_empty: orders == [],
-            active_next_cursor: next_cursor,
-            counts: counts,
-            page_title: gettext("Orders")
-          )
-          |> assign(
-            delivery_minutes: OrderDeadline.delivery_minutes(socket.assigns.current_branch.id)
-          )
-          |> assign(
-            busy_mode: Delivest.Integrations.YandexEda.busy_mode(socket.assigns.current_branch.id)
-          )
-          |> stream(:orders, Enum.reject(orders, &(&1.id == socket.assigns.shown_id)),
-            reset: true
-          )
-          |> assign_shown()
+        if clamped_page && clamped_page != page.page do
+          query = Map.put(socket.assigns.query, "page", clamped_page)
+          {:noreply, push_patch(socket, to: orders_path(socket.assigns.current_branch, query))}
+        else
+          counts = Orders.count_by_status(filters)
 
-        {:noreply, refresh_crm_retry(socket, true)}
+          socket =
+            socket
+            |> assign(
+              meta: meta,
+              list_error: false,
+              queue_empty: orders == [],
+              active_next_cursor: next_cursor,
+              counts: counts,
+              page_title: gettext("Orders")
+            )
+            |> assign(
+              delivery_minutes: OrderDeadline.delivery_minutes(socket.assigns.current_branch.id)
+            )
+            |> assign(
+              busy_mode:
+                Delivest.Integrations.YandexEda.busy_mode(socket.assigns.current_branch.id)
+            )
+            |> stream(:orders, Enum.reject(orders, &(&1.id == socket.assigns.shown_id)),
+              reset: true
+            )
+            |> assign_shown()
+
+          {:noreply, refresh_crm_retry(socket, true)}
+        end
 
       {:error, _meta} ->
         {:noreply, assign(socket, :list_error, true)}
@@ -785,8 +808,9 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
             path_fn={&tab_path(@current_branch, @query, &1)}
           />
         </OrdersToolbar.orders_toolbar>
-        <button
+        <.button
           :if={@can_manage_intake}
+          variant="outline"
           id="intake-menu"
           type="button"
           aria-label={gettext("Order intake") <> " · " <> IntakeControls.mode_label(@intake, @current_branch.id)}
@@ -794,15 +818,16 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
           aria-haspopup="dialog"
           aria-controls="intake-dialog"
           phx-click={JS.dispatch("delivest:show-intake", to: "#intake-dialog")}
-          class="staff-button staff-button-sm staff-button-outline"
+          class="staff-button-sm"
         >
           <.icon name="hero-adjustments-horizontal" class="size-4" />
           <span class="orders-intake-label">{gettext("Order intake")}</span>
-        </button>
-        <button
+        </.button>
+        <.button
+          variant="outline"
           id="orders-fullscreen"
           type="button"
-          class="staff-button staff-button-sm staff-button-outline"
+          class="staff-button-sm"
           aria-label={gettext("Full screen")}
           title={gettext("Full screen")}
           aria-pressed="false"
@@ -814,16 +839,17 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
           <.icon name="hero-arrows-pointing-in" class="size-4 orders-fullscreen-exit" />
           <span class="orders-fullscreen-label orders-fullscreen-enter">{gettext("Full screen")}</span>
           <span class="orders-fullscreen-label orders-fullscreen-exit">{gettext("Exit full screen")}</span>
-        </button>
-        <.link
+        </.button>
+        <.button
           :if={Identity.can?(@current_staff, "orders.create")}
+          variant="primary"
           navigate={~p"/staff/b/#{@current_branch}/orders/new?#{@query}"}
-          class="orders-new-order staff-page-primary-action staff-button staff-button-sm staff-button-primary"
+          class="orders-new-order staff-page-primary-action staff-button-sm"
           aria-label={gettext("New Order")}
         >
           <.icon name="hero-plus" class="size-4" />
           <span>{gettext("New Order")}</span>
-        </.link>
+        </.button>
       </.card>
       <IntakeControls.dialog
         :if={@can_manage_intake}
@@ -840,9 +866,9 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
 
       <div :if={@list_error} class="staff-alert staff-alert-error" role="alert">
         <span>Не удалось загрузить заказы</span>
-        <button type="button" phx-click="retry_orders" class="staff-button staff-button-sm">
+        <.button variant="outline" type="button" phx-click="retry_orders" class="staff-button-sm">
           {gettext("Retry")}
-        </button>
+        </.button>
       </div>
       <section id="orders-list" aria-label={gettext("Orders")}>
         <.empty_state
@@ -856,20 +882,22 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
           }
           class="py-16"
         >
-          <.link
+          <.button
             :if={@query != %{}}
+            variant="outline"
             patch={orders_path(@current_branch, %{})}
-            class="staff-button staff-button-sm staff-button-outline"
+            class="staff-button-sm"
           >
             {gettext("Reset filters")}
-          </.link>
-          <.link
+          </.button>
+          <.button
             :if={@query == %{} and Identity.can?(@current_staff, "orders.create")}
+            variant="primary"
             navigate={~p"/staff/b/#{@current_branch}/orders/new"}
-            class="staff-button staff-button-sm staff-button-primary"
+            class="staff-button-sm"
           >
             {gettext("New Order")}
-          </.link>
+          </.button>
         </.empty_state>
         <div
           id="orders"
@@ -898,7 +926,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
         :if={@selected.period != "active" and @meta != nil}
         meta={@meta}
         path_fn={&orders_path(@current_branch, Map.merge(@query, &1))}
-        page_sizes={[25, 50, 100]}
+        page_sizes={PaginationPolicy.sizes()}
       />
       <nav
         :if={@selected.period == "active" && (Map.has_key?(@query, "cursor") || @active_next_cursor)}

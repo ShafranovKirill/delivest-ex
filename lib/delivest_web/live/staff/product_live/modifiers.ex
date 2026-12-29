@@ -295,7 +295,7 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="modifiers-toolbar" title={gettext("Modifiers")}>
+    <.page_toolbar id="modifiers-toolbar">
       <:primary_action>
         <.button
           :if={@can_edit}

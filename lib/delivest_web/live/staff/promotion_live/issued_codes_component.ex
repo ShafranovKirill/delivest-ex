@@ -113,13 +113,14 @@ defmodule DelivestWeb.Staff.PromotionLive.IssuedCodesComponent do
             label={gettext("Uses")}
           />
         </div>
-        <button
+        <.button
+          variant="primary"
           type="submit"
-          class="staff-button staff-button-primary staff-button-sm w-full"
+          class="staff-button-sm w-full"
           phx-disable-with={gettext("Saving...")}
         >
           <.icon name="hero-ticket" class="size-4" /> {gettext("Issue code")}
-        </button>
+        </.button>
         <div :if={@issued} id="issued-code" class="staff-alert staff-alert-success text-sm">
           <span>
             {gettext("Code for %{client}:", client: @issued.client.phone)}
@@ -151,18 +152,19 @@ defmodule DelivestWeb.Staff.PromotionLive.IssuedCodesComponent do
             {Delivest.Promo.Usage.code(@usage, code.id)} / {code.usage_limit || "∞"}
           </:col>
           <:action :let={code}>
-            <button
+            <.button
+              variant="icon"
               type="button"
               phx-click="revoke"
               phx-value-id={code.id}
               phx-target={@myself}
               data-confirm={gettext("Revoke this code?")}
-              class="staff-button staff-button-ghost staff-button-xs staff-icon-button text-error"
+              class="staff-button-xs text-error"
               aria-label={gettext("Revoke")}
               title={gettext("Revoke")}
             >
               <.icon name="hero-x-mark" class="size-4" />
-            </button>
+            </.button>
           </:action>
         </.table>
       </div>

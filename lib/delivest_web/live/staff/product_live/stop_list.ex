@@ -214,7 +214,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="stop-list-toolbar" title={gettext("Stop list")}>
+    <.page_toolbar id="stop-list-toolbar">
       <:filters>
         <.filter_bar
           id="stop-list-filter-bar"
@@ -254,13 +254,14 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
 
   def staff_header_action(assigns) do
     ~H"""
-    <button
+    <.button
       :if={@can_edit}
+      variant="primary"
       id="stop-add-products"
       type="button"
-      class="staff-button staff-button-primary staff-button-sm"
+      class="staff-button-sm"
       phx-click={JS.push_focus() |> JS.push("open_picker")}
-    >{gettext("Add products")}</button>
+    >{gettext("Add products")}</.button>
     """
   end
 

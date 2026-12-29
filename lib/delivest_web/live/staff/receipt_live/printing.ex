@@ -299,27 +299,32 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
   defp kind_enabled?(settings, kind),
     do: Map.fetch!(settings, if(kind == :kitchen, do: :kitchen_enabled, else: :customer_enabled))
 
+  def staff_back_item(assigns) do
+    path =
+      if assigns.page == :index, do: ~p"/staff/franchise", else: ~p"/staff/franchise/printing"
+
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header
-      compact={assigns[:compact_settings_header] || false}
-      title={@page_title}
-      back={if @page == :index, do: ~p"/staff/franchise", else: ~p"/staff/franchise/printing"}
-    >
+    <.page_header compact={assigns[:compact_settings_header] || false}>
       <:actions :if={@page in [:kitchen, :customer]}>
-        <button
+        <.button
+          variant="outline"
           type="button"
           phx-click="preview_pdf"
-          class="staff-button staff-button-outline staff-button-sm"
-        >Пробный PDF</button>
-        <button
+          class="staff-button-sm"
+        >Пробный PDF</.button>
+        <.button
           :if={@can_edit}
+          variant="primary"
           id="save-printing"
           type="button"
           phx-click="save"
           phx-disable-with={gettext("Saving...")}
-          class="staff-button staff-button-primary staff-button-sm"
-        >Сохранить</button>
+          class="staff-button-sm"
+        >Сохранить</.button>
       </:actions>
     </.page_header>
     """
@@ -369,13 +374,14 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
         <div>
           В филиалах разные шаблоны. Выберите основу: после сохранения шаблон станет общим для всей франшизы.
           <div class="mt-3 flex flex-wrap gap-2">
-            <button
+            <.button
               :for={branch <- @staff_branches}
+              variant="outline"
               type="button"
               phx-click="load_branch_template"
               phx-value-branch_id={branch.id}
-              class="staff-button staff-button-sm staff-button-outline"
-            >{branch.name}</button>
+              class="staff-button-sm"
+            >{branch.name}</.button>
           </div>
         </div>
       </div>
@@ -408,10 +414,11 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
               disabled={@legacy_conflict}
               class="staff-switch staff-switch-sm self-center"
             />
-            <.link
+            <.button
+              variant="outline"
               navigate={~p"/staff/franchise/printing/#{kind}"}
-              class="staff-button staff-button-outline staff-button-sm"
-            >Настроить</.link>
+              class="staff-button-sm"
+            >Настроить</.button>
           </:action>
         </.table>
       <% else %>
@@ -422,15 +429,16 @@ defmodule DelivestWeb.Staff.ReceiptLive.Printing do
           <aside class="staff-card h-fit border border-base-300 bg-base-100 lg:h-auto lg:overflow-y-auto lg:overscroll-contain">
             <div class="staff-card-body p-4">
               <h2 class="font-semibold">Блоки</h2>
-              <button
+              <.button
                 :for={block <- available_blocks(@layout, @kind)}
+                variant="outline"
                 type="button"
                 phx-click="layout_action"
                 phx-value-action="add_block"
                 phx-value-block={block}
                 disabled={not @can_edit}
-                class="staff-button staff-button-outline staff-button-sm justify-start"
-              >+ {label(block)}</button>
+                class="staff-button-sm justify-start"
+              >+ {label(block)}</.button>
             </div>
           </aside>
           <div

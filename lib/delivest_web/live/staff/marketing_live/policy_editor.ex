@@ -113,13 +113,13 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
         >
           {gettext("Open audience segment")}
         </.link>
-        <button
+        <.button
           :if={@segment_after}
+          variant="outline"
           type="button"
           id="marketing-more-segments"
           phx-click="more_segments"
-          class="staff-button staff-button-outline"
-        >{gettext("More segments")}</button>
+        >{gettext("More segments")}</.button>
         <div class="md:col-span-2 rounded-xl bg-base-200 p-4">
           <p class="mb-2 font-medium">{gettext("Policy branches")}</p>
           <div class="flex flex-wrap gap-2">
@@ -145,9 +145,9 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
             {gettext("A network-wide policy does not need selected branches.")}
           </p>
         </div>
-        <button id="marketing-next-audience" class="staff-button staff-button-primary md:col-span-2">{gettext(
+        <.button type="submit" variant="primary" id="marketing-next-audience" class="md:col-span-2">{gettext(
           "Next"
-        )}</button>
+        )}</.button>
       </.form>
 
       <div :if={@step == 2} class="space-y-4">
@@ -182,12 +182,8 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
             {gettext("Choose one reward. A promo code expires with the policy reward.")}
           </p>
           <div class="md:col-span-2 flex gap-2">
-            <button type="button" phx-click="back" class="staff-button staff-button-outline">{gettext(
-              "Back"
-            )}</button>
-            <button id="marketing-next-reward" class="staff-button staff-button-primary">{gettext(
-              "Next"
-            )}</button>
+            <.button variant="outline" type="button" phx-click="back">{gettext("Back")}</.button>
+            <.button type="submit" variant="primary" id="marketing-next-reward">{gettext("Next")}</.button>
           </div>
         </.form>
         <.form
@@ -201,7 +197,7 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
             type="text"
             label={gettext("Search promotions by name")}
           />
-          <button class="staff-button staff-button-outline self-end">{gettext("Search")}</button>
+          <.button type="submit" variant="outline" class="self-end">{gettext("Search")}</.button>
         </.form>
       </div>
 
@@ -254,12 +250,8 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
           required
         />
         <div class="md:col-span-2 flex gap-2">
-          <button type="button" phx-click="back" class="staff-button staff-button-outline">{gettext(
-            "Back"
-          )}</button>
-          <button id="marketing-next-message" class="staff-button staff-button-primary">{gettext(
-            "Next"
-          )}</button>
+          <.button variant="outline" type="button" phx-click="back">{gettext("Back")}</.button>
+          <.button type="submit" variant="primary" id="marketing-next-message">{gettext("Next")}</.button>
         </div>
       </.form>
 
@@ -342,12 +334,8 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
           label={gettext("Issue limit (optional)")}
         />
         <div class="md:col-span-2 flex gap-2">
-          <button type="button" phx-click="back" class="staff-button staff-button-outline">{gettext(
-            "Back"
-          )}</button>
-          <button id="marketing-next-limits" class="staff-button staff-button-primary">{gettext(
-            "Review"
-          )}</button>
+          <.button variant="outline" type="button" phx-click="back">{gettext("Back")}</.button>
+          <.button type="submit" variant="primary" id="marketing-next-limits">{gettext("Review")}</.button>
         </div>
       </.form>
 
@@ -370,19 +358,20 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
               minlength="2"
               label={gettext("Search customers by name or phone")}
             />
-            <button class="staff-button staff-button-outline">{gettext("Search")}</button>
+            <.button type="submit" variant="outline">{gettext("Search")}</.button>
           </.form>
           <p :if={@draft["segment_id"] == ""} class="text-sm text-base-content/60">
             {gettext("Choose an audience segment before searching.")}
           </p>
           <div id="marketing-client-results" class="flex flex-wrap gap-2">
-            <button
+            <.button
               :for={client <- @client_results}
+              variant="outline"
               type="button"
               phx-click="add_excluded_client"
               phx-value-id={client.id}
-              class="staff-button staff-button-outline staff-button-sm"
-            >{client.label}</button>
+              class="staff-button-sm"
+            >{client.label}</.button>
           </div>
           <.empty_state
             :if={@excluded_clients == []}
@@ -395,13 +384,14 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
             rows={@excluded_clients}
           >
             <:col :let={client} label={gettext("Client")}>
-              <button
+              <.button
+                variant="outline"
                 type="button"
                 phx-click="remove_excluded_client"
                 phx-value-id={client.id}
                 aria-label={gettext("Remove %{name}", name: client.label)}
-                class="staff-button staff-button-ghost staff-button-sm text-error"
-              >{client.label} ×</button>
+                class="staff-button-sm text-error"
+              >{client.label} ×</.button>
             </:col>
           </.table>
         </div>
@@ -419,16 +409,17 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
               minlength="2"
               label={gettext("Search groups by name")}
             />
-            <button class="staff-button staff-button-outline">{gettext("Search")}</button>
+            <.button type="submit" variant="outline">{gettext("Search")}</.button>
           </.form>
           <div id="marketing-segment-results" class="flex flex-wrap gap-2">
-            <button
+            <.button
               :for={segment <- @segment_results}
+              variant="outline"
               type="button"
               phx-click="add_excluded_segment"
               phx-value-id={segment.id}
-              class="staff-button staff-button-outline staff-button-sm"
-            >{segment.label}</button>
+              class="staff-button-sm"
+            >{segment.label}</.button>
           </div>
           <.empty_state
             :if={@excluded_segments == []}
@@ -441,13 +432,14 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
             rows={@excluded_segments}
           >
             <:col :let={segment} label={gettext("Audience segment")}>
-              <button
+              <.button
+                variant="outline"
                 type="button"
                 phx-click="remove_excluded_segment"
                 phx-value-id={segment.id}
                 aria-label={gettext("Remove %{name}", name: segment.label)}
-                class="staff-button staff-button-ghost staff-button-sm text-error"
-              >{segment.label} ×</button>
+                class="staff-button-sm text-error"
+              >{segment.label} ×</.button>
             </:col>
           </.table>
         </div>
@@ -485,18 +477,16 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyEditor do
           )}
         </p>
         <div class="flex gap-2">
-          <button type="button" phx-click="back" class="staff-button staff-button-outline">{gettext(
-            "Back"
-          )}</button>
-          <button
+          <.button variant="outline" type="button" phx-click="back">{gettext("Back")}</.button>
+          <.button
+            variant="primary"
             id="marketing-save"
             type="button"
             phx-click="save"
-            class="staff-button staff-button-primary"
           >{if @live_action ==
                  :edit,
                do: gettext("Save changes"),
-               else: gettext("Save draft and continue")}</button>
+               else: gettext("Save draft and continue")}</.button>
         </div>
       </div>
     </section>

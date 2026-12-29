@@ -136,18 +136,19 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
   defp error_text(:forbidden), do: gettext("Permission denied")
   defp error_text(_reason), do: gettext("iiko did not respond, try again later")
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-      title="iiko"
       subtitle={gettext("Orders go to the restaurant POS, statuses and the stop list come back.")}
     >
       <:actions :if={@can_edit and @tab == :settings}>
-        <button type="submit" form="iiko-settings" class="staff-button staff-button-primary">{gettext(
-          "Save"
-        )}</button>
+        <.button variant="primary" type="submit" form="iiko-settings">{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """
@@ -221,16 +222,17 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
               {gettext("iikoWeb → Integrations → API keys. Save the key, then load the lists.")}
             </p>
 
-            <button
+            <.button
               :if={api_key?(@crm)}
+              variant="outline"
               id="iiko-load"
               type="button"
               phx-click="load"
               phx-disable-with={gettext("Loading...")}
-              class="staff-button staff-button-sm"
+              class="staff-button-sm"
             >
               <.icon name="hero-arrow-path" class="size-4" /> {gettext("Load from iiko")}
-            </button>
+            </.button>
 
             <div class="grid gap-4 sm:grid-cols-2">
               <.input
@@ -282,23 +284,23 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
           </.inputs_for>
 
           <div class="flex flex-wrap gap-2">
-            <button
+            <.button
               :if={ready?(@crm)}
+              variant="outline"
               id="iiko-webhooks"
               type="button"
               phx-click="webhooks"
-              class="staff-button"
             >
               {gettext("Connect iiko updates")}
-            </button>
-            <button
+            </.button>
+            <.button
               :if={ready?(@crm) and @crm.iiko.sync_stops}
+              variant="outline"
               type="button"
               phx-click="sync_stops"
-              class="staff-button"
             >
               {gettext("Update the stop list")}
-            </button>
+            </.button>
           </div>
         </fieldset>
       </.form>

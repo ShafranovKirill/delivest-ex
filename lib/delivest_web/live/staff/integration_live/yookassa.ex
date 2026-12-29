@@ -1,5 +1,6 @@
 defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
   use DelivestWeb, :live_view
+  import DelivestWeb.Staff.FoundationComponents, only: [form_section: 1, setting_row: 1]
 
   alias Delivest.Integrations.Yookassa
   alias Delivest.Identity
@@ -76,30 +77,34 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
     {:noreply, assign(socket, :return_path, branch && ~p"/staff/b/#{branch}/finance/payments")}
   end
 
+  def staff_back_item(assigns) do
+    path =
+      assigns.return_path ||
+        if(
+          assigns[:current_branch] &&
+            String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
+          do: ~p"/staff/b/#{assigns.current_branch}/integrations",
+          else: ~p"/staff/integrations"
+        )
+
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={
-        @return_path ||
-          if(
-            assigns[:current_branch] && String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
-            do: ~p"/staff/b/#{@current_branch}/integrations",
-            else: ~p"/staff/integrations"
-          )
-      }
-      title={gettext("Online payment")}
       subtitle={
         gettext("Card and SBP payments through YooKassa. The shop is shared by every branch.")
       }
     >
       <:actions>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="yookassa-settings"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """
@@ -143,45 +148,60 @@ defmodule DelivestWeb.Staff.IntegrationLive.Yookassa do
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
-        <div class="grid gap-4 sm:grid-cols-2">
-          <.input field={@form[:shop_id]} type="text" label={gettext("Shop ID")} />
-          <div class="space-y-1">
-            <.input
-              field={@form[:secret_key]}
-              type="password"
-              value={nil}
-              autocomplete="new-password"
-              label={gettext("Secret key")}
-              placeholder={@settings.secret_key && "••••••••"}
-            />
-            <p :if={@settings.secret_key} class="text-xs text-base-content/60">
-              {gettext("Leave empty to keep the saved key.")}
-            </p>
-          </div>
-        </div>
+        <.form_section id="yookassa-connection" title={gettext("Connection")} layout="settings">
+          <.setting_row id="yookassa-shop-id" label={gettext("Shop ID")} control_id="yookassa_shop_id">
+            <:control :let={described_by}>
+              <.input field={@form[:shop_id]} type="text" aria-describedby={described_by} />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="yookassa-secret-key"
+            label={gettext("Secret key")}
+            description={if @settings.secret_key, do: gettext("Leave empty to keep the saved key.")}
+            control_id="yookassa_secret_key"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:secret_key]}
+                type="password"
+                value={nil}
+                autocomplete="new-password"
+                placeholder={@settings.secret_key && "••••••••"}
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
 
-        <div class="space-y-1">
-          <.input
-            field={@form[:saved_payment_methods_enabled]}
-            type="checkbox"
-            role="switch"
-            class="staff-switch"
+          <.setting_row
+            id="yookassa-saved-payments"
             label="Сохранённые способы оплаты"
-          />
-          <p class="text-xs text-base-content/60">После подключения сохранения способов в ЮKassa</p>
-        </div>
+            description="После подключения сохранения способов в ЮKassa"
+            control_id="yookassa_saved_payment_methods_enabled"
+            variant="switch"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:saved_payment_methods_enabled]}
+                type="checkbox"
+                role="switch"
+                class="staff-switch"
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+        </.form_section>
 
         <div class="flex justify-end gap-2">
-          <button
+          <.button
             :if={@settings.id}
+            variant="outline"
             type="button"
             id="yookassa-check"
-            class="staff-button staff-button-ghost"
             phx-click="check"
             phx-disable-with={gettext("Checking...")}
           >
             {gettext("Shop details")}
-          </button>
+          </.button>
         </div>
       </.form>
 

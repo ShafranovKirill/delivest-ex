@@ -57,7 +57,8 @@
   "finance_live/transactions.ex" =>
     {"payment register filters", "Finance / Transactions", "finance_live/transactions.ex"},
   "franchise_live/checkout_sign_in_component.ex" =>
-    {"lib/delivest/franchise/checkout_sign_in.ex", "Settings / Network / Checkout / Customer sign-in",
+    {"lib/delivest/franchise/checkout_sign_in.ex",
+     "Settings / Network / Checkout / Customer sign-in",
      "franchise_live/checkout_sign_in_component.ex"},
   "franchise_live/settings_form_component.ex" =>
     {"lib/delivest/franchise/settings.ex", "Settings / Network and brand",
@@ -139,6 +140,9 @@
   "marketing_live/policy_report.ex" =>
     {"Delivest.Marketing report filters", "Marketing / Policies / Report",
      "marketing_live/policy_report.ex"},
+  "network_operations_live.ex" =>
+    {"Delivest.Analytics.NetworkOperations read-only period/status/search/pagination filters",
+     "Analytics / Network operations", "network_operations_live.ex"},
   "menu_live/popular.ex" =>
     {"lib/delivest/popular/settings.ex", "Menu / Popular", "menu_live/popular.ex"},
   "order_live/components/client_panel.ex" =>

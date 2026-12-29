@@ -5,11 +5,12 @@ defmodule DelivestWeb.CommandPalette do
 
   def command_palette_trigger(assigns) do
     ~H"""
-    <button
+    <.button
       id="command-palette-trigger"
       type="button"
+      variant={if(@icon_only, do: "icon", else: "outline")}
       phx-click={JS.dispatch("command-palette:open")}
-      class={["staff-button staff-command-trigger", @icon_only && "staff-icon-button"]}
+      class="staff-command-trigger"
       aria-haspopup="dialog"
       aria-controls="command-palette"
       aria-label={gettext("Search")}
@@ -22,7 +23,7 @@ defmodule DelivestWeb.CommandPalette do
         phx-update="ignore"
         class={if @icon_only, do: "hidden", else: "staff-kbd ml-auto hidden sm:inline-flex"}
       >Ctrl K</kbd>
-    </button>
+    </.button>
     """
   end
 
@@ -88,9 +89,9 @@ defmodule DelivestWeb.CommandPalette do
             {gettext("Nothing found")}
           </p>
         </div>
-        <button type="button" class="staff-button staff-button-ghost" data-command-close>
+        <.button variant="outline" type="button" data-command-close>
           {gettext("Close")}
-        </button>
+        </.button>
       </div>
     </dialog>
 

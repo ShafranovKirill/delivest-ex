@@ -257,15 +257,16 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
               <span class="text-sm text-base-content/60">
                 {gettext("Picked automatically from the primary color so it reads well.")}
               </span>
-              <button
+              <.button
+                variant="outline"
                 type="button"
                 id="franchise-dark-color-custom"
                 phx-click="custom_dark_color"
                 phx-target={@myself}
-                class="staff-button staff-button-sm staff-button-ghost"
+                class="staff-button-sm"
               >
                 {gettext("Choose my own")}
-              </button>
+              </.button>
             </div>
             <div :if={@dark_color} class="flex flex-wrap items-center gap-3">
               <input
@@ -290,15 +291,16 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
                   {gettext("Place order")}
                 </span>
               </span>
-              <button
+              <.button
+                variant="outline"
                 type="button"
                 id="franchise-dark-color-auto"
                 phx-click="auto_dark_color"
                 phx-target={@myself}
-                class="staff-button staff-button-sm staff-button-ghost"
+                class="staff-button-sm"
               >
                 {gettext("Pick automatically")}
-              </button>
+              </.button>
             </div>
             <p :if={@dark_color} class="text-xs text-base-content/60">
               {gettext(
@@ -415,14 +417,14 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
           :if={@section != :communications || @marketing_push_available?}
           class="flex justify-end border-t border-base-300 py-4"
         >
-          <button
+          <.button
             type="submit"
             data-staff-save="edit"
-            class="staff-button staff-button-primary"
+            variant="primary"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
-          </button>
+          </.button>
         </div>
       </.form>
       <section
@@ -459,9 +461,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.SettingsFormComponent do
             min="0"
             label={gettext("Review count")}
           />
-          <button type="submit" class="staff-button staff-button-primary sm:col-span-2">{gettext(
-            "Save rating"
-          )}</button>
+          <.button variant="primary" type="submit" class="sm:col-span-2">{gettext("Save rating")}</.button>
         </.form>
       </section>
     </div>

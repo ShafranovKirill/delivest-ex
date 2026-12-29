@@ -38,12 +38,6 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Placeholder do
   defp title("comparison"), do: gettext("Branch comparison")
   defp title(_), do: nil
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_header title={@page_title} />
-    """
-  end
-
   @impl true
   def render(assigns) do
     ~H"""

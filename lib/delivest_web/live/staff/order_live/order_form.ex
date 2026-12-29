@@ -422,8 +422,11 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
   defp orders_path(socket),
     do: ~p"/staff/b/#{socket.assigns.current_branch}/orders?#{socket.assigns.list_query}"
 
-  def staff_page_header(assigns) do
-    ~H""
+  def staff_back_item(assigns) do
+    %{
+      label: gettext("Orders"),
+      path: ~p"/staff/b/#{assigns.current_branch}/orders?#{assigns.list_query}"
+    }
   end
 
   @impl true
@@ -434,16 +437,6 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
       class="flex h-full min-h-0 w-full flex-col gap-2 overflow-clip bg-base-200 lg:flex-row lg:gap-3"
     >
       <div class="lg:hidden shrink-0 bg-base-100 p-2 rounded-box border border-base-300 shadow-sm">
-        <div class="mb-2 flex items-center gap-2">
-          <.link
-            navigate={~p"/staff/b/#{@current_branch}/orders?#{@list_query}"}
-            class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
-            aria-label={gettext("Back")}
-          >
-            <.icon name="hero-arrow-left" class="size-4" />
-          </.link>
-          <h2 class="text-base font-semibold">{@page_title}</h2>
-        </div>
         <TabsComponent.render_tabs
           active_tab={@active_tab}
           quantity={@cart.total_quantity}
@@ -457,16 +450,6 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
         "flex min-h-0 w-full flex-1 flex-col overflow-clip rounded-box border border-base-300 bg-base-100 shadow-sm lg:min-w-0 lg:flex-1",
         @active_tab != :cart && "hidden lg:flex"
       ]}>
-        <div class="hidden items-center gap-2 border-b border-base-300 px-3 py-2 lg:flex">
-          <.link
-            navigate={~p"/staff/b/#{@current_branch}/orders?#{@list_query}"}
-            class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
-            aria-label={gettext("Back")}
-          >
-            <.icon name="hero-arrow-left" class="size-4" />
-          </.link>
-          <h2 class="text-base font-semibold">{@page_title}</h2>
-        </div>
         <CatalogComponent.render_catalog
           categories={@categories}
           selected_category_id={@selected_category_id}
@@ -561,19 +544,19 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
             </p>
           </fieldset>
           <div class="staff-dialog-footer">
-            <button
+            <.button
+              variant="outline"
               type="button"
               data-dialog-dismiss
               phx-click="close_picker"
-              class="staff-button staff-button-ghost"
             >
               {gettext("Cancel")}
-            </button>
-            <button
+            </.button>
+            <.button
+              variant="primary"
               type="submit"
-              class="staff-button staff-button-primary"
               phx-disable-with={gettext("Saving…")}
-            >{gettext("Add")}</button>
+            >{gettext("Add")}</.button>
           </div>
         </form>
       </dialog>

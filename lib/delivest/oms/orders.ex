@@ -133,7 +133,7 @@ defmodule Delivest.Oms.Orders do
   end
 
   def paginate_client_orders(client_id, branch_scope, page, page_size)
-      when is_integer(page) and page > 0 and page_size in [25, 50, 100] do
+      when is_integer(page) and page > 0 and page_size in [20, 50, 100] do
     query = client_orders_query(client_id, branch_scope)
     total = Repo.aggregate(query, :count)
     pages = max(1, div(total + page_size - 1, page_size))

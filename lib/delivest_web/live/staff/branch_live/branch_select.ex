@@ -56,14 +56,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
      )}
   end
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_header
-      compact={assigns[:compact_settings_header] || false}
-      title={gettext("Select a branch")}
-      back={@return_to}
-    />
-    """
+  def staff_back_item(assigns) do
+    path = assigns.return_to
+    if path, do: %{path: path, label: gettext("Back")}, else: false
   end
 
   @impl true
@@ -133,16 +128,16 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
                 {(branch.info && branch.info.address) || "—"}
               </td>
               <td class="text-right">
-                <.link
+                <.button
                   :if={available?}
+                  variant="outline"
                   id={"branch-select-go-#{branch.id}"}
                   href={select_path(branch, @to, @from)}
                   aria-describedby={"branch-select-title-#{branch.id}"}
-                  class="staff-button"
                 >
                   {gettext("Go")}
                   <.icon name="hero-arrow-right" class="size-4" />
-                </.link>
+                </.button>
               </td>
             </tr>
           </tbody>
@@ -169,9 +164,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
             "None of your branches has a kitchen available in the app. Please contact your system administrator or log out."
           )}
         </p>
-        <.link href={~p"/staff/auth/log_out"} method="delete" class="staff-button">
+        <.button variant="outline" href={~p"/staff/auth/log_out"} method="delete">
           {gettext("Log out")}
-        </.link>
+        </.button>
       </div>
     </div>
     """

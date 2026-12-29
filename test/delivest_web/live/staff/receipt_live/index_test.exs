@@ -30,6 +30,13 @@ defmodule DelivestWeb.Staff.ReceiptLive.IndexTest do
     })
   end
 
+  test "legacy receipt size is canonical before rows load", %{conn: conn, branch: branch} do
+    path = ~p"/staff/b/#{branch}/finance/receipts?page_size=25"
+
+    assert {:error, {:live_redirect, %{to: canonical}}} = live(conn, path)
+    assert canonical == "/staff/b/#{branch.slug}/finance/receipts?page=1&page_size=20"
+  end
+
   test "receipt configuration links respect their separate destinations and permissions", %{
     conn: conn,
     branch: branch

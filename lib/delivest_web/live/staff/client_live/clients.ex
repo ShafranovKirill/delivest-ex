@@ -3,6 +3,7 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
 
   alias Delivest.Identity
   alias Delivest.Identity.Client
+  alias DelivestWeb.Staff.PaginationPolicy
   alias DelivestWeb.Staff.ClientLive.ClientFormComponent
   import DelivestWeb.Staff.FoundationComponents, only: [filter_bar: 1, status_badge: 1]
 
@@ -21,22 +22,33 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
   end
 
   @impl true
-  def handle_params(params, _url, socket) do
+  def handle_params(params, url, socket) do
     flop_params = prepare_flop_params(params)
 
     case Identity.list_clients(socket.assigns.current_staff, flop_params) do
       {:ok, {clients, meta}} ->
-        socket =
-          socket
-          |> assign(
-            meta: meta,
-            search: Map.get(params, "search", ""),
-            selected_status: Flop.Filter.get_value(meta.flop.filters, :status)
-          )
-          |> stream(:clients, clients, reset: true)
-          |> apply_action(socket.assigns.live_action, params)
+        canonical_page = PaginationPolicy.page(params["page"], meta.total_count, meta.page_size)
 
-        {:noreply, socket}
+        if (is_binary(params["page"]) and to_string(canonical_page) != params["page"]) or
+             (is_binary(params["page_size"]) and
+                to_string(meta.page_size) != to_string(params["page_size"])) do
+          {:noreply,
+           push_patch(socket,
+             to: PaginationPolicy.canonical_url(url, canonical_page, meta.page_size)
+           )}
+        else
+          socket =
+            socket
+            |> assign(
+              meta: meta,
+              search: Map.get(params, "search", ""),
+              selected_status: Flop.Filter.get_value(meta.flop.filters, :status)
+            )
+            |> stream(:clients, clients, reset: true)
+            |> apply_action(socket.assigns.live_action, params)
+
+          {:noreply, socket}
+        end
 
       {:error, _reason_or_meta} ->
         {:noreply, push_patch(socket, to: ~p"/staff/clients")}
@@ -44,7 +56,10 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
   end
 
   defp prepare_flop_params(params) do
-    params = Map.put_new(params, "page_size", 25)
+    params =
+      params
+      |> Map.put("page_size", PaginationPolicy.size(params["page_size"]))
+      |> Map.put("page", PaginationPolicy.page(params["page"], nil, 20))
 
     case Map.get(params, "search") do
       val when val in [nil, ""] ->
@@ -239,7 +254,7 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="clients-toolbar" title={gettext("Clients")}>
+    <.page_toolbar id="clients-toolbar">
       <:filters>
         <.filter_bar
           id="clients-filter"
@@ -277,8 +292,8 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
       <:primary_action>
         <.button
           :if={Identity.can?(@current_staff, "clients.create")}
+          variant="primary"
           patch={~p"/staff/clients/new?#{build_query_params(assigns, %{})}"}
-          class="staff-button staff-button-primary"
           aria-label={gettext("Create Client")}
         >
           <.icon name="hero-user-plus" class="size-4" />{gettext("Create")}
@@ -295,7 +310,7 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
       <% path_fn = fn overrides -> ~p"/staff/clients?#{build_query_params(assigns, overrides)}" end %>
 
       <nav class="flex flex-wrap gap-1 sm:hidden" aria-label={gettext("Sort clients")}>
-        <.link
+        <.button
           :for={
             {label, field} <- [
               {gettext("Name"), :name},
@@ -304,8 +319,8 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
               {gettext("Created At"), :inserted_at}
             ]
           }
+          variant="outline"
           patch={path_fn.(sort_params(@meta.flop, field))}
-          class="staff-button staff-button-ghost"
           aria-current={List.first(@meta.flop.order_by || []) == field && "true"}
         >
           {label}
@@ -318,7 +333,7 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
             }
             class="size-3"
           />
-        </.link>
+        </.button>
       </nav>
 
       <.table
@@ -389,8 +404,8 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
           <div class="flex justify-end gap-2">
             <.button
               :if={Identity.can?(@current_staff, "clients.update")}
+              variant="icon"
               patch={~p"/staff/clients/#{client.id}/edit?#{build_query_params(assigns, %{})}"}
-              class="staff-button staff-button-ghost staff-icon-button"
               title={gettext("Edit")}
               aria-label={gettext("Edit")}
             >
@@ -398,9 +413,11 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
             </.button>
             <.button
               :if={Identity.can?(@current_staff, "clients.delete")}
+              variant="icon"
               phx-click="delete_click"
+              type="button"
               phx-value-id={client.id}
-              class="staff-button staff-button-ghost staff-icon-button text-error"
+              class="text-error"
               title={gettext("Delete")}
               aria-label={gettext("Delete")}
             >
@@ -411,7 +428,7 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
       </.table>
 
       <div class="flex justify-end">
-        <.pagination meta={@meta} path_fn={path_fn} page_sizes={[25, 50, 100]} />
+        <.pagination meta={@meta} path_fn={path_fn} />
       </div>
 
       <.slide_over

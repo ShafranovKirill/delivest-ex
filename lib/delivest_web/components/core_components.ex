@@ -98,7 +98,8 @@ defmodule DelivestWeb.CoreComponents do
       <.button navigate={~p"/"}>Home</.button>
   """
   attr :rest, :global,
-    include: ~w(href navigate patch method download name value disabled form type target rel)
+    include:
+      ~w(href navigate patch method download name value disabled form type target rel popovertarget popovertargetaction)
 
   attr :class, :any
   attr :variant, :string, values: ~w(primary outline danger icon)
@@ -564,11 +565,8 @@ defmodule DelivestWeb.CoreComponents do
   @doc """
   Renders the staff page title, navigation, and actions in the shared header.
   """
-  attr :title, :string, required: true
   attr :subtitle, :string, default: nil
-  attr :back, :string, default: nil
   attr :compact, :boolean, default: false
-  attr :title_in_header, :boolean, default: true
   attr :navigation_label, :string, default: nil
   slot :navigation
   slot :actions
@@ -576,30 +574,14 @@ defmodule DelivestWeb.CoreComponents do
   def page_header(assigns) do
     ~H"""
     <div
-      :if={!@compact || @navigation != [] || @actions != [] || @subtitle}
+      :if={@navigation != [] || @actions != [] || @subtitle}
       id="staff-page-header"
       class={["w-full min-w-0", @compact && "staff-settings-page-header"]}
     >
       <div
-        :if={!@compact || @navigation != []}
+        :if={@navigation != []}
         class="staff-page-header-two-rows flex h-full w-full min-w-0 items-center gap-1.5"
       >
-        <.link
-          :if={@back && !@compact}
-          navigate={@back}
-          class="staff-button staff-button-ghost staff-button-xs staff-icon-button shrink-0"
-          title={gettext("Back")}
-          aria-label={gettext("Back")}
-        >
-          <.icon name="hero-arrow-left" class="size-4" />
-        </.link>
-        <h1
-          :if={!@compact}
-          title={@title}
-          class="staff-page-header-title min-w-0 text-2xl font-semibold text-base-content"
-        >
-          {@title}
-        </h1>
         <.header_navigation :if={@navigation != []} label={@navigation_label}>
           {render_slot(@navigation)}
         </.header_navigation>
@@ -649,15 +631,10 @@ defmodule DelivestWeb.CoreComponents do
   @doc """
   Renders the controls for a staff list page in one compact row.
 
-  The page title remains available to assistive technology by default. Set
-  `show_title` for pages that need a visible title beside the back link.
-  Filters and actions are supplied by the page.
+  The shared staff header owns the page title. Filters and actions are supplied by the page.
   """
   attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :show_title, :boolean, default: false
   attr :more_id, :string, default: nil
-  attr :back, :string, default: nil
   attr :compact, :boolean, default: false
   slot :filters
   slot :primary_action
@@ -666,23 +643,10 @@ defmodule DelivestWeb.CoreComponents do
   def page_toolbar(assigns) do
     ~H"""
     <div
-      :if={!@compact || @filters != [] || @more_actions != [] || @primary_action != []}
+      :if={@filters != [] || @more_actions != [] || @primary_action != []}
       id={@id}
       class="staff-page-toolbar flex min-w-0 flex-wrap items-center gap-2"
     >
-      <.link
-        :if={@back && !@compact}
-        navigate={@back}
-        class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
-        aria-label={gettext("Back")}
-        title={gettext("Back")}
-      ><.icon name="hero-arrow-left" class="size-4" /></.link>
-      <h1
-        :if={!@compact}
-        class={if(@show_title, do: "min-w-0 flex-1 text-base font-semibold", else: "sr-only")}
-      >
-        {@title}
-      </h1>
       <div :if={@filters != []} class="staff-page-toolbar-filters min-w-0 flex-1">
         {render_slot(@filters)}
       </div>

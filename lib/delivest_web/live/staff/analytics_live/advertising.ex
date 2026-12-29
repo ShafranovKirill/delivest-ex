@@ -251,16 +251,15 @@ defmodule DelivestWeb.Staff.AnalyticsLive.Advertising do
             id="advertising-calendar"
             fields={[@period[:from].name, @period[:to].name]}
           />
-          <button type="submit" class="staff-button staff-button-sm staff-button-primary">{gettext(
-            "Apply"
-          )}</button>
+          <.button variant="primary" type="submit" class="staff-button-sm">{gettext("Apply")}</.button>
         </.form>
-        <button
+        <.button
+          variant="outline"
           type="button"
           phx-click="refresh"
           id="advertising-refresh"
-          class="staff-button staff-button-sm staff-button-ghost"
-        >{gettext("Refresh")}</button>
+          class="staff-button-sm"
+        >{gettext("Refresh")}</.button>
       </div>
     </div>
     """

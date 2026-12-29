@@ -402,14 +402,15 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
       >
         {@save_error}
       </p>
-      <button
+      <.button
         :if={@conflict? && @action == :edit}
+        variant="outline"
         id="product-reload-latest"
         type="button"
         phx-click="reload_latest"
         phx-target={@myself}
-        class="staff-button staff-button-outline mx-4"
-      >{gettext("Load latest version")}</button>
+        class="mx-4"
+      >{gettext("Load latest version")}</.button>
       <.form
         for={@form}
         id="product-form"
@@ -491,13 +492,13 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
                     />
                     {gettext("Required")}
                   </label>
-                  <button
+                  <.button
+                    variant="outline"
                     type="button"
-                    class="staff-button staff-button-ghost"
                     phx-click="remove_combo_group"
                     phx-value-index={group_index}
                     phx-target={@myself}
-                  >{gettext("Remove group")}</button>
+                  >{gettext("Remove group")}</.button>
                 </div>
                 <div class="overflow-x-auto" data-slot="table-container">
                   <table class="staff-table" data-slot="table">
@@ -519,15 +520,16 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
                             name={"combo[groups][#{group_index}][options][#{option_index}][component_product_id]"}
                             value={component_id}
                           />
-                          <button
+                          <.button
+                            variant="outline"
                             type="button"
-                            class="staff-button staff-button-outline staff-button-sm"
+                            class="staff-button-sm"
                             phx-click={
                               JS.push_focus() |> JS.push("pick_combo_option", target: @myself)
                             }
                             phx-value-group={group_index}
                             phx-value-index={option_index}
-                          >{if dish, do: dish.name, else: gettext("Select a dish")}</button>
+                          >{if dish, do: dish.name, else: gettext("Select a dish")}</.button>
                         </td>
                         <td>
                           <input
@@ -539,33 +541,34 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
                           />
                         </td>
                         <td>
-                          <button
+                          <.button
+                            variant="outline"
                             type="button"
-                            class="staff-button staff-button-ghost"
                             phx-click="remove_combo_option"
                             phx-value-group={group_index}
                             phx-value-index={option_index}
                             phx-target={@myself}
-                          >{gettext("Remove option")}</button>
+                          >{gettext("Remove option")}</.button>
                         </td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
-                <button
+                <.button
+                  variant="outline"
                   type="button"
-                  class="staff-button staff-button-outline staff-button-sm"
+                  class="staff-button-sm"
                   phx-click="add_combo_option"
                   phx-value-index={group_index}
                   phx-target={@myself}
-                >{gettext("Add option")}</button>
+                >{gettext("Add option")}</.button>
               </div>
-              <button
+              <.button
+                variant="outline"
                 type="button"
-                class="staff-button staff-button-outline"
                 phx-click="add_combo_group"
                 phx-target={@myself}
-              >{gettext("Add group")}</button>
+              >{gettext("Add group")}</.button>
             </div>
 
             <.input

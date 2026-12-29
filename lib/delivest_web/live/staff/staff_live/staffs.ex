@@ -3,6 +3,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
 
   alias Delivest.{Identity, Repo}
   alias Delivest.Identity.Staff
+  alias DelivestWeb.Staff.PaginationPolicy
   alias DelivestWeb.Staff.StaffLive.StaffFormComponent
   import DelivestWeb.Staff.FoundationComponents, only: [filter_bar: 1, confirm_dialog: 1]
 
@@ -17,7 +18,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
   end
 
   @impl true
-  def handle_params(params, _url, socket) do
+  def handle_params(params, url, socket) do
     search = if is_binary(params["search"]), do: params["search"], else: ""
 
     flop_params =
@@ -28,19 +29,31 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
       else
         params
       end
-      |> Map.put_new("page_size", 25)
+      |> Map.put("page_size", PaginationPolicy.size(params["page_size"]))
+      |> Map.put("page", PaginationPolicy.page(params["page"], nil, 20))
 
     case Identity.list_staff(socket.assigns.current_staff, flop_params,
            preload: [:role, :branches]
          ) do
       {:ok, {staffs, meta}} ->
-        socket =
-          socket
-          |> assign(meta: meta, search: search)
-          |> stream(:staff, staffs, reset: true)
-          |> apply_action(socket.assigns.live_action, params)
+        canonical_page = PaginationPolicy.page(params["page"], meta.total_count, meta.page_size)
 
-        {:noreply, socket}
+        if (is_binary(params["page"]) and to_string(canonical_page) != params["page"]) or
+             (is_binary(params["page_size"]) and
+                to_string(meta.page_size) != to_string(params["page_size"])) do
+          {:noreply,
+           push_patch(socket,
+             to: PaginationPolicy.canonical_url(url, canonical_page, meta.page_size)
+           )}
+        else
+          socket =
+            socket
+            |> assign(meta: meta, search: search)
+            |> stream(:staff, staffs, reset: true)
+            |> apply_action(socket.assigns.live_action, params)
+
+          {:noreply, socket}
+        end
 
       {:error, _meta} ->
         {:noreply, push_patch(socket, to: ~p"/staff/employee")}
@@ -186,7 +199,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
   def staff_page_header(assigns) do
     ~H"""
     <%= if @live_action == :index do %>
-      <.page_toolbar id="staff-list-toolbar" title={gettext("Staff")}>
+      <.page_toolbar id="staff-list-toolbar">
         <:filters>
           <.filter_bar
             id="staff-filter"
@@ -201,9 +214,10 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
         <:primary_action>
           <.button
             :if={Identity.can?(@current_staff, "staff.create")}
+            variant="primary"
             id="staff-create"
             patch={~p"/staff/employee/new?#{build_query_params(assigns, %{})}"}
-            class="staff-button staff-button-primary staff-button-sm"
+            class="staff-button-sm"
             aria-label={gettext("Create Staff")}
           >
             <.icon name="hero-plus" class="size-4" />{gettext("Create")}
@@ -211,13 +225,13 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
         </:primary_action>
       </.page_toolbar>
     <% else %>
-      <.page_header title={@page_title}>
+      <.page_header>
         <:actions>
-          <.link
+          <.button
+            variant="outline"
             id="staff-back-to-list"
             patch={staff_list_path(assigns, @staff.id)}
-            class="staff-button staff-button-ghost"
-          >{gettext("Back to staff")}</.link>
+          >{gettext("Back to staff")}</.button>
         </:actions>
       </.page_header>
     <% end %>
@@ -269,9 +283,10 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
                   Identity.can?(@current_staff, "staff.update") and
                     Identity.manages_staff?(@current_staff, stf)
                 }
+                variant="icon"
                 id={"staff-edit-#{stf.id}"}
                 patch={~p"/staff/employee/#{stf.id}/edit?#{build_query_params(assigns, %{})}"}
-                class="staff-button staff-button-ghost staff-button-xs staff-icon-button"
+                class="staff-button-xs"
                 title={gettext("Edit")}
                 aria-label={gettext("Edit")}
               >
@@ -279,9 +294,11 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
               </.button>
               <.button
                 :if={Identity.can?(@current_staff, "staff.delete") and manages?(@current_staff, stf)}
+                variant="icon"
                 phx-click="delete_click"
+                type="button"
                 phx-value-id={stf.id}
-                class="staff-button staff-button-ghost staff-button-xs staff-icon-button text-error hover:bg-error/10"
+                class="staff-button-xs text-error hover:bg-error/10"
                 title={gettext("Delete")}
                 aria-label={gettext("Delete")}
               >
@@ -292,7 +309,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
         </.table>
 
         <div class="flex justify-end">
-          <.pagination meta={@meta} path_fn={path_fn} page_sizes={[25, 50, 100]} />
+          <.pagination meta={@meta} path_fn={path_fn} />
         </div>
 
         <.confirm_dialog

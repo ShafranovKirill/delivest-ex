@@ -119,7 +119,7 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header title={gettext("Deliveries")} subtitle={@current_branch.name} />
+    <.page_header subtitle={@current_branch.name} />
     """
   end
 
@@ -215,13 +215,14 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
         <h2 class="font-bold">
           {gettext("Receipt for order #%{number}", number: Order.short_number(@order))}
         </h2>
-        <button
+        <.button
+          variant="icon"
           type="button"
           phx-click="close_receipt"
-          class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+          class="staff-button-sm"
         >
           <.icon name="hero-x-mark" class="size-5" />
-        </button>
+        </.button>
       </div>
       <div :if={@url} id="courier-receipt-qr" class="space-y-2">
         <div class="mx-auto w-56 bg-white p-2">{Phoenix.HTML.raw(Fiscal.qr_svg(@url))}</div>
@@ -325,56 +326,60 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
       </header>
 
       <footer class="px-3 pb-3 sm:px-4">
-        <button
+        <.button
           :if={!@mine}
+          variant="primary"
           id={"take-#{@delivery.id}"}
           type="button"
           phx-click="take"
           phx-disable-with={gettext("Saving...")}
           phx-value-id={@delivery.id}
-          class="staff-button staff-button-primary staff-button-sm w-full"
+          class="staff-button-sm w-full"
         >
           {gettext("Take")}
-        </button>
+        </.button>
 
         <div :if={@mine and @delivery.status == :assigned} class="flex gap-2">
-          <button
+          <.button
+            variant="outline"
             id={"refuse-#{@delivery.id}"}
             type="button"
             phx-click="refuse"
             phx-value-id={@delivery.id}
             data-confirm={gettext("Refuse this order?")}
-            class="staff-button staff-button-ghost staff-button-sm text-error"
+            class="staff-button-sm text-error"
           >
             {gettext("Refuse")}
-          </button>
-          <button
+          </.button>
+          <.button
+            variant="primary"
             id={"pick-up-#{@delivery.id}"}
             type="button"
             phx-click="pick_up"
             phx-disable-with={gettext("Saving...")}
             phx-value-id={@delivery.id}
             disabled={@order.status != :ready}
-            class="staff-button staff-button-primary staff-button-sm flex-1"
+            class="staff-button-sm flex-1"
           >
             {if @order.status == :ready, do: gettext("Picked up"), else: gettext("Still cooking")}
-          </button>
+          </.button>
         </div>
 
-        <button
+        <.button
           :if={@mine and @delivery.status == :picked_up}
+          variant="outline"
           id={"hand-over-#{@delivery.id}"}
           type="button"
           phx-click="hand_over"
           phx-disable-with={gettext("Saving...")}
           phx-value-id={@delivery.id}
           data-confirm={@collect > 0 && gettext("Payment received from the customer?")}
-          class="staff-button staff-button-success staff-button-sm w-full"
+          class="staff-button-success staff-button-sm w-full"
         >
           {if @collect > 0,
             do: gettext("Delivered, payment received"),
             else: gettext("Handed to the customer")}
-        </button>
+        </.button>
       </footer>
 
       <details class="border-t border-base-300">
@@ -423,13 +428,14 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
           >
             <.icon name="hero-user" class="size-5 shrink-0 text-base-content/40" />
             <span>{@customer_name}</span>
-            <a
+            <.button
               :if={@customer_phone}
+              variant="outline"
               href={"tel:#{@customer_phone}"}
-              class="staff-button staff-button-sm staff-button-outline ml-auto font-mono"
+              class="staff-button-sm ml-auto font-mono"
             >
               <.icon name="hero-phone" class="size-4" /> {@customer_phone}
-            </a>
+            </.button>
           </div>
 
           <p
@@ -452,17 +458,17 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
           />
 
           <div :if={@mine} class="grid grid-cols-2 gap-2">
-            <a href={navigator_url(@address)} class="staff-button staff-button-outline">
+            <.button variant="outline" href={navigator_url(@address)}>
               <.icon name="hero-map" class="size-4" /> {gettext("Navigator")}
-            </a>
-            <a
+            </.button>
+            <.button
+              variant="outline"
               href={maps_url(@pickup, @address)}
               target="_blank"
               rel="noopener"
-              class="staff-button staff-button-outline"
             >
               <.icon name="hero-globe-europe-africa" class="size-4" /> {gettext("Yandex Maps")}
-            </a>
+            </.button>
           </div>
         </div>
       </details>
@@ -483,10 +489,10 @@ defmodule DelivestWeb.Staff.CourierLive.Index do
   end
 
   defp navigator_url(%{latitude: lat, longitude: lng}) when is_float(lat) and is_float(lng),
-    do: "yandexnavi://build_route_on_map?lat_to=#{lat}&lon_to=#{lng}"
+    do: {:yandexnavi, "//build_route_on_map?lat_to=#{lat}&lon_to=#{lng}"}
 
   defp navigator_url(address),
-    do: "yandexnavi://map_search?" <> URI.encode_query(%{text: street_line(address)})
+    do: {:yandexnavi, "//map_search?" <> URI.encode_query(%{text: street_line(address)})}
 
   defp maps_url(pickup, %{latitude: lat, longitude: lng}) when is_float(lat) and is_float(lng),
     do:

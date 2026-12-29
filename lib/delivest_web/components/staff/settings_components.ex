@@ -14,15 +14,50 @@ defmodule DelivestWeb.Staff.SettingsComponents do
   attr :return_source, :string, default: nil
   attr :variant, :atom, default: :horizontal, values: [:horizontal, :sidebar, :content]
   attr :id_prefix, :string, default: ""
+  attr :entries_override, :any, default: nil
 
   def settings_navigation(assigns) do
-    branch = Enum.find(assigns.branches, &(&1.id == assigns.selected))
+    entries =
+      assigns.entries_override ||
+        navigation_entries(
+          assigns.staff,
+          assigns.branches,
+          assigns.selected,
+          assigns.current_path,
+          assigns.scope_branch,
+          assigns.return_source,
+          assigns.id_prefix
+        )
+
+    assigns = assign(assigns, entries: entries)
+
+    ~H"""
+    <SubsectionNavigation.subsection_navigation
+      id={"#{@id_prefix}settings-navigation"}
+      label={gettext("Settings")}
+      entries={@entries}
+      sidebar={@variant == :sidebar or @id_prefix == "sidebar-"}
+      content={@variant == :content}
+    />
+    """
+  end
+
+  def navigation_entries(
+        staff,
+        branches,
+        selected,
+        current_path,
+        scope_branch,
+        return_source,
+        id_prefix \\ ""
+      ) do
+    branch = Enum.find(branches, &(&1.id == selected))
 
     path =
-      assigns.current_path ||
+      current_path ||
         if(branch, do: "/staff/branches/#{branch.slug}/edit", else: "/staff/franchise")
 
-    entries = DelivestWeb.StaffNav.settings_entries(assigns.staff, branch)
+    entries = DelivestWeb.StaffNav.settings_entries(staff, branch)
 
     active_id =
       case DelivestWeb.StaffNav.active_setting(path) do
@@ -51,29 +86,19 @@ defmodule DelivestWeb.Staff.SettingsComponents do
       |> Enum.filter(&(&1.id in [:settings, :branches, :franchise, :system]))
       |> Enum.map(fn entry ->
         %{
-          id: "#{assigns.id_prefix}settings-nav-#{entry.id}",
+          id: "#{id_prefix}settings-nav-#{entry.id}",
           path:
             DelivestWeb.StaffBranchPath.contextual_navigation_path(
               entry.path,
-              assigns.scope_branch,
-              assigns.return_source
+              scope_branch,
+              return_source
             ),
           label: if(entry.id == :settings, do: gettext("All settings"), else: entry.label),
           active: entry.id == active_id
         }
       end)
 
-    assigns = assign(assigns, entries: entries)
-
-    ~H"""
-    <SubsectionNavigation.subsection_navigation
-      id={"#{@id_prefix}settings-navigation"}
-      label={gettext("Settings")}
-      entries={@entries}
-      sidebar={@variant == :sidebar or @id_prefix == "sidebar-"}
-      content={@variant == :content}
-    />
-    """
+    entries
   end
 
   slot :inner_block, required: true

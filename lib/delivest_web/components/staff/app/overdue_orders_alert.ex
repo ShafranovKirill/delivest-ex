@@ -47,34 +47,37 @@ defmodule DelivestWeb.OverdueOrdersAlert do
               )}
             </p>
             <div class="flex flex-wrap gap-2">
-              <button
+              <.button
+                variant="primary"
                 id={"overdue-confirm-#{order.id}"}
                 type="button"
-                class="staff-button staff-button-primary staff-button-sm"
+                class="staff-button-sm"
                 phx-click="overdue_confirm"
                 phx-value-id={order.id}
               >
                 <.icon name="hero-check" class="size-4" /> {gettext("Confirm")}
-              </button>
-              <button
+              </.button>
+              <.button
                 id={"overdue-cancel-#{order.id}"}
                 type="button"
-                class="staff-button staff-button-danger staff-button-outline staff-button-sm"
+                variant="danger"
+                class="staff-button-sm"
                 phx-click="overdue_cancel"
                 phx-value-id={order.id}
                 data-confirm={gettext("Cancel the order? The aggregator will see it cancelled.")}
               >
                 <.icon name="hero-x-mark" class="size-4" /> {gettext("Cancel order")}
-              </button>
-              <button
+              </.button>
+              <.button
+                variant="outline"
                 id={"overdue-keep-#{order.id}"}
                 type="button"
-                class="staff-button staff-button-ghost staff-button-sm"
+                class="staff-button-sm"
                 phx-click="overdue_keep"
                 phx-value-id={order.id}
               >
                 {gettext("Let it wait")}
-              </button>
+              </.button>
             </div>
           </li>
         </ul>

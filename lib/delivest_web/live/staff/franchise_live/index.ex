@@ -355,11 +355,18 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
     put_flash(socket, :error, message)
   end
 
+  def staff_back_item(%{section: nil}), do: false
+
+  def staff_back_item(%{section: %{id: :snapshot}}),
+    do: %{path: ~p"/staff/settings/data-transfer", label: gettext("Back")}
+
+  def staff_back_item(_assigns),
+    do: %{path: ~p"/staff/franchise", label: gettext("Back")}
+
   def staff_page_header(%{section: nil} = assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      title={gettext("Franchise settings")}
       subtitle={gettext("Settings that apply across all branches.")}
     >
     </.page_header>
@@ -370,9 +377,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      title={@section.title}
       subtitle={@section.description}
-      back={~p"/staff/settings/data-transfer"}
     >
     </.page_header>
     """
@@ -382,9 +387,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      title={@section.title}
       subtitle={@section.description}
-      back={~p"/staff/franchise"}
     >
     </.page_header>
     """
@@ -456,32 +459,35 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
             <span :if={@backup_job.status["phase"] in ~w(failed interrupted)} id="backup-message">
               {backup_failure(@backup_job.status, @backup_job.request["action"])}
             </span>
-            <.link
+            <.button
               :if={@backup_monitor && backup_monitor_link(@current_staff, @backup_job)}
+              variant="outline"
               id="backup-monitor-link"
               href={backup_monitor_link(@current_staff, @backup_job)}
-              class="staff-button staff-button-outline staff-button-sm ml-3"
-            >{gettext("Open recovery status")}</.link>
-            <.link
+              class="staff-button-sm ml-3"
+            >{gettext("Open recovery status")}</.button>
+            <.button
               :if={
                 @backup_job.request["action"] == "export" and
                   @backup_job.status["phase"] == "complete" and
                   @backup_job.request["requested_by"] == @current_staff.id
               }
+              variant="outline"
               id="backup-download"
               href={~p"/staff/franchise/instance-backup/#{@backup_job.id}"}
-              class="staff-button staff-button-outline staff-button-sm ml-3"
-            >{gettext("Download archive")}</.link>
+              class="staff-button-sm ml-3"
+            >{gettext("Download archive")}</.button>
           </div>
-          <button
+          <.button
+            variant="outline"
             id="backup-export"
             type="button"
             phx-click="backup_export"
             disabled={!backup_available?(@backup_agent, @backup_job)}
-            class="staff-button staff-button-outline mt-4"
+            class="mt-4"
           >
             {gettext("Create full backup")}
-          </button>
+          </.button>
         </section>
         <section class="rounded-box border border-warning/50 bg-base-100 p-5 space-y-3">
           <h2 class="font-semibold">{gettext("Restore full instance")}</h2>
@@ -538,14 +544,15 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
               autocomplete="off"
               class="staff-input w-full"
             />
-            <button
+            <.button
+              variant="outline"
               id="backup-import"
               type="submit"
               disabled={!backup_available?(@backup_agent, @backup_job)}
-              class="staff-button staff-button-warning"
+              class="staff-button-warning"
             >
               {gettext("Restore archive")}
-            </button>
+            </.button>
           </.form>
           <.form
             :if={
@@ -577,14 +584,15 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
               autocomplete="off"
               class="staff-input w-full"
             />
-            <button
+            <.button
+              variant="outline"
               id="backup-retry-import"
               type="submit"
-              class="staff-button staff-button-warning"
+              class="staff-button-warning"
               disabled={!@backup_agent}
             >
               {gettext("Retry restore with same archive")}
-            </button>
+            </.button>
           </.form>
         </section>
       </div>
@@ -657,9 +665,10 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
           </:col>
           <:action :let={document}>
             <.button
+              variant="outline"
               id={"document-edit-#{document.kind}"}
               patch={~p"/staff/franchise/documents/#{document.kind}"}
-              class="staff-button staff-button-sm staff-button-ghost"
+              class="staff-button-sm"
             >{gettext("Edit")}</.button>
           </:action>
         </.table>
@@ -701,9 +710,10 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
       <:col :let={section} label={gettext("Description")}>{section.description}</:col>
       <:action :let={section}>
         <.button
+          variant="outline"
           id={"franchise-section-#{section.id}"}
           navigate={section.path}
-          class="staff-button staff-button-outline staff-button-sm"
+          class="staff-button-sm"
         >{pgettext("action", "Open")}</.button>
       </:action>
     </.table>

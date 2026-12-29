@@ -52,16 +52,17 @@ defmodule DelivestWeb.Staff.IntegrationLive.JournalComponent do
               />
               {gettext("Errors only")}
             </label>
-            <button
+            <.button
+              variant="outline"
               type="button"
-              class="staff-button staff-button-sm staff-button-ghost"
+              class="staff-button-sm"
               phx-click="refresh"
               phx-target={@myself}
               title={gettext("Refresh")}
               aria-label={gettext("Refresh")}
             >
               <.icon name="hero-arrow-path" class="size-4" />
-            </button>
+            </.button>
           </div>
         </div>
 

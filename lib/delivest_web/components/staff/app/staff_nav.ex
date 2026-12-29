@@ -340,52 +340,61 @@ defmodule DelivestWeb.StaffNav do
             _ -> false
           end)
 
-        cond do
-          network_report_path?(assigns.current_path) ->
-            network_report_items(assigns.staff)
+        items =
+          cond do
+            network_report_path?(assigns.current_path) ->
+              network_report_items(assigns.staff)
 
-          not is_nil(active_setting(assigns.current_path)) ->
-            []
+            not is_nil(active_setting(assigns.current_path)) ->
+              []
 
-          assigns.current_page == :categories or
-              not is_nil(DelivestWeb.Staff.ProductLive.ProductTags.section(assigns.current_path)) ->
-            menu_items(assigns.staff, navigation_branch)
+            assigns.current_page == :categories or
+                not is_nil(
+                  DelivestWeb.Staff.ProductLive.ProductTags.section(assigns.current_path)
+                ) ->
+              menu_items(assigns.staff, navigation_branch)
 
-          assigns.current_page == :marketing ->
-            marketing_entries(assigns.staff, navigation_branch)
+            assigns.current_page == :marketing ->
+              marketing_entries(assigns.staff, navigation_branch)
 
-          not is_nil(group) and
-              assigns.current_page in [
-                :orders,
-                :orders_new,
-                :pos,
-                :kitchen,
-                :deliveries,
-                :couriers,
-                :payments,
-                :receipts,
-                :clients,
-                :segments,
-                :marketing_policies,
-                :stocks,
-                :promotions,
-                :loyalty,
-                :advertising_links,
-                :marketing,
-                :employee,
-                :roles,
-                :statistics,
-                :network_sales,
-                :analytics_channels,
-                :analytics_sources,
-                :analytics_funnel,
-                :analytics_customers,
-                :analytics_comparison
-              ] ->
-            group.items
+            not is_nil(group) and
+                assigns.current_page in [
+                  :orders,
+                  :orders_new,
+                  :pos,
+                  :kitchen,
+                  :deliveries,
+                  :couriers,
+                  :payments,
+                  :receipts,
+                  :clients,
+                  :segments,
+                  :marketing_policies,
+                  :stocks,
+                  :promotions,
+                  :loyalty,
+                  :advertising_links,
+                  :marketing,
+                  :employee,
+                  :roles,
+                  :statistics,
+                  :network_sales,
+                  :analytics_channels,
+                  :analytics_sources,
+                  :analytics_funnel,
+                  :analytics_customers,
+                  :analytics_comparison
+                ] ->
+              group.items
 
-          true ->
-            []
+            true ->
+              []
+          end
+
+        if group && items != [] && not network_report_path?(assigns.current_path) do
+          Enum.map(items, &Map.put(&1, :title_group, group.label))
+        else
+          items
         end
       else
         assigns.items_override
@@ -408,7 +417,8 @@ defmodule DelivestWeb.StaffNav do
             ),
           label: item.label,
           active: active_local?(item, assigns.current_page, assigns.current_path),
-          group: Map.get(item, :navigation_group)
+          group: Map.get(item, :navigation_group),
+          title_group: Map.get(item, :title_group)
         }
       end)
 
@@ -426,11 +436,11 @@ defmodule DelivestWeb.StaffNav do
   defp active_local?(item, page, path),
     do: page in item.pages or (network_report_path?(path) and item.path == path)
 
-  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source, prepared \\ nil)
+  def back_target(staff, branch, path, scope_branch, return_source, prepared \\ nil)
 
-  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source, prepared)
+  def back_target(staff, branch, path, scope_branch, return_source, prepared)
       when is_binary(path) do
-    ancestors =
+    candidate =
       if active_setting(path) do
         settings = settings_entries(staff, scope_branch)
         parent_ids = setting_parents(active_setting(path), scope_branch)
@@ -442,7 +452,10 @@ defmodule DelivestWeb.StaffNav do
               else: item
           end
 
-        parents ++ breadcrumb_prefixes(settings, path)
+        List.last(breadcrumb_prefixes(settings, path)) ||
+          parents
+          |> Enum.reject(&(URI.parse(&1.path).path == path))
+          |> List.last()
       else
         (prepared || entries(staff, branch))
         |> Enum.flat_map(& &1.entries)
@@ -451,26 +464,23 @@ defmodule DelivestWeb.StaffNav do
           item -> [item]
         end)
         |> breadcrumb_prefixes(path)
+        |> List.last()
       end
 
-    ancestors
-    |> Enum.reject(&(URI.parse(&1.path).path == path))
-    |> Enum.uniq_by(&URI.parse(&1.path).path)
-    |> Enum.map(fn item ->
+    if candidate && URI.parse(candidate.path).path != path do
       %{
-        label: item.label,
+        label: candidate.label,
         path:
           DelivestWeb.StaffBranchPath.contextual_navigation_path(
-            item.path,
+            candidate.path,
             scope_branch,
             return_source
           )
       }
-    end)
+    end
   end
 
-  def breadcrumb_ancestors(_staff, _branch, _path, _scope_branch, _return_source, _prepared),
-    do: []
+  def back_target(_staff, _branch, _path, _scope_branch, _return_source, _prepared), do: nil
 
   defp setting_parents(:branches, nil), do: [:settings, :branches]
   defp setting_parents(:branches, _), do: [:settings, :branches, :branch_settings]

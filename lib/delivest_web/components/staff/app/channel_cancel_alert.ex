@@ -46,15 +46,16 @@ defmodule DelivestWeb.ChannelCancelAlert do
             <p :if={CancelReasons.description(order)} class="text-sm text-error">
               {CancelReasons.description(order)}
             </p>
-            <button
+            <.button
+              variant="danger"
               id={"channel-cancelled-ack-#{order.id}"}
               type="button"
-              class="staff-button staff-button-danger staff-button-sm"
+              class="staff-button-sm"
               phx-click="acknowledge_cancel"
               phx-value-id={order.id}
             >
               <.icon name="hero-check" class="size-4" /> {gettext("Got it")}
-            </button>
+            </.button>
           </li>
         </ul>
       </div>

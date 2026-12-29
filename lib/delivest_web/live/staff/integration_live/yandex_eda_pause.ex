@@ -54,28 +54,29 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaPause do
                 {Enum.reject([pause.source, pause.message], &is_nil/1) |> Enum.join(" · ")}
               </div>
             </div>
-            <button
+            <.button
               :if={@can_edit and pause.cancelable}
+              variant="outline"
               type="button"
-              class="staff-button staff-button-sm"
+              class="staff-button-sm"
               phx-click="resume"
               phx-value-id={pause.id}
             >
               {gettext("Lift")}
-            </button>
+            </.button>
           </li>
         </ul>
       </.async_result>
 
-      <button
+      <.button
         :if={@can_edit}
+        variant="outline"
         id="yandex-eda-open-pause"
         type="button"
         phx-click="open_pause"
-        class="staff-button staff-button-outline"
       >
         <.icon name="hero-pause" class="size-4" /> {gettext("Pause")}
-      </button>
+      </.button>
       <dialog
         :if={@can_edit and @dialog_open}
         id="yandex-eda-pause-dialog"
@@ -112,21 +113,22 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaPause do
               ]}
             />
             <div class="flex flex-wrap justify-end gap-2">
-              <button
+              <.button
+                variant="outline"
                 type="button"
                 phx-click="close_pause"
                 data-staff-dialog-cancel
-                class="staff-button staff-button-outline"
               >
                 {gettext("Cancel")}
-              </button>
-              <button
+              </.button>
+              <.button
+                variant="outline"
                 type="submit"
-                class="staff-button staff-button-warning"
+                class="staff-button-warning"
                 phx-disable-with={gettext("Saving...")}
               >
                 {gettext("Pause")}
-              </button>
+              </.button>
             </div>
           </form>
         </div>

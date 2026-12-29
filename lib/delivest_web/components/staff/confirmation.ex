@@ -1,6 +1,7 @@
 defmodule DelivestWeb.Staff.Confirmation do
   use Phoenix.Component
   use Gettext, backend: DelivestWeb.Gettext
+  import DelivestWeb.CoreComponents, only: [button: 1]
   alias Phoenix.LiveView.JS
 
   attr :id, :string, required: true
@@ -46,28 +47,25 @@ defmodule DelivestWeb.Staff.Confirmation do
           <h2 id={"#{@id}-title"} class="text-lg font-semibold">{@title}</h2>
           <p id={"#{@id}-message"} class="my-4 whitespace-pre-line">{@message}</p>
           <div class="staff-dialog-footer">
-            <button
+            <.button
+              variant="outline"
               type="button"
               autofocus
               data-dialog-dismiss
               phx-click={@stay_event}
               phx-target={@target}
-              class="staff-button staff-button-ghost"
             >
               {@cancel || gettext("Stay")}
-            </button>
-            <button
+            </.button>
+            <.button
+              variant={if(@danger, do: "danger", else: "primary")}
               type="button"
               data-dialog-confirm
               phx-click={@action_event}
               phx-target={@target}
               phx-disable-with={@pending_label || @action}
               disabled={@pending}
-              class={[
-                "staff-button",
-                if(@danger, do: "staff-button-danger", else: "staff-button-primary")
-              ]}
-            >{@action}</button>
+            >{@action}</.button>
           </div>
         </div>
         <button

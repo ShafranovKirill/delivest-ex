@@ -80,6 +80,8 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/products/new?search=milk")
 
     assert has_element?(view, "#staff-header #staff-header-page-title")
+    assert has_element?(view, "#staff-header-page-title", "Create product")
+    refute has_element?(view, "#staff-page-header h1")
 
     assert has_element?(
              view,
@@ -269,7 +271,8 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
     {:ok, lv, _} = live(conn, ~p"/staff/branches")
-    assert has_element?(lv, "#staff-header h1", "Settings for branches")
+    assert has_element?(lv, "#staff-header h1 .staff-title-page", "Branches")
+    assert has_element?(lv, "#staff-header h1 .staff-title-group", "Settings")
     assert has_element?(lv, "main #branches-toolbar .staff-page-toolbar-actions #create-branch")
     refute has_element?(lv, "main h1")
   end
@@ -376,6 +379,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
     {:ok, network, _} = live(conn, ~p"/staff/network")
+    assert has_element?(network, "#staff-section-navigation > span", "Sales")
     refute has_element?(network, "#main-sidebar #header-new-orders")
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
     assert has_element?(scoped, "#main-sidebar #header-new-orders")

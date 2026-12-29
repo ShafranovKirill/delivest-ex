@@ -825,7 +825,7 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="segments-toolbar" title="Сегменты">
+    <.page_toolbar id="segments-toolbar">
       <:filters :if={
         @live_action == :show and not is_nil(@group) and @active_tab == "clients" and
           not is_nil(@client_page)
@@ -1258,26 +1258,26 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
           role="tablist"
           aria-label="Раздел сегмента"
         >
-          <.link
+          <.button
             patch={
               if @active_tab == "settings",
                 do: ~p"/staff/segments/#{@group.id}",
                 else: ~p"/staff/segments/#{@group.id}?tab=settings"
             }
-            class={["staff-button", @active_tab != "settings" && "staff-button-ghost"]}
+            variant={if(@active_tab == "settings", do: "primary", else: "outline")}
             role="tab"
             aria-selected={@active_tab == "settings"}
-          >Параметры</.link>
-          <.link
+          >Параметры</.button>
+          <.button
             patch={
               if @active_tab == "clients",
                 do: ~p"/staff/segments/#{@group.id}",
                 else: ~p"/staff/segments/#{@group.id}?tab=clients"
             }
-            class={["staff-button", @active_tab != "clients" && "staff-button-ghost"]}
+            variant={if(@active_tab == "clients", do: "primary", else: "outline")}
             role="tab"
             aria-selected={@active_tab == "clients"}
-          >Клиенты</.link>
+          >Клиенты</.button>
         </div>
         <div :if={@active_tab == "settings"} id="segment-settings" class="space-y-4">
           <p :if={@group.kind == :manual} class="text-sm text-base-content/70">

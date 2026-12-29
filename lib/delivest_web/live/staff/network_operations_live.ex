@@ -53,6 +53,24 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
       |> Map.take(~w(period from to page page_size))
       |> Enum.filter(fn {_key, value} -> is_binary(value) end)
       |> Map.new()
+      |> then(fn query ->
+        if Map.has_key?(query, "page_size") do
+          Map.update!(query, "page_size", &to_string(DelivestWeb.Staff.PaginationPolicy.size(&1)))
+        else
+          query
+        end
+      end)
+      |> then(fn query ->
+        if Map.has_key?(query, "page") do
+          Map.update!(
+            query,
+            "page",
+            &to_string(DelivestWeb.Staff.PaginationPolicy.page(&1, nil, 20))
+          )
+        else
+          query
+        end
+      end)
 
     if params != query do
       suffix = if query == %{}, do: "", else: "?" <> Plug.Conn.Query.encode(query)
@@ -296,40 +314,17 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
         phx-change="filter"
         class="flex min-w-0 flex-wrap items-center gap-2 [&>fieldset]:mb-0"
       >
-        <label for="network-operations-period-select" class="text-xs text-base-content/70">{gettext(
-          "Period"
-        )}</label>
-        <.select_control id="network-operations-period-select">
-          <select
-            id="network-operations-period-select"
-            name="period[period]"
-            aria-label={gettext("Period")}
-            class="staff-select staff-select-sm w-56 max-w-full"
-          >
-            <option :for={preset <- Analytics.presets()} value={preset} selected={preset == @preset}>
-              {preset_label(preset)}
-            </option>
-          </select>
-        </.select_control>
-        <%= if @preset == "custom" do %>
-          <input
-            type="date"
-            name="period[from]"
-            data-range-date
-            aria-label={gettext("From")}
-            value={@period_form[:from].value}
-            class="staff-input staff-input-sm w-36"
-          />
-          <input
-            type="date"
-            name="period[to]"
-            data-range-date
-            aria-label={gettext("To")}
-            value={@period_form[:to].value}
-            class="staff-input staff-input-sm w-36"
-          />
-          <.calendar_control id="network-operations-calendar" fields={["period[from]", "period[to]"]} />
-        <% end %>
+        <DelivestWeb.Staff.ReportPeriodFields.preset_period_fields
+          id="network-operations-period-select"
+          name="period[period]"
+          value={@preset}
+          options={Enum.map(Analytics.presets(), &{preset_label(&1), &1})}
+          from_name="period[from]"
+          to_name="period[to]"
+          from_value={@period_form[:from].value}
+          to_value={@period_form[:to].value}
+          calendar_id="network-operations-calendar"
+        />
       </.form>
     </div>
     """
@@ -495,10 +490,10 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
             row_id={&row_id("payments", &1)}
           >
             <:col :let={row} label={gettext("Date")}>
-              <span>{event_time(row, @report.timezone)}</span><small
-                :if={source_note(row)}
-                class="block text-warning"
-              >{source_note(row)}</small>
+              <span class="inline-flex min-w-0 flex-col">
+                <span>{event_time(row, @report.timezone)}</span>
+                <small :if={source_note(row)} class="text-warning">{source_note(row)}</small>
+              </span>
             </:col>
             <:col :let={row} label={gettext("Branch")}>{branch_name(assigns, row.branch_id)}</:col>
             <:col :let={row} label={gettext("Order")}>{order_number(row)}</:col>
@@ -513,10 +508,10 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
             row_id={&row_id("refunds", &1)}
           >
             <:col :let={row} label={gettext("Date")}>
-              <span>{event_time(row, @report.timezone)}</span><small
-                :if={source_note(row)}
-                class="block text-warning"
-              >{source_note(row)}</small>
+              <span class="inline-flex min-w-0 flex-col">
+                <span>{event_time(row, @report.timezone)}</span>
+                <small :if={source_note(row)} class="text-warning">{source_note(row)}</small>
+              </span>
             </:col>
             <:col :let={row} label={gettext("Branch")}>{branch_name(assigns, row.branch_id)}</:col>
             <:col :let={row} label={gettext("Order")}>{order_number(row)}</:col>

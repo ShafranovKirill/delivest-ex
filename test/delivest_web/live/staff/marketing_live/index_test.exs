@@ -166,7 +166,7 @@ defmodule DelivestWeb.Staff.MarketingLive.IndexTest do
     conn = init_test_session(ctx.conn, %{"locale" => "ru"})
 
     {:ok, index, _} = live(conn, ~p"/staff/marketing/policies")
-    assert render(element(index, "#staff-page-header")) =~ "Маркетинговые политики"
+    assert has_element?(index, "#staff-header-page-title", "Маркетинговые политики")
 
     assert has_element?(index, "#staff-page-header-actions a", "Новая политика")
 

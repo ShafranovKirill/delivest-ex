@@ -100,14 +100,9 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header
-      title={gettext("Advertising links")}
-      subtitle={@current_branch.name}
-    >
+    <.page_header subtitle={@current_branch.name}>
       <:actions>
-        <button type="submit" form="advertising-link-form" class="staff-button staff-button-primary">{gettext(
-          "Create link"
-        )}</button>
+        <.button variant="primary" type="submit" form="advertising-link-form">{gettext("Create link")}</.button>
       </:actions>
     </.page_header>
     """
@@ -155,16 +150,16 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
               value={url(~p"/r/#{link.token}")}
               aria-label={gettext("Advertising URL")}
             />
-            <button
+            <.button
+              variant="outline"
               id={"advertising-copy-#{link.id}"}
               type="button"
-              class="staff-button staff-button-outline"
               phx-hook="CopyLink"
               data-url={url(~p"/r/#{link.token}")}
               data-status-id={"advertising-copy-status-#{link.id}"}
               data-copy-success={gettext("Link copied")}
               data-copy-failure={gettext("Could not copy link. Select the URL to copy it manually.")}
-            >{gettext("Copy")}</button>
+            >{gettext("Copy")}</.button>
           </div>
           <p
             id={"advertising-copy-status-#{link.id}"}
@@ -189,31 +184,34 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
         </:col>
         <:action :let={{_id, link}}>
           <div :if={is_nil(link.archived_at)} class="flex flex-wrap justify-end gap-2 xl:w-max">
-            <.link
+            <.button
+              variant="outline"
               id={"advertising-statistics-#{link.id}"}
               navigate={
                 ~p"/staff/b/#{@current_branch}/statistics?#{%{tab: "sources", link_id: link.id}}"
               }
-              class="staff-button staff-button-sm staff-button-outline"
+              class="staff-button-sm"
             >
               {gettext("View source statistics")}
-            </.link>
-            <button
+            </.button>
+            <.button
+              variant="outline"
               id={"advertising-toggle-#{link.id}"}
               type="button"
-              class="staff-button staff-button-sm staff-button-outline"
+              class="staff-button-sm"
               phx-click="toggle"
               phx-value-id={link.id}
               phx-value-enabled={to_string(!link.enabled)}
-            >{if link.enabled, do: gettext("Disable"), else: gettext("Enable")}</button>
-            <button
+            >{if link.enabled, do: gettext("Disable"), else: gettext("Enable")}</.button>
+            <.button
+              variant="outline"
               id={"advertising-archive-#{link.id}"}
               type="button"
-              class="staff-button staff-button-sm staff-button-ghost"
+              class="staff-button-sm"
               phx-click="archive"
               phx-value-id={link.id}
               data-confirm={gettext("Archive this link?")}
-            >{gettext("Archive")}</button>
+            >{gettext("Archive")}</.button>
           </div>
         </:action>
       </.table>

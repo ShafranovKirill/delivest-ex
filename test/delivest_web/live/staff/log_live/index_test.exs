@@ -216,17 +216,20 @@ defmodule DelivestWeb.Staff.LogLive.IndexTest do
     {conn, _staff} = login(conn, ["logs.read"])
     log("error", "Resettable entry")
 
-    {:ok, lv, _} =
-      live(conn, "/staff/logs/raw?q[secret]=value&page[bad]=1&page_size=500&sort=unknown")
+    assert {:error, {:live_redirect, %{to: canonical}}} =
+             live(conn, "/staff/logs/raw?q[secret]=value&page[bad]=1&page_size=500&sort=unknown")
+
+    assert canonical == "/staff/logs/raw?page=1&page_size=20"
+    {:ok, lv, _} = live(conn, canonical)
 
     assert has_element?(lv, "#app-logs", "Resettable entry")
 
     lv |> form("#logs-filter", %{"q" => "no match"}) |> render_change()
-    assert_patch(lv, ~p"/staff/logs/raw?q=no+match")
+    assert_patch(lv, ~p"/staff/logs/raw?page_size=20&q=no+match")
     refute has_element?(lv, "#app-logs", "Resettable entry")
 
     lv |> element(~s(button[phx-click="reset_entries"])) |> render_click()
-    assert_patch(lv, ~p"/staff/logs/raw")
+    assert_patch(lv, ~p"/staff/logs/raw?page_size=20")
     assert has_element?(lv, "#app-logs", "Resettable entry")
   end
 

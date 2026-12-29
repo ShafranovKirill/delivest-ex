@@ -180,10 +180,10 @@ defmodule DelivestWeb.Staff.RoleLive.RolesTest do
 
       conn = init_test_session(conn, %{"staff_id" => staff.id})
 
-      {:ok, _lv, html} = live(conn, ~p"/staff/roles")
+      {:ok, view, html} = live(conn, ~p"/staff/roles")
 
-      assert html =~ "Roles Management"
-      assert html =~ "Create Role"
+      assert has_element?(view, "#staff-header-page-title", "Roles")
+      assert has_element?(view, "#roles-toolbar #role-create", "Create Role")
       assert html =~ "Super Admin"
       assert html =~ manager_role.name
     end

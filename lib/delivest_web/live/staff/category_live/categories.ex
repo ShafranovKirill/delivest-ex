@@ -222,26 +222,27 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   def staff_page_header(assigns) do
     ~H"""
     <%= if @live_action == :products && @ordering_category do %>
-      <.page_header title={@ordering_category.name}>
+      <.page_header>
         <:actions>
-          <.link
+          <.button
+            variant="outline"
             patch={~p"/staff/b/#{@current_branch}/categories"}
-            class="staff-button staff-button-ghost"
           >
             {gettext("Back to categories")}
-          </.link>
+          </.button>
         </:actions>
       </.page_header>
     <% else %>
-      <.page_toolbar id="categories-toolbar" title={gettext("Categories Management")}>
+      <.page_toolbar id="categories-toolbar">
         <:primary_action>
-          <.link
+          <.button
             :if={Identity.can?(@current_staff, "categories.create")}
+            variant="primary"
             patch={~p"/staff/b/#{@current_branch}/categories/new"}
-            class="staff-button staff-button-primary staff-button-sm"
+            class="staff-button-sm"
           >
             {gettext("Create Category")}
-          </.link>
+          </.button>
         </:primary_action>
       </.page_toolbar>
     <% end %>
@@ -335,35 +336,38 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
                       count={length(@categories)}
                       event="move_category"
                     />
-                    <.link
+                    <.button
                       :if={Identity.can?(@current_staff, "products.update")}
+                      variant="icon"
                       patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/products"}
-                      class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
+                      class="staff-button-sm"
                       title={gettext("Products order")}
                       aria-label={gettext("Products order") <> ": " <> category.name}
                     >
                       <.icon name="hero-queue-list" class="size-4" />
-                    </.link>
-                    <.link
+                    </.button>
+                    <.button
                       :if={Identity.can?(@current_staff, "categories.update")}
+                      variant="icon"
                       patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/edit"}
-                      class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
+                      class="staff-button-sm"
                       title={gettext("Edit")}
                       aria-label={gettext("Edit %{name}", name: category.name)}
                     >
                       <.icon name="hero-pencil-square" class="size-4" />
-                    </.link>
-                    <button
+                    </.button>
+                    <.button
                       :if={Identity.can?(@current_staff, "categories.delete")}
+                      variant="icon"
                       type="button"
                       phx-click="delete_click"
                       phx-value-id={category.id}
-                      class="staff-button staff-button-sm staff-button-ghost staff-icon-button text-error"
+                      class="staff-button-sm text-error"
                       title={gettext("Delete")}
                       aria-label={gettext("Delete %{name}", name: category.name)}
                     >
                       <.icon name="hero-trash" class="size-4" />
-                    </button>
+                    </.button>
                   </div>
                 </td>
               </tr>
@@ -408,32 +412,34 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   defp move_buttons(assigns) do
     ~H"""
     <div class="inline-flex gap-1">
-      <button
+      <.button
+        variant="icon"
         id={"#{@event}-up-#{@row.id}"}
         type="button"
         phx-click={@event}
         phx-value-id={@row.id}
         phx-value-direction="up"
         disabled={@index == 0}
-        class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
+        class="staff-button-sm"
         title={gettext("Move up")}
         aria-label={gettext("Move up") <> ": " <> @row.name}
       >
         <.icon name="hero-arrow-up" class="size-4" />
-      </button>
-      <button
+      </.button>
+      <.button
+        variant="icon"
         id={"#{@event}-down-#{@row.id}"}
         type="button"
         phx-click={@event}
         phx-value-id={@row.id}
         phx-value-direction="down"
         disabled={@index == @count - 1}
-        class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
+        class="staff-button-sm"
         title={gettext("Move down")}
         aria-label={gettext("Move down") <> ": " <> @row.name}
       >
         <.icon name="hero-arrow-down" class="size-4" />
-      </button>
+      </.button>
     </div>
     """
   end

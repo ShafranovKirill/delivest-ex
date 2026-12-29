@@ -35,4 +35,24 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQueryTest do
     assert parsed.page.cursor == "opaque"
     assert parsed.query["cursor"] == "opaque"
   end
+
+  test "page sizes are canonical before fetching orders" do
+    branch = insert(:branch)
+
+    assert OrdersQuery.parse(%{}, branch.id).page.page_size == 20
+
+    for legacy <- ["10", "25"] do
+      parsed = OrdersQuery.parse(%{"page_size" => legacy, "page" => "2"}, branch.id)
+      assert parsed.page == %{page: 2, page_size: 20, cursor: ""}
+      assert parsed.query["page_size"] == 20
+    end
+
+    for size <- ["20", "50", "100"] do
+      parsed = OrdersQuery.parse(%{"page_size" => size}, branch.id)
+      assert parsed.page.page_size == String.to_integer(size)
+      assert parsed.query["page_size"] == String.to_integer(size)
+    end
+
+    assert OrdersQuery.parse(%{"page_size" => "1"}, branch.id).page.page_size == 20
+  end
 end

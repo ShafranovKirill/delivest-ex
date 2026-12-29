@@ -9,6 +9,38 @@ defmodule DelivestWeb.Staff.ClientLive.ClientsTest do
   alias Delivest.Repo
 
   describe "clients management page" do
+    test "canonicalizes legacy size and clamps an out-of-range page", %{conn: conn} do
+      staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+      for number <- 1..20, do: insert(:client, name: "Page client #{number}")
+      conn = init_test_session(conn, %{"staff_id" => staff.id})
+
+      {:ok, short_view, _} = live(conn, "/staff/clients")
+      refute has_element?(short_view, "[data-slot='pagination']")
+      assert {:ok, {short_rows, _}} = Identity.list_clients(staff, %{"page_size" => 20})
+      assert length(short_rows) == 20
+
+      insert(:client, name: "Page client 21")
+
+      assert {:error, {:live_redirect, %{to: "/staff/clients?page=1&page_size=20"}}} =
+               live(conn, "/staff/clients?page=1&page_size=25")
+
+      {:ok, view, _} = live(conn, "/staff/clients?page=1&page_size=20")
+      assert has_element?(view, "[data-slot='pagination']")
+      assert has_element?(view, "#page-size-form-size option[value='20'][selected]")
+
+      assert {:ok, {second_rows, second_meta}} =
+               Identity.list_clients(staff, %{"page" => 2, "page_size" => 20})
+
+      assert length(second_rows) == 1
+      assert second_meta.total_count == 21
+
+      assert {:error, {:live_redirect, %{to: "/staff/clients?page=1&page_size=20"}}} =
+               live(conn, "/staff/clients?page=1&page_size=10")
+
+      assert {:error, {:live_redirect, %{to: "/staff/clients?page=2&page_size=20"}}} =
+               live(conn, "/staff/clients?page=999&page_size=20")
+    end
+
     test "renders the clients page and list view for an admin staff member", %{conn: conn} do
       admin_role = insert(:role, permissions: ["admin"])
       staff = insert(:staff, role: admin_role)
@@ -102,7 +134,7 @@ defmodule DelivestWeb.Staff.ClientLive.ClientsTest do
 
     second_conn = init_test_session(recycle(conn), %{"staff_id" => List.last(staff).id})
     {:ok, card, _} = live(second_conn, ~p"/staff/clients/#{first_client.id}")
-    assert has_element?(card, "#staff-page-header", "Shared Updated")
+    assert has_element?(card, "#staff-header-page-title", "Shared Updated")
     assert {:ok, updated} = Identity.get_client(List.last(staff), first_client.id)
     assert updated.name == "Shared Updated"
   end
@@ -171,7 +203,7 @@ defmodule DelivestWeb.Staff.ClientLive.ClientsTest do
 
     assert Repo.reload!(staff).last_selected_branch_id == first.id
     {:ok, same_card, _} = live(recycle(conn), card_path)
-    assert has_element?(same_card, "#staff-page-header", client.name)
+    assert has_element?(same_card, "#staff-header-page-title", client.name)
     assert has_element?(same_card, "#header-branch summary[aria-label='#{first.name}']")
   end
 end

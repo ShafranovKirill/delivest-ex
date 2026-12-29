@@ -2,6 +2,48 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
   use ExUnit.Case, async: true
   import Phoenix.LiveViewTest
   alias DelivestWeb.Staff.FoundationComponents
+  alias DelivestWeb.Staff.ReportPeriodFields
+
+  test "report period controls keep separate flat and nested names with stable IDs" do
+    flat =
+      render_component(&ReportPeriodFields.preset_period_fields/1,
+        id: "flat-period",
+        name: "period",
+        value: "custom",
+        options: [{"Custom", "custom"}],
+        from_name: "from",
+        to_name: "to",
+        from_value: "2026-12-01",
+        to_value: "2026-12-29",
+        calendar_id: "flat-calendar"
+      )
+      |> LazyHTML.from_fragment()
+
+    nested =
+      render_component(&ReportPeriodFields.preset_period_fields/1,
+        id: "nested-period",
+        name: "period[period]",
+        value: "custom",
+        options: [{"Custom", "custom"}],
+        from_name: "period[from]",
+        to_name: "period[to]",
+        from_value: "2026-12-02",
+        to_value: "2026-12-30",
+        calendar_id: "nested-calendar"
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(flat, "#flat-calendar-from[name='from'][value='2026-12-01']")
+           |> Enum.any?()
+
+    assert LazyHTML.query(flat, "#flat-calendar-to[name='to'][value='2026-12-29']")
+           |> Enum.any?()
+
+    assert LazyHTML.query(nested, "#nested-calendar-from[name='period[from]']") |> Enum.any?()
+    assert LazyHTML.query(nested, "#nested-calendar-to[name='period[to]']") |> Enum.any?()
+    refute LazyHTML.query(flat, "#nested-calendar-from") |> Enum.any?()
+    refute LazyHTML.query(nested, "#flat-calendar-from") |> Enum.any?()
+  end
 
   test "settings row exposes one linked label and a description without a save live region" do
     document =

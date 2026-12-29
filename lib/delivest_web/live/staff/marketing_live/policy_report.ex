@@ -37,20 +37,20 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyReport do
           label={gettext("Branch")}
           options={[{gettext("All branches"), ""} | Enum.map(@branches, &{&1.name, &1.id})]}
         />
-        <button
-          id="marketing-report"
-          class="staff-button staff-button-outline self-end"
-        >{gettext("Show")}</button>
+        <.button type="submit" variant="outline" id="marketing-report" class="self-end">{gettext(
+          "Show"
+        )}</.button>
       </.form>
-      <button
+      <.button
+        variant="outline"
         id="marketing-report-recalculate-now"
         type="button"
         phx-click="recalculate_report"
         phx-disable-with={gettext("Starting…")}
-        class="staff-button staff-button-outline staff-button-sm mt-3"
+        class="staff-button-sm mt-3"
       >{if @report && @report.status == :pending,
         do: gettext("Check calculation"),
-        else: gettext("Calculate now")}</button>
+        else: gettext("Calculate now")}</.button>
       <p
         :if={@report && @report.status == :pending}
         id="marketing-report-pending"
@@ -215,20 +215,22 @@ defmodule DelivestWeb.Staff.MarketingLive.PolicyReport do
             {other.name}
           </button>
         </div>
-        <button
+        <.button
           :if={@comparison_after}
+          variant="outline"
           id="marketing-more-comparison-policies"
           type="button"
           phx-click="more_comparison_policies"
-          class="staff-button staff-button-outline mt-3"
-        >{gettext("More policies")}</button>
-        <button
+          class="mt-3"
+        >{gettext("More policies")}</.button>
+        <.button
+          variant="outline"
           id="marketing-compare-run"
           type="button"
           phx-click="compare"
           phx-disable-with={gettext("Starting…")}
-          class="staff-button staff-button-outline mt-3"
-        >{gettext("Compare")}</button>
+          class="mt-3"
+        >{gettext("Compare")}</.button>
         <p
           :if={@comparison && @comparison.status == :pending}
           id="marketing-compare-pending"

@@ -99,9 +99,9 @@ defmodule DelivestWeb.Staff.FranchiseLive.CheckoutSignInComponent do
           {gettext("Configure Zvonok")}
         </.link>
         <div>
-          <button class="staff-button staff-button-primary" type="submit" data-staff-save="edit">
+          <.button variant="primary" type="submit" data-staff-save="edit">
             {gettext("Save")}
-          </button>
+          </.button>
         </div>
       </.form>
     </section>

@@ -109,22 +109,18 @@ defmodule DelivestWeb.Staff.FoundationComponents do
           </.search_group>
         </div>
         {render_slot(@filter)}
-        <button
+        <.button
           :if={not @compact}
+          variant="outline"
           type="submit"
-          class="staff-button staff-button-outline"
-        >{gettext("Apply")}</button>
+        >{gettext("Apply")}</.button>
       </form>
-      <.link
+      <.button
         :if={@active or @query != ""}
+        variant="outline"
         patch={@reset_path}
-        class={
-          if(@compact,
-            do: "staff-button staff-button-ghost staff-button-sm",
-            else: "staff-button staff-button-ghost"
-          )
-        }
-      >{gettext("Reset")}</.link>
+        class={@compact && "staff-button-sm"}
+      >{gettext("Reset")}</.button>
     </div>
     """
   end
@@ -213,15 +209,17 @@ defmodule DelivestWeb.Staff.FoundationComponents do
         aria-label={gettext("Pagination")}
         class="flex items-center justify-end gap-2"
       >
-        <.link :if={@page > 1} patch={@page_path.(@page - 1)} class="staff-button staff-button-ghost">{gettext(
-          "Previous"
-        )}</.link>
+        <.button
+          :if={@page > 1}
+          variant="outline"
+          patch={@page_path.(@page - 1)}
+        >{gettext("Previous")}</.button>
         <span>{@page} / {@pages}</span>
-        <.link
+        <.button
           :if={@page < @pages}
+          variant="outline"
           patch={@page_path.(@page + 1)}
-          class="staff-button staff-button-ghost"
-        >{gettext("Next")}</.link>
+        >{gettext("Next")}</.button>
       </nav>
       <p class="text-xs text-base-content/70">
         {gettext("%{count} rows on this page · %{per_page} per page",
@@ -234,12 +232,12 @@ defmodule DelivestWeb.Staff.FoundationComponents do
         aria-label={gettext("Page size")}
         class="flex gap-2"
       >
-        <.link
+        <.button
           :for={size <- DelivestWeb.Staff.PaginationPolicy.sizes()}
+          variant="outline"
           patch={@per_page_path.(size)}
           aria-current={@per_page == size && "page"}
-          class="staff-button staff-button-ghost"
-        >{size}</.link>
+        >{size}</.button>
       </nav>
     </section>
     """
@@ -260,14 +258,15 @@ defmodule DelivestWeb.Staff.FoundationComponents do
     >
       <strong role="status">{gettext("Selected %{count} on this page", count: @count)}</strong>
       {render_slot(@inner_block)}
-      <button
+      <.button
         :if={@clear_event}
+        variant="outline"
         id={"#{@id}-clear"}
         type="button"
         phx-click={@clear_event}
         phx-target={@target}
-        class="staff-button staff-button-ghost staff-button-sm"
-      >{gettext("Clear selection")}</button>
+        class="staff-button-sm"
+      >{gettext("Clear selection")}</.button>
     </div>
     """
   end
@@ -390,25 +389,37 @@ defmodule DelivestWeb.Staff.FoundationComponents do
   attr :readonly, :boolean, default: false
   attr :busy, :boolean, default: false
   attr :target, :any, default: nil
+  slot :leading
 
+  @doc """
+  Standard editor footer. Put a secondary action in `:leading` to keep it on
+  the same row as Cancel and Save, while preserving the form's submit target.
+
+      <.editor_actions id="document-actions" patch={@back_path}>
+        <:leading><.button type="button" variant="outline" phx-click="reset">Restore</.button></:leading>
+      </.editor_actions>
+  """
   def editor_actions(assigns) do
     ~H"""
     <div
       id={@id}
-      class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-base-200 bg-base-100 p-6"
+      class="flex shrink-0 flex-wrap items-center gap-3 border-t border-base-200 bg-base-100 p-6"
     >
-      <.button patch={@patch} navigate={@navigate} variant="outline" type="button">
-        {@cancel_label || gettext("Cancel")}
-      </.button>
-      <.button
-        :if={!@readonly}
-        type="submit"
-        variant="primary"
-        busy={@busy}
-        data-staff-save={@save_action}
-        phx-target={@target}
-        phx-disable-with={gettext("Saving...")}
-      >{@save_label || gettext("Save")}</.button>
+      {render_slot(@leading)}
+      <div class="ml-auto flex flex-wrap items-center gap-3">
+        <.button patch={@patch} navigate={@navigate} variant="outline" type="button">
+          {@cancel_label || gettext("Cancel")}
+        </.button>
+        <.button
+          :if={!@readonly}
+          type="submit"
+          variant="primary"
+          busy={@busy}
+          data-staff-save={@save_action}
+          phx-target={@target}
+          phx-disable-with={gettext("Saving...")}
+        >{@save_label || gettext("Save")}</.button>
+      </div>
     </div>
     """
   end
@@ -645,15 +656,15 @@ defmodule DelivestWeb.Staff.FoundationComponents do
       class="staff-side-panel fixed inset-y-0 right-0 ml-auto h-dvh max-h-dvh w-full max-w-lg flex-col border-l border-base-300 bg-base-100 shadow-xl open:flex"
     >
       <header class="flex items-center justify-between border-b border-base-300 p-4">
-        <h2 class="text-lg font-semibold">{@title}</h2><button
+        <h2 class="text-lg font-semibold">{@title}</h2><.button
+          variant="icon"
           type="button"
           data-dialog-dismiss
           autofocus
           phx-click={if @dirty, do: "request_close", else: @close_event}
           phx-target={@target}
           aria-label={gettext("Close panel")}
-          class="staff-button staff-button-ghost staff-icon-button"
-        >×</button>
+        >×</.button>
       </header>
       <div class="flex-1 overflow-y-auto p-4">{render_slot(@inner_block)}</div>
       <footer class="border-t border-base-300 p-4">{render_slot(@actions)}</footer>
@@ -735,7 +746,8 @@ defmodule DelivestWeb.Staff.FoundationComponents do
     <div id={@id} class="flex flex-wrap items-center gap-2" aria-label={gettext("Data scope")}>
       <span class="text-sm">{gettext("Scope")}: {@scope}</span>
       <details>
-        <summary class="staff-button staff-button-ghost">{gettext("Switch scope")}</summary>
+        <%!-- admin-ui-guard: specialized native details summary preserves scope disclosure semantics. --%>
+        <summary class="staff-button staff-button-outline">{gettext("Switch scope")}</summary>
         <div class="rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
           <form
             id={"#{@id}-search-form"}

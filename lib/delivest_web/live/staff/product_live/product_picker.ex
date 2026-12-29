@@ -149,15 +149,16 @@ defmodule DelivestWeb.Staff.ProductLive.ProductPicker do
         class="staff-dialog-content flex max-h-[85dvh] max-w-4xl flex-col gap-4"
       >
         <div class="flex items-center justify-between">
-          <h2 id={"#{@id}-title"} class="shrink-0 text-lg font-bold">{@title}</h2><button
+          <h2 id={"#{@id}-title"} class="shrink-0 text-lg font-bold">{@title}</h2><.button
+            variant="icon"
             type="button"
             autofocus
             data-dialog-dismiss
             aria-label={gettext("Close")}
             phx-click="cancel"
             phx-target={@myself}
-            class="staff-button staff-button-ghost staff-button-sm"
-          ><.icon name="hero-x-mark" class="size-5" /></button>
+            class="staff-button-sm"
+          ><.icon name="hero-x-mark" class="size-5" /></.button>
         </div>
         <div class="shrink-0 space-y-3 pt-3">
           <.form for={nil} id={"#{@id}-search"} phx-change="search" phx-target={@myself}>
@@ -243,28 +244,28 @@ defmodule DelivestWeb.Staff.ProductLive.ProductPicker do
         </div>
         <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-base-300 pt-3">
           <span class="text-sm">{gettext("Selected")}: {length(@draft_ids)}</span>
-          <button
+          <.button
             :if={@mode == :single and @draft_ids != []}
+            variant="outline"
             type="button"
-            class="staff-button staff-button-ghost"
             phx-click="clear"
             phx-target={@myself}
-          >{gettext("Clear selection")}</button>
+          >{gettext("Clear selection")}</.button>
           <div class="ml-auto flex gap-2">
-            <button
+            <.button
+              variant="outline"
               type="button"
-              class="staff-button staff-button-outline"
               phx-click="cancel"
               phx-target={@myself}
-            >{gettext("Cancel")}</button>
-            <button
+            >{gettext("Cancel")}</.button>
+            <.button
+              variant="primary"
               type="button"
-              class="staff-button staff-button-primary"
               phx-click="save"
               phx-target={@myself}
             >
               {gettext("Add selected")}
-            </button>
+            </.button>
           </div>
         </div>
       </div>

@@ -57,17 +57,18 @@ defmodule DelivestWeb.Staff.IntegrationLive.HealthComponent do
         can_recover={Identity.can?(@staff, "orders.update")}
       >
         <:action>
-          <button
+          <.button
             :if={@checkable?}
+            variant="outline"
             id={"#{@id}-check"}
             type="button"
-            class="staff-button staff-button-sm"
+            class="staff-button-sm"
             phx-click="check"
             phx-target={@myself}
             phx-disable-with={gettext("Checking...")}
           >
             <.icon name="hero-signal" class="size-4" /> {gettext("Check the connection")}
-          </button>
+          </.button>
         </:action>
       </StateComponents.summary>
     </div>

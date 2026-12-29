@@ -261,34 +261,36 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
         >{gettext("Statistics")}</.link>
       </div>
       <div id="staff-page-header-actions" class="flex flex-wrap items-center gap-2">
-        <button
+        <.button
           :if={!@editing_dashboard}
+          variant="outline"
           id="dashboard-edit"
           type="button"
           phx-click="dashboard_edit"
-          class="staff-button staff-page-primary-action"
-        ><.icon name="hero-pencil-square" class="size-4" />{gettext("Customize")}</button>
-        <button
+          class="staff-page-primary-action"
+        ><.icon name="hero-pencil-square" class="size-4" />{gettext("Customize")}</.button>
+        <.button
           :if={@editing_dashboard}
+          variant="primary"
           id="dashboard-save"
           type="button"
           phx-click="dashboard_save"
-          class="staff-button staff-button-primary staff-page-primary-action"
-        >{gettext("Save layout")}</button>
-        <button
+          class="staff-page-primary-action"
+        >{gettext("Save layout")}</.button>
+        <.button
           :if={@editing_dashboard}
+          variant="outline"
           id="dashboard-cancel"
           type="button"
           phx-click="dashboard_cancel"
-          class="staff-button staff-button-ghost"
-        >{gettext("Cancel")}</button>
-        <button
+        >{gettext("Cancel")}</.button>
+        <.button
           :if={@editing_dashboard}
+          variant="outline"
           id="dashboard-reset"
           type="button"
           phx-click="dashboard_reset"
-          class="staff-button staff-button-ghost"
-        >{gettext("Reset to default")}</button>
+        >{gettext("Reset to default")}</.button>
       </div>
     </div>
     """

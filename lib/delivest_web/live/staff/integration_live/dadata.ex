@@ -4,6 +4,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Dadata do
   alias Delivest.Integrations.Dadata
   alias Delivest.Identity
   alias DelivestWeb.Staff.IntegrationLive.{HealthComponent, Presentation}
+  import DelivestWeb.Staff.FoundationComponents, only: [form_section: 1, setting_row: 1]
 
   on_mount {DelivestWeb.Hooks.Permission, "admin"}
 
@@ -68,19 +69,23 @@ defmodule DelivestWeb.Staff.IntegrationLive.Dadata do
     {:noreply, assign(socket, :return_path, branch && ~p"/staff/b/#{branch}/delivery/address")}
   end
 
+  def staff_back_item(assigns) do
+    path =
+      assigns.return_path ||
+        if(
+          assigns[:current_branch] &&
+            String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
+          do: ~p"/staff/b/#{assigns.current_branch}/integrations",
+          else: ~p"/staff/integrations"
+        )
+
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={
-        @return_path ||
-          if(
-            assigns[:current_branch] && String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
-            do: ~p"/staff/b/#{@current_branch}/integrations",
-            else: ~p"/staff/integrations"
-          )
-      }
-      title={gettext("Delivery address on the map")}
       subtitle={
         gettext(
           "Customers pick the address on the map with dadata.ru suggestions. When it is off, the address is typed into plain fields. The settings are shared by every branch."
@@ -88,12 +93,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.Dadata do
       }
     >
       <:actions>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="dadata-settings"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """
@@ -118,28 +123,46 @@ defmodule DelivestWeb.Staff.IntegrationLive.Dadata do
         phx-change="validate"
         data-staff-dirty="save"
         phx-submit="save"
-        class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
+        class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
-        <.input
-          field={@form[:api_key]}
-          type="password"
-          value=""
-          autocomplete="new-password"
-          placeholder={
-            if @settings.api_key not in [nil, ""], do: gettext("Saved, enter a new one to replace it")
-          }
-          label={gettext("API key")}
-        />
-        <.input
-          field={@form[:enabled]}
-          type="checkbox"
-          role="switch"
-          class="staff-switch"
-          label={gettext("Enabled")}
-        />
-        <p class="text-sm text-base-content/70">
-          {gettext("The settings are shared by every branch.")}
-        </p>
+        <.form_section
+          id="dadata-connection"
+          title={gettext("Connection")}
+          description={gettext("The settings are shared by every branch.")}
+          layout="settings"
+        >
+          <.setting_row id="dadata-api-key" label={gettext("API key")} control_id="dadata_api_key">
+            <:control :let={described_by}>
+              <.input
+                field={@form[:api_key]}
+                type="password"
+                value=""
+                autocomplete="new-password"
+                aria-describedby={described_by}
+                placeholder={
+                  if @settings.api_key not in [nil, ""],
+                    do: gettext("Saved, enter a new one to replace it")
+                }
+              />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="dadata-enabled"
+            label={gettext("Enabled")}
+            control_id="dadata_enabled"
+            variant="switch"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:enabled]}
+                type="checkbox"
+                role="switch"
+                class="staff-switch"
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+        </.form_section>
       </.form>
       <section :if={@selectable_branches != []} class="space-y-3">
         <h2 class="font-semibold">{gettext("Delivery city")}</h2>
