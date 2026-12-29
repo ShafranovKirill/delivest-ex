@@ -1,13 +1,9 @@
 defmodule DelivestWeb.Staff.PaginationPolicy do
   @moduledoc "Shared staff page sizes and visibility rules for server-backed lists."
 
-  @sizes [20, 50, 100]
-  def sizes, do: @sizes
+  defdelegate sizes(), to: Delivest.Pagination
 
-  def size(value) when value in [10, 25, "10", "25"], do: 20
-  def size(value) when value in @sizes, do: value
-  def size(value) when value in ["20", "50", "100"], do: String.to_integer(value)
-  def size(_), do: 20
+  defdelegate size(value), to: Delivest.Pagination
 
   def page(value, total, page_size) do
     requested = positive(value)

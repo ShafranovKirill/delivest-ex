@@ -148,8 +148,8 @@ def owner(source):
 
 
 def selftest():
-    a = ("lib/delivest/payments.ex", "lib/delivest_web/staff/pagination_policy.ex", "core_to_web")
-    b = ("lib/delivest/fiscal.ex", "lib/delivest_web/staff/pagination_policy.ex", "core_to_web")
+    a = ("lib/delivest/payments.ex", "lib/delivest_web/components/staff/pagination_policy.ex", "core_to_web")
+    b = ("lib/delivest/fiscal.ex", "lib/delivest_web/components/staff/pagination_policy.ex", "core_to_web")
     exception = [{"consumer": a[0], "target": a[1], "reason": a[2]}]
     assert compare({a: {"alias"}}, exception) == ([], [])
     assert compare({a: {"alias"}, b: {"xref"}}, exception)[0] == [b]

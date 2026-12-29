@@ -2114,13 +2114,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/fiscal.ex",
-    "target": "lib/delivest_web/components/staff/pagination_policy.ex",
-    "reason": "core_to_web",
-    "owner": "fiscal",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/fiscal/branch_settings.ex",
     "target": "lib/delivest/integrations/atol_online.ex",
     "reason": "internal_context",
@@ -5148,13 +5141,6 @@
     "consumer": "lib/delivest/payments.ex",
     "target": "lib/delivest/oms/order_flow.ex",
     "reason": "internal_context",
-    "owner": "payments",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/payments.ex",
-    "target": "lib/delivest_web/components/staff/pagination_policy.ex",
-    "reason": "core_to_web",
     "owner": "payments",
     "remove_when": "consumer uses the target context facade or shared policy"
   },

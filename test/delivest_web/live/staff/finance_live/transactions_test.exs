@@ -110,6 +110,28 @@ defmodule DelivestWeb.Staff.FinanceLive.TransactionsTest do
     assert meta.page_size == 20
   end
 
+  test "page sizes normalize and oversized page lands on the last page", %{
+    branch: branch,
+    order: order
+  } do
+    for _ <- 1..26, do: payment(order, :pending)
+
+    for {size, expected} <- [
+          {"10", 20},
+          {25, 20},
+          {"20", 20},
+          {50, 50},
+          {"100", 100},
+          {"junk", 20}
+        ] do
+      {rows, meta} = Payments.list_branch_page(branch.id, %{"page_size" => size, "page" => "999"})
+      assert meta.page_size == expected
+      assert meta.total == 27
+      assert meta.page == max(1, ceil(27 / expected))
+      assert length(rows) == if(expected == 20, do: 7, else: 27)
+    end
+  end
+
   test "finance reader without order access sees the operation but no order link", %{
     branch: branch,
     order: order

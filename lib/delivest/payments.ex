@@ -41,7 +41,7 @@ defmodule Delivest.Payments do
   @doc "Paged branch payment register; date bounds are interpreted in branch local time."
   def list_branch_page(branch_id, params) do
     page = positive_int(params["page"], 1)
-    page_size = DelivestWeb.Staff.PaginationPolicy.size(params["page_size"])
+    page_size = Delivest.Pagination.size(params["page_size"])
 
     status =
       if params["status"] in ~w(pending authorized paid failed cancelled),
