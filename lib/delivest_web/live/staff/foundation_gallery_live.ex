@@ -60,6 +60,27 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
   ]
   @saved %{"name" => "Demo branch", "code" => "DEMO", "slug" => "demo"}
   @latest %{"name" => "Latest branch", "code" => "DEMO", "slug" => "demo"}
+  @compact_baseline %{
+    "fulfillment" => %{
+      "preorder_enabled" => "true",
+      "preorder_when_closed" => "false",
+      "preorder_days" => "2"
+    },
+    "kitchen" => %{"enabled" => "true", "lead_minutes" => "15"}
+  }
+  @frontpad_baseline %{
+    "frontpad" => %{
+      "api_key" => "",
+      "affiliate" => "42",
+      "price_override" => "false",
+      "sync_stops" => "true",
+      "status_reconciliation" => "false",
+      "delivery_article" => "",
+      "statuses" => %{"accepted" => "10", "ready" => "20"},
+      "payments" => %{"cash" => "1", "card_offline" => "2"},
+      "tags" => %{"app" => "7", "paid_online" => "8"}
+    }
+  }
 
   @impl true
   def mount(_params, _session, socket) do
@@ -71,6 +92,12 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
        gallery_view: "list",
        selected_id: nil,
        form_state: FormState.new(@saved),
+       compact_draft: @compact_baseline,
+       compact_saved: nil,
+       compact_error: nil,
+       frontpad_draft: @frontpad_baseline,
+       frontpad_saved: nil,
+       frontpad_error: nil,
        panel: false,
        panel_draft: "Fixture note",
        panel_saved: "Fixture note",
@@ -88,7 +115,8 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
        columns: @columns,
        integrations: integration_fixtures()
      )
-     |> assign_form()}
+     |> assign_form()
+     |> assign_baseline_forms()}
   end
 
   @impl true
@@ -210,6 +238,64 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
              socket |> assign(form_state: FormState.failed(pending, errors)) |> assign_form()}
         end
     end
+  end
+
+  def handle_event("baseline_compact_validate", %{"branch_form" => params}, socket) do
+    draft = merge_baseline(socket.assigns.compact_draft, params)
+
+    {:noreply,
+     socket
+     |> assign(compact_draft: draft, compact_error: compact_error(draft))
+     |> assign_baseline_forms()}
+  end
+
+  def handle_event("baseline_compact_save", %{"branch_form" => params}, socket) do
+    draft = merge_baseline(socket.assigns.compact_draft, params)
+    error = compact_error(draft)
+
+    saved =
+      if is_nil(error) do
+        fulfillment = draft["fulfillment"]
+
+        fulfillment =
+          if fulfillment["preorder_enabled"] == "false",
+            do: Map.take(fulfillment, ["preorder_enabled"]),
+            else: fulfillment
+
+        %{"fulfillment" => fulfillment, "kitchen" => draft["kitchen"]}
+      end
+
+    {:noreply,
+     socket
+     |> assign(
+       compact_draft: draft,
+       compact_error: error,
+       compact_saved: saved || socket.assigns.compact_saved
+     )
+     |> assign_baseline_forms()}
+  end
+
+  def handle_event("baseline_frontpad_validate", %{"crm" => params}, socket) do
+    draft = merge_baseline(socket.assigns.frontpad_draft, params)
+
+    {:noreply,
+     socket
+     |> assign(frontpad_draft: draft, frontpad_error: frontpad_error(draft))
+     |> assign_baseline_forms()}
+  end
+
+  def handle_event("baseline_frontpad_save", %{"crm" => params}, socket) do
+    draft = merge_baseline(socket.assigns.frontpad_draft, params)
+    error = frontpad_error(draft)
+
+    {:noreply,
+     socket
+     |> assign(
+       frontpad_draft: draft,
+       frontpad_error: error,
+       frontpad_saved: if(is_nil(error), do: draft, else: socket.assigns.frontpad_saved)
+     )
+     |> assign_baseline_forms()}
   end
 
   def handle_event("cancel", _params, socket),
@@ -419,6 +505,47 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
         else: changeset
 
     assign(socket, form: to_form(changeset, as: :branch))
+  end
+
+  defp assign_baseline_forms(socket) do
+    assign(socket,
+      compact_form: to_form(socket.assigns.compact_draft, as: :branch_form),
+      frontpad_form: to_form(socket.assigns.frontpad_draft, as: :crm)
+    )
+  end
+
+  defp merge_baseline(draft, params) do
+    Map.merge(draft, params, fn _key, old, new ->
+      if is_map(old) and is_map(new), do: merge_baseline(old, new), else: new
+    end)
+  end
+
+  defp compact_error(%{"fulfillment" => fulfillment, "kitchen" => kitchen}) do
+    days_valid? =
+      if fulfillment["preorder_enabled"] == "false" do
+        true
+      else
+        case Integer.parse(fulfillment["preorder_days"] || "") do
+          {days, ""} -> days in 0..30
+          _ -> false
+        end
+      end
+
+    with true <- days_valid?,
+         {minutes, ""} <- Integer.parse(kitchen["lead_minutes"] || ""),
+         true <- minutes in 0..1440 do
+      nil
+    else
+      _ -> "Enter 0–30 preorder days and 0–1440 kitchen minutes."
+    end
+  end
+
+  defp frontpad_error(%{"frontpad" => frontpad}) do
+    article = frontpad["delivery_article"] || ""
+
+    if article != "" and not String.match?(article, ~r/^\d+$/),
+      do: "Delivery article must contain digits only.",
+      else: nil
   end
 
   defp validate_branch(params) do
@@ -798,6 +925,146 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
             </:recovery>
           </.form_actions>
         </.form>
+        <div id="gallery-baseline-forms" class="grid gap-6 xl:grid-cols-2">
+          <.form
+            for={@compact_form}
+            id="gallery-baseline-compact-form"
+            phx-change="baseline_compact_validate"
+            phx-submit="baseline_compact_save"
+            class="foundation-form space-y-4"
+          >
+            <.form_section
+              id="gallery-baseline-compact-section"
+              title="Baseline: Preorders and kitchen"
+              description="Independent fixture form; one save never writes branch settings"
+            >
+              <.inputs_for :let={fulfillment} field={@compact_form[:fulfillment]}>
+                <.input
+                  field={fulfillment[:preorder_enabled]}
+                  type="checkbox"
+                  role="switch"
+                  label="Allow preorders"
+                />
+                <div :if={fulfillment[:preorder_enabled].value in [true, "true"]}>
+                  <.input
+                    field={fulfillment[:preorder_when_closed]}
+                    type="checkbox"
+                    role="switch"
+                    label="Allow preorders outside order intake hours"
+                  />
+                  <.input
+                    field={fulfillment[:preorder_days]}
+                    type="number"
+                    min="0"
+                    max="30"
+                    label="Maximum days in advance"
+                  />
+                </div>
+                <input
+                  :if={fulfillment[:preorder_enabled].value in [false, "false"]}
+                  type="hidden"
+                  name="preorder_draft[preorder_days]"
+                  value={fulfillment[:preorder_days].value}
+                />
+                <input
+                  :if={fulfillment[:preorder_enabled].value in [false, "false"]}
+                  type="hidden"
+                  name="preorder_draft[preorder_when_closed]"
+                  value={fulfillment[:preorder_when_closed].value}
+                />
+              </.inputs_for>
+              <.inputs_for :let={kitchen} field={@compact_form[:kitchen]}>
+                <.input field={kitchen[:enabled]} type="checkbox" role="switch" label="Kitchen works" />
+                <.input
+                  field={kitchen[:lead_minutes]}
+                  type="number"
+                  min="0"
+                  label="Send to the kitchen, minutes before the time"
+                />
+              </.inputs_for>
+            </.form_section>
+            <p :if={@compact_error} id="gallery-baseline-compact-error" role="alert">
+              {@compact_error}
+            </p>
+            <button type="submit" class="staff-button staff-button-primary">Save compact baseline</button>
+            <p
+              id="gallery-baseline-compact-saved"
+              role="status"
+              data-preorder-enabled={
+                @compact_saved && @compact_saved["fulfillment"]["preorder_enabled"]
+              }
+              data-preorder-days={@compact_saved && @compact_saved["fulfillment"]["preorder_days"]}
+              data-kitchen-minutes={@compact_saved && @compact_saved["kitchen"]["lead_minutes"]}
+            >
+              {if @compact_saved, do: "Fixture saved", else: "Fixture not saved"}
+            </p>
+          </.form>
+
+          <.form
+            for={@frontpad_form}
+            id="gallery-baseline-frontpad-form"
+            phx-change="baseline_frontpad_validate"
+            phx-submit="baseline_frontpad_save"
+            class="foundation-form space-y-4"
+          >
+            <.form_section
+              id="gallery-baseline-frontpad-section"
+              title="Baseline: Frontpad long form"
+              description="Independent fixture form; provider calls are never made"
+            >
+              <.inputs_for :let={frontpad} field={@frontpad_form[:frontpad]}>
+                <.input
+                  field={frontpad[:api_key]}
+                  type="password"
+                  value=""
+                  autocomplete="new-password"
+                  label="Frontpad API Key"
+                />
+                <.input field={frontpad[:affiliate]} type="text" label="Frontpad Branch ID" />
+                <.input
+                  field={frontpad[:price_override]}
+                  type="checkbox"
+                  label="Send discounted prices to Frontpad"
+                />
+                <.input field={frontpad[:delivery_article]} type="text" label="Delivery article" />
+                <.input
+                  field={frontpad[:sync_stops]}
+                  type="checkbox"
+                  label="Take the stop list from Frontpad"
+                />
+                <.input
+                  field={frontpad[:status_reconciliation]}
+                  type="checkbox"
+                  label="Check Frontpad order status before closing"
+                />
+                <.inputs_for :let={statuses} field={frontpad[:statuses]}>
+                  <.input field={statuses[:accepted]} type="text" label="Accepted status code" />
+                  <.input field={statuses[:ready]} type="text" label="Ready status code" />
+                </.inputs_for>
+                <.inputs_for :let={payments} field={frontpad[:payments]}>
+                  <.input field={payments[:cash]} type="text" label="Cash payment code" />
+                  <.input field={payments[:card_offline]} type="text" label="Card payment code" />
+                </.inputs_for>
+                <.inputs_for :let={tags} field={frontpad[:tags]}>
+                  <.input field={tags[:app]} type="text" label="App order mark" />
+                  <.input field={tags[:paid_online]} type="text" label="Paid order mark" />
+                </.inputs_for>
+              </.inputs_for>
+            </.form_section>
+            <p :if={@frontpad_error} id="gallery-baseline-frontpad-error" role="alert">
+              {@frontpad_error}
+            </p>
+            <button type="submit" class="staff-button staff-button-primary">Save Frontpad baseline</button>
+            <p
+              id="gallery-baseline-frontpad-saved"
+              role="status"
+              data-affiliate={@frontpad_saved && @frontpad_saved["frontpad"]["affiliate"]}
+              data-ready-status={@frontpad_saved && @frontpad_saved["frontpad"]["statuses"]["ready"]}
+            >
+              {if @frontpad_saved, do: "Fixture saved", else: "Fixture not saved"}
+            </p>
+          </.form>
+        </div>
         <div class="flex flex-wrap gap-2">
           <button
             id="simulate-conflict"

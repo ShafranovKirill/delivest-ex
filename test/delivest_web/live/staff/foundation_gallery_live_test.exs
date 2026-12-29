@@ -101,6 +101,119 @@ defmodule DelivestWeb.Staff.FoundationGalleryLiveTest do
     assert has_element?(view, "#branch-name[value='X']")
   end
 
+  test "compact baseline keeps disabled preorder draft and saves only enabled settings", %{
+    conn: conn
+  } do
+    {:ok, view, _} = live(conn, "/staff/foundation-gallery?view=settings")
+
+    assert has_element?(view, "#gallery-baseline-compact-form")
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-compact-form input[name='branch_form[fulfillment][preorder_enabled]']"
+           )
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-compact-form input[name='branch_form[kitchen][lead_minutes]']"
+           )
+
+    view
+    |> form("#gallery-baseline-compact-form",
+      branch_form: %{
+        fulfillment: %{preorder_enabled: "true", preorder_days: "99"},
+        kitchen: %{lead_minutes: "12"}
+      }
+    )
+    |> render_change()
+
+    assert has_element?(view, "#gallery-baseline-compact-error")
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-compact-form input[name='branch_form[fulfillment][preorder_days]'][value='99']"
+           )
+
+    view
+    |> form("#gallery-baseline-compact-form",
+      branch_form: %{
+        fulfillment: %{preorder_enabled: "false"},
+        kitchen: %{lead_minutes: "12"}
+      }
+    )
+    |> render_submit()
+
+    refute has_element?(view, "#gallery-baseline-compact-error")
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-compact-form input[name='preorder_draft[preorder_days]'][value='99']"
+           )
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-compact-saved[data-preorder-enabled='false'][data-kitchen-minutes='12']"
+           )
+
+    refute has_element?(view, "#gallery-baseline-compact-saved[data-preorder-days]")
+    assert has_element?(view, "#gallery-baseline-frontpad-saved", "Fixture not saved")
+  end
+
+  test "Frontpad baseline validates and saves nested codes without changing compact form", %{
+    conn: conn
+  } do
+    {:ok, view, _} = live(conn, "/staff/foundation-gallery?view=settings")
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-frontpad-form input[name='crm[frontpad][affiliate]']"
+           )
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-frontpad-form input[name='crm[frontpad][statuses][ready]']"
+           )
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-frontpad-form input[name='crm[frontpad][payments][card_offline]']"
+           )
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-frontpad-form input[name='crm[frontpad][tags][paid_online]']"
+           )
+
+    view
+    |> form("#gallery-baseline-frontpad-form",
+      crm: %{frontpad: %{delivery_article: "bad", statuses: %{ready: "25"}}}
+    )
+    |> render_submit()
+
+    assert has_element?(view, "#gallery-baseline-frontpad-error")
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-frontpad-form input[name='crm[frontpad][statuses][ready]'][value='25']"
+           )
+
+    view
+    |> form("#gallery-baseline-frontpad-form",
+      crm: %{frontpad: %{affiliate: "77", delivery_article: "123", statuses: %{ready: "25"}}}
+    )
+    |> render_submit()
+
+    refute has_element?(view, "#gallery-baseline-frontpad-error")
+
+    assert has_element?(
+             view,
+             "#gallery-baseline-frontpad-saved[data-affiliate='77'][data-ready-status='25']"
+           )
+
+    assert has_element?(view, "#gallery-baseline-compact-saved", "Fixture not saved")
+    assert has_element?(view, "#gallery-branch-form")
+  end
+
   test "bulk confirmation states exact page scope and returns per-record result", %{conn: conn} do
     {:ok, view, _} = live(conn, "/staff/foundation-gallery?view=list")
     view |> element("#gallery-products-row-p1 input[type=checkbox]") |> render_click()
