@@ -234,27 +234,28 @@ html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, 
   html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-branch :is(.staff-branch-switcher, .staff-branch-trigger, #header-branch-static) { width: 100%; }
   html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-branch .staff-branch-mark { width: 1.25rem; height: 1.25rem; }
   html[data-staff-ui]:not([data-sidebar-collapsed]) .foundation-shell .staff-header :is(.staff-branch-trigger, #header-branch-static, #header-network-scope) {
-    height: 3rem;
-    min-height: 3rem;
+    height: 2.5rem;
+    min-height: 2.5rem;
     padding: 0.375rem 0.5rem;
     border: 0;
     border-radius: var(--staff-radius-control);
     background: transparent;
-    gap: 0.625rem;
-    font-weight: 650;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--staff-line) 65%, transparent), 0 1px 3px rgb(0 0 0 / 10%), 0 1px 2px -1px rgb(0 0 0 / 10%);
+    gap: 0.5rem;
+    font-weight: 500;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--staff-line) 45%, transparent), 0 1px 2px rgb(0 0 0 / 5%);
   }
   html[data-staff-ui]:not([data-sidebar-collapsed]) .foundation-shell .staff-header :is(.staff-branch-trigger, #header-branch-static, #header-network-scope):hover { background: var(--staff-accent); }
   html[data-staff-ui][data-theme="dark"]:not([data-sidebar-collapsed]) .foundation-shell .staff-header :is(.staff-branch-trigger, #header-branch-static, #header-network-scope) {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--staff-line) 75%, transparent), 0 1px 3px rgb(0 0 0 / 30%), 0 1px 2px -1px rgb(0 0 0 / 30%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--staff-line) 55%, transparent), 0 1px 2px rgb(0 0 0 / 18%);
   }
   html[data-staff-ui]:not([data-sidebar-collapsed]) .foundation-shell .staff-header :is(.staff-branch-trigger, #header-branch-static) {
-    display: grid;
-    grid-template-columns: 1.25rem minmax(0, 1fr) 1.25rem;
-    text-align: center;
+    display: flex;
+    text-align: left;
   }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-branch-trigger > svg { width: 0.875rem; height: 0.875rem; margin-inline-start: auto; }
   html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-branch-label,
-  html[data-staff-ui]:not([data-sidebar-collapsed]) #header-branch-static > span { flex: 1; min-width: 0; font-size: 0.9375rem; font-weight: 650; }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) #header-branch-static > span { flex: 1; min-width: 0; font-size: 0.875rem; font-weight: 500; text-align: left; }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-branch-label .font-semibold { font-weight: 500; }
   html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-separator { display: none; }
   html[data-staff-ui][data-sidebar-collapsed] .staff-profile-trigger { box-shadow: none; }
 }
