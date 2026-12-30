@@ -302,7 +302,7 @@ pagination_categories =
     category
   end
 
-for index <- 1..11 do
+for index <- 1..21 do
   slug = "e2e-pagination-#{index}"
 
   product =
