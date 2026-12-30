@@ -40,6 +40,7 @@ html[data-staff-ui] {
   --staff-control-height: 2.55rem;
   --staff-control-compact-height: 2.15rem;
   --staff-control-touch-height: 2.75rem;
+  --staff-header-action-height: 2.25rem;
   --staff-header-ink: color-mix(in srgb, var(--staff-text) 50%, var(--staff-help));
 
   /* Shared aliases used by server components and Base UI portals. */
@@ -394,18 +395,48 @@ html[data-staff-ui] .staff-header-route-tab:is([aria-current=page], [aria-presse
   background: currentColor;
 }
 html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #staff-header-sidebar-controls > *, .staff-branch-trigger, #header-branch-static, #kitchen-indicator, #kitchen-late-trigger) {
-  height: 36px;
-  min-height: 36px;
+  height: var(--staff-header-action-height);
+  min-height: var(--staff-header-action-height);
 }
 html[data-staff-ui] .foundation-shell .staff-header #staff-header-sidebar-controls > * {
-  min-width: 36px;
-  width: 36px;
+  min-width: var(--staff-header-action-height);
+  width: var(--staff-header-action-height);
   padding: 0;
+  border: 1px solid var(--staff-line);
+  border-radius: var(--staff-radius-control);
+  background: var(--staff-surface);
+  color: var(--staff-text);
+  box-shadow: none;
+  cursor: pointer;
 }
+html[data-staff-ui] .foundation-shell .staff-header #staff-header-sidebar-controls > *:hover { background: var(--staff-line-hover); color: var(--staff-action-hover); }
+html[data-staff-ui] .foundation-shell .staff-header #staff-header-sidebar-controls > *:focus-visible { outline: 2px solid var(--staff-focus); outline-offset: -2px; }
 html[data-staff-ui] .foundation-shell .staff-header #staff-header-sidebar-controls > * svg { width: 22px; height: 22px; }
+html[data-staff-ui] .foundation-shell .staff-header #header-sidebar-toggle svg { color: var(--staff-help); stroke-width: 1.7; }
 html[data-staff-ui] #staff-header-sidebar-controls { gap: 8px; margin-inline-end: 8px; }
 html[data-staff-ui] #staff-header-page-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
-html[data-staff-ui] #staff-header-page-actions :is(.staff-button, .staff-icon-button) { min-height: 36px; font-size: 14px; }
+html[data-staff-ui] #staff-header-page-actions :is(.staff-button, .staff-icon-button) {
+  --staff-button-height: var(--staff-header-action-height);
+  height: var(--staff-header-action-height);
+  min-height: var(--staff-header-action-height);
+  border-radius: var(--staff-radius-control);
+  font-size: 14px;
+  font-weight: 580;
+  letter-spacing: -.01em;
+}
+html[data-staff-ui] #staff-header-page-actions .staff-button:not(.staff-icon-button) { padding: .3rem .85rem; }
+html[data-staff-ui] #staff-header-page-actions .staff-button-primary {
+  border-color: transparent;
+  background: var(--staff-action);
+  color: var(--staff-action-text);
+}
+html[data-staff-ui] #staff-header-page-actions .staff-button-primary:not(:disabled, [aria-disabled="true"]):hover {
+  background: color-mix(in srgb, var(--staff-action) 88%, white);
+  color: var(--staff-action-text);
+}
+@media (max-width: 760px) {
+  html[data-staff-ui] #staff-header-page-actions .staff-button:not(.staff-icon-button) { padding-inline: .65rem; }
+}
 html[data-staff-ui] .staff-header > .ml-auto { margin-left: 0; }
 html[data-staff-ui] #staff-header-navigation { order: 5; }
 html[data-staff-ui] #staff-header-navigation,

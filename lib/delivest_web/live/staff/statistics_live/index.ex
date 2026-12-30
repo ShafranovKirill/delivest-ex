@@ -1402,7 +1402,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       <.button
         id="network-compare-button"
         type="button"
-        variant="outline"
+        variant="primary"
         phx-click="open_branch_comparison"
         class="staff-button-sm"
       >{gettext("Compare branches")}</.button>

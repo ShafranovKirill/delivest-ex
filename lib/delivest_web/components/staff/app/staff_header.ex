@@ -61,7 +61,7 @@ defmodule DelivestWeb.StaffHeader do
         class="staff-header-sidebar-controls flex shrink-0 items-center gap-1"
       >
         <.button
-          variant="icon"
+          variant="outline"
           id="header-sidebar-toggle"
           type="button"
           data-sidebar-toggle
@@ -76,7 +76,7 @@ defmodule DelivestWeb.StaffHeader do
           title={gettext("Expand menu")}
           class="shrink-0"
         >
-          <.icon name="panel-left" class="size-5" />
+          <.icon name="panel-left" class="size-[22px]" />
         </.button>
         {render_slot(@compact_actions)}
       </div>

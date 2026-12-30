@@ -6,9 +6,6 @@
   --foundation-form-max-width: 960px;
   color: var(--color-base-content);
 }
-.foundation-shell {
-  --staff-sidebar-width: 256px;
-}
 @media (width < 720px) {
   .foundation-shell { --staff-sidebar-width: min(18rem, calc(100vw - 3rem)); }
 }
