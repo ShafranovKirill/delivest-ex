@@ -126,7 +126,6 @@
   .staff-branch-trigger:hover, .staff-branch-switcher[open] > summary { background: var(--staff-accent); }
   .staff-branch-options { display: grid; gap: 0.125rem; padding: 0; margin: 0; list-style: none; }
   .staff-branch-fallback { max-width: 7rem; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--staff-muted-fg); font-size: 0.6875rem; }
-  .staff-branch-menu #header-branch-picker { padding: 0.25rem; margin-bottom: 0.25rem; border-bottom: 1px solid var(--staff-border); }
   .staff-profile-trigger:focus-visible, .staff-branch-trigger:focus-visible { outline: 2px solid var(--staff-ring); outline-offset: 2px; }
   @media (pointer: coarse) {
     .staff-profile-menu li > :is(a, button), .staff-dropdown-item { min-height: 2.5rem; }

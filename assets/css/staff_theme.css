@@ -198,8 +198,14 @@ html[data-staff-ui] .staff-header { background: var(--staff-page); }
 html[data-staff-ui] .staff-header-back-short { display: none; }
 html[data-staff-ui] #staff-header-page-title { flex: 1 1 auto; min-width: 0; }
 html[data-staff-ui] #staff-header-branch:has(#header-network-scope) { gap: .25rem; }
-html[data-staff-ui] #header-network-scope { flex: 0 0 auto; width: auto; }
+html[data-staff-ui] #header-network-scope { flex: 0 0 auto; width: auto; max-width: 100%; }
+html[data-staff-ui] #staff-header-branch:has(#header-network-return) #header-network-scope { flex: 0 1 auto; max-width: 60%; min-width: 0; }
 html[data-staff-ui] #header-network-return { flex: 1 1 auto; min-width: 0; padding-inline: .5rem; }
+html[data-staff-ui] .staff-branch-label { display: grid; min-width: 0; overflow: hidden; gap: 0; line-height: 1rem; text-align: left; }
+html[data-staff-ui] .staff-branch-label > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-staff-ui] .staff-franchise-name { font-size: 0.875rem; font-weight: 500; line-height: 1rem; }
+html[data-staff-ui] .staff-branch-name { color: var(--staff-muted-fg); font-size: 0.75rem; font-weight: 400; line-height: 0.875rem; }
+html[data-staff-ui] .staff-branch-name:only-child { color: inherit; font-size: 0.875rem; font-weight: 500; line-height: 1rem; }
 html[data-staff-ui] .staff-branch-mark { width: 1rem; height: 1rem; flex: none; object-fit: contain; }
 html[data-staff-ui] .staff-sidebar-brand-icon img { width: 1rem; height: 1rem; }
 html[data-staff-ui] .staff-profile-trigger {
@@ -236,7 +242,7 @@ html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, 
   html[data-staff-ui]:not([data-sidebar-collapsed]) .foundation-shell .staff-header :is(.staff-branch-trigger, #header-branch-static, #header-network-scope) {
     height: 2.5rem;
     min-height: 2.5rem;
-    padding: 0.375rem 0.5rem;
+    padding: 0.25rem 0.5rem;
     border: 0;
     border-radius: var(--staff-radius-control);
     background: transparent;
@@ -255,7 +261,6 @@ html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, 
   html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-branch-trigger > svg { width: 0.875rem; height: 0.875rem; margin-inline-start: auto; }
   html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-branch-label,
   html[data-staff-ui]:not([data-sidebar-collapsed]) #header-branch-static > span { flex: 1; min-width: 0; font-size: 0.875rem; font-weight: 500; text-align: left; }
-  html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-branch-label .font-semibold { font-weight: 500; }
   html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-separator { display: none; }
   html[data-staff-ui][data-sidebar-collapsed] .staff-profile-trigger { box-shadow: none; }
 }

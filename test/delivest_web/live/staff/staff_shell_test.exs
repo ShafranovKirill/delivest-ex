@@ -18,6 +18,12 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     assert has_element?(lv, "#main-sidebar #sidebar-home[href='/staff']")
     assert has_element?(lv, "#staff-header #header-branch-static[href='/staff'] .staff-branch-mark")
+    assert has_element?(
+             lv,
+             "#header-branch-static .staff-franchise-name",
+             Delivest.Franchise.get_settings().name
+           )
+    assert has_element?(lv, "#header-branch-static .staff-branch-name", branch.name)
     assert has_element?(lv, "#main-sidebar:not(.border-r)")
     refute has_element?(lv, "#main-sidebar #sidebar-toggle")
     assert has_element?(lv, "#nav-section-main")
@@ -292,7 +298,25 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     {:ok, global, _} = live(conn, ~p"/staff/settings")
     assert has_element?(global, "#staff-header #header-branch summary[aria-label='Network']")
     assert has_element?(global, "#header-branch summary .staff-branch-mark")
-    assert has_element?(global, "#header-branch-menu #branch-picker-home[href='/staff']")
+    assert has_element?(
+             global,
+             "#header-branch summary .staff-franchise-name",
+             Delivest.Franchise.get_settings().name
+           )
+    assert has_element?(global, "#header-branch summary .staff-branch-name", "Network")
+    assert has_element?(global, "#header-branch-menu a[data-branch-option='Center']")
+    assert has_element?(global, "#header-branch-menu a[data-branch-option='North']")
+    refute has_element?(global, "#header-branch-menu a:not([data-branch-option])")
+    refute has_element?(global, "#header-branch-menu #header-branch-picker")
+    refute has_element?(global, "#header-branch-menu #branch-picker-home")
+
+    {:ok, network, _} = live(conn, ~p"/staff/network")
+    assert has_element?(network, "#header-network-scope .staff-branch-name", "Entire network")
+    assert has_element?(
+             network,
+             "#header-network-scope .staff-franchise-name",
+             Delivest.Franchise.get_settings().name
+           )
 
     {:ok, edit, _} = live(conn, ~p"/staff/branches/#{north.slug}/edit")
     assert has_element?(edit, "#staff-header #header-branch summary[aria-label='North']")
@@ -305,6 +329,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{center}/dashboard")
     assert has_element?(scoped, "#staff-header #header-branch summary[aria-label='Center']")
+    assert has_element?(scoped, "#header-branch summary .staff-branch-name", "Center")
   end
 
   test "settings pages share one sidebar and keep their page content", %{conn: conn} do

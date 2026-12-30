@@ -1,8 +1,27 @@
 defmodule DelivestWeb.BranchSwitcher do
   use DelivestWeb, :html
 
+  attr :franchise_name, :string, default: nil
+  attr :branch_name, :string, required: true
+
+  def branch_label(assigns) do
+    franchise_name = String.trim(assigns.franchise_name || "")
+    assigns = assign(assigns, :franchise_name, franchise_name)
+
+    ~H"""
+    <span
+      class="staff-branch-label"
+      title={Enum.join(Enum.reject([@franchise_name, @branch_name], &(&1 == "")), " · ")}
+    >
+      <span :if={@franchise_name != ""} class="staff-franchise-name">{@franchise_name}</span>
+      <span class="staff-branch-name">{@branch_name}</span>
+    </span>
+    """
+  end
+
   attr :current_branch, :map, default: nil
   attr :branches, :list, default: []
+  attr :franchise_name, :string, default: nil
   attr :section, :string, default: nil
   attr :from, :string, default: nil
   attr :aggregate, :boolean, default: false
@@ -17,15 +36,9 @@ defmodule DelivestWeb.BranchSwitcher do
         {branch, switch_path(branch.id, source, transition), switch_label(transition)}
       end)
 
-    options =
-      Enum.map(branch_links, fn {branch, _, _} ->
-        %{id: "header-branch-#{branch.id}", label: branch.name}
-      end)
-
     assigns =
       assign(assigns,
         branch_links: branch_links,
-        options: Jason.encode!(options),
         scope_label:
           if(assigns.current_branch,
             do: assigns.current_branch.name,
@@ -34,8 +47,7 @@ defmodule DelivestWeb.BranchSwitcher do
                 do: assigns.aggregate_label || gettext("All accessible branches"),
                 else: gettext("Network")
               )
-          ),
-        searchable: assigns.branches != []
+          )
       )
 
     ~H"""
@@ -46,7 +58,10 @@ defmodule DelivestWeb.BranchSwitcher do
       class="staff-branch-static"
     >
       <img src={~p"/images/admin/logo-gray.svg"} alt="" class="staff-branch-mark" />
-      <span class="truncate">{if @branches == [], do: @scope_label, else: hd(@branches).name}</span>
+      <.branch_label
+        franchise_name={@franchise_name}
+        branch_name={if @branches == [], do: @scope_label, else: hd(@branches).name}
+      />
     </.link>
     <details
       :if={length(@branches) > 1}
@@ -64,16 +79,7 @@ defmodule DelivestWeb.BranchSwitcher do
         class="staff-branch-trigger"
       >
         <img src={~p"/images/admin/logo-gray.svg"} alt="" class="staff-branch-mark" />
-        <span
-          class="staff-branch-label truncate text-sm font-medium text-base-content"
-          title={@scope_label}
-        >
-          <%= if @current_branch do %>
-            {@current_branch.name}
-          <% else %>
-            <span class="font-semibold">{@scope_label}</span>
-          <% end %>
-        </span>
+        <.branch_label franchise_name={@franchise_name} branch_name={@scope_label} />
         <.icon
           name="hero-chevron-up-down"
           class="ml-auto size-4 shrink-0 staff-muted"
@@ -89,22 +95,6 @@ defmodule DelivestWeb.BranchSwitcher do
         aria-label={gettext("Choose a branch")}
         class="staff-branch-menu max-[719px]:left-2"
       >
-        <.link id="branch-picker-home" href={~p"/staff"} class="staff-dropdown-item">
-          <.icon name="hero-squares-2x2" class="size-4 shrink-0" />
-          {gettext("Branches")}
-        </.link>
-        <div
-          :if={@searchable}
-          id="header-branch-picker"
-          phx-hook="StaffBranchCombobox"
-          phx-update="ignore"
-          data-module={~p"/assets/js/shadcn_combobox.js"}
-          data-label={gettext("Find a branch")}
-          data-options={@options}
-          data-empty={gettext("Nothing found")}
-        >
-        </div>
-
         <ul class="staff-branch-options">
           <li :for={{branch, path, label} <- @branch_links}>
             <.link
@@ -126,9 +116,6 @@ defmodule DelivestWeb.BranchSwitcher do
                 class="ml-auto size-4 shrink-0"
               />
             </.link>
-          </li>
-          <li :if={@branches == []} class="px-3 py-2 text-sm text-base-content/60">
-            {gettext("No branches available")}
           </li>
         </ul>
       </div>
@@ -158,8 +145,7 @@ defmodule DelivestWeb.BranchSwitcher do
               if (!event.repeat) this.details.open = !this.details.open
               return
             }
-            if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) &&
-                !event.target.matches('input, [role="combobox"]')) {
+            if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
               this.details.open = true
               const items = [...this.el.querySelectorAll('a[href]')].filter(el => el.getClientRects().length)
               const index = items.indexOf(document.activeElement)
@@ -174,8 +160,7 @@ defmodule DelivestWeb.BranchSwitcher do
             event.preventDefault()
           }
           this.onOutsideClick = (event) => {
-            if (this.details.open && !this.details.contains(event.target) &&
-                !event.target.closest('[data-slot="combobox-content"]')) this.details.open = false
+            if (this.details.open && !this.details.contains(event.target)) this.details.open = false
           }
           this.details.addEventListener("keydown", this.onKeyDown)
           document.addEventListener("click", this.onOutsideClick)

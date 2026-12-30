@@ -21,7 +21,7 @@ import { HeaderScroll } from "./hooks/header_scroll";
 import { FoundationDialog } from "./hooks/foundation_dialog";
 import { FoundationColumns } from "./hooks/foundation_columns";
 import { FoundationDirty } from "./hooks/foundation_dirty";
-import { ShadcnCombobox, StaffBranchCombobox, StaffSelectCombobox } from "./hooks/shadcn_combobox";
+import { ShadcnCombobox, StaffSelectCombobox } from "./hooks/shadcn_combobox";
 import { StaffDirtyGuard } from "./hooks/staff_dirty_guard";
 import { StaffSelect } from "./hooks/staff_select";
 import { StaffCalendar, StaffToast } from "./hooks/shadcn_staff";
@@ -216,7 +216,6 @@ const liveSocket = new LiveSocket("/live", Socket, {
     FoundationColumns,
     FoundationDirty,
     ShadcnCombobox,
-    StaffBranchCombobox,
     StaffSelectCombobox,
     StaffDirtyGuard,
     StaffSheet,

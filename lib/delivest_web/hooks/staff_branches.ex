@@ -9,6 +9,7 @@ defmodule DelivestWeb.Hooks.StaffBranches do
     {:cont,
      assign(socket,
        staff_branches: branches,
+       staff_franchise_name: Delivest.Franchise.get_settings().name,
        navigation_allowed_branches: branches
      )}
   end

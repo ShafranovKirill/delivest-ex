@@ -5,6 +5,7 @@ defmodule DelivestWeb.StaffHeader do
   attr :current_branch, :map, default: nil
   attr :network_working_branch, :map, default: nil
   attr :staff_branches, :list, default: []
+  attr :franchise_name, :string, default: nil
   attr :current_path, :string, default: nil
   attr :current_uri, :string, default: nil
   attr :settings_branch, :any, default: nil
@@ -86,12 +87,16 @@ defmodule DelivestWeb.StaffHeader do
           class="staff-branch-static"
         >
           <img src={~p"/images/admin/logo-gray.svg"} alt="" class="staff-branch-mark" />
-          <span class="truncate">{gettext("Entire network")}</span>
+          <DelivestWeb.BranchSwitcher.branch_label
+            franchise_name={@franchise_name}
+            branch_name={gettext("Entire network")}
+          />
         </div>
         <DelivestWeb.BranchSwitcher.branch_switcher
           :if={!DelivestWeb.StaffNav.network_report_path?(@current_path)}
           current_branch={@switcher_branch}
           branches={@staff_branches}
+          franchise_name={@franchise_name}
           section={DelivestWeb.StaffBranchPath.section(@current_path)}
           from={@current_uri || @current_path}
           aggregate={

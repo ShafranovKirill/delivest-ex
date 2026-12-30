@@ -102,7 +102,9 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
   @impl true
   def handle_info({SettingsFormComponent, {:saved, settings}}, socket) do
     {:noreply,
-     socket |> assign(settings: settings) |> put_flash(:info, gettext("Settings saved"))}
+     socket
+     |> assign(settings: settings, staff_franchise_name: settings.name)
+     |> put_flash(:info, gettext("Settings saved"))}
   end
 
   def handle_info({component, {:saved, settings}}, socket)
