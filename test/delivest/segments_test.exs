@@ -417,6 +417,104 @@ defmodule Delivest.SegmentsTest do
     assert member.id == client.id
   end
 
+  test "publication rejects stale and deleted metric state" do
+    branch = insert(:branch, is_active: true)
+    {:ok, _} = Features.configure("segments", :franchise, true, actor: "test")
+    {:ok, _} = Features.configure("segments", {:branch, branch.id}, true, actor: "test")
+    {:ok, token} = Features.snapshot("segments", {:branch, branch.id})
+    context = refresh_context()
+    first = Ecto.UUID.generate()
+    second = Ecto.UUID.generate()
+    state = %{snapshot: first, previous_snapshot: nil, token: token}
+
+    assert :ok = Delivest.Segments.Publication.publish(%{branch.id => state}, [], context)
+
+    assert :ok =
+             Delivest.Segments.Publication.publish(
+               %{branch.id => %{state | snapshot: second, previous_snapshot: first}},
+               [],
+               context
+             )
+
+    assert {:error, :stale_snapshot} =
+             Delivest.Segments.Publication.publish(
+               %{branch.id => %{state | previous_snapshot: first}},
+               [],
+               context
+             )
+
+    assert [[second_raw]] =
+             Repo.query!(
+               "SELECT snapshot_id FROM segment_metric_states WHERE branch_id=$1",
+               [Ecto.UUID.dump!(branch.id)]
+             ).rows
+
+    assert Ecto.UUID.load!(second_raw) == second
+
+    Repo.query!("DELETE FROM segment_metric_states WHERE branch_id=$1", [
+      Ecto.UUID.dump!(branch.id)
+    ])
+
+    assert {:error, :stale_snapshot} =
+             Delivest.Segments.Publication.publish(
+               %{branch.id => %{state | previous_snapshot: second}},
+               [],
+               context
+             )
+  end
+
+  test "group publication keeps a newer snapshot after stale and missing owners" do
+    branch = insert(:branch, is_active: true)
+
+    manager =
+      insert(:staff, role: insert(:role, permissions: ["segments.read", "segments.manage"]))
+
+    Repo.insert!(%Delivest.Identity.StaffBranch{staff_id: manager.id, branch_id: branch.id})
+    {:ok, _} = Features.configure("segments", :franchise, true, actor: "test")
+    {:ok, _} = Features.configure("segments", {:branch, branch.id}, true, actor: "test")
+
+    {:ok, group} =
+      Segments.create(
+        manager,
+        %{name: "Publication owner", kind: :dynamic, scope: :branches, rules: @rules},
+        [branch.id]
+      )
+
+    context = refresh_context()
+    first = Ecto.UUID.generate()
+    second = Ecto.UUID.generate()
+
+    assert :ok =
+             Delivest.Segments.Publication.publish(
+               %{},
+               [{group.id, group.revision, nil, first}],
+               context
+             )
+
+    assert :ok =
+             Delivest.Segments.Publication.publish(
+               %{},
+               [{group.id, group.revision, first, second}],
+               context
+             )
+
+    assert {:error, :stale_segment} =
+             Delivest.Segments.Publication.publish(
+               %{},
+               [{group.id, group.revision, first, Ecto.UUID.generate()}],
+               context
+             )
+
+    assert Repo.reload!(group).published_snapshot_id == second
+
+    assert {:error, :stale_segment} =
+             Delivest.Segments.Publication.publish(
+               %{},
+               [{Ecto.UUID.generate(), group.revision, nil, first}],
+               context
+             )
+  end
+
   defp dirty_count(branch_id) do
     Repo.query!("SELECT count(*) FROM segment_dirty_clients WHERE branch_id=$1", [
       Ecto.UUID.dump!(branch_id)

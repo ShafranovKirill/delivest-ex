@@ -5,7 +5,14 @@ defmodule Delivest.Notifications.NativeDeliveryWorker do
 
   alias Delivest.{Features, Notifications, Repo}
   alias Delivest.Mobile.{Devices, Rustore}
-  alias Delivest.Notifications.{Dispatch, Intent, MarketingPushLimiter, NativeDelivery}
+
+  alias Delivest.Notifications.{
+    Dispatch,
+    Intent,
+    MarketingPushLimiter,
+    NativeDelivery,
+    SendEligibility
+  }
 
   @impl Oban.Worker
   def timeout(_job), do: 30_000
@@ -15,7 +22,7 @@ defmodule Delivest.Notifications.NativeDeliveryWorker do
     claimed =
       case Repo.get(NativeDelivery, id) |> Repo.preload(intent: :notification) do
         %NativeDelivery{intent: %Intent{notification: notice}} ->
-          if current_generation?(args, notice) do
+          if SendEligibility.current_generation?(args, notice) do
             Features.with_enabled_many(Notifications.send_locks(notice), fn ->
               claim(id, job_id)
             end)
@@ -32,10 +39,9 @@ defmodule Delivest.Notifications.NativeDeliveryWorker do
         notice = delivery.intent.notification
 
         {status, reason} =
-          cond do
-            not current_generation?(args, notice) -> {"canceled", "feature_disabled"}
-            not Notifications.current_source?(notice, :send) -> {"canceled", "source_inactive"}
-            true -> send_delivery(delivery, notice)
+          case SendEligibility.check(args, notice, :native) do
+            :ok -> send_delivery(delivery, notice)
+            rejected -> rejected
           end
 
         Repo.update_all(
@@ -134,36 +140,40 @@ defmodule Delivest.Notifications.NativeDeliveryWorker do
         {"skipped", "device_unavailable"}
 
       device ->
-        device = Repo.preload(device, session: :app)
-        app = device.session.app
+        transport(delivery, notice, device)
+    end
+  end
 
-        data = %{
-          "notification_id" => notice.id,
-          "url" => "https://#{app.links_domain}/mobile/campaign/#{notice.id}",
-          "type" => "marketing",
-          "session_id" => delivery.session_id
-        }
+  defp transport(delivery, notice, device) do
+    device = Repo.preload(device, session: :app)
+    app = device.session.app
 
-        case Rustore.send(device, data) do
-          :accepted ->
-            {"accepted", nil}
+    data = %{
+      "notification_id" => notice.id,
+      "url" => "https://#{app.links_domain}/mobile/campaign/#{notice.id}",
+      "type" => "marketing",
+      "session_id" => delivery.session_id
+    }
 
-          :unregistered ->
-            Devices.invalidate(device)
-            {"skipped", "device_unregistered"}
+    case Rustore.send(device, data) do
+      :accepted ->
+        {"accepted", nil}
 
-          :unavailable ->
-            {"skipped", "provider_unconfigured"}
+      :unregistered ->
+        Devices.invalidate(device)
+        {"skipped", "device_unregistered"}
 
-          :rejected ->
-            {"skipped", "provider_rejected"}
+      :unavailable ->
+        {"skipped", "provider_unconfigured"}
 
-          :rate_limited ->
-            {"unknown", "provider_rate_limited"}
+      :rejected ->
+        {"skipped", "provider_rejected"}
 
-          _ ->
-            {"unknown", "push_result_unknown"}
-        end
+      :rate_limited ->
+        {"unknown", "provider_rate_limited"}
+
+      _ ->
+        {"unknown", "push_result_unknown"}
     end
   end
 
@@ -172,16 +182,5 @@ defmodule Delivest.Notifications.NativeDeliveryWorker do
       nil -> :ok
       delivery -> Dispatch.finalize_native(delivery.intent_id)
     end
-  end
-
-  defp current_generation?(args, notice) do
-    args["optional_feature"] == "notifications" and
-      args["source_feature"] == notice.source_feature and
-      args["scope_key"] == "branch:" <> notice.branch_id and
-      args["generation_franchise"] == notice.notification_generation_franchise and
-      args["generation_branch"] == notice.notification_generation_branch and
-      Enum.all?(Notifications.send_locks(notice), fn {feature, scope, token} ->
-        Features.still_enabled?(feature, scope, token)
-      end)
   end
 end

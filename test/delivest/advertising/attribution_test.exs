@@ -3,7 +3,18 @@ defmodule Delivest.Advertising.AttributionTest do
   import Delivest.Factory
 
   alias Delivest.{Features, Repo}
-  alias Delivest.Advertising.{Attribution, Click, Clicks, GuestClaim, Links}
+
+  alias Delivest.Advertising.{
+    Attribution,
+    Click,
+    Clicks,
+    GuestClaim,
+    Links,
+    OrderAttribution,
+    OrderCapture
+  }
+
+  alias Delivest.Oms.{Cart, Order}
 
   defp enable(branch) do
     {:ok, _} = Features.configure("analytics_links", :franchise, true, actor: "host")
@@ -105,5 +116,37 @@ defmodule Delivest.Advertising.AttributionTest do
     click(first, guest, before)
     click(future, guest, after_cutoff)
     assert Attribution.last_touch(nil, guest, as_of).link_id == first.id
+  end
+
+  test "order capture keeps its first receipt when the same order is replayed" do
+    branch = insert(:branch, is_active: true)
+    enable(branch)
+    first = link(branch, "first")
+    later = link(branch, "later")
+    guest = Ecto.UUID.generate()
+    as_of = DateTime.utc_now() |> DateTime.truncate(:microsecond)
+    click(first, guest, DateTime.add(as_of, -2, :second))
+
+    cart = Repo.insert!(%Cart{branch_id: branch.id})
+
+    order =
+      Repo.insert!(%Order{
+        branch_id: branch.id,
+        cart_id: cart.id,
+        number: "A-#{Ecto.UUID.generate()}",
+        daily_number: :erlang.unique_integer([:positive]),
+        business_date: Date.utc_today(),
+        status: :completed,
+        total_amount: 100
+      })
+
+    assert :ok = OrderCapture.capture(order, nil, guest, as_of)
+    receipt = Repo.get!(OrderAttribution, order.id)
+    assert receipt.link_id == first.id
+
+    click(later, guest, DateTime.add(as_of, -1, :second))
+    assert :ok = OrderCapture.capture(order, nil, guest, as_of)
+    assert Repo.aggregate(OrderAttribution, :count) == 1
+    assert Repo.get!(OrderAttribution, order.id) == receipt
   end
 end

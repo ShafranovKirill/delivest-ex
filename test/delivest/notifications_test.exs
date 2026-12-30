@@ -130,6 +130,14 @@ defmodule Delivest.NotificationsTest do
     assert :ok = NativeDeliveryWorker.perform(Repo.get!(Oban.Job, second.job_id))
     assert Repo.get!(NativeDelivery, second.id).status == "accepted"
 
+    # A resumed job must not make another provider attempt after acceptance.
+    Req.Test.stub(Delivest.Mobile.Rustore, fn _conn ->
+      flunk("accepted delivery was sent again")
+    end)
+
+    assert :ok = NativeDeliveryWorker.perform(Repo.get!(Oban.Job, second.job_id))
+    assert Repo.get!(NativeDelivery, second.id).status == "accepted"
+
     assert Repo.get_by!(Intent, notification_id: notice.id, channel: "native_push").status ==
              "sent"
 
