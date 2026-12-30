@@ -419,6 +419,7 @@ defmodule DelivestWeb.StaffNav do
               assigns.return_source
             ),
           label: item.label,
+          icon: item.icon,
           active: active_local?(item, assigns.current_page, assigns.current_path),
           group: Map.get(item, :navigation_group),
           title_group: Map.get(item, :title_group)

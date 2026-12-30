@@ -72,6 +72,16 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
     end
   end
 
+  def staff_page_navigation(assigns) do
+    ~H"""
+    <DataSystemNavigation.tabs
+      active={:data_transfer}
+      staff={@current_staff}
+      scope_branch={@settings_scope_branch}
+    />
+    """
+  end
+
   @impl true
   def render(assigns) do
     rows =
@@ -88,11 +98,6 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
 
     ~H"""
     <div id="data-transfer-content" class="space-y-6">
-      <DataSystemNavigation.tabs
-        active={:data_transfer}
-        staff={@current_staff}
-        scope_branch={@settings_scope_branch}
-      />
       <.table id="data-transfer-directions" rows={@transfers}>
         <:col :let={{_, title, _, _}} label={gettext("Snapshot")}>{title}</:col>
         <:col :let={{_, _, scope, _}} label={gettext("Scope")}>{scope}</:col>

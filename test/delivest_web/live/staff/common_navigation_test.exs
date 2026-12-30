@@ -740,7 +740,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              clients,
-             "#staff-section-navigation.staff-tabs-box.rounded-none .staff-tab-active"
+             "#staff-section-navigation.staff-header-route-tabs .staff-tab-active"
            )
 
     refute has_element?(clients, "#staff-section-navigation > span")
@@ -1011,7 +1011,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              admin,
-             "#settings-navigation.staff-tabs-box.rounded-none .staff-tab-active"
+             ".staff-header-title-wrap .staff-header-title-picker .staff-header-title-option[aria-current='page']"
            )
 
     assert has_element?(admin, "#data-system-content #audit-events")
@@ -1033,11 +1033,11 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
         ] do
       assert has_element?(
                admin,
-               "main #data-system-navigation #data-system-action-#{id}[href='#{path}']"
+               "#staff-context-navigation #data-system-navigation #data-system-action-#{id}[href='#{path}']"
              )
     end
 
-    refute has_element?(admin, "#staff-context-navigation #data-system-navigation")
+    assert has_element?(admin, "#staff-context-navigation #data-system-navigation")
     refute has_element?(admin, "#main-sidebar #data-system-navigation")
 
     {:ok, transfer, _} = live(admin_conn, "/staff/settings/data-transfer?branch=#{branch.slug}")
@@ -1048,7 +1048,11 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            )
 
     assert has_element?(transfer, "#data-transfer-franchise[href='/staff/franchise/snapshot']")
-    assert has_element?(transfer, "main #data-system-action-data_transfer[aria-current='page']")
+
+    assert has_element?(
+             transfer,
+             "#staff-context-navigation #data-system-action-data_transfer[aria-current='page']"
+           )
 
     {:ok, branch_snapshot, _} = live(admin_conn, "/staff/branches/#{branch.slug}/edit/snapshot")
 
@@ -1084,6 +1088,19 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(branch_transfer, "#data-transfer-branch")
     refute has_element?(branch_transfer, "#data-transfer-franchise")
+
+    assert has_element?(
+             branch_transfer,
+             "#staff-context-navigation #data-system-navigation #data-system-action-data_transfer[aria-current='page']"
+           )
+
+    assert branch_transfer
+           |> render()
+           |> LazyHTML.from_fragment()
+           |> LazyHTML.query("#data-system-navigation a")
+           |> length() == 1
+
+    refute has_element?(branch_transfer, "#data-system-action-events")
 
     reader_conn = login(conn, ["branches.read"], [branch], branch.id)
 
@@ -1175,7 +1192,12 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            )
 
     assert has_element?(logs, "#sidebar-settings-nav-system[aria-current='page']")
-    assert has_element?(logs, "main #data-system-action-events[aria-current='page']")
+
+    assert has_element?(
+             logs,
+             "#staff-context-navigation #data-system-action-events[aria-current='page']"
+           )
+
     refute has_element?(logs, "#data-system-action-data_transfer")
     refute has_element?(logs, "#sidebar-group-data-system")
     refute has_element?(logs, "#group-data-system")

@@ -1,32 +1,6 @@
 defmodule DelivestWeb.CommandPalette do
   use DelivestWeb, :html
 
-  attr :icon_only, :boolean, default: false
-
-  def command_palette_trigger(assigns) do
-    ~H"""
-    <.button
-      id="command-palette-trigger"
-      type="button"
-      variant={if(@icon_only, do: "icon", else: "outline")}
-      phx-click={JS.dispatch("command-palette:open")}
-      class="staff-command-trigger"
-      aria-haspopup="dialog"
-      aria-controls="command-palette"
-      aria-label={gettext("Search")}
-      title={gettext("Search")}
-    >
-      <.icon name="hero-magnifying-glass" class="size-5" />
-      <span :if={!@icon_only} class="staff-search-label hidden sm:inline">{gettext("Search")}</span>
-      <kbd
-        id="command-palette-shortcut"
-        phx-update="ignore"
-        class={if @icon_only, do: "hidden", else: "staff-kbd ml-auto hidden sm:inline-flex"}
-      >Ctrl K</kbd>
-    </.button>
-    """
-  end
-
   attr :query, :string, required: true
   attr :groups, :list, required: true
   attr :scope_branch, :any, default: nil
@@ -114,8 +88,6 @@ defmodule DelivestWeb.CommandPalette do
             document.documentElement.classList.remove("staff-command-open")
             this.release()
           })
-          if (/Mac|iPhone|iPad/.test(navigator.platform))
-            document.getElementById("command-palette-shortcut").textContent = "⌘K"
         },
         updated() {
           this.widget?.update()

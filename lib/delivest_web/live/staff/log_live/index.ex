@@ -199,21 +199,34 @@ defmodule DelivestWeb.Staff.LogLive.Index do
     """
   end
 
+  def staff_page_navigation(assigns) do
+    events_path =
+      if assigns.live_action == :data_system,
+        do:
+          query_path(
+            :data_system,
+            %{},
+            assigns.settings_scope_branch && assigns.settings_scope_branch.slug
+          )
+
+    assigns = assign(assigns, :header_events_path, events_path)
+
+    ~H"""
+    <DataSystemNavigation.tabs
+      active={if(@live_action in [:events, :data_system], do: :events, else: @live_action)}
+      staff={@current_staff}
+      scope_branch={@settings_scope_branch}
+      events_path={@header_events_path}
+    />
+    """
+  end
+
   @impl true
   def render(assigns) do
     assigns =
       assign(assigns,
         subject_types: EventText.subject_types(),
-        events?: assigns.live_action in [:events, :data_system],
-        events_path:
-          if(assigns.live_action == :data_system,
-            do:
-              query_path(
-                :data_system,
-                %{},
-                assigns.settings_scope_branch && assigns.settings_scope_branch.slug
-              )
-          )
+        events?: assigns.live_action in [:events, :data_system]
       )
 
     assigns =
@@ -225,12 +238,6 @@ defmodule DelivestWeb.Staff.LogLive.Index do
 
     ~H"""
     <div id={if(@live_action == :data_system, do: "data-system-content")} class="space-y-6">
-      <DataSystemNavigation.tabs
-        active={if(@events?, do: :events, else: @live_action)}
-        staff={@current_staff}
-        scope_branch={@settings_scope_branch}
-        events_path={@events_path}
-      />
       <form
         id="logs-filter"
         role="search"

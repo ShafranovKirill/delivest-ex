@@ -502,66 +502,95 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
     """
   end
 
+  def staff_page_navigation(assigns) do
+    topics =
+      for {_title, topics} <- assigns.topics,
+          entry <- topics do
+        %{
+          id: "content-nav-#{entry.id}",
+          icon: entry.icon,
+          label: entry.title,
+          path: entry.path,
+          active:
+            assigns.section &&
+              String.ends_with?(URI.parse(entry.path).path || "", "/#{assigns.section.id}")
+        }
+      end
+
+    if topics != [] do
+      entries =
+        [
+          %{
+            id: "content-nav-branch-overview",
+            icon: "hero-cog-6-tooth",
+            label: gettext("Branch settings"),
+            path: ~p"/staff/branches/#{assigns.branch.slug}/edit",
+            active: is_nil(assigns.section)
+          }
+          | topics
+        ]
+
+      assigns = assign(assigns, :header_entries, entries)
+
+      ~H"""
+      <DelivestWeb.StaffHeader.route_tabs
+        id="branch-content-navigation"
+        label={gettext("Branch sections")}
+        entries={@header_entries}
+        inner
+      />
+      """
+    end
+  end
+
   @impl true
   def render(%{section: nil} = assigns) do
     ~H"""
-    <DelivestWeb.Staff.SubsectionNavigation.content_layout
-      id="branch-content-navigation"
-      label={gettext("Branch sections")}
-      entries={
-        for {_title, entries} <- @topics,
-            entry <- entries,
-            do: %{id: "content-nav-#{entry.id}", label: entry.title, path: entry.path, active: false}
-      }
-    >
-      <div class="space-y-6">
-        <section
-          :for={{{title, entries}, index} <- Enum.with_index(@topics)}
-          id={"branch-topic-#{index}"}
-        >
-          <h2 tabindex="-1" class="mb-3 text-lg font-semibold">{title}</h2>
-          <.settings_cards>
-            <.settings_card
-              :for={entry <- entries}
-              id={entry.id}
-              navigate={entry.path}
-              icon={entry.icon}
-              title={entry.title}
-              description={entry.description}
-            />
-          </.settings_cards>
-        </section>
-        <.empty_state
-          :if={@topics == [] and not @can_manage_intake}
-          title={gettext("No branch settings available")}
-        />
-        <section :if={@can_manage_intake} aria-labelledby="branch-shift-title">
-          <h2 id="branch-shift-title" class="mb-3 text-lg font-semibold">
-            {gettext("Current shift")}
-          </h2>
-          <.settings_cards>
-            <.settings_card
-              id="intake-menu"
-              on_click={JS.dispatch("delivest:show-intake", to: "#intake-dialog")}
-              dialog_id="intake-dialog"
-              icon="hero-adjustments-horizontal"
-              title={gettext("Order intake")}
-              description={
-                gettext("Pause new orders or add preparation time when the branch is busy.")
-              }
-            />
-          </.settings_cards>
-        </section>
-        <IntakeControls.dialog
-          :if={@can_manage_intake}
-          branch={@branch}
-          yandex_channel_path={@yandex_channel_path}
-          intake={@intake}
-          branch_id={@branch.id}
-          branches={Enum.reject(@settings_branches, &(&1.id == @branch.id))}
-        />
-      </div>
-    </DelivestWeb.Staff.SubsectionNavigation.content_layout>
+    <div class="space-y-6">
+      <section
+        :for={{{title, entries}, index} <- Enum.with_index(@topics)}
+        id={"branch-topic-#{index}"}
+      >
+        <h2 tabindex="-1" class="mb-3 text-lg font-semibold">{title}</h2>
+        <.settings_cards>
+          <.settings_card
+            :for={entry <- entries}
+            id={entry.id}
+            navigate={entry.path}
+            icon={entry.icon}
+            title={entry.title}
+            description={entry.description}
+          />
+        </.settings_cards>
+      </section>
+      <.empty_state
+        :if={@topics == [] and not @can_manage_intake}
+        title={gettext("No branch settings available")}
+      />
+      <section :if={@can_manage_intake} aria-labelledby="branch-shift-title">
+        <h2 id="branch-shift-title" class="mb-3 text-lg font-semibold">
+          {gettext("Current shift")}
+        </h2>
+        <.settings_cards>
+          <.settings_card
+            id="intake-menu"
+            on_click={JS.dispatch("delivest:show-intake", to: "#intake-dialog")}
+            dialog_id="intake-dialog"
+            icon="hero-adjustments-horizontal"
+            title={gettext("Order intake")}
+            description={gettext("Pause new orders or add preparation time when the branch is busy.")}
+          />
+        </.settings_cards>
+      </section>
+      <IntakeControls.dialog
+        :if={@can_manage_intake}
+        branch={@branch}
+        yandex_channel_path={@yandex_channel_path}
+        intake={@intake}
+        branch_id={@branch.id}
+        branches={Enum.reject(@settings_branches, &(&1.id == @branch.id))}
+      />
+    </div>
     """
   end
 
@@ -723,92 +752,76 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
 
   def render(assigns) do
     ~H"""
-    <DelivestWeb.Staff.SubsectionNavigation.content_layout
-      id="branch-content-navigation"
-      label={gettext("Branch sections")}
-      entries={
-        for {_title, entries} <- @topics,
-            entry <- entries,
-            do: %{
-              id: "content-nav-#{entry.id}",
-              label: entry.title,
-              path: entry.path,
-              active:
-                @section && String.ends_with?(URI.parse(entry.path).path || "", "/#{@section.id}")
-            }
-      }
-    >
-      <div class="space-y-6">
-        <.live_component
-          module={BranchFormComponent}
-          id={@branch.id || :new}
-          action={@live_action}
-          branch={@branch}
-          section={@section}
-          intake={assigns[:intake]}
-          preorder_preview_at={assigns[:preorder_preview_at]}
-          current_staff={@current_staff}
-        />
+    <div class="space-y-6">
+      <.live_component
+        module={BranchFormComponent}
+        id={@branch.id || :new}
+        action={@live_action}
+        branch={@branch}
+        section={@section}
+        intake={assigns[:intake]}
+        preorder_preview_at={assigns[:preorder_preview_at]}
+        current_staff={@current_staff}
+      />
 
-        <section
-          :if={can_delete?(assigns)}
-          id="branch-delete-section"
-          class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
+      <section
+        :if={can_delete?(assigns)}
+        id="branch-delete-section"
+        class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
+      >
+        <button
+          id="branch-delete-open"
+          type="button"
+          phx-click={if @delete_open, do: "cancel_delete", else: "open_delete"}
+          aria-expanded={to_string(@delete_open)}
+          aria-controls="branch-delete-form"
+          class="flex w-full items-center justify-between text-left text-sm font-medium text-base-content/70 hover:text-error"
         >
-          <button
-            id="branch-delete-open"
-            type="button"
-            phx-click={if @delete_open, do: "cancel_delete", else: "open_delete"}
-            aria-expanded={to_string(@delete_open)}
-            aria-controls="branch-delete-form"
-            class="flex w-full items-center justify-between text-left text-sm font-medium text-base-content/70 hover:text-error"
-          >
-            {gettext("Branch deletion")}
-            <.icon
-              name={if @delete_open, do: "hero-chevron-up", else: "hero-chevron-down"}
-              class="size-4"
-            />
-          </button>
-          <.form
-            :if={@delete_open}
-            for={@delete_form}
-            id="branch-delete-form"
-            phx-change="validate_delete"
-            data-staff-dirty
-            phx-submit="confirm_delete"
-            class="mt-4 space-y-4"
-          >
-            <p class="text-sm text-base-content/70">
-              {gettext("Deleting the branch removes it from staff access and hides it from the app.")}
-            </p>
-            <p class="branch-confirmation-identity whitespace-pre-line text-sm">
-              {gettext("Enter the exact branch name to confirm deletion: %{name}", name: @branch.name)}
-              {"\n" <> branch_address(@branch)}
-            </p>
-            <.input
-              field={@delete_form[:name]}
-              type="text"
-              id="branch-delete-name"
-              label={gettext("Branch name")}
-              autocomplete="off"
-            />
-            <div class="flex flex-wrap gap-2">
-              <.button type="button" phx-click="cancel_delete" variant="outline">
-                {gettext("Cancel")}
-              </.button>
-              <.button
-                id="branch-delete-confirm"
-                type="submit"
-                disabled={@delete_name != @branch.name}
-                variant="danger"
-              >
-                {gettext("Delete branch")}
-              </.button>
-            </div>
-          </.form>
-        </section>
-      </div>
-    </DelivestWeb.Staff.SubsectionNavigation.content_layout>
+          {gettext("Branch deletion")}
+          <.icon
+            name={if @delete_open, do: "hero-chevron-up", else: "hero-chevron-down"}
+            class="size-4"
+          />
+        </button>
+        <.form
+          :if={@delete_open}
+          for={@delete_form}
+          id="branch-delete-form"
+          phx-change="validate_delete"
+          data-staff-dirty
+          phx-submit="confirm_delete"
+          class="mt-4 space-y-4"
+        >
+          <p class="text-sm text-base-content/70">
+            {gettext("Deleting the branch removes it from staff access and hides it from the app.")}
+          </p>
+          <p class="branch-confirmation-identity whitespace-pre-line text-sm">
+            {gettext("Enter the exact branch name to confirm deletion: %{name}", name: @branch.name)}
+            {"\n" <> branch_address(@branch)}
+          </p>
+          <.input
+            field={@delete_form[:name]}
+            type="text"
+            id="branch-delete-name"
+            label={gettext("Branch name")}
+            autocomplete="off"
+          />
+          <div class="flex flex-wrap gap-2">
+            <.button type="button" phx-click="cancel_delete" variant="outline">
+              {gettext("Cancel")}
+            </.button>
+            <.button
+              id="branch-delete-confirm"
+              type="submit"
+              disabled={@delete_name != @branch.name}
+              variant="danger"
+            >
+              {gettext("Delete branch")}
+            </.button>
+          </div>
+        </.form>
+      </section>
+    </div>
     """
   end
 

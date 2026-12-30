@@ -12,7 +12,6 @@ defmodule DelivestWeb.StaffSidebar do
   attr :current_path, :string, default: nil
   attr :current_uri, :string, default: nil
   attr :new_orders_count, :integer, default: 0
-  attr :page_navigation, :any, default: nil
   attr :capability_revision, :integer, default: 0
   attr :prepared_entries, :any, default: nil
   attr :prepared_settings, :any, default: nil
@@ -161,16 +160,9 @@ defmodule DelivestWeb.StaffSidebar do
                     scope_branch={@scope_branch}
                     return_source={@current_uri || @current_path}
                   />
-                  {if active, do: @page_navigation}
                 </.sidebar_details>
               <% else %>
-                <%= if @page_navigation && @current_page in entry.pages do %>
-                  <.sidebar_details id={"sidebar-group-#{entry.id}"} item={entry} open>
-                    {@page_navigation}
-                  </.sidebar_details>
-                <% else %>
-                  <.nav_link item={entry} current_page={@current_page} />
-                <% end %>
+                <.nav_link item={entry} current_page={@current_page} />
               <% end %>
             </li>
           </ul>
@@ -196,7 +188,6 @@ defmodule DelivestWeb.StaffSidebar do
                   return_source={@current_uri || @current_path}
                   prepared_settings={@prepared_settings}
                 />
-                {if active, do: @page_navigation}
               </.sidebar_details>
             </li>
           </ul>

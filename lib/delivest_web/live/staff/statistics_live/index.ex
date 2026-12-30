@@ -1290,7 +1290,36 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     """
   end
 
-  def staff_page_navigation(_assigns), do: nil
+  def staff_page_navigation(assigns) do
+    if assigns.section in ~w(sources funnel) and assigns.current_branch do
+      ~H"""
+      <nav
+        id="sources-advertising-tabs"
+        phx-hook="ActiveSectionNav"
+        aria-label={gettext("Page sections")}
+        class="staff-header-route-tabs staff-header-inner-tabs"
+      >
+        <.link
+          :if={"sources" in @source_navigation_reports}
+          navigate={report_path(assigns, "sources")}
+          class={["staff-header-route-tab", @section == "sources" && "staff-tab-active"]}
+          aria-current={@section == "sources" && "page"}
+        ><.icon name="hero-chart-bar" class="size-4" />{gettext("Sources")}</.link>
+        <.link
+          :if={"funnel" in @source_navigation_reports}
+          navigate={report_path(assigns, "funnel")}
+          class={["staff-header-route-tab", @section == "funnel" && "staff-tab-active"]}
+          aria-current={@section == "funnel" && "page"}
+        ><.icon name="hero-funnel" class="size-4" />{gettext("Order funnel")}</.link>
+        <.link
+          :if={@advertising_navigation_enabled?}
+          navigate={"/staff/network/advertising?" <> URI.encode_query(%{"period" => @preset, "from" => elem(@period, 0), "to" => elem(@period, 1)})}
+          class="staff-header-route-tab"
+        ><.icon name="hero-megaphone" class="size-4" />{gettext("Campaigns")}</.link>
+      </nav>
+      """
+    end
+  end
 
   @impl true
   def render(assigns) do
@@ -1305,29 +1334,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         <p>{@report_error}</p>
         <.button type="button" phx-click="refresh_report" variant="outline">{gettext("Retry")}</.button>
       </section>
-      <nav
-        :if={@section in ~w(sources funnel) and @current_branch}
-        id="sources-advertising-tabs"
-        class="staff-tabs staff-tabs-box staff-tabs-sm max-w-full flex-nowrap overflow-x-auto"
-      >
-        <.link
-          :if={"sources" in @source_navigation_reports}
-          navigate={report_path(assigns, "sources")}
-          class={["staff-tab", @section == "sources" && "staff-tab-active"]}
-          aria-current={@section == "sources" && "page"}
-        >{gettext("Sources")}</.link>
-        <.link
-          :if={"funnel" in @source_navigation_reports}
-          navigate={report_path(assigns, "funnel")}
-          class={["staff-tab", @section == "funnel" && "staff-tab-active"]}
-          aria-current={@section == "funnel" && "page"}
-        >{gettext("Order funnel")}</.link>
-        <.link
-          :if={@advertising_navigation_enabled?}
-          navigate={"/staff/network/advertising?" <> URI.encode_query(%{"period" => @preset, "from" => elem(@period, 0), "to" => elem(@period, 1)})}
-          class="staff-tab"
-        >{gettext("Campaigns")}</.link>
-      </nav>
       <dialog
         :if={@tab in ~w(overview sales) and @comparison_open?}
         id="statistics-comparison-controls"

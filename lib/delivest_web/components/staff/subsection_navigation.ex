@@ -100,10 +100,12 @@ defmodule DelivestWeb.Staff.SubsectionNavigation do
   def integration_tabs(assigns) do
     ~H"""
     <div
+      id="integration-header-tabs"
+      phx-hook="ActiveSectionNav"
       data-slot="tabs-list"
       role="group"
       aria-label={gettext("Page sections")}
-      class="staff-tabs staff-tabs-box inline-flex w-fit max-w-full gap-1 overflow-x-auto whitespace-nowrap"
+      class="staff-header-route-tabs staff-header-inner-tabs inline-flex w-fit max-w-full gap-1 overflow-x-auto whitespace-nowrap"
     >
       <button
         :for={tab <- @tab}
@@ -114,14 +116,19 @@ defmodule DelivestWeb.Staff.SubsectionNavigation do
         data-state={if @active == tab.value, do: "active", else: "inactive"}
         aria-pressed={to_string(@active == tab.value)}
         class={[
-          "staff-tab inline-flex shrink-0 items-center gap-2 focus-visible:outline-2 focus-visible:outline-primary",
+          "staff-header-route-tab inline-flex shrink-0 items-center gap-2 focus-visible:outline-2 focus-visible:outline-primary",
           @active == tab.value && "staff-tab-active"
         ]}
       >
-        <.icon :if={tab[:icon]} name={tab.icon} class="size-4" />
+        <.icon name={tab[:icon] || integration_icon(tab.value)} class="size-4" />
         {render_slot(tab)}
       </button>
     </div>
     """
   end
+
+  defp integration_icon(:settings), do: "hero-cog-6-tooth"
+  defp integration_icon(:menu), do: "hero-book-open"
+  defp integration_icon(:journal), do: "hero-queue-list"
+  defp integration_icon(_), do: "hero-adjustments-horizontal"
 end

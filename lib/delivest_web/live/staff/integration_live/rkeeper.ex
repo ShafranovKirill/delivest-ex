@@ -130,6 +130,16 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
     """
   end
 
+  def staff_page_navigation(assigns) do
+    ~H"""
+    <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
+      <:tab value={:settings}>{gettext("Settings")}</:tab>
+      <:tab value={:menu}>{gettext("Menu")}</:tab>
+      <:tab value={:journal}>{gettext("Request journal")}</:tab>
+    </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -144,12 +154,6 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
         <.icon name="hero-exclamation-triangle" class="size-5" />
         <span>{gettext("The aggregator token RKEEPER_TOKEN is not set on the server.")}</span>
       </div>
-
-      <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
-        <:tab value={:settings}>{gettext("Settings")}</:tab>
-        <:tab value={:menu}>{gettext("Menu")}</:tab>
-        <:tab value={:journal}>{gettext("Request journal")}</:tab>
-      </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
 
       <.live_component
         :if={@tab == :settings}

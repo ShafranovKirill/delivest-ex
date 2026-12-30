@@ -51,7 +51,7 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.IndexTest do
 
       assert has_element?(
                view,
-               "main #data-system-navigation #data-system-action-#{active}[aria-current='page']"
+               "#staff-context-navigation #data-system-navigation #data-system-action-#{active}[aria-current='page']"
              )
 
       for {id, href} <- [
@@ -62,12 +62,12 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.IndexTest do
           ] do
         assert has_element?(
                  view,
-                 "main #data-system-navigation #data-system-action-#{id}[href='#{href}']"
+                 "#staff-context-navigation #data-system-navigation #data-system-action-#{id}[href='#{href}']"
                )
       end
 
       refute has_element?(view, "#sidebar-group-data-system")
-      refute has_element?(view, "#staff-context-navigation #data-system-navigation")
+      assert has_element?(view, "#staff-context-navigation #data-system-navigation")
     end
   end
 end

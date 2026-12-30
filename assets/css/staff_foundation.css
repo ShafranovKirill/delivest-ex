@@ -69,17 +69,6 @@
   .foundation-shell :is(.staff-button, .staff-input, .staff-select) { min-height: var(--foundation-touch-height); }
   .foundation-shell .staff-icon-button { min-width: var(--foundation-touch-height); }
 }
-.foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger, .staff-branch-trigger, #header-branch-static, #kitchen-indicator) {
-  height: 32px;
-  min-height: 32px;
-}
-.foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger) {
-  min-width: 32px;
-}
-.foundation-shell .staff-header #header-sidebar-toggle { width: 32px; }
-@media (width < 720px) {
-  .foundation-shell .staff-header #command-palette-trigger { width: 32px; }
-}
 @media (max-width: 639px) {
   .foundation-workspace .staff-table,
   .foundation-workspace .staff-table tbody { display: block; width: 100%; }
