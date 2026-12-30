@@ -10,12 +10,12 @@ defmodule DelivestWeb.OrderSoundToggle do
       phx-update="ignore"
     >
       <span class="sound-on">
-        <.icon name="hero-speaker-wave" class="size-4 mr-2 align-text-bottom" /> {gettext(
+        <.icon name="hero-speaker-wave" class="size-4" /> {gettext(
           "Sound is on"
         )}
       </span>
       <span class="sound-off hidden">
-        <.icon name="hero-speaker-x-mark" class="size-4 mr-2 align-text-bottom" /> {gettext(
+        <.icon name="hero-speaker-x-mark" class="size-4" /> {gettext(
           "Sound is off"
         )}
       </span>

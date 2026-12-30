@@ -48,6 +48,7 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
+  .staff-profile-menu { width: min(19rem, calc(100vw - 1rem)); }
   .staff-menu-identity {
     display: flex;
     align-items: center;
@@ -55,6 +56,22 @@
     padding: 0.5rem;
     font-weight: 400;
   }
+  .staff-menu-identity > span:last-child { overflow-wrap: anywhere; }
+  .staff-menu-preference { padding: 0.25rem 0.5rem; }
+  .staff-menu-segments { display: flex; width: 100%; }
+  .staff-menu-segments > :is(a, button, span) { display: flex; flex: 1 1 0; min-width: 0; min-height: 2rem; align-items: center; justify-content: center; border: 1px solid var(--staff-border); background: var(--staff-popover); color: var(--staff-foreground); text-decoration: none; cursor: pointer; }
+  .staff-menu-segments > :is(a, button, span) + :is(a, button, span) { margin-inline-start: -1px; }
+  .staff-menu-segments > :first-child { border-radius: 0.375rem 0 0 0.375rem; }
+  .staff-menu-segments > :last-child { border-radius: 0 0.375rem 0.375rem 0; }
+  .staff-menu-segments > :is(a, button):is(:hover, :focus-visible) { position: relative; z-index: 1; background: var(--staff-accent); }
+  .staff-menu-segments > :is(a, button):focus-visible { outline: 2px solid var(--staff-ring); outline-offset: -2px; }
+  .staff-menu-segments > [aria-current="true"], .staff-menu-themes > [aria-checked="true"], .staff-menu-themes > [aria-checked="true"]:is(:hover, :focus-visible) { position: relative; z-index: 1; border-color: var(--staff-primary); background: var(--staff-primary); color: var(--staff-primary-fg); cursor: default; }
+  .staff-menu-themes svg { color: inherit; }
+  .staff-menu-control { padding: 0.125rem 0.5rem; }
+  .staff-profile-menu .staff-menu-control > :is(a, button) { display: flex; width: 100%; min-height: 2.25rem; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.375rem 0.5rem; border: 1px solid var(--staff-border); border-radius: 0.375rem; text-align: center; }
+  .staff-profile-menu #orders-sound-toggle :is(.sound-on, .sound-off):not(.hidden) { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+  .staff-profile-menu #header-push-toggle { height: auto; white-space: normal; }
+  .staff-profile-menu #header-push-toggle > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .staff-menu-separator { height: 1px; margin: 0.25rem -0.25rem; background: var(--staff-border); }
   .staff-menu-section { padding: 0.375rem 0.5rem 0.25rem; color: var(--staff-muted-fg); font-size: 0.6875rem; font-weight: 500; }
   .staff-profile-menu .staff-menu-section:not(:first-child) { margin-top: 0.25rem; }
@@ -81,15 +98,12 @@
   .staff-dropdown-item:focus-visible { outline: 2px solid var(--staff-ring); outline-offset: -2px; }
   .staff-profile-menu li > :is(a, button) svg,
   .staff-dropdown-item svg { flex-shrink: 0; color: var(--staff-muted-fg); }
-  .staff-menu-shortcut { margin-inline-start: auto; color: var(--staff-muted-fg); font-size: 0.6875rem; }
   .staff-profile-menu .staff-menu-destructive { margin-top: 0.25rem; color: var(--staff-destructive); }
   .staff-profile-menu .staff-menu-destructive svg { color: inherit; }
   .staff-profile-menu .staff-menu-destructive:is(:hover, :focus-visible) { background: color-mix(in oklch, var(--staff-destructive) 10%, transparent); }
   .staff-menu-version { margin-top: 0.25rem; padding: 0.375rem 0.5rem 0.125rem; border-top: 1px solid var(--staff-border); color: var(--staff-muted-fg); font-size: 0.625rem; font-variant-numeric: tabular-nums; }
   .staff-profile-menu :is(.sound-on, .sound-off) { min-width: 0; }
-  .staff-profile-menu #orders-sound-toggle svg { margin-inline-end: 0.25rem; }
-  .staff-profile-menu #header-push-toggle > span { align-items: flex-start; }
-  .staff-profile-menu #header-push-toggle svg { margin-top: 0.125rem; }
+  .staff-profile-menu #header-push-toggle > span { align-items: center; justify-content: center; }
   .staff-profile-menu #header-push-toggle[data-state="loading"]::after { content: "…"; color: var(--staff-muted-fg); }
   .staff-branch-switcher { position: relative; width: fit-content; max-width: 100%; min-width: 7.5rem; }
   .staff-branch-trigger, .staff-branch-static {
@@ -116,6 +130,8 @@
   .staff-profile-trigger:focus-visible, .staff-branch-trigger:focus-visible { outline: 2px solid var(--staff-ring); outline-offset: 2px; }
   @media (pointer: coarse) {
     .staff-profile-menu li > :is(a, button), .staff-dropdown-item { min-height: 2.5rem; }
+    .staff-menu-segments > :is(a, button, span) { min-height: 2.5rem; }
+    .staff-profile-menu .staff-menu-control > :is(a, button) { min-height: 2.5rem; }
   }
 }
 
