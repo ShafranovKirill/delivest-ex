@@ -10,7 +10,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Bonuses do
 
     branches =
       socket.assigns.staff_branches
-      |> Delivest.Repo.preload(:info)
+      |> Identity.prepare_branch_navigation()
       |> Enum.filter(fn branch ->
         Identity.authorize(staff, "promotions.read", branch.id) == :ok and
           Gateway.own?(branch, :loyalty)
@@ -24,7 +24,8 @@ defmodule DelivestWeb.Staff.MarketingLive.Bonuses do
          current_branch: nil,
          navigation_branch: nil,
          bonus_branches: branches
-       )}
+       )
+       |> Navigation.attach_refresh(:loyalty)}
     else
       {:ok, redirect(socket, to: ~p"/staff/branches/select")}
     end
@@ -35,7 +36,10 @@ defmodule DelivestWeb.Staff.MarketingLive.Bonuses do
     navigation_branch =
       Enum.find(socket.assigns.staff_branches, &(&1.slug == params["branch"]))
 
-    {:noreply, assign(socket, navigation_branch: navigation_branch)}
+    {:noreply,
+     socket
+     |> assign(navigation_branch: navigation_branch)
+     |> Navigation.refresh_links(:loyalty)}
   end
 
   def staff_page_header(assigns) do
@@ -66,6 +70,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Bonuses do
       <Navigation.navigation
         staff={@current_staff}
         branches={@staff_branches}
+        links={@marketing_branch_links}
         branch={@navigation_branch}
         active={:loyalty}
         part={:branches}

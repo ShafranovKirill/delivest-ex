@@ -75,6 +75,28 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionsTest do
     end
   end
 
+  test "new promotion draft follows its branch while parent updates preserve input", %{
+    conn: conn,
+    branch: first
+  } do
+    second = insert(:branch)
+    insert_branch_product(second.id, slug: "second-product", name: "Second product", price: 90)
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{first}/promotions/new/full")
+
+    view |> form("#promotion-form", promotion: %{name: "Unsaved draft"}) |> render_change()
+    assert has_element?(view, "#promotion_name[value='Unsaved draft']")
+
+    render_patch(view, ~p"/staff/b/#{first}/promotions/new/full")
+    assert has_element?(view, "#promotion_name[value='Unsaved draft']")
+
+    assert {:error, {:live_redirect, %{to: target}}} =
+             render_patch(view, ~p"/staff/b/#{second}/promotions/new/full")
+
+    assert target == ~p"/staff/b/#{second}/promotions/new/full"
+    {:ok, second_view, _} = live(conn, target)
+    refute has_element?(second_view, "#promotion_name[value='Unsaved draft']")
+  end
+
   test "chooser uses reviewed Russian labels", %{conn: conn, branch: branch} do
     conn = init_test_session(conn, %{"locale" => "ru"})
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/promotions")

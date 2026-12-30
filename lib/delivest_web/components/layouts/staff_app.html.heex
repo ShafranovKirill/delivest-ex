@@ -4,8 +4,22 @@
 <% navigation_branch = DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns) %>
 <% network_report = DelivestWeb.StaffNav.network_report_path?(assigns[:current_path]) %>
 <% network_working_branch =
-  DelivestWeb.StaffHeader.network_working_branch(@current_staff, assigns[:current_path]) %>
-<% navigation_branch = if network_report, do: nil, else: navigation_branch %>
+  DelivestWeb.StaffHeader.network_working_branch(
+    @current_staff,
+    assigns[:current_path],
+    assigns[:navigation_allowed_branches] || []
+  ) %>
+<% navigation_branch =
+  if network_report or DelivestWeb.StaffNav.network_analytics_path?(assigns[:current_path]),
+    do: nil,
+    else: navigation_branch %>
+<% prepared_navigation = assigns[:prepared_staff_navigation] %>
+<% navigation_branch =
+  if prepared_navigation &&
+       (prepared_navigation.branch && prepared_navigation.branch.id) ==
+         (navigation_branch && navigation_branch.id),
+     do: prepared_navigation.branch,
+     else: navigation_branch %>
 <% chooser_path = assigns[:chooser_navigation_path] %>
 <% section_path = if chooser_path, do: URI.parse(chooser_path).path, else: assigns[:current_path] %>
 <% section_page =
@@ -16,12 +30,13 @@
   if chooser_path, do: assigns[:chooser_navigation_branch], else: navigation_branch %>
 <% section_scope = if chooser_path, do: nil, else: actual_scope_branch %>
 <% shared_entries =
-  if navigation_branch && navigation_branch == assigns[:current_branch],
-    do:
-      DelivestWeb.StaffNav.entries(
-        @current_staff,
-        Delivest.Repo.preload(navigation_branch, :info)
-      ) %>
+  if prepared_navigation &&
+       (prepared_navigation.branch && prepared_navigation.branch.id) ==
+         (navigation_branch && navigation_branch.id),
+     do: prepared_navigation.entries,
+     else: [] %>
+<% prepared_local_entries =
+  if prepared_navigation, do: prepared_navigation.local_entries, else: shared_entries %>
 <% section_return =
   if chooser_path, do: assigns[:return_to], else: assigns[:current_uri] || assigns[:current_path] %>
 <% local_entries =
@@ -32,11 +47,7 @@
     current_page: section_page,
     current_path: section_path,
     prepared_entries:
-      if(
-        section_branch == navigation_branch &&
-          !DelivestWeb.StaffNav.network_analytics_path?(section_path) && !network_report,
-        do: shared_entries
-      ),
+      if(chooser_path, do: assigns[:chooser_navigation_entries], else: prepared_local_entries),
     scope_branch: section_scope,
     return_source: section_return,
     id_prefix: "",
@@ -52,7 +63,12 @@
         section_branch && section_branch.id,
         section_path,
         section_scope,
-        section_return
+        section_return,
+        "",
+        if(chooser_path,
+          do: assigns[:chooser_settings_items],
+          else: prepared_navigation && prepared_navigation.settings_items
+        )
       ),
     else: [] %>
 <% compact_settings_header = not is_nil(settings_page) %>
@@ -186,9 +202,9 @@
           current_page={section_page}
           current_path={section_path}
           prepared_entries={
-            if section_branch == navigation_branch &&
-                 !DelivestWeb.StaffNav.network_analytics_path?(section_path) && !network_report,
-               do: shared_entries
+            if chooser_path,
+              do: assigns[:chooser_navigation_entries],
+              else: prepared_local_entries
           }
           scope_branch={section_scope}
           return_source={section_return}
@@ -227,6 +243,7 @@
 
   <DelivestWeb.StaffSidebar.staff_sidebar
     prepared_entries={shared_entries}
+    prepared_settings={prepared_navigation && prepared_navigation.settings_items}
     capability_revision={assigns[:capability_revision] || 0}
     current_staff={@current_staff}
     current_branch={assigns[:current_branch]}

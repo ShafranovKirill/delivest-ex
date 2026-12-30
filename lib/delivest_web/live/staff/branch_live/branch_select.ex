@@ -46,6 +46,11 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
     navigation_branch = chooser_navigation_branch(entries, from)
     navigation_path = chooser_navigation_path(from, to, navigation_branch)
 
+    chooser_navigation_entries =
+      if navigation_path,
+        do: DelivestWeb.StaffNav.entries(staff, navigation_branch),
+        else: []
+
     assign(socket,
       entries: entries,
       page_title: gettext("Select a branch"),
@@ -55,7 +60,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
       from: from,
       return_to: return_to,
       chooser_navigation_path: navigation_path,
-      chooser_navigation_branch: navigation_branch
+      chooser_navigation_branch: navigation_branch,
+      chooser_navigation_entries: chooser_navigation_entries,
+      chooser_settings_items: DelivestWeb.StaffNav.settings_entries(staff, navigation_branch)
     )
   end
 

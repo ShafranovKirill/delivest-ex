@@ -16,6 +16,8 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
      |> assign(
        stock_to_delete: nil,
        branch_id: branch_id,
+       upload_attempt: nil,
+       show_upload_modal: false,
        stocks: []
      )}
   end
@@ -23,6 +25,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
   @impl true
   def handle_params(params, _url, socket) do
     branch_id = socket.assigns.branch_id
+    socket = assign(socket, upload_attempt: nil, show_upload_modal: false)
 
     case Net.list_staff_stocks_for_branch(socket.assigns.current_staff, branch_id) do
       stocks when is_list(stocks) ->
@@ -129,7 +132,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
 
   @impl true
   def handle_event("cancel_media_upload", _params, socket) do
-    {:noreply, assign(socket, show_upload_modal: false)}
+    {:noreply, assign(socket, show_upload_modal: false, upload_attempt: nil)}
   end
 
   @impl true
@@ -146,23 +149,27 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
 
   @impl true
   def handle_info({StockFormComponent, {:open_upload_modal}}, socket) do
-    {:noreply, assign(socket, show_upload_modal: true)}
+    {:noreply, assign(socket, show_upload_modal: true, upload_attempt: Ecto.UUID.generate())}
   end
 
   @impl true
   def handle_info(
-        {DelivestWeb.StudioLive.MediaUploadComponent, {:saved, results}},
+        {DelivestWeb.StudioLive.MediaUploadComponent, {:saved, _results}},
         socket
       ) do
-    handle_media_results(results, socket)
+    {:noreply, socket}
   end
 
   @impl true
   def handle_info(
-        {DelivestWeb.StudioLive.MediaUploadComponent, {:saved, _context_or_id, _type, results}},
+        {DelivestWeb.StudioLive.MediaUploadComponent, {:saved, attempt, "stock", results}},
         socket
       ) do
-    handle_media_results(results, socket)
+    if socket.assigns.show_upload_modal && attempt == socket.assigns.upload_attempt do
+      handle_media_results(results, socket)
+    else
+      {:noreply, socket}
+    end
   end
 
   defp handle_media_results(results, socket) do
@@ -185,12 +192,14 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
         id: form_component_id,
         uploaded_media: media_file
       )
-    end
 
-    {:noreply,
-     socket
-     |> put_flash(:info, gettext("Image uploaded successfully"))
-     |> assign(:show_upload_modal, false)}
+      {:noreply,
+       socket
+       |> put_flash(:info, gettext("Image uploaded successfully"))
+       |> assign(show_upload_modal: false, upload_attempt: nil)}
+    else
+      {:noreply, put_flash(socket, :error, gettext("Failed to upload image"))}
+    end
   end
 
   def staff_page_header(assigns) do
@@ -340,6 +349,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
           media_group_name={@current_branch.id}
           upload_type="image"
           context="stock"
+          reply_context={@upload_attempt}
           is_private={false}
         />
       <% end %>

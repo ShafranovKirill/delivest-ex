@@ -15,6 +15,7 @@ defmodule DelivestWeb.Staff.SettingsComponents do
   attr :variant, :atom, default: :horizontal, values: [:horizontal, :sidebar, :content]
   attr :id_prefix, :string, default: ""
   attr :entries_override, :any, default: nil
+  attr :prepared_settings, :any, default: nil
 
   def settings_navigation(assigns) do
     entries =
@@ -26,7 +27,8 @@ defmodule DelivestWeb.Staff.SettingsComponents do
           assigns.current_path,
           assigns.scope_branch,
           assigns.return_source,
-          assigns.id_prefix
+          assigns.id_prefix,
+          assigns.prepared_settings
         )
 
     assigns = assign(assigns, entries: entries)
@@ -49,7 +51,8 @@ defmodule DelivestWeb.Staff.SettingsComponents do
         current_path,
         scope_branch,
         return_source,
-        id_prefix \\ ""
+        id_prefix \\ "",
+        prepared_settings \\ nil
       ) do
     branch = Enum.find(branches, &(&1.id == selected))
 
@@ -57,7 +60,7 @@ defmodule DelivestWeb.Staff.SettingsComponents do
       current_path ||
         if(branch, do: "/staff/branches/#{branch.slug}/edit", else: "/staff/franchise")
 
-    entries = DelivestWeb.StaffNav.settings_entries(staff, branch)
+    entries = prepared_settings || DelivestWeb.StaffNav.settings_entries(staff, branch)
 
     active_id =
       case DelivestWeb.StaffNav.active_setting(path) do

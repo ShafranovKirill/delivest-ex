@@ -173,7 +173,12 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
   test "URL branch beats saved preference for scope and sidebar destinations", %{conn: conn} do
     saved = insert(:branch)
     selected = insert(:branch)
-    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+
+    staff =
+      insert(:staff,
+        role: insert(:role, permissions: ["admin"]),
+        last_selected_branch_id: saved.id
+      )
 
     conn =
       init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => saved.id})

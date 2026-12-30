@@ -119,8 +119,25 @@ defmodule DelivestWeb.Hooks.FeatureAccess do
   defp feature_for(view, _, _), do: Map.get(@views, view)
 
   defp bump_navigation(socket) do
-    Phoenix.Component.assign(socket, :capability_revision, socket.assigns.capability_revision + 1)
+    socket
+    |> Phoenix.Component.assign(:capability_revision, socket.assigns.capability_revision + 1)
+    |> DelivestWeb.Hooks.StaffPath.prepare_navigation()
+    |> refresh_marketing_links()
   end
+
+  defp refresh_marketing_links(%{view: Staff.MarketingLive.Index} = socket),
+    do: Staff.MarketingLive.Navigation.refresh_links(socket, :policies)
+
+  defp refresh_marketing_links(%{view: Staff.MarketingLive.Bonuses} = socket),
+    do: Staff.MarketingLive.Navigation.refresh_links(socket, :loyalty)
+
+  defp refresh_marketing_links(%{view: Staff.AdvertisingLive.Index} = socket),
+    do: Staff.MarketingLive.Navigation.refresh_links(socket, :links)
+
+  defp refresh_marketing_links(%{view: Staff.StatisticsLive.Index} = socket),
+    do: Staff.StatisticsLive.Index.assign_navigation_data(socket)
+
+  defp refresh_marketing_links(socket), do: socket
 
   defp require_feature(socket, feature) do
     scope =

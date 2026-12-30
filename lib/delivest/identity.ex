@@ -56,6 +56,12 @@ defmodule Delivest.Identity do
   @doc "Ensures branch info is available to the staff form."
   def prepare_branch_form(%Branch{} = branch), do: Repo.preload(branch, :info)
 
+  @doc "Prepares branch information for staff navigation and marketing controls."
+  def prepare_branch_navigation(branches), do: Repo.preload(branches, :info)
+
+  @doc "Prepares a staff account after a form save."
+  def prepare_staff_account(staff), do: Repo.preload(staff, [:role, :branches])
+
   @doc "Reloads a nondeleted branch and its info after checking current staff grants."
   def reload_branch_for_staff(staff, branch_id) do
     with :ok <- authorize(fresh_staff(staff), "branches.read", branch_id),

@@ -74,7 +74,11 @@ defmodule DelivestWeb.StudioLive.MediaUploadComponent do
         end
       end)
 
-    send(self(), {__MODULE__, {:saved, results}})
+    if reply_context = socket.assigns[:reply_context] do
+      send(self(), {__MODULE__, {:saved, reply_context, file_context, results}})
+    else
+      send(self(), {__MODULE__, {:saved, results}})
+    end
 
     {:noreply, socket}
   end

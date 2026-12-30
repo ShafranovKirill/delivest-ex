@@ -2,7 +2,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   use DelivestWeb, :live_view
 
   alias Delivest.{Analytics, Features, Identity}
-  alias Delivest.Analytics.{BranchComparison, DeliveryQuality, OrderHeatmap, Overview, Reports}
+  alias Delivest.Analytics.{DeliveryQuality, OrderHeatmap, Overview, Reports}
   alias Delivest.Integrations.Channels
   alias DelivestWeb.Staff.OrderLive.{OrderHelpers, OrdersQuery}
 
@@ -10,6 +10,8 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   import DelivestWeb.Staff.StatisticsLive.FilterState
   import DelivestWeb.Staff.StatisticsLive.ReportComponents
   import DelivestWeb.Staff.StatisticsLive.SalesChart
+
+  alias DelivestWeb.Staff.StatisticsLive.ReportState
 
   @base_tabs ~w(overview sales products categories orders cancelled refunds)
   @report_tabs ~w(funnel sources customers channels comparison franchise)
@@ -46,7 +48,8 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   end
 
   defp recheck_permissions(event, socket) when event in [:role_updated, :staff_updated] do
-    staff = socket.assigns.current_staff
+    staff = Identity.fresh_staff(socket.assigns.current_staff)
+    socket = assign(socket, :current_staff, staff)
 
     global? = socket.assigns[:global_statistics?]
 
@@ -63,19 +66,24 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       if socket.assigns[:current_branch] &&
            not Enum.any?(branches, &(&1.id == socket.assigns.current_branch.id)) do
         {:halt,
-         redirect(cancel_report_refresh(socket),
+         redirect(clear_report_state(socket),
            to: DelivestWeb.StaffBranchPath.home(List.first(branches))
          )}
       else
         {:cont,
-         if(socket.assigns[:tab] && is_nil(socket.assigns[:period_error]),
-           do: load_tab(socket),
-           else: socket
-         )}
+         socket
+         |> assign_navigation_data()
+         |> then(fn socket ->
+           if socket.assigns[:tab] && is_nil(socket.assigns[:period_error]),
+             do: load_tab(socket),
+             else: socket
+         end)}
       end
     else
       {:halt,
-       redirect(socket, to: DelivestWeb.StaffBranchPath.home(socket.assigns[:current_branch]))}
+       redirect(clear_report_state(socket),
+         to: DelivestWeb.StaffBranchPath.home(socket.assigns[:current_branch])
+       )}
     end
   end
 
@@ -250,23 +258,20 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
                 else: if(section, do: List.first(visible_tabs), else: "sales")
               )
 
-        preset =
-          if params["period"] in Analytics.presets(),
-            do: params["period"],
-            else: if(tab == "sales", do: "month", else: "today")
+        {preset, period_selection} =
+          ReportState.period_selection(params, if(tab == "sales", do: "month", else: "today"))
 
         {period, period_error} =
-          if preset == "custom" do
-            case Analytics.validate_custom_period(params["from"], params["to"]) do
-              {:ok, period} ->
-                {period, nil}
+          case period_selection do
+            {:ok, period} ->
+              {period, nil}
 
-              {:error, :invalid_period} ->
-                {Analytics.resolve_period("today", nil, nil, branch && branch.id),
-                 gettext("Choose a valid period of up to 366 days")}
-            end
-          else
-            {Analytics.resolve_period(preset, nil, nil, branch && branch.id), nil}
+            :invalid ->
+              {Analytics.resolve_period("today", nil, nil, branch && branch.id),
+               gettext("Choose a valid period of up to 366 days")}
+
+            :relative ->
+              {Analytics.resolve_period(preset, nil, nil, branch && branch.id), nil}
           end
 
         custom_from = if preset == "custom", do: safe_date_param(params["from"]), else: nil
@@ -373,6 +378,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
              ),
            heatmap_detail: nil
          )
+         |> assign_navigation_data()
          |> then(fn socket ->
            if not is_nil(period_error) or is_nil(tab), do: socket, else: load_tab(socket)
          end)}
@@ -616,7 +622,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   @impl true
   def handle_info(:analytics_visibility_changed, socket) do
     tabs = visible_tabs(socket)
-    socket = assign(socket, visible_tabs: tabs)
+    socket = socket |> assign(visible_tabs: tabs) |> assign_navigation_data()
 
     cond do
       socket.assigns.section && tabs == [] ->
@@ -682,6 +688,26 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     assign(socket, refresh_timer: nil)
   end
 
+  defp clear_report_state(socket) do
+    if connected?(socket),
+      do: Phoenix.PubSub.unsubscribe(Delivest.PubSub, "analytics:visibility")
+
+    socket
+    |> cancel_report_refresh()
+    |> assign(
+      report: nil,
+      report_previous: nil,
+      overview: nil,
+      delivery_quality: nil,
+      heatmap: nil,
+      order_drilldown: nil,
+      products: nil,
+      categories: nil,
+      report_error: nil,
+      refresh_epoch: socket.assigns.refresh_epoch + 1
+    )
+  end
+
   defp schedule_report_refresh(socket) do
     socket = cancel_report_refresh(socket)
 
@@ -708,14 +734,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       Date.compare(elem(socket.assigns.period, 0), today) != :gt and
         Date.compare(elem(socket.assigns.period, 1), today) != :lt
 
-    delay =
-      cond do
-        exhausted? and current? -> 30_000
-        exhausted? -> nil
-        pending? -> 2_000
-        current? -> 30_000
-        true -> nil
-      end
+    delay = ReportState.refresh_delay(pending?, socket.assigns.refresh_attempts, current?)
 
     timer =
       if connected?(socket) and delay,
@@ -857,13 +876,12 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           branches = socket.assigns.staff_branches
 
           rows =
-            Enum.map(report.branch_rows, fn row ->
-              branch = Enum.find(branches, &(&1.id == row.branch_id))
-              Map.put(row, :name, if(branch, do: branch.name, else: row.branch_id))
-            end)
-
-          rows =
-            BranchComparison.rows(rows, socket.assigns.period, socket.assigns.comparison_metric)
+            ReportState.franchise_rows(
+              report.branch_rows,
+              branches,
+              socket.assigns.period,
+              socket.assigns.comparison_metric
+            )
 
           socket
           |> assign(report: report, report_previous: nil, comparison_rows: rows)
@@ -1018,6 +1036,30 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     |> Kernel.++(["other"])
     |> Enum.uniq()
     |> Enum.map(fn key -> {source_label(key), key} end)
+  end
+
+  def assign_navigation_data(socket) do
+    assigns = socket.assigns
+
+    socket
+    |> assign(:source_navigation_reports, source_navigation_reports(assigns))
+    |> assign(
+      :comparison_navigation_enabled?,
+      Identity.can_view_franchise?(assigns.current_staff) and
+        Features.enabled?("analytics_franchise", :franchise)
+    )
+    |> assign(
+      :advertising_navigation_enabled?,
+      Identity.can_view_franchise?(assigns.current_staff) and
+        Features.enabled?("yandex_costs", :franchise)
+    )
+    |> assign(
+      :channel_options,
+      if(assigns[:tab] in ~w(channels comparison franchise),
+        do: channel_options(assigns),
+        else: []
+      )
+    )
   end
 
   defp preset_label("today"), do: gettext("Today")
@@ -1187,7 +1229,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
             field={@form[:channel]}
             type="select"
             prompt={gettext("All channels")}
-            options={channel_options(assigns)}
+            options={@channel_options}
             class="staff-select staff-select-sm w-36"
           />
           <.input
@@ -1252,8 +1294,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :source_navigation_reports, source_navigation_reports(assigns))
-
     ~H"""
     <div class="statistics-surface space-y-4">
       <section
@@ -1283,10 +1323,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           aria-current={@section == "funnel" && "page"}
         >{gettext("Order funnel")}</.link>
         <.link
-          :if={
-            Identity.can_view_franchise?(@current_staff) and
-              Features.enabled?("yandex_costs", :franchise)
-          }
+          :if={@advertising_navigation_enabled?}
           navigate={"/staff/network/advertising?" <> URI.encode_query(%{"period" => @preset, "from" => elem(@period, 0), "to" => elem(@period, 1)})}
           class="staff-tab"
         >{gettext("Campaigns")}</.link>
@@ -1835,10 +1872,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
             class="staff-button-sm"
           >{tab_label("channels")}</.button>
           <.button
-            :if={
-              Identity.can_view_franchise?(@current_staff) and
-                Features.enabled?("analytics_franchise", :franchise)
-            }
+            :if={@comparison_navigation_enabled?}
             variant="outline"
             navigate={report_path(assigns, "comparison")}
             class="staff-button-sm"

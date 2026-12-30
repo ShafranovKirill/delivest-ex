@@ -22,7 +22,8 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
        form_error: nil,
        page_title: gettext("Network overview"),
        current_branch: nil,
-       branches: %{}
+       branches: %{},
+       report_request: nil
      )
      |> attach_hook(:network_operations_permissions, :handle_info, &recheck_permissions/2)}
   end
@@ -111,7 +112,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
 
       {:noreply,
        if(form_error,
-         do: socket |> cancel_async(:network_report) |> assign(report: nil, loading: false),
+         do: socket |> cancel_report() |> assign(report: nil, loading: false),
          else: load(socket)
        )}
     end
@@ -141,15 +142,18 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
     if Identity.can_view_franchise?(staff) do
       socket =
         socket
-        |> cancel_async(:network_report)
+        |> cancel_report()
         |> assign(current_staff: staff, report: nil, error: nil, loading: true)
+
+      request = {:network_report, make_ref()}
+      socket = assign(socket, :report_request, request)
 
       kind = socket.assigns.report_kind
       period = socket.assigns.period
       query = socket.assigns.query
 
       if connected?(socket) do
-        start_async(socket, :network_report, fn ->
+        start_async(socket, request, fn ->
           result = NetworkOperations.read(staff, kind, period, query)
           branches = Identity.list_franchise_branches() |> Map.new(&{&1.id, &1.name})
           {result, branches}
@@ -163,7 +167,15 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
   end
 
   @impl true
-  def handle_async(:network_report, {:ok, {{:ok, report}, branches}}, socket) do
+  def handle_async(request, result, socket) do
+    if request == socket.assigns.report_request do
+      handle_report_result(result, socket)
+    else
+      {:noreply, socket}
+    end
+  end
+
+  defp handle_report_result({:ok, {{:ok, report}, branches}}, socket) do
     staff = Identity.fresh_staff(socket.assigns.current_staff)
 
     if Identity.can_view_franchise?(staff) do
@@ -173,7 +185,8 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
           report: report,
           branches: branches,
           error: nil,
-          loading: false
+          loading: false,
+          report_request: nil
         )
 
       query =
@@ -198,7 +211,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
     end
   end
 
-  def handle_async(:network_report, {:ok, {error, _branches}}, socket) do
+  defp handle_report_result({:ok, {error, _branches}}, socket) do
     if Identity.can_view_franchise?(Identity.fresh_staff(socket.assigns.current_staff)) do
       Logger.warning("Network operations report failed: #{inspect(error)}")
       {:noreply, report_error(socket)}
@@ -207,7 +220,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
     end
   end
 
-  def handle_async(:network_report, {:exit, reason}, socket) do
+  defp handle_report_result({:exit, reason}, socket) do
     if Identity.can_view_franchise?(Identity.fresh_staff(socket.assigns.current_staff)) do
       Logger.error("Network operations report crashed: #{inspect(reason)}")
       {:noreply, report_error(socket)}
@@ -220,15 +233,25 @@ defmodule DelivestWeb.Staff.NetworkOperationsLive do
     assign(socket,
       report: nil,
       loading: false,
+      report_request: nil,
       error: gettext("The report is temporarily unavailable")
     )
   end
 
   defp clear_revoked_report(socket) do
     socket
-    |> cancel_async(:network_report)
+    |> cancel_report()
     |> assign(report: nil, branches: %{}, error: nil, loading: false)
     |> redirect(to: ~p"/staff")
+  end
+
+  defp cancel_report(socket) do
+    socket =
+      if socket.assigns[:report_request],
+        do: cancel_async(socket, socket.assigns.report_request),
+        else: socket
+
+    assign(socket, :report_request, nil)
   end
 
   defp title(:money), do: gettext("Money")

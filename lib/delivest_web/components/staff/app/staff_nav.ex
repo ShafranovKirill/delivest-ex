@@ -323,7 +323,7 @@ defmodule DelivestWeb.StaffNav do
          do: nil,
          else: assigns.navigation_branch || assigns.branch
 
-    navigation_branch = navigation_branch && Delivest.Repo.preload(navigation_branch, :info)
+    navigation_branch = navigation_branch && Identity.prepare_branch_form(navigation_branch)
 
     items =
       if is_nil(assigns.items_override) do
@@ -343,7 +343,7 @@ defmodule DelivestWeb.StaffNav do
         items =
           cond do
             network_report_path?(assigns.current_path) ->
-              network_report_items(assigns.staff)
+              if(group && group.id == :network_reports, do: group.items, else: [])
 
             not is_nil(active_setting(assigns.current_path)) ->
               []
@@ -355,7 +355,10 @@ defmodule DelivestWeb.StaffNav do
               menu_items(assigns.staff, navigation_branch)
 
             assigns.current_page == :marketing ->
-              marketing_entries(assigns.staff, navigation_branch)
+              if(group && group.id == :marketing,
+                do: group.items,
+                else: marketing_entries(assigns.staff, navigation_branch)
+              )
 
             not is_nil(group) and
                 assigns.current_page in [
@@ -963,7 +966,7 @@ defmodule DelivestWeb.StaffNav do
     if Ecto.assoc_loaded?(staff.branches) do
       Enum.any?(staff.branches || [], &is_nil(&1.deleted_at))
     else
-      staff |> Delivest.Repo.preload(:branches) |> Identity.list_branch_for_staff() |> Enum.any?()
+      staff |> Identity.list_branch_for_staff() |> Enum.any?()
     end
   end
 
@@ -1144,11 +1147,14 @@ defmodule DelivestWeb.StaffNav do
   end
 
   defp marketing_entries(staff, branch, features \\ nil) do
-    available_branches =
-      if(branch, do: [branch], else: Identity.list_branch_for_staff(staff))
-      |> Delivest.Repo.preload(:info)
+    bonus_branches = Identity.list_branch_for_staff(staff, preload: :info)
 
-    bonus_branches = Identity.list_branch_for_staff(staff) |> Delivest.Repo.preload(:info)
+    available_branches =
+      if branch do
+        [Enum.find(bonus_branches, &(&1.id == branch.id)) || Identity.prepare_branch_form(branch)]
+      else
+        bonus_branches
+      end
 
     [
       item(

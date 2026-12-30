@@ -5,8 +5,27 @@ defmodule DelivestWeb.Hooks.StaffPath do
   def on_mount(:default, _params, _session, socket) do
     {:cont,
      socket
-     |> attach_hook(:set_current_path, :handle_params, &set_current_path/3)}
+     |> attach_hook(:set_current_path, :handle_params, &set_current_path/3)
+     |> attach_hook(:refresh_staff_navigation, :handle_info, &refresh_navigation/2)}
   end
+
+  defp refresh_navigation(message, socket)
+       when message in [:staff_updated, :role_updated] do
+    branches =
+      Delivest.Identity.list_branch_for_staff(socket.assigns.current_staff, preload: :info)
+
+    socket = assign(socket, :navigation_allowed_branches, branches)
+
+    socket =
+      if DelivestWeb.StaffNav.network_report_path?(socket.assigns[:current_path]) or
+           DelivestWeb.StaffNav.network_analytics_path?(socket.assigns[:current_path]),
+         do: socket,
+         else: assign(socket, :staff_branches, branches)
+
+    {:cont, prepare_navigation(socket)}
+  end
+
+  defp refresh_navigation(_message, socket), do: {:cont, socket}
 
   defp set_current_path(params, url, socket) do
     path = URI.parse(url).path
@@ -26,8 +45,62 @@ defmodule DelivestWeb.Hooks.StaffPath do
         :current_page,
         page
       )
+      |> prepare_navigation()
 
     {:cont, socket}
+  end
+
+  def prepare_navigation(socket) do
+    assigns = socket.assigns
+    path = assigns[:current_path]
+
+    uri = URI.parse(assigns[:current_uri] || path || "")
+    query = URI.decode_query(uri.query || "")
+
+    path_slug =
+      case Regex.run(~r{^/staff/(?:b|branches)/([^/]+)(?:/|$)}, path || "") do
+        [_, slug] -> slug
+        _ -> nil
+      end
+
+    query_slug =
+      if String.starts_with?(path || "", "/staff/settings") or
+           String.starts_with?(path || "", "/staff/marketing"),
+         do: query["branch"]
+
+    url_branch =
+      Enum.find(assigns[:navigation_allowed_branches] || [], fn candidate ->
+        candidate.slug == (path_slug || query_slug)
+      end)
+
+    branch =
+      if DelivestWeb.StaffNav.network_report_path?(path) or
+           DelivestWeb.StaffNav.network_analytics_path?(path),
+         do: nil,
+         else: url_branch || DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns)
+
+    branch = if branch, do: Delivest.Identity.prepare_branch_form(branch)
+
+    entries =
+      DelivestWeb.StaffNav.entries(
+        assigns.current_staff,
+        branch,
+        if(branch, do: assigns[:current_branch])
+      )
+
+    local_entries =
+      if is_nil(branch) or branch == assigns[:current_branch],
+        do: entries,
+        else: DelivestWeb.StaffNav.entries(assigns.current_staff, branch)
+
+    settings_items = DelivestWeb.StaffNav.settings_entries(assigns.current_staff, branch)
+
+    assign(socket, :prepared_staff_navigation, %{
+      branch: branch,
+      entries: entries,
+      local_entries: local_entries,
+      settings_items: settings_items
+    })
   end
 
   def page_for_path(path) when is_binary(path) do

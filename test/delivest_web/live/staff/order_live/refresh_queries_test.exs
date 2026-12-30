@@ -7,9 +7,52 @@ defmodule DelivestWeb.Staff.OrderLive.RefreshQueriesTest do
 
   alias Delivest.Features
   alias Delivest.Identity.Roles
+  alias Delivest.Oms.Orders
+  alias DelivestWeb.Staff.OrderLive.Components.OrderCardComponent
 
   @permissions ~w(statistics.read statistics.network orders.read orders.update orders.cook
     orders.deliver integrations.read marketing.read)
+
+  test "queue card rendering reads no database rows for one or a full page" do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["orders.read"]))
+    orders = for _ <- 1..20, do: order_fixture(branch.id) |> then(&Orders.get_order(&1.id))
+    printing = Delivest.Printing.settings(branch.id)
+    handler = make_ref()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        &__MODULE__.record_view_query/4,
+        {self(), self()}
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    for size <- [1, 20] do
+      for order <- Enum.take(orders, size) do
+        html =
+          render_component(&OrderCardComponent.render_queue_card/1,
+            id: "queue-#{order.id}",
+            order: order,
+            current_staff: staff,
+            current_branch: branch,
+            printing: printing,
+            return_query: %{},
+            delivery_minutes: 30,
+            couriers: [],
+            estimable: false,
+            own_couriers_enabled: false,
+            capability_revision: 0
+          )
+
+        assert html =~ order.id
+      end
+
+      assert drain(self()) == [], "card render issued SQL for #{size} rows"
+    end
+  end
 
   test "connected queue bounds repeated branch checks and reflects branch and role changes", %{
     conn: conn
@@ -95,6 +138,7 @@ defmodule DelivestWeb.Staff.OrderLive.RefreshQueriesTest do
 
   defp assert_branch_queries(view, label) do
     queries = drain(view.pid)
+    assert queries != [], "SQL observer saw no queue refresh queries for #{inspect(label)}"
 
     counts =
       queries
@@ -104,7 +148,7 @@ defmodule DelivestWeb.Staff.OrderLive.RefreshQueriesTest do
       |> Enum.frequencies()
       |> Map.values()
 
-    assert counts != [] and Enum.max(counts) <= 2
+    assert Enum.max(counts, fn -> 0 end) <= 2
 
     if System.get_env("EXPLAIN_REPORT_SQL") == "1" do
       gates = Enum.count(queries, fn {q, _} -> String.contains?(q, ~s(FROM "feature_gates")) end)

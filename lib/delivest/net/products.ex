@@ -69,12 +69,13 @@ defmodule Delivest.Net.Products do
     |> Repo.all()
   end
 
-  def list_branch_products(branch_id) do
+  def list_branch_products(branch_id, opts \\ []) do
     product_ids = Relations.list_target_ids("Branch", branch_id, "Product")
 
     Product
     |> where([p], p.id in ^product_ids and is_nil(p.deleted_at) and p.is_active == true)
     |> order_by([p], asc: p.name)
+    |> maybe_preload_query(opts)
     |> Repo.all()
   end
 

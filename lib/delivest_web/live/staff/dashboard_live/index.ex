@@ -52,6 +52,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
          can_clients: Identity.can?(staff, "clients.read"),
          can_kitchen: Identity.can?(staff, "orders.cook"),
          can_products: Identity.can?(staff, "products.read"),
+         action_features: action_features(socket.assigns[:current_branch]),
          dashboard_layout: dashboard_layout,
          saved_layout: dashboard_layout,
          editing_dashboard: false,
@@ -72,7 +73,13 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
       statistics_visible?(socket) and
         Features.enabled?("analytics_basic", dashboard_scope(socket))
 
-    {:noreply, socket |> assign(can_stats: can_stats) |> load()}
+    {:noreply,
+     socket
+     |> assign(
+       can_stats: can_stats,
+       action_features: action_features(socket.assigns.current_branch)
+     )
+     |> load()}
   end
 
   def handle_info(:reload, socket) do
@@ -547,12 +554,7 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
   end
 
   defp allowed_action_ids(assigns) do
-    features =
-      if assigns.current_branch do
-        Features.snapshots(~w(kitchen couriers), {:branch, assigns.current_branch.id})
-      else
-        %{}
-      end
+    features = assigns.action_features
 
     kitchen? = match?({:ok, _}, features["kitchen"])
     couriers? = match?({:ok, _}, features["couriers"])
@@ -586,6 +588,11 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
       end
     end)
   end
+
+  defp action_features(%{id: id}),
+    do: Features.snapshots(~w(kitchen couriers), {:branch, id})
+
+  defp action_features(_branch), do: %{}
 
   defp statistics_action_allowed?(%{current_branch: nil} = assigns),
     do: assigns.can_stats and Identity.can_view_franchise?(assigns.current_staff)

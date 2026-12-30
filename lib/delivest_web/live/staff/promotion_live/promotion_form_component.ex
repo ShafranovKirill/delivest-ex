@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   use DelivestWeb, :live_component
 
-  alias Delivest.{Net, Promo, Repo}
+  alias Delivest.{Net, Promo}
   alias Delivest.Integrations.{Crm, Frontpad}
   alias Delivest.Integrations.Crm.Certificates
   alias Delivest.Integrations.Crm.BranchSettings
@@ -46,9 +46,13 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   @impl true
   def update(assigns, socket) do
+    context =
+      {assigns.promotion.id, assigns.branch_id, assigns.promotion.kind, assigns.template,
+       assigns.action}
+
     socket = assign(socket, assigns)
 
-    if socket.assigns[:form] && socket.assigns[:loaded_id] == assigns.promotion.id do
+    if socket.assigns[:form] && socket.assigns[:loaded_context] == context do
       {:ok, socket}
     else
       {mode, builder} =
@@ -57,14 +61,14 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           else: initial_builder(assigns.promotion.rules)
 
       certificate = assigns.promotion.crm_certificate
+      picker_products = Net.list_branch_products(assigns.branch_id, preload: :category)
 
       {:ok,
        socket
        |> assign(
-         loaded_id: assigns.promotion.id,
-         products: product_options(assigns.branch_id),
-         picker_products:
-           assigns.branch_id |> Net.list_branch_products() |> Repo.preload(:category),
+         loaded_context: context,
+         products: Enum.map(picker_products, &{&1.name, &1.slug}),
+         picker_products: picker_products,
          picker_target: nil,
          mode: mode,
          builder: builder,
@@ -456,9 +460,6 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     end
   end
 
-  defp product_options(branch_id),
-    do: branch_id |> Net.list_branch_products() |> Enum.map(&{&1.name, &1.slug})
-
   defp picker_single?(builder, %{kind: kind, index: index}) do
     rows = if kind == :condition, do: builder.conditions, else: builder.effects
     rows |> Enum.at(index, %{}) |> Map.has_key?("product")
@@ -649,8 +650,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                 Без условий награда действует для всех заказов. Добавьте условие, если нужно ограничение.
               </p>
               <div id="builder-conditions" class="grid gap-2 xl:grid-cols-2">
-                <.rule_rows
-                  kind={:condition}
+                <.condition_panel
                   rows={@builder.conditions}
                   match={@builder.match}
                   errors={@errors}
@@ -711,8 +711,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                 id="builder-effects"
                 class="grid gap-2 xl:grid-cols-2"
               >
-                <.rule_rows
-                  kind={:effect}
+                <.reward_panel
                   rows={@builder.effects}
                   match={@builder.match}
                   errors={@errors}
@@ -900,6 +899,48 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
         on_cancel={fn -> send_update(__MODULE__, id: @id, picker_cancelled: true) end}
       />
     </div>
+    """
+  end
+
+  attr :rows, :list, required: true
+  attr :match, :string, required: true
+  attr :errors, :map, required: true
+  attr :show_errors, :boolean, required: true
+  attr :products, :list, required: true
+  attr :target, :any, required: true
+
+  defp condition_panel(assigns) do
+    ~H"""
+    <.rule_rows
+      kind={:condition}
+      rows={@rows}
+      match={@match}
+      errors={@errors}
+      show_errors={@show_errors}
+      products={@products}
+      target={@target}
+    />
+    """
+  end
+
+  attr :rows, :list, required: true
+  attr :match, :string, required: true
+  attr :errors, :map, required: true
+  attr :show_errors, :boolean, required: true
+  attr :products, :list, required: true
+  attr :target, :any, required: true
+
+  defp reward_panel(assigns) do
+    ~H"""
+    <.rule_rows
+      kind={:effect}
+      rows={@rows}
+      match={@match}
+      errors={@errors}
+      show_errors={@show_errors}
+      products={@products}
+      target={@target}
+    />
     """
   end
 

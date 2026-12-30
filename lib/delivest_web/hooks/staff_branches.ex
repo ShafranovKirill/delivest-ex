@@ -3,10 +3,13 @@ defmodule DelivestWeb.Hooks.StaffBranches do
 
   alias Delivest.Identity
 
-  def on_mount(:default, _params, _session, socket),
-    do:
-      {:cont,
-       assign(socket,
-         staff_branches: Identity.list_branch_for_staff(socket.assigns.current_staff)
-       )}
+  def on_mount(:default, _params, _session, socket) do
+    branches = Identity.list_branch_for_staff(socket.assigns.current_staff, preload: :info)
+
+    {:cont,
+     assign(socket,
+       staff_branches: branches,
+       navigation_allowed_branches: branches
+     )}
+  end
 end

@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.LoyaltyLive.Index do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Identity, Loyalty, Repo}
+  alias Delivest.{Identity, Loyalty}
   alias Delivest.Identity.Branch.LoyaltySettings
   alias Phoenix.LiveView.JS
 
@@ -14,7 +14,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
   @impl true
   def mount(_params, _session, socket) do
     branch = socket.assigns.current_branch
-    products = branch.id |> Delivest.Net.list_branch_products() |> Repo.preload(:category)
+    products = Delivest.Net.list_branch_products(branch.id, preload: :category)
     visible_ids = for product <- products, configured?(product), do: product.id
 
     {:ok,
@@ -107,14 +107,15 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
 
     case result do
       {:ok, _} ->
-        products = Delivest.Net.list_branch_products(socket.assigns.current_branch.id)
+        products =
+          Delivest.Net.list_branch_products(socket.assigns.current_branch.id, preload: :category)
 
         socket =
           assign(socket,
             pending_products: %{},
             deselected_ids: [],
             visible_ids: for(product <- products, configured?(product), do: product.id),
-            picker_products: Repo.preload(products, :category),
+            picker_products: products,
             configured_count: Enum.count(products, &configured?/1)
           )
 

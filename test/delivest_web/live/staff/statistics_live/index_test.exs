@@ -21,6 +21,31 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     |> Delivest.Repo.update!()
   end
 
+  test "visibility subscription is singular and removed after access revocation", %{conn: conn} do
+    branch = insert(:branch)
+    role = insert(:role, permissions: ["statistics.read"])
+    staff = insert(:staff, role: role)
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/statistics")
+    topic = "analytics:visibility"
+
+    subscribers = fn ->
+      Registry.lookup(Delivest.PubSub, topic)
+      |> Enum.count(fn {pid, _} -> pid == view.pid end)
+    end
+
+    assert subscribers.() == 1
+    render_patch(view, ~p"/staff/b/#{branch}/statistics?tab=products&period=today")
+    assert subscribers.() == 1
+
+    role |> Ecto.Changeset.change(permissions: []) |> Delivest.Repo.update!()
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :role_updated)
+    assert_redirect(view)
+    assert subscribers.() == 0
+  end
+
   test "shows sales, products and categories of the branch", %{conn: conn} do
     {conn, branch} = login(conn, ["statistics.read"])
     category = insert(:category, name: "Горячее")

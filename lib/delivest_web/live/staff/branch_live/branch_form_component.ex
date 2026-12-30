@@ -37,6 +37,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
          branch: branch,
          baseline: {branch, branch.info},
          conflict: false,
+         draft_generation: Ecto.UUID.generate(),
+         draft_context: draft_context(assigns),
+         recovery_pending: true,
          form: to_form(changeset),
          preorder_draft: %{},
          address_map: Dadata.active?(),
@@ -51,15 +54,21 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   end
 
   def handle_event("validate", %{"branch_form" => params} = payload, socket) do
-    {params, socket} = form_params(params, payload, socket)
+    case recover_draft(payload, socket) do
+      nil ->
+        {:noreply, socket}
 
-    changeset =
-      socket.assigns.branch
-      |> BranchForm.for_branch()
-      |> BranchForm.changeset(params)
-      |> Map.put(:action, :validate)
+      recovered_socket ->
+        {params, recovered_socket} = form_params(params, payload, recovered_socket)
 
-    {:noreply, assign(socket, form: to_form(changeset))}
+        changeset =
+          recovered_socket.assigns.branch
+          |> BranchForm.for_branch()
+          |> BranchForm.changeset(params)
+          |> Map.put(:action, :validate)
+
+        {:noreply, assign(recovered_socket, form: to_form(changeset))}
+    end
   end
 
   def handle_event("pick_location", %{"index" => index}, socket) do
@@ -88,12 +97,16 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   end
 
   def handle_event("save", %{"branch_form" => params} = payload, socket) do
-    {params, socket} = form_params(params, payload, socket)
+    if current_draft?(payload, socket) do
+      {params, socket} = form_params(params, payload, socket)
 
-    socket.assigns.branch
-    |> BranchForm.for_branch()
-    |> BranchForm.changeset(params)
-    |> save(socket)
+      socket.assigns.branch
+      |> BranchForm.for_branch()
+      |> BranchForm.changeset(params)
+      |> save(socket)
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_event("discard", _params, socket) do
@@ -125,6 +138,8 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
     socket
     |> assign(
       form: to_form(BranchForm.changeset(original, %{})),
+      draft_generation: Ecto.UUID.generate(),
+      recovery_pending: false,
       preorder_draft: %{},
       location_suggestions: []
     )
@@ -174,6 +189,30 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   end
 
   defp form_params(params, _payload, socket), do: {section_params(params, socket), socket}
+
+  defp current_draft?(payload, socket),
+    do:
+      Map.get(payload, "draft_generation") == socket.assigns.draft_generation &&
+        Map.get(payload, "draft_context") == socket.assigns.draft_context
+
+  defp recover_draft(payload, socket) do
+    generation = Map.get(payload, "draft_generation")
+
+    cond do
+      current_draft?(payload, socket) ->
+        assign(socket, recovery_pending: false)
+
+      socket.assigns.recovery_pending && is_binary(generation) && generation != "" &&
+          Map.get(payload, "draft_context") == socket.assigns.draft_context ->
+        assign(socket, draft_generation: generation, recovery_pending: false)
+
+      true ->
+        nil
+    end
+  end
+
+  defp draft_context(assigns),
+    do: "#{assigns.branch.id}:#{assigns.section.id}:#{assigns.action}"
 
   defp section_params(params, %{assigns: %{action: :new}}),
     do:
@@ -332,12 +371,15 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
         id="branch-form"
         phx-target={@myself}
         phx-change="validate"
+        phx-auto-recover="validate"
         data-staff-dirty
         data-staff-settings={@action != :new && "branch_form"}
         data-staff-settings-defaults={settings_defaults(@section, @form)}
         phx-submit="save"
         class="space-y-6"
       >
+        <input type="hidden" name="draft_generation" value={@draft_generation} />
+        <input type="hidden" name="draft_context" value={@draft_context} />
         <.error_summary
           id="branch-form-errors"
           errors={changeset_errors(@form.source)}

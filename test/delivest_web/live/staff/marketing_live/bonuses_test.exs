@@ -73,6 +73,24 @@ defmodule DelivestWeb.Staff.MarketingLive.BonusesTest do
     refute has_element?(lv, "#common-bonuses-form")
   end
 
+  test "revoking branch permission clears bonus branches and marketing links", %{
+    conn: conn,
+    branch: branch
+  } do
+    role = insert(:role, permissions: ["promotions.read"])
+    staff = insert(:staff, role: role)
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+    {:ok, view, _} = live(conn, ~p"/staff/marketing/bonuses")
+    assert has_element?(view, "#bonus-branch-#{branch.id}")
+
+    role |> Ecto.Changeset.change(permissions: []) |> Repo.update!()
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :role_updated)
+    refute has_element?(view, "#bonus-branch-#{branch.id}")
+    refute has_element?(view, "#marketing-branches a")
+  end
+
   test "a staff member without either permission cannot open bonuses", %{conn: conn} do
     staff = insert(:staff, role: insert(:role, permissions: []))
     conn = init_test_session(conn, %{"staff_id" => staff.id})

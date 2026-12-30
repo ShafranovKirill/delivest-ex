@@ -80,7 +80,8 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
          channels: ["in_app"],
          form: to_form(PolicyDraft.empty(), as: :policy)
        )
-       |> stream(:policies, [])}
+       |> stream(:policies, [])
+       |> DelivestWeb.Staff.MarketingLive.Navigation.attach_refresh(:policies)}
     else
       {:ok, redirect(socket, to: ~p"/staff/branches/select")}
     end
@@ -94,12 +95,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       Enum.find(socket.assigns.staff_branches, &(&1.slug == params["branch"]))
 
     socket =
-      assign(socket,
+      socket
+      |> assign(
         navigation_branch: navigation_branch,
         poll_tokens: %{},
         poll_deadlines: %{},
         poll_counts: %{}
       )
+      |> DelivestWeb.Staff.MarketingLive.Navigation.refresh_links(:policies)
 
     case socket.assigns.live_action do
       :index ->
@@ -1179,6 +1182,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       <.navigation
         staff={@current_staff}
         branches={@staff_branches}
+        links={@marketing_branch_links}
         branch={@navigation_branch}
         active={:policies}
         part={:branches}

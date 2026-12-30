@@ -6384,20 +6384,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest_web/components/layouts.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/components/layouts/staff_app.html.heex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest_web/components/staff/app/channel_cancel_alert.ex",
     "target": "lib/delivest/integrations/channels.ex",
     "reason": "web_internal",
@@ -6482,13 +6468,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest_web/components/staff/app/staff_nav.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest_web/components/staff/app/staff_profile_menu.ex",
     "target": "lib/delivest/identity/acl.ex",
     "reason": "web_internal",
@@ -6499,13 +6478,6 @@
     "consumer": "lib/delivest_web/components/staff/app/staff_sidebar.ex",
     "target": "lib/delivest/identity/acl.ex",
     "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/components/staff/app/staff_sidebar.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -7199,13 +7171,6 @@
     "consumer": "lib/delivest_web/live/staff/branch_live/branch_form.ex",
     "target": "lib/delivest/identity/branch/kitchen_settings.ex",
     "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/branch_live/branch_form.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -8225,27 +8190,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest_web/live/staff/loyalty_live/index.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/marketing_live/bonuses.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/marketing_live/navigation.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest_web/live/staff/menu_live/popular.ex",
     "target": "lib/delivest/net/products.ex",
     "reason": "web_internal",
@@ -8617,13 +8561,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest_web/live/staff/product_live/branch_products.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest_web/live/staff/product_live/bulk.ex",
     "target": "lib/delivest/integrations/crm.ex",
     "reason": "web_internal",
@@ -8848,13 +8785,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest_web/live/staff/promotion_live/product_sale_form_component.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
     "target": "lib/delivest/integrations/crm.ex",
     "reason": "web_internal",
@@ -8900,13 +8830,6 @@
     "consumer": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
     "target": "lib/delivest/promo/dsl.ex",
     "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/promotion_live/promotion_form_component.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -9072,22 +8995,8 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest_web/live/staff/staff_live/staffs.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest_web/live/staff/statistics_live/filter_state.ex",
     "target": "lib/delivest/analytics/order_heatmap.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/statistics_live/index.ex",
-    "target": "lib/delivest/analytics/branch_comparison.ex",
     "reason": "web_internal",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -9145,13 +9054,6 @@
     "consumer": "lib/delivest_web/live/staff/stock_live/stock_form_component.ex",
     "target": "lib/delivest/net/stock.ex",
     "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/stock_live/stock_form_component.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
   },

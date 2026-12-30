@@ -2,6 +2,7 @@ defmodule Delivest.Analytics do
   import Ecto.Query
 
   alias Delivest.LocalTime
+  alias Delivest.Analytics.BranchComparison
   alias Delivest.Oms.{Order, OrderItem, OrderScopes}
   alias Delivest.Repo
 
@@ -14,6 +15,10 @@ defmodule Delivest.Analytics do
   @max_date ~D[9999-12-31]
 
   def presets, do: @presets
+
+  @doc "Ranks authorized branch report buckets for the staff comparison view."
+  def branch_comparison_rows(rows, period, metric),
+    do: BranchComparison.rows(rows, period, metric)
 
   @spec resolve_period(String.t() | nil, String.t() | nil, String.t() | nil, binary() | nil) ::
           period()

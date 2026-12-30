@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.StaffLive.Staffs do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Identity, Repo}
+  alias Delivest.Identity
   alias Delivest.Identity.Staff
   alias DelivestWeb.Staff.PaginationPolicy
   alias DelivestWeb.Staff.StaffLive.StaffFormComponent
@@ -141,7 +141,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
 
   @impl true
   def handle_info({StaffFormComponent, {:saved, staff}}, socket) do
-    account = Repo.preload(staff, [:role, :branches])
+    account = Identity.prepare_staff_account(staff)
 
     action = socket.assigns.live_action
 

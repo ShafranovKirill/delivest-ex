@@ -24,6 +24,36 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     init_test_session(conn, session)
   end
 
+  test "prepared staff navigation renders the full shell without SQL", %{conn: conn} do
+    branch = insert(:branch)
+    conn = login(conn, ["admin"], [branch], branch.id)
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
+
+    handler = "staff-navigation-render-#{System.unique_integer([:positive])}"
+    test_pid = self()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        fn _, _, _, _ ->
+          if self() == view.pid do
+            send(test_pid, :staff_navigation_query)
+          end
+        end,
+        nil
+      )
+
+    try do
+      html = render_click(view, "dashboard_edit")
+      assert html =~ "id=\"main-sidebar\""
+      assert html =~ "id=\"staff-context-navigation\""
+      refute_received :staff_navigation_query
+    after
+      :telemetry.detach(handler)
+    end
+  end
+
   test "branch chooser reloads grants despite a warm staff cache", %{conn: conn} do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["branches.read"]))
@@ -363,6 +393,60 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     assert has_element?(view, "#header-branch-static")
     refute has_element?(view, "#statistics-scope")
     refute has_element?(view, "#sidebar-section-nav-analytics_comparison")
+  end
+
+  test "network reader without branch grants has no branch return link", %{conn: conn} do
+    branch = insert(:branch)
+    conn = login(conn, ["franchise.read"], [])
+
+    {:ok, view, _} = live(conn, ~p"/staff/network")
+
+    assert has_element?(view, "#header-network-scope")
+    refute has_element?(view, "#header-network-return")
+    refute has_element?(view, "#header-network-return[href='/staff/b/#{branch.slug}/dashboard']")
+  end
+
+  test "network navigation rerenders without SQL", %{conn: conn} do
+    branch = insert(:branch)
+    conn = login(conn, ["franchise.read"], [branch])
+    {:ok, view, _} = live(conn, ~p"/staff/network")
+
+    handler = "network-navigation-render-#{System.unique_integer([:positive])}"
+    test_pid = self()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        fn _, _, _, _ ->
+          if self() == view.pid do
+            {:current_stacktrace, stack} = Process.info(self(), :current_stacktrace)
+
+            app_stack =
+              Enum.filter(stack, fn {module, _, _, _} ->
+                module
+                |> Atom.to_string()
+                |> String.starts_with?(["Elixir.Delivest.", "Elixir.DelivestWeb."])
+              end)
+
+            unless Enum.any?(app_stack, fn {module, function, _, _} ->
+                     module == DelivestWeb.Hooks.FeatureAccess and function == :require_feature
+                   end) do
+              send(test_pid, {:network_navigation_query, app_stack})
+            end
+          end
+        end,
+        nil
+      )
+
+    try do
+      html = render_click(view, "open_comparison")
+      assert html =~ "id=\"main-sidebar\""
+      assert html =~ "id=\"staff-context-navigation\""
+      refute_received {:network_navigation_query, _stack}
+    after
+      :telemetry.detach(handler)
+    end
   end
 
   test "header statistics transitions preserve compatible filters but drop another branch link",

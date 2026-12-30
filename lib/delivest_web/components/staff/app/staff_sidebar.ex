@@ -15,6 +15,7 @@ defmodule DelivestWeb.StaffSidebar do
   attr :page_navigation, :any, default: nil
   attr :capability_revision, :integer, default: 0
   attr :prepared_entries, :any, default: nil
+  attr :prepared_settings, :any, default: nil
 
   def staff_sidebar(assigns) do
     network_analytics? = DelivestWeb.StaffNav.network_analytics_path?(assigns.current_path)
@@ -25,7 +26,8 @@ defmodule DelivestWeb.StaffSidebar do
         do: nil,
         else: assigns.navigation_branch || assigns.current_branch
 
-    navigation_branch = navigation_branch && Delivest.Repo.preload(navigation_branch, :info)
+    navigation_branch =
+      navigation_branch && Delivest.Identity.prepare_branch_form(navigation_branch)
 
     entries =
       assigns.prepared_entries ||
@@ -58,7 +60,7 @@ defmodule DelivestWeb.StaffSidebar do
     entries =
       if DelivestWeb.StaffNav.network_analytics_path?(assigns.current_path) do
         network_analytics =
-          DelivestWeb.StaffNav.entries(assigns.current_staff, nil, nil)
+          entries
           |> Enum.flat_map(& &1.entries)
           |> Enum.find(&(&1.id == :analytics))
 
@@ -197,6 +199,7 @@ defmodule DelivestWeb.StaffSidebar do
                   current_path={@current_path}
                   scope_branch={@scope_branch}
                   return_source={@current_uri || @current_path}
+                  prepared_settings={@prepared_settings}
                 />
                 {if active, do: @page_navigation}
               </.sidebar_details>

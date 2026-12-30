@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
   use DelivestWeb, :live_component
 
-  alias Delivest.{Identity, Money, Net, Promo, Repo}
+  alias Delivest.{Identity, Money, Net, Promo}
   alias Delivest.Promo.Promotion
   alias DelivestWeb.Staff.PromotionLive.{ProductSale, PromotionHelpers}
   alias Phoenix.LiveView.JS
@@ -25,7 +25,7 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
     if socket.assigns[:form] do
       {:ok, socket}
     else
-      products = assigns.branch_id |> Net.list_branch_products() |> Repo.preload(:category)
+      products = Net.list_branch_products(assigns.branch_id, preload: :category)
 
       {:ok,
        socket

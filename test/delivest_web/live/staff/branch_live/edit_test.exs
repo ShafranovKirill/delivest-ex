@@ -170,6 +170,84 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     refute has_element?(view, "#branch_form_phone_number[aria-invalid]")
   end
 
+  test "discard rejects delayed validation and submission from the previous draft", %{conn: conn} do
+    branch = insert(:branch, name: "Original", slug: "discard-delayed-draft")
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+    old_generation = draft_generation(view)
+
+    view |> element("#branch-form-discard") |> render_click()
+    assert draft_generation(view) != old_generation
+
+    delayed_form_event(view, "validate", old_generation, draft_context(view), "Late draft")
+
+    assert has_element?(view, "#branch_form_name[value=Original]")
+
+    delayed_form_event(view, "save", old_generation, draft_context(view), "Late save")
+
+    assert Repo.reload!(branch).name == "Original"
+  end
+
+  test "first validation restores a reconnect draft and later stale recovery is ignored", %{
+    conn: conn
+  } do
+    branch = insert(:branch, name: "Original", slug: "recover-draft")
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+
+    delayed_form_event(view, "validate", "previous-connection", draft_context(view), "Draft")
+
+    assert has_element?(view, "#branch_form_name[value=Draft]")
+    assert draft_generation(view) == "previous-connection"
+
+    delayed_form_event(view, "validate", "older-draft", draft_context(view), "Late")
+
+    assert has_element?(view, "#branch_form_name[value=Draft]")
+  end
+
+  defp draft_generation(view) do
+    [_, generation] = Regex.run(~r/name="draft_generation" value="([^"]+)"/, render(view))
+    generation
+  end
+
+  test "reconnect recovery rejects a draft from another branch", %{conn: conn} do
+    first = insert(:branch, slug: "draft-first")
+    second = insert(:branch, name: "Second", slug: "draft-second")
+    {:ok, first_view, _} = live(conn, ~p"/staff/branches/#{first.slug}/edit/general")
+    old_context = draft_context(first_view)
+    {:ok, second_view, _} = live(conn, ~p"/staff/branches/#{second.slug}/edit/general")
+
+    delayed_form_event(
+      second_view,
+      "validate",
+      "previous-connection",
+      old_context,
+      "Wrong branch"
+    )
+
+    assert has_element?(second_view, "#branch_form_name[value=Second]")
+  end
+
+  defp draft_context(view) do
+    [_, context] = Regex.run(~r/name="draft_context" value="([^"]+)"/, render(view))
+    context
+  end
+
+  defp delayed_form_event(view, event, generation, context, name) do
+    [target] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#branch-form")
+      |> LazyHTML.attribute("phx-target")
+
+    view
+    |> with_target(String.to_integer(target))
+    |> render_hook(event, %{
+      "draft_generation" => generation,
+      "draft_context" => context,
+      "branch_form" => %{"name" => name}
+    })
+  end
+
   test "preorder settings preserve hours and other fulfillment fields", %{conn: conn} do
     branch = insert(:branch, slug: "preorder-hours")
     hours = %{"monday" => %{"enabled" => true, "open" => "10:00", "close" => "22:00"}}
@@ -327,6 +405,7 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     branch = insert(:branch, name: "Original", slug: "reload-cache")
     info = Repo.insert!(%Branch.BranchInfo{branch_id: branch.id, city: "Old city"})
     {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+    old_generation = draft_generation(view)
 
     cached = Repo.preload(branch, :info)
     Cachex.put(:branch_cache, branch.id, cached)
@@ -336,8 +415,13 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     view |> form("#branch-form", branch_form: %{name: "Draft"}) |> render_submit()
     assert has_element?(view, "#branch-form-conflict[role='alert']")
     view |> element("#branch-form-conflict button[phx-click=reload]") |> render_click()
+    assert draft_generation(view) != old_generation
     assert has_element?(view, "#branch_form_name[value='External name']")
     refute has_element?(view, "#branch-form-conflict")
+
+    delayed_form_event(view, "validate", old_generation, draft_context(view), "Late draft")
+
+    assert has_element?(view, "#branch_form_name[value='External name']")
 
     assert {:error, {:live_redirect, _}} =
              view
@@ -509,6 +593,24 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
              lv,
              "#branch-form input[name='branch_form[name]'][value='External change']"
            )
+  end
+
+  test "two open editors retain the losing draft until reload", %{conn: conn} do
+    branch = insert(:branch, name: "Original", slug: "two-editors")
+    path = ~p"/staff/branches/#{branch.slug}/edit/general"
+    {:ok, first, _} = live(conn, path)
+    {:ok, second, _} = live(conn, path)
+
+    assert {:error, {:live_redirect, _}} =
+             first |> form("#branch-form", branch_form: %{name: "First"}) |> render_submit()
+
+    second |> form("#branch-form", branch_form: %{name: "Second"}) |> render_submit()
+    assert has_element?(second, "#branch-form-conflict[role='alert']")
+    assert has_element?(second, "#branch_form_name[value=Second]")
+    assert Repo.reload!(branch).name == "First"
+
+    second |> element("#branch-form-conflict button[phx-click=reload]") |> render_click()
+    assert has_element?(second, "#branch_form_name[value=First]")
   end
 
   test "the branch point is found by address and moved on the map", %{conn: conn} do

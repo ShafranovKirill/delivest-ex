@@ -101,6 +101,9 @@ defmodule DelivestWeb.Staff.NetworkOperationsLiveTest do
       |> Map.fetch!(:socket)
       |> Phoenix.Component.assign(:loading, true)
 
+    request = {:network_report, make_ref()}
+    stale_socket = Phoenix.Component.assign(stale_socket, :report_request, request)
+
     send(report_task.pid, :deliver_report)
     late_success = Task.await(report_task)
     assert {:ok, {{:ok, _report}, _branches}} = late_success
@@ -112,7 +115,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLiveTest do
         ] do
       assert {:noreply, cleared} =
                DelivestWeb.Staff.NetworkOperationsLive.handle_async(
-                 :network_report,
+                 request,
                  late_result,
                  stale_socket
                )
@@ -340,6 +343,87 @@ defmodule DelivestWeb.Staff.NetworkOperationsLiveTest do
 
     assert :sys.get_state(view.pid).socket.assigns.report.period ==
              Delivest.Analytics.resolve_period("week")
+  end
+
+  test "A1 B A2 ignores old success and errors, then permits retry", %{conn: conn} do
+    staff = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+    {:ok, view, _} = live(conn, "/staff/network/payments?period=today")
+    render_async(view)
+    old_socket = :sys.get_state(view.pid).socket
+    old_report = old_socket.assigns.report
+    socket_without_transport = %{old_socket | transport_pid: nil}
+    report_live = DelivestWeb.Staff.NetworkOperationsLive
+    base_url = "http://www.example.com/staff/network/payments"
+
+    {:noreply, socket_a1} =
+      report_live.handle_params(
+        %{"period" => "today"},
+        base_url <> "?period=today",
+        socket_without_transport
+      )
+
+    a1 = socket_a1.assigns.report_request
+
+    {:noreply, socket_b} =
+      report_live.handle_params(
+        %{"period" => "yesterday"},
+        base_url <> "?period=yesterday",
+        socket_a1
+      )
+
+    b = socket_b.assigns.report_request
+
+    {:noreply, socket_a2} =
+      report_live.handle_params(%{"period" => "today"}, base_url <> "?period=today", socket_b)
+
+    a2 = socket_a2.assigns.report_request
+    assert a1 != b and b != a2 and a1 != a2
+    assert socket_a2.assigns.report == nil
+
+    for {request, result} <- [
+          {a1, {:ok, {{:ok, old_report}, %{old: "stale"}}}},
+          {b, {:ok, {{:error, :stale}, %{old: "stale"}}}},
+          {a1, {:exit, :stale}}
+        ] do
+      assert {:noreply, unchanged} =
+               report_live.handle_async(request, result, socket_a2)
+
+      assert unchanged.assigns.report == nil
+      assert unchanged.assigns.report_request == a2
+    end
+
+    assert {:noreply, completed} =
+             report_live.handle_async(
+               a2,
+               {:ok, {{:ok, old_report}, old_socket.assigns.branches}},
+               socket_a2
+             )
+
+    assert completed.assigns.report_request == nil
+
+    assert {:noreply, unchanged} =
+             report_live.handle_async(
+               a1,
+               {:ok, {{:ok, old_report}, %{old: "stale"}}},
+               completed
+             )
+
+    assert unchanged.assigns.report == old_report
+
+    {:noreply, retry_socket} = report_live.handle_event("retry", %{}, completed)
+    retry = retry_socket.assigns.report_request
+    assert retry != a2
+
+    assert {:noreply, failed} =
+             report_live.handle_async(
+               retry,
+               {:exit, :retry_failed},
+               retry_socket
+             )
+
+    assert failed.assigns.report_request == nil
+    assert failed.assigns.report == nil
   end
 
   test "disabling loyalty in every branch clears the open report", %{conn: conn} do

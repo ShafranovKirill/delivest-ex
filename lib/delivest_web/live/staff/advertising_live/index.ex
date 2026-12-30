@@ -23,7 +23,9 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
            has_more: page.has_more,
            links_empty?: page.links == []
          )
-         |> stream(:links, page.links)}
+         |> stream(:links, page.links)
+         |> refresh_links(:links)
+         |> attach_refresh(:links)}
 
       _ ->
         {:ok, redirect(socket, to: ~p"/staff/b/#{socket.assigns.current_branch}/statistics")}
@@ -115,6 +117,7 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
       <.navigation
         staff={@current_staff}
         branches={@staff_branches}
+        links={@marketing_branch_links}
         branch={@current_branch}
         active={:links}
         part={:branches}

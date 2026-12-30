@@ -20,7 +20,7 @@
     "form": 79,
     "error_summary": 14
   },
-  "files_scanned": 177,
+  "files_scanned": 178,
   "totals": {
     "button_class": 17,
     "input": 366,
@@ -1783,6 +1783,16 @@
       "table": 3,
       "html_button": 0,
       "form": 2,
+      "error_summary": 0
+    },
+    "lib/delivest_web/live/staff/statistics_live/report_state.ex": {
+      "button_class": 0,
+      "input": 0,
+      "section": 0,
+      "actions": 0,
+      "table": 0,
+      "html_button": 0,
+      "form": 0,
       "error_summary": 0
     },
     "lib/delivest_web/live/staff/statistics_live/sales_chart.ex": {

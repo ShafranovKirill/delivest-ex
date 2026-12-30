@@ -245,12 +245,13 @@ defmodule DelivestWeb.StaffHeader do
     end
   end
 
-  def network_working_branch(staff, path) do
+  def network_working_branch(staff, path, branches) do
     if DelivestWeb.StaffNav.network_report_path?(path) do
-      case DelivestWeb.Hooks.StaffActiveBranch.preferred_or_only(staff) do
-        {:ok, branch} -> branch
-        _ -> nil
-      end
+      Enum.find(branches, &(&1.id == staff.last_selected_branch_id)) ||
+        case branches do
+          [branch] -> branch
+          _ -> nil
+        end
     end
   end
 
