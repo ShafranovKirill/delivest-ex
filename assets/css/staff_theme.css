@@ -206,7 +206,7 @@ html[data-staff-ui] .staff-branch-label > span { display: block; min-width: 0; o
 html[data-staff-ui] .staff-franchise-name { font-size: 0.875rem; font-weight: 500; line-height: 1rem; }
 html[data-staff-ui] .staff-branch-name { color: var(--staff-muted-fg); font-size: 0.75rem; font-weight: 400; line-height: 0.875rem; }
 html[data-staff-ui] .staff-branch-name:only-child { color: inherit; font-size: 0.875rem; font-weight: 500; line-height: 1rem; }
-html[data-staff-ui] .staff-branch-mark { width: 1.75rem; height: 1.75rem; flex: none; object-fit: contain; }
+html[data-staff-ui] .staff-branch-mark { width: 1.5625rem; height: 1.5625rem; flex: none; object-fit: contain; }
 html[data-staff-ui] .staff-sidebar-brand-icon img { width: 1rem; height: 1rem; }
 html[data-staff-ui] .staff-profile-trigger {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--staff-line) 65%, transparent), 0 1px 2px rgb(0 0 0 / 5%);
