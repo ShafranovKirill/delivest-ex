@@ -283,7 +283,7 @@ defmodule DelivestWeb.StaffSidebar do
       >
         <.icon name={@item.icon} class="staff-sidebar-menu-icon" />
         <span>{@item.label}</span>
-        <.icon name="chevron-right" class="staff-sidebar-disclosure" />
+        <.icon name="chevron-down" class="staff-sidebar-disclosure" />
       </summary>
       {render_slot(@inner_block)}
     </details>
