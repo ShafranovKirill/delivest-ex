@@ -173,8 +173,10 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
       assert Enum.count(pages, &(&1.id == :statistics)) ==
                if("statistics.read" in permissions, do: 1, else: 0)
 
-      assert Enum.any?(pages, &(&1.id == :network_sales)) ==
+      assert Enum.any?(pages, &(&1.id == :network_overview)) ==
                "franchise.read" in permissions
+
+      refute Enum.any?(pages, &(&1.id == :network_sales))
 
       if "statistics.read" in permissions do
         assert Enum.find(pages, &(&1.id == :statistics)).path ==
@@ -239,7 +241,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
              [:statistics, :analytics_acquisition]
   end
 
-  test "network analytics uses all franchise branches with franchise permission" do
+  test "network navigation stays flat while legacy reports remain direct URLs" do
     allowed = insert(:branch)
     other = insert(:branch)
 
@@ -254,23 +256,23 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     insert(:staff_branch, staff: staff, branch: allowed)
     staff = Repo.preload(staff, [:role, :branches])
 
-    assert :network_sources in Enum.map(network_report_entries(staff), & &1.id)
+    assert Enum.map(network_report_entries(staff), & &1.id) == [:network_overview]
 
     assert {:ok, _} = Features.configure("yandex_ads", :franchise, true, actor: "test")
     assert {:ok, _} = Features.configure("yandex_costs", :franchise, true, actor: "test")
-    assert :network_advertising in Enum.map(network_report_entries(staff), & &1.id)
+    assert Enum.map(network_report_entries(staff), & &1.id) == [:network_overview]
 
     assert {:ok, _} =
              Features.configure("analytics_links", {:branch, allowed.id}, true, actor: "test")
 
-    assert :network_sources in Enum.map(network_report_entries(staff), & &1.id)
+    assert Enum.map(network_report_entries(staff), & &1.id) == [:network_overview]
 
     assert {:ok, _} = Features.configure("analytics_extended", :franchise, true, actor: "test")
 
     assert {:ok, _} =
              Features.configure("analytics_extended", {:branch, allowed.id}, true, actor: "test")
 
-    assert :network_customers in Enum.map(network_report_entries(staff), & &1.id)
+    assert Enum.map(network_report_entries(staff), & &1.id) == [:network_overview]
 
     limited = insert(:staff, role: insert(:role, permissions: ["statistics.read"]))
     insert(:staff_branch, staff: limited, branch: allowed)
@@ -288,8 +290,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
   defp network_report_entries(staff) do
     DelivestWeb.StaffNav.entries(staff, nil)
     |> Enum.flat_map(& &1.entries)
-    |> Enum.find(&(&1.id == :network_reports))
-    |> then(fn group -> if group, do: group.items, else: [] end)
+    |> Enum.filter(&(&1.id == :network_overview))
   end
 
   test "advertising feature link requires franchise viewing" do
@@ -320,10 +321,10 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
       insert(:staff, role: insert(:role, permissions: ["statistics.network"]))
       |> Repo.preload([:role, :branches])
 
-    assert :network_summary in Enum.map(network_report_entries(franchise_reader), & &1.id)
+    assert Enum.map(network_report_entries(franchise_reader), & &1.id) == [:network_overview]
     assert network_report_entries(old_network_reader) == []
 
-    assert DelivestWeb.CommandSearch.run(franchise_reader, nil, "Sales")
+    refute DelivestWeb.CommandSearch.run(franchise_reader, nil, "Sales")
            |> Enum.flat_map(& &1.items)
            |> Enum.any?(&(&1.path == "/staff/network/sales"))
 
@@ -367,6 +368,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
   end
 
   test "global statistics renders franchise report without an active branch", %{conn: conn} do
+    assert {:ok, _} = Features.configure("analytics_franchise", :franchise, true, actor: "host")
     branch = insert(:branch)
     conn = login(conn, ["franchise.read"], [branch])
 
@@ -377,8 +379,9 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(view, "#statistics-filter")
 
-    assert has_element?(view, "#header-network-scope")
-    assert has_element?(view, "#header-network-return[href='/staff/b/#{branch.slug}/dashboard']")
+    assert has_element?(view, "#header-branch-static .staff-branch-name", branch.name)
+    refute has_element?(view, "#network-compare-button")
+    refute has_element?(view, "#network-overview-tabs")
     refute has_element?(view, "#statistics-scope")
   end
 
@@ -395,15 +398,15 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     refute has_element?(view, "#sidebar-section-nav-analytics_comparison")
   end
 
-  test "network reader without branch grants has no branch return link", %{conn: conn} do
-    branch = insert(:branch)
+  test "network reader without branch grants has no branch selector", %{conn: conn} do
+    insert(:branch)
     conn = login(conn, ["franchise.read"], [])
 
     {:ok, view, _} = live(conn, ~p"/staff/network")
 
-    assert has_element?(view, "#header-network-scope")
-    refute has_element?(view, "#header-network-return")
-    refute has_element?(view, "#header-network-return[href='/staff/b/#{branch.slug}/dashboard']")
+    refute has_element?(view, "#header-branch")
+    refute has_element?(view, "#header-branch-static")
+    refute has_element?(view, "#header-network-scope")
   end
 
   test "network navigation rerenders without SQL", %{conn: conn} do
@@ -515,14 +518,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     assert URI.parse(target).path == "/staff/network/channels"
     {:ok, channels, _} = live(conn, target)
 
-    assert has_element?(channels, "#sidebar-group-network_reports[open]")
-
-    assert has_element?(
-             channels,
-             "#sidebar-section-nav-network_channels[aria-current='page'][href^='/staff/network/channels?']"
-           )
-
-    assert_sidebar_period(channels, "#sidebar-section-nav-network_sources")
+    assert has_element?(channels, "#sidebar-overview-network[data-active='true']")
   end
 
   defp assert_sidebar_period(view, selector) do

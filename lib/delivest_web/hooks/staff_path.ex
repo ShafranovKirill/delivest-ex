@@ -74,10 +74,20 @@ defmodule DelivestWeb.Hooks.StaffPath do
       end)
 
     branch =
-      if DelivestWeb.StaffNav.network_report_path?(path) or
-           DelivestWeb.StaffNav.network_analytics_path?(path),
-         do: nil,
-         else: url_branch || DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns)
+      cond do
+        DelivestWeb.StaffNav.network_analytics_path?(path) ->
+          nil
+
+        DelivestWeb.StaffNav.network_report_path?(path) ->
+          DelivestWeb.StaffHeader.network_working_branch(
+            assigns.current_staff,
+            path,
+            assigns[:navigation_allowed_branches] || []
+          )
+
+        true ->
+          url_branch || DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns)
+      end
 
     branch = if branch, do: Delivest.Identity.prepare_branch_form(branch)
 
@@ -85,7 +95,7 @@ defmodule DelivestWeb.Hooks.StaffPath do
       DelivestWeb.StaffNav.entries(
         assigns.current_staff,
         branch,
-        if(branch, do: assigns[:current_branch])
+        if(branch, do: assigns[:current_branch] || branch)
       )
 
     local_entries =

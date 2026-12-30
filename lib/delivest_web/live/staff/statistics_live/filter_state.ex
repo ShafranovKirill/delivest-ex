@@ -171,6 +171,9 @@ defmodule DelivestWeb.Staff.StatisticsLive.FilterState do
         if assigns.section, do: "/analytics/#{assigns.section}", else: "/statistics"
       else
         case tab || assigns.tab do
+          "sales" when assigns.live_action == :network_summary ->
+            "/network"
+
           "overview" ->
             "/network"
 

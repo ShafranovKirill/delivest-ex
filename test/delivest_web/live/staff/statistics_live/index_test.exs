@@ -160,18 +160,15 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     refute has_element?(view, "#statistics-heatmap-detail tbody a")
   end
 
-  test "network heatmap ignores requested branch and does not expose order links", %{conn: conn} do
+  test "network overview ignores a requested branch", %{conn: conn} do
     {conn, _active_branch} = login(conn, ["statistics.read", "franchise.read", "orders.read"])
     branch = insert(:branch)
     staff = Delivest.Repo.get!(Delivest.Identity.Staff, Plug.Conn.get_session(conn, "staff_id"))
     insert(:staff_branch, staff: staff, branch: branch)
 
-    cell = %{"day" => "1", "hour" => "12"}
-
     {:ok, view, _} = live(conn, ~p"/staff/network")
-    render_hook(view, "heatmap_detail", cell)
-    assert has_element?(view, "#statistics-heatmap-detail tbody tr")
-    refute has_element?(view, "#statistics-heatmap-detail tbody a")
+    assert has_element?(view, "#statistics-sales-detail")
+    refute has_element?(view, "#statistics-heatmap-detail")
 
     assert {:error, {:redirect, %{to: "/staff/network?"}}} =
              live(conn, "/staff/network?heatmap_branch=#{branch.id}")
@@ -665,7 +662,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
 
     {:ok, view, _} = live(conn, ~p"/staff/network?period=today")
 
-    assert has_element?(view, "#statistics-overview-branches")
+    assert has_element?(view, "#network-sales-branches")
     refute has_element?(view, "#statistics-network-branch")
     assert :sys.get_state(view.pid).socket.assigns.overview.summary.revenue == 120_000
 
@@ -781,23 +778,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     assert state.socket.assigns.kitchen_status == nil
     assert state.socket.assigns.kitchen_late_orders == []
     refute Map.has_key?(state.socket.assigns.flash, "info")
-    assert has_element?(view, "#statistics-overview")
-    assert has_element?(view, "#statistics-overview-sales-plot[data-chart]")
-    assert has_element?(view, "#statistics-delivery-quality-chart[data-chart]")
-    assert has_element?(view, "#statistics-delivery-quality-data")
-    view |> element("#statistics-delivery-quality-data tbody button") |> render_click()
-    assert has_element?(view, "#statistics-delivery-quality-detail")
-
-    view
-    |> element("#statistics-delivery-quality-sheet-sheet [data-sheet-close]")
-    |> render_click()
-
-    refute has_element?(view, "#statistics-delivery-quality-detail")
+    assert has_element?(view, "#statistics-sales-detail")
+    assert has_element?(view, "#statistics-sales-charts [data-chart]")
+    assert has_element?(view, "#network-products-detail")
+    assert has_element?(view, "#network-categories-detail")
+    assert has_element?(view, "#network-branches-detail")
 
     assert render_click(view, "overdue_confirm", %{"id" => Ecto.UUID.generate()}) =~
              "Permission denied"
 
-    assert has_element?(view, "#statistics-overview")
+    assert has_element?(view, "#statistics-sales-detail")
   end
 
   test "automatic refresh advances relative periods after local midnight without resetting drafts",

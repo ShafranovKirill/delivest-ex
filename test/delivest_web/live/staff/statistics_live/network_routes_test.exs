@@ -34,16 +34,20 @@ defmodule DelivestWeb.Staff.StatisticsLive.NetworkRoutesTest do
     for path <- @all_routes do
       view =
         case live(conn, path <> "?period=today") do
-          {:ok, view, _} -> view
-          other -> flunk("#{path}: #{inspect(other)}")
+          {:ok, view, _} ->
+            view
+
+          {:error, {:redirect, %{to: target}}} when path == "/staff/network/comparison" ->
+            {:ok, view, _} = live(conn, target)
+            view
+
+          other ->
+            flunk("#{path}: #{inspect(other)}")
         end
 
       assert has_element?(view, "#staff-page-header") or has_element?(view, "#advertising-period")
 
-      assert has_element?(
-               view,
-               "#sidebar-group-network_reports [aria-current='page'][href^='#{path}']"
-             )
+      assert has_element?(view, "#sidebar-overview-network[data-active='true']")
     end
 
     admin = insert(:staff, role: insert(:role, permissions: ["admin"]))
@@ -53,13 +57,19 @@ defmodule DelivestWeb.Staff.StatisticsLive.NetworkRoutesTest do
       init_test_session(recycle(conn), %{"staff_id" => admin.id, "active_branch_id" => branch.id})
 
     for path <- @all_routes do
-      {:ok, view, _} = live(admin_conn, path <> "?period=today")
+      view =
+        case live(admin_conn, path <> "?period=today") do
+          {:ok, view, _} ->
+            view
+
+          {:error, {:redirect, %{to: target}}} when path == "/staff/network/comparison" ->
+            {:ok, view, _} = live(admin_conn, target)
+            view
+        end
+
       assert has_element?(view, "#staff-page-header") or has_element?(view, "#advertising-period")
 
-      assert has_element?(
-               view,
-               "#sidebar-group-network_reports [aria-current='page'][href^='#{path}']"
-             )
+      assert has_element?(view, "#sidebar-overview-network[data-active='true']")
     end
   end
 
@@ -87,7 +97,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.NetworkRoutesTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
     for {path, tab} <- [
-          {"/staff/network", "overview"},
+          {"/staff/network", "sales"},
           {"/staff/network/sales", "sales"},
           {"/staff/network/products", "products"},
           {"/staff/network/categories", "categories"},
@@ -107,15 +117,50 @@ defmodule DelivestWeb.Staff.StatisticsLive.NetworkRoutesTest do
     assert :sys.get_state(view.pid).socket.assigns.tab == "products"
   end
 
-  test "network summary links to report pages without a branch picker", %{conn: conn} do
+  test "network overview keeps sales disclosures on the page", %{conn: conn} do
+    insert(:branch)
+    insert(:branch)
+    assert {:ok, _} = Features.configure("analytics_franchise", :franchise, true, actor: "host")
     staff = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
     conn = init_test_session(conn, %{"staff_id" => staff.id})
     {:ok, view, _} = live(conn, "/staff/network?period=today")
 
-    assert has_element?(view, "#statistics-orders-link[href^='/staff/network/orders?']")
-    assert has_element?(view, "#statistics-cancelled-link[href^='/staff/network/cancellations?']")
+    assert has_element?(view, "#network-compare-button")
+    refute has_element?(view, "#network-overview-tabs")
+
+    assert has_element?(view, "#network-products-detail #network-products")
+    assert has_element?(view, "#network-categories-detail #network-categories")
+    assert has_element?(view, "#network-branches-detail #network-sales-branches")
+    refute has_element?(view, "#main-sidebar a[href='/staff/network/sales']")
     refute has_element?(view, "#statistics-refunds-link")
     refute has_element?(view, "#statistics-heatmap-branch-select")
+  end
+
+  test "comparison selects two branches and keeps them through a period change", %{conn: conn} do
+    first = insert(:branch)
+    second = insert(:branch)
+    third = insert(:branch)
+    assert {:ok, _} = Features.configure("analytics_franchise", :franchise, true, actor: "host")
+    staff = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+    {:ok, view, _} = live(conn, "/staff/network?period=today")
+
+    view |> element("#network-compare-button") |> render_click()
+    assert has_element?(view, "#network-comparison-panel")
+
+    view
+    |> form("#network-comparison-form", %{"left" => first.id, "right" => second.id})
+    |> render_change()
+
+    assert has_element?(view, "#network-compare-#{first.id}")
+    assert has_element?(view, "#network-compare-#{second.id}")
+    refute has_element?(view, "#network-compare-#{third.id}")
+
+    view |> form("#statistics-filter", %{"period" => "yesterday"}) |> render_change()
+    assert String.contains?(assert_patch(view), "period=yesterday")
+    assert has_element?(view, "#network-comparison-panel")
+    assert has_element?(view, "#network-compare-#{first.id}")
+    assert has_element?(view, "#network-compare-#{second.id}")
   end
 
   test "network URL strips branch filters and query tab overrides", %{conn: conn} do

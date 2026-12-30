@@ -31,7 +31,7 @@ defmodule DelivestWeb.Staff.AnalyticsLive.PlaceholderTest do
       assert has_element?(view, "#statistics-report-state")
       refute has_element?(view, "#analytics-placeholder")
       refute has_element?(view, "#statistics-scope")
-      assert has_element?(view, "#sidebar-group-network_reports a[href^='/staff/network']")
+      assert has_element?(view, "#sidebar-overview-network[data-active='true']")
     end
   end
 

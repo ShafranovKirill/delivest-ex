@@ -24,8 +24,6 @@ defmodule DelivestWeb.BranchSwitcher do
   attr :franchise_name, :string, default: nil
   attr :section, :string, default: nil
   attr :from, :string, default: nil
-  attr :aggregate, :boolean, default: false
-  attr :aggregate_label, :string, default: nil
 
   def branch_switcher(assigns) do
     source = assigns.from || "/staff/dashboard"
@@ -39,28 +37,20 @@ defmodule DelivestWeb.BranchSwitcher do
     assigns =
       assign(assigns,
         branch_links: branch_links,
-        scope_label:
-          if(assigns.current_branch,
-            do: assigns.current_branch.name,
-            else:
-              if(assigns.aggregate,
-                do: assigns.aggregate_label || gettext("All accessible branches"),
-                else: gettext("Network")
-              )
-          )
+        scope_label: assigns.current_branch && assigns.current_branch.name
       )
 
     ~H"""
     <.link
       :if={length(@branches) <= 1}
       id="header-branch-static"
-      href={~p"/staff"}
+      href={DelivestWeb.StaffBranchPath.home(@current_branch)}
       class="staff-branch-static"
     >
       <img src={~p"/images/admin/logo-gray.svg"} alt="" class="staff-branch-mark" />
       <.branch_label
         franchise_name={@franchise_name}
-        branch_name={if @branches == [], do: @scope_label, else: hd(@branches).name}
+        branch_name={@scope_label}
       />
     </.link>
     <details

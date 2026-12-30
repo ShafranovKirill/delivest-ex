@@ -20,7 +20,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     assert has_element?(
              lv,
-             "#staff-header #header-branch-static[href='/staff'] .staff-branch-mark"
+             "#staff-header #header-branch-static .staff-branch-mark"
            )
 
     assert has_element?(
@@ -323,7 +323,8 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     refute has_element?(lv, "main h1")
   end
 
-  test "header scope follows URL rather than a saved branch", %{conn: conn} do
+  test "header switcher retains the working branch across network pages", %{conn: conn} do
+    assert {:ok, _} = Features.configure("analytics_franchise", :franchise, true, actor: "host")
     center = insert(:branch, name: "Center")
     north = insert(:branch, name: "North")
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
@@ -332,7 +333,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => center.id})
 
     {:ok, global, _} = live(conn, ~p"/staff/settings")
-    assert has_element?(global, "#staff-header #header-branch summary[aria-label='Network']")
+    assert has_element?(global, "#staff-header #header-branch summary[aria-label='Center']")
     assert has_element?(global, "#header-branch summary .staff-branch-mark")
 
     assert has_element?(
@@ -341,7 +342,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
              Delivest.Franchise.get_settings().name
            )
 
-    assert has_element?(global, "#header-branch summary .staff-branch-name", "Network")
+    assert has_element?(global, "#header-branch summary .staff-branch-name", "Center")
     assert has_element?(global, "#header-branch-menu a[data-branch-option='Center']")
     assert has_element?(global, "#header-branch-menu a[data-branch-option='North']")
     refute has_element?(global, "#header-branch-menu a:not([data-branch-option])")
@@ -349,13 +350,12 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     refute has_element?(global, "#header-branch-menu #branch-picker-home")
 
     {:ok, network, _} = live(conn, ~p"/staff/network")
-    assert has_element?(network, "#header-network-scope .staff-branch-name", "Entire network")
-
-    assert has_element?(
-             network,
-             "#header-network-scope .staff-franchise-name",
-             Delivest.Franchise.get_settings().name
-           )
+    assert has_element?(network, "#header-branch summary[aria-label='Center']")
+    refute has_element?(network, "#header-network-scope")
+    assert has_element?(network, "#network-compare-button")
+    refute has_element?(network, "#network-overview-tabs")
+    assert has_element?(network, "#nav-section-main a[href='/staff/b/#{center.slug}/products']")
+    refute has_element?(network, "#nav-section-main a[href='/staff/b/#{north.slug}/products']")
 
     {:ok, edit, _} = live(conn, ~p"/staff/branches/#{north.slug}/edit")
     assert has_element?(edit, "#staff-header #header-branch summary[aria-label='North']")
@@ -364,7 +364,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     assert has_element?(delivery, "#staff-header #header-branch summary[aria-label='Center']")
 
     {:ok, dadata, _} = live(conn, ~p"/staff/b/#{center}/integrations/dadata")
-    assert has_element?(dadata, "#staff-header #header-branch summary[aria-label='Network']")
+    assert has_element?(dadata, "#staff-header #header-branch summary[aria-label='Center']")
 
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{center}/dashboard")
     assert has_element?(scoped, "#staff-header #header-branch summary[aria-label='Center']")

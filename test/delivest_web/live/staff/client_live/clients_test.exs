@@ -150,7 +150,8 @@ defmodule DelivestWeb.Staff.ClientLive.ClientsTest do
 
     conn = init_test_session(conn, %{"staff_id" => staff.id})
     {:ok, neutral, _} = live(conn, ~p"/staff/clients")
-    assert has_element?(neutral, "#header-branch summary[aria-label='Network']")
+    assert has_element?(neutral, "#header-branch summary")
+    refute has_element?(neutral, "#header-branch summary[aria-label='Network']")
 
     conn = get(conn, "/staff/branches/select/#{first.id}")
     assert redirected_to(conn) == "/staff/b/#{first.slug}/orders"

@@ -314,7 +314,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
     assert redirected_to(conn) == "/staff/branches/select"
   end
 
-  test "network navigation requires an explicit branch despite a saved branch", ctx do
+  test "network navigation retains the saved branch sidebar destinations", ctx do
     grant_franchise_read(ctx.staff)
 
     conn =
@@ -324,11 +324,14 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
       })
 
     {:ok, network, _} = live(conn, ~p"/staff/network")
-    assert has_element?(network, "#sidebar-group-network_reports")
+    assert has_element?(network, "#sidebar-overview-network[data-active='true']")
 
-    for branch <- [ctx.own, ctx.second] do
-      refute has_element?(network, "#nav-section-main a[href='/staff/b/#{branch.slug}/products']")
-    end
+    assert has_element?(network, "#nav-section-main a[href='/staff/b/#{ctx.own.slug}/products']")
+
+    refute has_element?(
+             network,
+             "#nav-section-main a[href='/staff/b/#{ctx.second.slug}/products']"
+           )
 
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{ctx.own}/products")
     assert has_element?(scoped, "#nav-section-main a[href='/staff/b/#{ctx.own.slug}/products']")

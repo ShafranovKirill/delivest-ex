@@ -1,16 +1,18 @@
 <% branches = assigns[:staff_branches] || [] %>
 <% settings_branch = DelivestWeb.StaffHeader.settings_branch(assigns) %>
 <% actual_scope_branch = DelivestWeb.StaffHeader.scope_branch_from_assigns(assigns) %>
-<% navigation_branch = DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns) %>
 <% network_report = DelivestWeb.StaffNav.network_report_path?(assigns[:current_path]) %>
-<% network_working_branch =
-  DelivestWeb.StaffHeader.network_working_branch(
-    @current_staff,
-    assigns[:current_path],
-    assigns[:navigation_allowed_branches] || []
-  ) %>
 <% navigation_branch =
-  if network_report or DelivestWeb.StaffNav.network_analytics_path?(assigns[:current_path]),
+  if network_report,
+    do:
+      DelivestWeb.StaffHeader.network_working_branch(
+        @current_staff,
+        assigns[:current_path],
+        assigns[:navigation_allowed_branches] || []
+      ),
+    else: DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns) %>
+<% navigation_branch =
+  if DelivestWeb.StaffNav.network_analytics_path?(assigns[:current_path]),
     do: nil,
     else: navigation_branch %>
 <% prepared_navigation = assigns[:prepared_staff_navigation] %>
@@ -143,8 +145,7 @@
   <DelivestWeb.StaffHeader.staff_header
     current_staff={@current_staff}
     current_branch={assigns[:current_branch]}
-    network_working_branch={network_working_branch}
-    staff_branches={assigns[:staff_branches] || []}
+    staff_branches={assigns[:navigation_allowed_branches] || []}
     franchise_name={assigns[:staff_franchise_name]}
     current_path={assigns[:current_path]}
     current_uri={assigns[:current_uri]}
@@ -163,7 +164,11 @@
     }
     group_title={
       if network_report,
-        do: gettext("Network overview"),
+        do:
+          if(assigns[:page_title] == gettext("Network overview"),
+            do: nil,
+            else: gettext("Network overview")
+          ),
         else:
           DelivestWeb.StaffHeader.group_title(
             local_entries,
@@ -236,7 +241,7 @@
     current_branch={assigns[:current_branch]}
     scope_branch={actual_scope_branch}
     navigation_branch={navigation_branch}
-    staff_branches={assigns[:staff_branches] || []}
+    staff_branches={assigns[:navigation_allowed_branches] || []}
     current_path={assigns[:current_path]}
     current_uri={assigns[:current_uri]}
     current_page={assigns[:current_page]}

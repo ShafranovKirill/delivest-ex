@@ -21,7 +21,7 @@ defmodule DelivestWeb.StaffSidebar do
     network_report? = DelivestWeb.StaffNav.network_report_path?(assigns.current_path)
 
     navigation_branch =
-      if network_analytics? or network_report?,
+      if network_analytics?,
         do: nil,
         else: assigns.navigation_branch || assigns.current_branch
 
@@ -33,7 +33,7 @@ defmodule DelivestWeb.StaffSidebar do
         DelivestWeb.StaffNav.entries(
           assigns.current_staff,
           navigation_branch,
-          if(network_analytics? or network_report?, do: nil, else: assigns.current_branch)
+          if(network_analytics?, do: nil, else: assigns.current_branch || navigation_branch)
         )
 
     entries =
@@ -46,8 +46,18 @@ defmodule DelivestWeb.StaffSidebar do
               section
               | entries:
                   Enum.map(items, fn
-                    %{id: :dashboard} = item -> %{item | path: ~p"/staff/dashboard"}
-                    item -> item
+                    %{id: :dashboard} = item ->
+                      branch =
+                        DelivestWeb.StaffHeader.network_working_branch(
+                          assigns.current_staff,
+                          assigns.current_path,
+                          assigns.staff_branches
+                        )
+
+                      %{item | path: DelivestWeb.StaffBranchPath.home(branch)}
+
+                    item ->
+                      item
                   end)
             }
 
@@ -79,6 +89,7 @@ defmodule DelivestWeb.StaffSidebar do
       end
 
     return_source = assigns.current_uri || assigns.current_path
+    navigation_scope = if(network_report?, do: navigation_branch, else: assigns.scope_branch)
 
     entries =
       Enum.map(entries, fn section ->
@@ -87,12 +98,12 @@ defmodule DelivestWeb.StaffSidebar do
           | entries:
               Enum.map(
                 section.entries,
-                &contextual_entry(&1, assigns.scope_branch, return_source)
+                &contextual_entry(&1, navigation_scope, return_source)
               )
         }
       end)
 
-    assigns = assign(assigns, entries: entries)
+    assigns = assign(assigns, entries: entries, navigation_scope: navigation_scope)
 
     ~H"""
     <aside
@@ -157,12 +168,12 @@ defmodule DelivestWeb.StaffSidebar do
                     navigation_branch={@navigation_branch}
                     current_page={@current_page}
                     current_path={@current_path}
-                    scope_branch={@scope_branch}
+                    scope_branch={@navigation_scope}
                     return_source={@current_uri || @current_path}
                   />
                 </.sidebar_details>
               <% else %>
-                <.nav_link item={entry} current_page={@current_page} />
+                <.nav_link item={entry} current_page={@current_page} current_path={@current_path} />
               <% end %>
             </li>
           </ul>
@@ -184,7 +195,7 @@ defmodule DelivestWeb.StaffSidebar do
                   branches={@staff_branches}
                   selected={@navigation_branch && @navigation_branch.id}
                   current_path={@current_path}
-                  scope_branch={@scope_branch}
+                  scope_branch={@navigation_scope}
                   return_source={@current_uri || @current_path}
                   prepared_settings={@prepared_settings}
                 />
@@ -212,6 +223,8 @@ defmodule DelivestWeb.StaffSidebar do
   defp contextual_entry(%{kind: :group, items: items} = group, scope_branch, return_source) do
     %{group | items: Enum.map(items, &contextual_entry(&1, scope_branch, return_source))}
   end
+
+  defp contextual_entry(%{id: :dashboard} = item, _scope_branch, _return_source), do: item
 
   defp contextual_entry(%{path: path} = item, scope_branch, return_source) do
     %{
@@ -295,17 +308,28 @@ defmodule DelivestWeb.StaffSidebar do
 
   attr :item, :map, required: true
   attr :current_page, :atom, default: nil
+  attr :current_path, :string, default: nil
 
   defp nav_link(assigns) do
     ~H"""
     <.link
+      id={if(@item.id == :network_overview, do: "sidebar-overview-network")}
       navigate={@item.path}
       title={@item.label}
       aria-label={@item.label}
       data-slot="sidebar-menu-button"
       data-sidebar="menu-button"
-      data-active={to_string(@current_page in @item.pages)}
-      aria-current={@current_page in @item.pages && "page"}
+      data-active={
+        to_string(
+          @current_page in @item.pages ||
+            (@item.id == :network_overview && DelivestWeb.StaffNav.network_report_path?(@current_path))
+        )
+      }
+      aria-current={
+        (@current_page in @item.pages ||
+           (@item.id == :network_overview && DelivestWeb.StaffNav.network_report_path?(@current_path))) &&
+          "page"
+      }
       class="staff-sidebar-button"
     >
       <.icon name={@item.icon} class="staff-sidebar-menu-icon" />

@@ -241,7 +241,7 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
              )
 
     {:ok, network, _} = live(conn, ~p"/staff/franchise/brand")
-    assert has_element?(network, "#header-branch summary[aria-label='Network']")
+    assert has_element?(network, "#header-branch summary[aria-label='#{saved.name}']")
     assert has_element?(network, "#nav-section-main a[href='/staff/dashboard']")
 
     assert has_element?(

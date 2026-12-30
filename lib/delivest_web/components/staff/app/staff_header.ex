@@ -3,7 +3,6 @@ defmodule DelivestWeb.StaffHeader do
 
   attr :current_staff, :map, default: nil
   attr :current_branch, :map, default: nil
-  attr :network_working_branch, :map, default: nil
   attr :staff_branches, :list, default: []
   attr :franchise_name, :string, default: nil
   attr :current_path, :string, default: nil
@@ -33,7 +32,15 @@ defmodule DelivestWeb.StaffHeader do
     branch = scope_branch(assigns.current_path, assigns.current_branch, assigns.settings_branch)
 
     switcher_branch =
-      if client_path?(assigns.current_path), do: assigns.current_branch, else: branch
+      if branch && Enum.any?(assigns.staff_branches, &(&1.id == branch.id)) do
+        branch
+      else
+        network_working_branch(
+          assigns.current_staff,
+          assigns.current_path,
+          assigns.staff_branches
+        )
+      end
 
     assigns = assign(assigns, scope_branch: branch, switcher_branch: switcher_branch)
 
@@ -79,39 +86,14 @@ defmodule DelivestWeb.StaffHeader do
         class="h-6 w-px shrink-0 bg-base-300"
       />
       <div id="staff-header-branch" class="staff-header-branch flex min-w-0 items-center">
-        <div
-          :if={DelivestWeb.StaffNav.network_report_path?(@current_path)}
-          id="header-network-scope"
-          class="staff-branch-static"
-        >
-          <img src={~p"/images/admin/logo-gray.svg"} alt="" class="staff-branch-mark" />
-          <DelivestWeb.BranchSwitcher.branch_label
-            franchise_name={@franchise_name}
-            branch_name={gettext("Entire network")}
-          />
-        </div>
         <DelivestWeb.BranchSwitcher.branch_switcher
-          :if={!DelivestWeb.StaffNav.network_report_path?(@current_path)}
+          :if={@switcher_branch}
           current_branch={@switcher_branch}
           branches={@staff_branches}
           franchise_name={@franchise_name}
           section={DelivestWeb.StaffBranchPath.section(@current_path)}
           from={@current_uri || @current_path}
-          aggregate={
-            @current_path in ~w(/staff/dashboard /staff/statistics /staff/analytics/channels /staff/analytics/sources /staff/analytics/funnel /staff/analytics/customers /staff/analytics/comparison /staff/analytics/advertising)
-          }
-          aggregate_label={if(@current_path == "/staff/dashboard", do: gettext("All branches"))}
         />
-        <.button
-          :if={DelivestWeb.StaffNav.network_report_path?(@current_path) && @network_working_branch}
-          variant="outline"
-          id="header-network-return"
-          navigate={DelivestWeb.StaffBranchPath.home(@network_working_branch)}
-          class="truncate"
-          title={gettext("Branch overview")}
-        >
-          <span class="truncate">{@network_working_branch.name}</span>
-        </.button>
       </div>
       <div class="staff-header-title-wrap min-w-0">
         <h1
@@ -362,14 +344,9 @@ defmodule DelivestWeb.StaffHeader do
     end
   end
 
-  def network_working_branch(staff, path, branches) do
-    if DelivestWeb.StaffNav.network_report_path?(path) do
-      Enum.find(branches, &(&1.id == staff.last_selected_branch_id)) ||
-        case branches do
-          [branch] -> branch
-          _ -> nil
-        end
-    end
+  def network_working_branch(staff, _path, branches) do
+    Enum.find(branches, &(&1.id == staff.last_selected_branch_id)) ||
+      List.first(branches)
   end
 
   def header_page_title(_entries, _settings_entries, _path, page_title, action)
@@ -394,10 +371,6 @@ defmodule DelivestWeb.StaffHeader do
   def scope_branch_from_assigns(assigns) do
     scope_branch(assigns[:current_path], assigns[:current_branch], settings_branch(assigns))
   end
-
-  defp client_path?("/staff/clients"), do: true
-  defp client_path?("/staff/clients/" <> _rest), do: true
-  defp client_path?(_), do: false
 
   def scope_branch(path, current_branch, settings_branch) do
     cond do
