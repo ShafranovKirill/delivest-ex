@@ -7,7 +7,7 @@ defmodule Delivest.SiteSnapshot.MediaTransfer do
   require Logger
 
   alias Delivest.Media
-  alias Delivest.SiteSnapshot.{Archive, Assets}
+  alias Delivest.SiteSnapshot.{Archive, Assets, Storage}
 
   def export_branch_blobs(data) do
     files = Enum.map(data["media"], &{&1["bucket"], &1["key"]})
@@ -42,8 +42,8 @@ defmodule Delivest.SiteSnapshot.MediaTransfer do
       {:error, :archive_too_large}
     else
       Enum.reduce_while(refs, {:ok, %{}, 0}, fn {bucket, key}, {:ok, acc, total} ->
-        case ExAws.S3.get_object(bucket, key) |> ExAws.request() do
-          {:ok, %{body: body}}
+        case Storage.get(bucket, key) do
+          {:ok, body}
           when byte_size(body) <= max_file and total + byte_size(body) <= max_archive ->
             if Assets.image_type(body) do
               {:cont, {:ok, Map.put(acc, "#{bucket}/#{key}", body), total + byte_size(body)}}
@@ -71,16 +71,15 @@ defmodule Delivest.SiteSnapshot.MediaTransfer do
       bucket = Media.public_bucket()
 
       result =
-        case ExAws.S3.get_object(bucket, key) |> ExAws.request() do
-          {:ok, %{body: existing}} when existing == body ->
+        case Storage.get(bucket, key) do
+          {:ok, existing} when existing == body ->
             :existing
 
           {:ok, _} ->
             {:error, :media_conflict}
 
           {:error, {:http_error, 404, _}} ->
-            ExAws.S3.put_object(bucket, key, body, content_type: Assets.image_type(body))
-            |> ExAws.request()
+            Storage.put(bucket, key, body, Assets.image_type(body))
 
           error ->
             error
@@ -98,7 +97,7 @@ defmodule Delivest.SiteSnapshot.MediaTransfer do
         :existing ->
           {:cont, {:ok, mapping, keys}}
 
-        {:ok, _} ->
+        :ok ->
           {:cont, {:ok, mapping, [key | keys]}}
 
         _ ->
@@ -117,8 +116,8 @@ defmodule Delivest.SiteSnapshot.MediaTransfer do
   def cleanup(keys) do
     failed =
       Enum.reject(keys, fn key ->
-        case ExAws.S3.delete_object(Media.public_bucket(), key) |> ExAws.request() do
-          {:ok, _} -> true
+        case Storage.delete(Media.public_bucket(), key) do
+          :ok -> true
           _ -> false
         end
       end)

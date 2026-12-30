@@ -10,13 +10,25 @@ defmodule Delivest.SiteSnapshot do
 
   alias Delivest.{Audit, Identity, Repo}
   alias Delivest.Identity.Branch
-  alias Delivest.SiteSnapshot.{Apply, Archive, Export, Fields, ImportPlan, MediaTransfer}
+
+  alias Delivest.SiteSnapshot.{
+    Apply,
+    Archive,
+    Export,
+    Fields,
+    ImportPlan,
+    LinkAudit,
+    MediaTransfer
+  }
 
   @max_archive 100 * 1024 * 1024
 
   def build_id, do: Archive.build_id()
   def max_archive, do: @max_archive
   def sections, do: Fields.sections()
+
+  @doc "Read-only counts by object type; contains no storage references or record data."
+  def audit_storage_links, do: LinkAudit.run()
 
   def export(staff, branch_id, destination \\ :memory) do
     with :ok <- authorize(staff, branch_id, :read),
@@ -72,6 +84,10 @@ defmodule Delivest.SiteSnapshot do
       end
     else
       {:error, :forbidden} = error ->
+        error
+
+      {:error, reason} = error
+      when reason in [:invalid_archive, :different_build, :archive_too_large] ->
         error
 
       {:error, reason} = error ->
@@ -138,6 +154,10 @@ defmodule Delivest.SiteSnapshot do
       end
     else
       {:error, :forbidden} = error ->
+        error
+
+      {:error, reason} = error
+      when reason in [:invalid_archive, :different_build, :archive_too_large] ->
         error
 
       {:error, reason} = error ->

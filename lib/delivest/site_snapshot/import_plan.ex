@@ -337,11 +337,8 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
       nil ->
         id
 
-      %MediaFile{owner_id: nil} ->
-        id
-
-      %MediaFile{owner_id: owner_id} ->
-        if any_plan_branch?("Product", owner_id, target_ids), do: id, else: Ecto.UUID.generate()
+      %MediaFile{} ->
+        if any_plan_branch?("media", id, target_ids), do: id, else: Ecto.UUID.generate()
     end
   end
 
@@ -421,11 +418,14 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
   end
 
   defp branch_ids("media", id) do
-    case Repo.get(MediaFile, id) do
-      %MediaFile{owner_id: nil} -> []
-      %MediaFile{owner_id: owner_id} -> branch_ids("Product", owner_id)
-      nil -> []
-    end
+    from(p in Product,
+      join: r in EntityRelation,
+      on: r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch",
+      where: p.media_id == ^id,
+      select: r.from_id,
+      distinct: true
+    )
+    |> Repo.all()
   end
 
   defp branch_ids(type, id) when type in ["Category", "Product"] do

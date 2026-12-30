@@ -1,4 +1,14 @@
 defmodule Delivest.Net do
+  @doc "Read-only catalog references for snapshot storage auditing."
+  def snapshot_audit_records do
+    %{
+      product: Delivest.Repo.all(Delivest.Net.Product),
+      stock: Delivest.Repo.all(Delivest.Net.Stock),
+      modifier: Delivest.Repo.all(Delivest.Net.Modifier),
+      tag: Delivest.Repo.all(Delivest.Net.ProductTag)
+    }
+  end
+
   alias Delivest.Net.{
     Catalogs,
     Categories,

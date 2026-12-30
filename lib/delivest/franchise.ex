@@ -1,4 +1,12 @@
 defmodule Delivest.Franchise do
+  @doc "Read-only franchise records for snapshot storage auditing."
+  def snapshot_audit_records do
+    %{
+      franchise: Delivest.Repo.all(Delivest.Franchise.Settings),
+      legal_document: Delivest.Repo.all(Delivest.Franchise.LegalDocument)
+    }
+  end
+
   alias Delivest.Identity
   alias Delivest.Franchise.{Assets, Documents, SettingsStore, Templates}
   alias Delivest.Franchise.Rating

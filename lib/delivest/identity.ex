@@ -5,6 +5,9 @@ defmodule Delivest.Identity do
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Identity.Branch
 
+  @doc "Read-only branch presentation records for snapshot storage auditing."
+  def snapshot_audit_branch_info, do: Repo.all(BranchInfo)
+
   alias Delivest.Identity.{
     Staffs,
     Staff,
