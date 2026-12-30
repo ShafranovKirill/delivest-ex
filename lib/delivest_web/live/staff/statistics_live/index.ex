@@ -920,8 +920,12 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
             else: []
           ),
         categories: if(assigns.global_statistics?, do: categories, else: []),
-        top_products: Enum.take(sort_details(products, :revenue), 5),
-        top_categories: Enum.take(categories, 5)
+        top_products:
+          if(assigns.global_statistics?,
+            do: [],
+            else: Enum.take(sort_details(products, :revenue), 5)
+          ),
+        top_categories: if(assigns.global_statistics?, do: [], else: Enum.take(categories, 5))
       )
       |> then(fn socket ->
         if(assigns.global_statistics?, do: socket, else: load_heatmap(socket))
@@ -2027,170 +2031,117 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
             metric={metric}
           />
         </div>
-        <div :if={@global_statistics?} id="network-sales-details" class="grid gap-3 md:grid-cols-2">
-          <section
-            :if={@top_products != []}
-            class="min-w-0 rounded-box border border-base-300 bg-base-100 p-4"
-          >
-            <h2 class="font-semibold">{gettext("Top 5 products")}</h2>
-            <p class="mt-1 text-xs text-base-content/60">
-              {gettext("Qty")} · {gettext("Before refunds")}
-            </p>
-            <div :for={row <- @top_products} class="mt-2 flex flex-wrap justify-between gap-3 text-sm">
-              <span class="min-w-0 break-words">{row.title}</span><span class="shrink-0 text-right tabular-nums">{row.quantity} · {OrderHelpers.money(
-                row.revenue
-              )}</span>
-            </div>
-          </section>
-          <section
-            :if={@top_categories != []}
-            class="min-w-0 rounded-box border border-base-300 bg-base-100 p-4"
-          >
-            <h2 class="font-semibold">{gettext("Top 5 categories")}</h2>
-            <p class="mt-1 text-xs text-base-content/60">
-              {gettext("Qty")} · {gettext("Before refunds")}
-            </p>
-            <div
-              :for={row <- @top_categories}
-              class="mt-2 flex flex-wrap justify-between gap-3 text-sm"
-            >
-              <span class="min-w-0 break-words">{row.title || gettext("Without category")}</span><span class="shrink-0 text-right tabular-nums">{row.quantity} · {OrderHelpers.money(
-                row.revenue
-              )}</span>
-            </div>
-          </section>
-          <details
-            id="network-products-detail"
-            class="rounded-box border border-base-300 bg-base-100 p-4"
-          >
-            <summary class="cursor-pointer font-semibold">{gettext("Products sold")}</summary>
+        <div :if={@global_statistics?} id="network-sales-details" class="staff-disclosure-list">
+          <DelivestWeb.Staff.Disclosure.section id="network-products-detail">
+            <:title>{gettext("Products sold")}</:title>
             <p :if={length(@products) == 100} class="mt-2 text-xs text-base-content/60">
               {gettext("Showing up to 100 items")}
-            </p>
-            <p class="mt-2 text-xs text-base-content/60">
-              {gettext(
-                "Product amounts are before refunds; order refunds are shown separately in the sales total."
-              )}
             </p>
             <.table
               id="network-products"
               rows={@products}
-              row_id={fn row -> "network-product-#{row.key}" end}
+              row_id={fn row -> "network-product-#{row.branch_id}-#{row.key || "none"}" end}
               empty_title={gettext("No completed orders in this period")}
             >
               <:col :let={row} key="product" label={gettext("Product")}>{row.title}</:col>
+              <:col :let={row} key="branch" label={gettext("Branch")}>{row.branch_name}</:col>
               <:col :let={row} key="quantity" label={gettext("Qty")} numeric>{row.quantity}</:col>
               <:col :let={row} key="orders" label={gettext("Orders")} numeric>{row.orders}</:col>
               <:col :let={row} key="revenue" label={gettext("Before refunds")} numeric>
                 {OrderHelpers.money(row.revenue)}
               </:col>
             </.table>
-          </details>
-          <details
-            id="network-categories-detail"
-            class="rounded-box border border-base-300 bg-base-100 p-4"
-          >
-            <summary class="cursor-pointer font-semibold">{gettext("Categories")}</summary>
+          </DelivestWeb.Staff.Disclosure.section>
+          <DelivestWeb.Staff.Disclosure.section id="network-categories-detail">
+            <:title>{gettext("Categories")}</:title>
             <p :if={length(@categories) == 100} class="mt-2 text-xs text-base-content/60">
               {gettext("Showing up to 100 items")}
-            </p>
-            <p class="mt-2 text-xs text-base-content/60">
-              {gettext(
-                "Category amounts are before refunds; order refunds are shown separately in the sales total."
-              )}
             </p>
             <.table
               id="network-categories"
               rows={@categories}
-              row_id={fn row -> "network-category-#{row.key || "none"}" end}
+              row_id={fn row -> "network-category-#{row.branch_id}-#{row.key || "none"}" end}
               empty_title={gettext("No completed orders in this period")}
             >
               <:col :let={row} key="category" label={gettext("Category")}>
                 {row.title || gettext("Without category")}
               </:col>
+              <:col :let={row} key="branch" label={gettext("Branch")}>{row.branch_name}</:col>
               <:col :let={row} key="quantity" label={gettext("Qty")} numeric>{row.quantity}</:col>
               <:col :let={row} key="orders" label={gettext("Orders")} numeric>{row.orders}</:col>
               <:col :let={row} key="revenue" label={gettext("Before refunds")} numeric>
                 {OrderHelpers.money(row.revenue)}
               </:col>
             </.table>
-          </details>
+          </DelivestWeb.Staff.Disclosure.section>
+          <DelivestWeb.Staff.Disclosure.section id="network-branches-detail">
+            <:title>{gettext("Branches")}</:title>
+            <.table
+              id="network-sales-branches"
+              rows={@overview.branches}
+              row_id={fn row -> "network-branch-#{row.id}" end}
+              empty_title={gettext("No completed orders in this period")}
+            >
+              <:col :let={row} key="branch" label={gettext("Branch")}>{row.name}</:col>
+              <:col :let={row} key="revenue" label={gettext("Sales after refunds")} numeric>
+                {OrderHelpers.money(row.revenue)}
+              </:col>
+              <:col :let={row} key="orders" label={gettext("Orders")} numeric>
+                {row.orders_count}
+              </:col>
+              <:col :let={row} key="average" label={gettext("Average check")} numeric>
+                {OrderHelpers.money(row.avg_check)}
+              </:col>
+            </.table>
+          </DelivestWeb.Staff.Disclosure.section>
+          <DelivestWeb.Staff.Disclosure.section id="network-sales-breakdown">
+            <:title>{gettext("Payment method")} · {gettext("Order source")}</:title>
+            <div class="mt-3 grid gap-3 md:grid-cols-2">
+              <section :if={@overview.visibility.fulfillment != []} id="network-fulfillment">
+                <h3 class="font-medium">{gettext("Fulfillment method")}</h3><div
+                  :for={
+                    row <- Enum.filter(@by_fulfillment, &(&1.key in @overview.visibility.fulfillment))
+                  }
+                  class="mt-2 flex justify-between gap-3 text-sm"
+                >
+                  <span>{fulfillment_label(row.key)}</span><span class="tabular-nums">{row.orders} · {OrderHelpers.money(
+                    row.revenue
+                  )}</span>
+                </div>
+              </section>
+              <section id="network-payment">
+                <h3 class="font-medium">{gettext("Payment method")}</h3><div
+                  :for={row <- @by_payment}
+                  class="mt-2 flex justify-between gap-3 text-sm"
+                >
+                  <span>{payment_label(row.key)}</span><span class="tabular-nums">{row.orders} · {OrderHelpers.money(
+                    row.revenue
+                  )}</span>
+                </div>
+              </section>
+              <section :if={@by_source != []} id="network-order-source">
+                <h3 class="font-medium">{gettext("Order source")}</h3><div
+                  :for={row <- @by_source}
+                  class="mt-2 flex justify-between gap-3 text-sm"
+                >
+                  <span>{source_label(row.key)}</span><span class="tabular-nums">{row.orders} · {OrderHelpers.money(
+                    row.revenue
+                  )}</span>
+                </div>
+              </section>
+              <section :if={@by_destination != []} id="network-transfer-destination">
+                <h3 class="font-medium">{gettext("Transfer destination")}</h3><div
+                  :for={row <- @by_destination}
+                  class="mt-2 flex justify-between gap-3 text-sm"
+                >
+                  <span>{destination_label(row.key)}</span><span class="tabular-nums">{row.orders} · {OrderHelpers.money(
+                    row.revenue
+                  )}</span>
+                </div>
+              </section>
+            </div>
+          </DelivestWeb.Staff.Disclosure.section>
         </div>
-        <details
-          :if={@global_statistics?}
-          id="network-branches-detail"
-          class="rounded-box border border-base-300 bg-base-100 p-4"
-        >
-          <summary class="cursor-pointer font-semibold">{gettext("Branches")}</summary>
-          <.table
-            id="network-sales-branches"
-            rows={@overview.branches}
-            row_id={fn row -> "network-branch-#{row.id}" end}
-            empty_title={gettext("No completed orders in this period")}
-          >
-            <:col :let={row} key="branch" label={gettext("Branch")}>{row.name}</:col>
-            <:col :let={row} key="revenue" label={gettext("Sales after refunds")} numeric>
-              {OrderHelpers.money(row.revenue)}
-            </:col>
-            <:col :let={row} key="orders" label={gettext("Orders")} numeric>{row.orders_count}</:col>
-            <:col :let={row} key="average" label={gettext("Average check")} numeric>
-              {OrderHelpers.money(row.avg_check)}
-            </:col>
-          </.table>
-        </details>
-        <details
-          :if={@global_statistics?}
-          id="network-sales-breakdown"
-          class="rounded-box border border-base-300 bg-base-100 p-4"
-        >
-          <summary class="cursor-pointer font-semibold">
-            {gettext("Payment method")} · {gettext("Order source")}
-          </summary>
-          <div class="mt-3 grid gap-3 md:grid-cols-2">
-            <section :if={@overview.visibility.fulfillment != []} id="network-fulfillment">
-              <h3 class="font-medium">{gettext("Fulfillment method")}</h3><div
-                :for={
-                  row <- Enum.filter(@by_fulfillment, &(&1.key in @overview.visibility.fulfillment))
-                }
-                class="mt-2 flex justify-between gap-3 text-sm"
-              >
-                <span>{fulfillment_label(row.key)}</span><span class="tabular-nums">{row.orders} · {OrderHelpers.money(
-                  row.revenue
-                )}</span>
-              </div>
-            </section>
-            <section id="network-payment">
-              <h3 class="font-medium">{gettext("Payment method")}</h3><div
-                :for={row <- @by_payment}
-                class="mt-2 flex justify-between gap-3 text-sm"
-              >
-                <span>{payment_label(row.key)}</span><span class="tabular-nums">{row.orders} · {OrderHelpers.money(
-                  row.revenue
-                )}</span>
-              </div>
-            </section>
-            <section :if={@by_source != []} id="network-order-source">
-              <h3 class="font-medium">{gettext("Order source")}</h3><div
-                :for={row <- @by_source}
-                class="mt-2 flex justify-between gap-3 text-sm"
-              >
-                <span>{source_label(row.key)}</span><span class="tabular-nums">{row.orders} · {OrderHelpers.money(
-                  row.revenue
-                )}</span>
-              </div>
-            </section>
-            <section :if={@by_destination != []} id="network-transfer-destination">
-              <h3 class="font-medium">{gettext("Transfer destination")}</h3><div
-                :for={row <- @by_destination}
-                class="mt-2 flex justify-between gap-3 text-sm"
-              >
-                <span>{destination_label(row.key)}</span><span class="tabular-nums">{row.orders} · {OrderHelpers.money(
-                  row.revenue
-                )}</span>
-              </div>
-            </section>
-          </div>
-        </details>
         <.heatmap_panel
           :if={@current_branch && (assigns[:heatmap] || @heatmap_error)}
           heatmap={@heatmap || %{cells: [], branches: [], period: @heatmap_period, state: :empty}}
@@ -2346,10 +2297,20 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         <.table
           id="statistics-products"
           rows={@products}
-          row_id={fn row -> "statistics-product-#{row.key}" end}
+          row_id={
+            fn row ->
+              if(@global_statistics?,
+                do: "statistics-product-#{row.branch_id}-#{row.key || "none"}",
+                else: "statistics-product-#{row.key}"
+              )
+            end
+          }
           empty_title={gettext("No completed orders in this period")}
         >
           <:col :let={row} key="product" label={gettext("Product")}>{row.title}</:col>
+          <:col :let={row} :if={@global_statistics?} key="branch" label={gettext("Branch")}>
+            {row.branch_name}
+          </:col>
           <:col :let={row} key="quantity" label={gettext("Qty")} numeric>{row.quantity}</:col>
           <:col :let={row} key="orders" label={gettext("Orders")} numeric>{row.orders}</:col>
           <:col :let={row} key="revenue" label={gettext("Before refunds")} numeric>
@@ -2376,11 +2337,21 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         <.table
           id="statistics-categories"
           rows={@categories}
-          row_id={fn row -> "statistics-category-#{row.key || "none"}" end}
+          row_id={
+            fn row ->
+              if(@global_statistics?,
+                do: "statistics-category-#{row.branch_id}-#{row.key || "none"}",
+                else: "statistics-category-#{row.key || "none"}"
+              )
+            end
+          }
           empty_title={gettext("No completed orders in this period")}
         >
           <:col :let={row} key="category" label={gettext("Category")}>
             {row.title || gettext("Without category")}
+          </:col>
+          <:col :let={row} :if={@global_statistics?} key="branch" label={gettext("Branch")}>
+            {row.branch_name}
           </:col>
           <:col :let={row} key="quantity" label={gettext("Qty")} numeric>{row.quantity}</:col>
           <:col :let={row} key="orders" label={gettext("Orders")} numeric>{row.orders}</:col>

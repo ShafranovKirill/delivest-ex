@@ -142,6 +142,10 @@ defmodule DelivestWeb.Staff.StatisticsLive.NetworkRoutesTest do
     assert has_element?(view, "#network-products-detail #network-products")
     assert has_element?(view, "#network-categories-detail #network-categories")
     assert has_element?(view, "#network-branches-detail #network-sales-branches")
+    assert has_element?(view, "#network-sales-breakdown > summary")
+    assert has_element?(view, "#statistics-chart-revenue-data > summary")
+    refute has_element?(view, "main h2", "Top 5 products")
+    refute has_element?(view, "main h2", "Top 5 categories")
     refute has_element?(view, "#main-sidebar a[href='/staff/network/sales']")
     refute has_element?(view, "#statistics-refunds-link")
     refute has_element?(view, "#statistics-heatmap-branch-select")
@@ -173,6 +177,96 @@ defmodule DelivestWeb.Staff.StatisticsLive.NetworkRoutesTest do
     assert has_element?(view, "#network-comparison-panel")
     assert has_element?(view, "#network-compare-#{first.id}")
     assert has_element?(view, "#network-compare-#{second.id}")
+  end
+
+  test "network product and category details keep same names separate by branch", %{conn: conn} do
+    first = insert(:branch, name: "East")
+    second = insert(:branch, name: "West")
+    east_category = insert(:category, name: "Meals")
+    west_category = insert(:category, name: "Meals")
+
+    east_product =
+      insert_branch_product(first.id, name: "Soup", price: 1_000, category_id: east_category.id)
+
+    west_product =
+      insert_branch_product(second.id, name: "Soup", price: 2_000, category_id: west_category.id)
+
+    east_uncategorized = insert_branch_product(first.id, name: "Tea", price: 300)
+    west_uncategorized = insert_branch_product(second.id, name: "Tea", price: 400)
+
+    for {branch, product} <- [
+          {first, east_product},
+          {second, west_product},
+          {first, east_uncategorized},
+          {second, west_uncategorized}
+        ] do
+      branch.id
+      |> order_fixture(product: product)
+      |> Ecto.Changeset.change(status: :completed)
+      |> Delivest.Repo.update!()
+    end
+
+    staff = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+    {:ok, view, _} = live(conn, "/staff/network?period=today")
+    products = :sys.get_state(view.pid).socket.assigns.products
+    categories = :sys.get_state(view.pid).socket.assigns.categories
+
+    assert Enum.sort(
+             Enum.map(Enum.filter(products, &(&1.title == "Soup")), &{&1.branch_id, &1.revenue})
+           ) ==
+             Enum.sort([{first.id, 1_000}, {second.id, 2_000}])
+
+    assert Enum.sort(
+             Enum.map(
+               Enum.filter(categories, &(&1.title == "Meals")),
+               &{&1.branch_id, &1.revenue}
+             )
+           ) ==
+             Enum.sort([{first.id, 1_000}, {second.id, 2_000}])
+
+    assert Enum.sort(
+             Enum.map(Enum.filter(categories, &is_nil(&1.key)), &{&1.branch_id, &1.revenue})
+           ) ==
+             Enum.sort([{first.id, 300}, {second.id, 400}])
+
+    assert has_element?(view, "#network-products [data-column=branch]", "East")
+    assert has_element?(view, "#network-products [data-column=branch]", "West")
+    assert has_element?(view, "#network-categories [data-column=branch]", "East")
+    assert has_element?(view, "#network-categories [data-column=branch]", "West")
+    assert has_element?(view, "#network-product-#{first.id}-#{east_product.id}")
+    assert has_element?(view, "#network-product-#{second.id}-#{west_product.id}")
+    assert has_element?(view, "#network-category-#{first.id}-#{east_category.id}")
+    assert has_element?(view, "#network-category-#{second.id}-#{west_category.id}")
+    assert has_element?(view, "#network-category-#{first.id}-none")
+    assert has_element?(view, "#network-category-#{second.id}-none")
+
+    assert has_element?(
+             view,
+             "#network-product-#{first.id}-#{east_product.id} [data-column=branch]",
+             "East"
+           )
+
+    assert has_element?(
+             view,
+             "#network-product-#{second.id}-#{west_product.id} [data-column=branch]",
+             "West"
+           )
+
+    assert has_element?(
+             view,
+             "#network-product-#{first.id}-#{east_product.id} [data-column=revenue]",
+             "10 ₽"
+           )
+
+    assert has_element?(
+             view,
+             "#network-product-#{second.id}-#{west_product.id} [data-column=revenue]",
+             "20 ₽"
+           )
+
+    assert has_element?(view, "#network-category-#{first.id}-none [data-column=revenue]", "3 ₽")
+    assert has_element?(view, "#network-category-#{second.id}-none [data-column=revenue]", "4 ₽")
   end
 
   test "network URL strips branch filters and query tab overrides", %{conn: conn} do
