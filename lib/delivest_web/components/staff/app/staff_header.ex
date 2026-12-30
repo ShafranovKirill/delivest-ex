@@ -85,8 +85,7 @@ defmodule DelivestWeb.StaffHeader do
           id="header-network-scope"
           class="staff-branch-static"
         >
-          <img src={~p"/images/logo-dark.png"} alt="" class="staff-branch-mark dark:hidden" />
-          <img src={~p"/images/logo-white.png"} alt="" class="staff-branch-mark hidden dark:block" />
+          <img src={~p"/images/admin/logo-gray.svg"} alt="" class="staff-branch-mark" />
           <span class="truncate">{gettext("Entire network")}</span>
         </div>
         <DelivestWeb.BranchSwitcher.branch_switcher

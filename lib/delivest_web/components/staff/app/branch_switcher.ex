@@ -45,8 +45,7 @@ defmodule DelivestWeb.BranchSwitcher do
       href={~p"/staff"}
       class="staff-branch-static"
     >
-      <img src={~p"/images/logo-dark.png"} alt="" class="staff-branch-mark dark:hidden" />
-      <img src={~p"/images/logo-white.png"} alt="" class="staff-branch-mark hidden dark:block" />
+      <img src={~p"/images/admin/logo-gray.svg"} alt="" class="staff-branch-mark" />
       <span class="truncate">{if @branches == [], do: @scope_label, else: hd(@branches).name}</span>
     </.link>
     <details
@@ -64,8 +63,7 @@ defmodule DelivestWeb.BranchSwitcher do
         title={@scope_label}
         class="staff-branch-trigger"
       >
-        <img src={~p"/images/logo-dark.png"} alt="" class="staff-branch-mark dark:hidden" />
-        <img src={~p"/images/logo-white.png"} alt="" class="staff-branch-mark hidden dark:block" />
+        <img src={~p"/images/admin/logo-gray.svg"} alt="" class="staff-branch-mark" />
         <span
           class="staff-branch-label truncate text-sm font-medium text-base-content"
           title={@scope_label}

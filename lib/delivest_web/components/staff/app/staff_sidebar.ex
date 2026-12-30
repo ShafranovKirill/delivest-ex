@@ -115,12 +115,7 @@ defmodule DelivestWeb.StaffSidebar do
             aria-label={gettext("Branches")}
           >
             <span class="staff-sidebar-brand-icon">
-              <img src={~p"/images/logo-dark.png"} alt="" class="size-5 object-contain dark:hidden" />
-              <img
-                src={~p"/images/logo-white.png"}
-                alt=""
-                class="hidden size-5 object-contain dark:block"
-              />
+              <img src={~p"/images/admin/logo-gray.svg"} alt="" class="size-4 object-contain" />
             </span>
             <span class="staff-sidebar-label min-w-0 flex-1 truncate font-semibold tracking-tight">
               {gettext("Branches")}
