@@ -17,6 +17,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
 
     assert has_element?(lv, "#main-sidebar #sidebar-home[href='/staff']")
+    assert has_element?(lv, "#staff-header #header-branch-static[href='/staff'] .staff-branch-mark")
     assert has_element?(lv, "#main-sidebar:not(.border-r)")
     refute has_element?(lv, "#main-sidebar #sidebar-toggle")
     assert has_element?(lv, "#nav-section-main")
@@ -42,6 +43,8 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     assert has_element?(lv, "#staff-profile-menu #header-push-toggle")
     assert has_element?(lv, "#staff-profile-menu a[href='/staff/auth/log_out']")
     assert has_element?(lv, "#staff-profile-menu #app-version")
+    assert has_element?(lv, "#new-orders-notifier[hidden][data-count='0']")
+    refute has_element?(lv, "#header-new-orders")
 
     assert has_element?(
              lv,
@@ -56,7 +59,8 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products")
-    refute has_element?(lv, "#main-sidebar #header-new-orders")
+    refute has_element?(lv, "#new-orders-notifier")
+    refute has_element?(lv, "#header-new-orders")
     refute has_element?(lv, "#nav-section-settings")
     refute has_element?(lv, "#staff-profile-menu #orders-sound-toggle")
     assert has_element?(lv, "#staff-profile-menu #header-push-toggle")
@@ -287,6 +291,8 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     {:ok, global, _} = live(conn, ~p"/staff/settings")
     assert has_element?(global, "#staff-header #header-branch summary[aria-label='Network']")
+    assert has_element?(global, "#header-branch summary .staff-branch-mark")
+    assert has_element?(global, "#header-branch-menu #branch-picker-home[href='/staff']")
 
     {:ok, edit, _} = live(conn, ~p"/staff/branches/#{north.slug}/edit")
     assert has_element?(edit, "#staff-header #header-branch summary[aria-label='North']")
@@ -372,7 +378,7 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     end
   end
 
-  test "network overview does not show a saved branch order bell", %{conn: conn} do
+  test "network overview does not show a saved branch order notifier", %{conn: conn} do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     insert(:staff_branch, staff: staff, branch: branch)
@@ -380,8 +386,9 @@ defmodule DelivestWeb.Staff.StaffShellTest do
 
     {:ok, network, _} = live(conn, ~p"/staff/network")
     assert has_element?(network, "#staff-section-navigation > span", "Sales")
-    refute has_element?(network, "#main-sidebar #header-new-orders")
+    refute has_element?(network, "#new-orders-notifier")
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
-    assert has_element?(scoped, "#main-sidebar #header-new-orders")
+    assert has_element?(scoped, "#new-orders-notifier[hidden][data-count='0']")
+    refute has_element?(scoped, "#header-new-orders")
   end
 end

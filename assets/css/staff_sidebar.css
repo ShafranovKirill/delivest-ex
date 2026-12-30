@@ -160,6 +160,8 @@
 
 /* Inset icon rail, matching the desktop Base Sidebar collapsible="icon" layout. */
 @media (min-width: 720px) {
+  :root:not([data-sidebar-collapsed]) .staff-sidebar .staff-sidebar-header { height: 4rem; }
+  :root:not([data-sidebar-collapsed]) .staff-sidebar #sidebar-home { display: none; }
   :root[data-sidebar-collapsed] .staff-sidebar :is(.staff-sidebar-header, .staff-sidebar-footer) {
     padding: 0.375rem;
   }
@@ -198,7 +200,6 @@
     .staff-sidebar-button > span,
     .staff-sidebar-disclosure,
     .staff-profile-trigger .staff-sidebar-label,
-    #header-new-orders,
     details > :not(summary)
   ) {
     display: none;
@@ -260,11 +261,4 @@
 .staff-row-dropdown .staff-menu-destructive svg { color: inherit; }
 .staff-row-dropdown .staff-menu-destructive:is(:hover, :focus-visible) {
   background: color-mix(in oklch, var(--staff-destructive) 10%, transparent);
-}
-
-/* The floating branch controls cover navigation when the sidebar is scrolled. */
-@media (min-width: 720px) {
-  html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-branch {
-    background: var(--staff-sidebar-surface);
-  }
 }

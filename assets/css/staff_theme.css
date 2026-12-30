@@ -200,6 +200,8 @@ html[data-staff-ui] #staff-header-page-title { flex: 1 1 auto; min-width: 0; }
 html[data-staff-ui] #staff-header-branch:has(#header-network-scope) { gap: .25rem; }
 html[data-staff-ui] #header-network-scope { flex: 0 0 auto; width: auto; }
 html[data-staff-ui] #header-network-return { flex: 1 1 auto; min-width: 0; padding-inline: .5rem; }
+html[data-staff-ui] .staff-branch-mark { width: 1.125rem; height: 1.125rem; flex: none; object-fit: contain; }
+html[data-staff-ui] #header-branch-static { cursor: pointer; }
 html[data-staff-ui] #staff-header-page-actions { display: flex; flex: none; align-items: center; gap: .5rem; margin-left: auto; }
 html[data-staff-ui] #command-palette-trigger :is(.staff-search-label, kbd) { display: none; }
 html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, #command-palette-trigger, .staff-branch-trigger, #header-branch-static, #header-network-scope) {
@@ -216,13 +218,27 @@ html[data-staff-ui] .foundation-shell .staff-header :is(#header-sidebar-toggle, 
   html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-header { z-index: 60; }
   html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-branch {
     position: fixed;
-    top: 4.1rem;
+    top: 1rem;
     left: 1rem;
     width: calc(var(--staff-sidebar-width) - 2rem);
     min-width: 0;
     z-index: 1;
   }
-  html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-sidebar-content { padding-top: 3rem; }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-branch :is(.staff-branch-switcher, .staff-branch-trigger, #header-branch-static) { width: 100%; }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-branch .staff-branch-mark { width: 1.75rem; height: 1.75rem; }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) .foundation-shell .staff-header :is(.staff-branch-trigger, #header-branch-static, #header-network-scope) {
+    height: 3rem;
+    min-height: 3rem;
+    padding: 0.375rem 0.5rem;
+    border: 0;
+    border-radius: var(--staff-radius-control);
+    background: transparent;
+    gap: 0.625rem;
+    font-weight: 650;
+  }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) .foundation-shell .staff-header :is(.staff-branch-trigger, #header-branch-static, #header-network-scope):hover { background: var(--staff-accent); }
+  html[data-staff-ui]:not([data-sidebar-collapsed]) .staff-branch-label,
+  html[data-staff-ui]:not([data-sidebar-collapsed]) #header-branch-static > span { flex: 1; min-width: 0; font-size: 0.9375rem; font-weight: 650; }
   html[data-staff-ui]:not([data-sidebar-collapsed]) #staff-header-separator { display: none; }
 }
 

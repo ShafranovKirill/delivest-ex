@@ -39,14 +39,16 @@ defmodule DelivestWeb.BranchSwitcher do
       )
 
     ~H"""
-    <div
+    <.link
       :if={length(@branches) <= 1}
       id="header-branch-static"
+      href={~p"/staff"}
       class="staff-branch-static"
     >
-      <.icon name="hero-building-storefront" class="size-4 text-base-content/70" />
+      <img src={~p"/images/logo-dark.png"} alt="" class="staff-branch-mark dark:hidden" />
+      <img src={~p"/images/logo-white.png"} alt="" class="staff-branch-mark hidden dark:block" />
       <span class="truncate">{if @branches == [], do: @scope_label, else: hd(@branches).name}</span>
-    </div>
+    </.link>
     <details
       :if={length(@branches) > 1}
       id="header-branch"
@@ -62,7 +64,8 @@ defmodule DelivestWeb.BranchSwitcher do
         title={@scope_label}
         class="staff-branch-trigger"
       >
-        <.icon name="hero-building-storefront" class="size-4 shrink-0 staff-muted" />
+        <img src={~p"/images/logo-dark.png"} alt="" class="staff-branch-mark dark:hidden" />
+        <img src={~p"/images/logo-white.png"} alt="" class="staff-branch-mark hidden dark:block" />
         <span
           class="staff-branch-label truncate text-sm font-medium text-base-content"
           title={@scope_label}
@@ -88,7 +91,10 @@ defmodule DelivestWeb.BranchSwitcher do
         aria-label={gettext("Choose a branch")}
         class="staff-branch-menu max-[719px]:left-2"
       >
-        <div class="staff-menu-section">{gettext("Branches")}</div>
+        <.link id="branch-picker-home" href={~p"/staff"} class="staff-dropdown-item">
+          <.icon name="hero-squares-2x2" class="size-4 shrink-0" />
+          {gettext("Branches")}
+        </.link>
         <div
           :if={@searchable}
           id="header-branch-picker"

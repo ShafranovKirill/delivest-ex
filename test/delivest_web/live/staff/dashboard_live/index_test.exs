@@ -184,10 +184,11 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
       Delivest.OrderFixtures.order_fixture(branch.id, price: 10_000)
       {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/dashboard")
 
-      assert has_element?(lv, "#header-new-orders-count", "1")
+      assert has_element?(lv, "#new-orders-notifier[hidden][data-count='1']")
 
       Delivest.OrderFixtures.order_fixture(branch.id, price: 10_000)
-      assert has_element?(lv, "#header-new-orders-count", "2")
+      assert has_element?(lv, "#new-orders-notifier[hidden][data-count='2']")
+      refute has_element?(lv, "#header-new-orders")
     end
 
     test "dashboard shows current attention counts and links to the branch's problem orders", %{

@@ -111,8 +111,8 @@ defmodule DelivestWeb.StaffSidebar do
             href={~p"/staff"}
             data-sidebar="menu-button"
             class="staff-sidebar-brand"
-            title="Delivest"
-            aria-label="Delivest"
+            title={gettext("Branches")}
+            aria-label={gettext("Branches")}
           >
             <span class="staff-sidebar-brand-icon">
               <img src={~p"/images/logo-dark.png"} alt="" class="size-5 object-contain dark:hidden" />
@@ -123,7 +123,7 @@ defmodule DelivestWeb.StaffSidebar do
               />
             </span>
             <span class="staff-sidebar-label min-w-0 flex-1 truncate font-semibold tracking-tight">
-              Delivest
+              {gettext("Branches")}
             </span>
           </.link>
           <DelivestWeb.NewOrdersBell.new_orders_bell
