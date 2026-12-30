@@ -20,7 +20,8 @@ defmodule Delivest.Integrations.Crm do
   alias Delivest.Integrations.Availability
   alias Delivest.Integrations.Health
   alias Delivest.Integrations.StaffAccess
-  alias Delivest.Oms.{Order, Orders}
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
 
   @permanent_errors [:branch_not_found, :unknown_provider, :missing_settings]
   @confirm_minutes 5
@@ -204,7 +205,7 @@ defmodule Delivest.Integrations.Crm do
             SyncState.sent(order, delivery, order.crm.attempts)
 
           _ ->
-            Orders.update_order_crm(order, %{
+            Oms.update_order_crm(order, %{
               external_number: number,
               alert: "Номер записан. Проверьте ID, состав заказа и сертификат в Frontpad.",
               last_error: "frontpad_id_unverified"
@@ -263,7 +264,7 @@ defmodule Delivest.Integrations.Crm do
 
            if active_sync_job?(current.id), do: Repo.rollback(:already_queued)
 
-           case Orders.update_order_crm(current, %{
+           case Oms.update_order_crm(current, %{
                   status: "pending",
                   alert: nil,
                   last_error: nil,
@@ -524,12 +525,9 @@ defmodule Delivest.Integrations.Crm do
 
   defp invalidate_changed_credentials(_branch, _settings, _branch_id), do: :ok
 
-  def create_order(attrs, provider, opts \\ []) do
-    opts = Keyword.put(opts, :crm, %{provider: to_string(provider), status: "pending"})
-
-    attrs
-    |> Map.new(fn {key, value} -> {to_string(key), value} end)
-    |> Orders.create_order(opts)
+  def prepare_order(attrs, provider) do
+    attrs = Map.new(attrs, fn {key, value} -> {to_string(key), value} end)
+    {attrs, %{provider: to_string(provider), status: "pending"}}
   end
 
   def capabilities(provider) do

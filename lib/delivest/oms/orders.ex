@@ -41,6 +41,19 @@ defmodule Delivest.Oms.Orders do
     end
   end
 
+  def open_after_payment(repo, %Order{awaiting_payment: true} = order) do
+    with {:ok, order} <- order |> Ecto.Changeset.change(awaiting_payment: false) |> repo.update(),
+         {:ok, _event} <- OrderEvents.created(repo, order, :system) do
+      {:ok, order}
+    end
+  end
+
+  def open_after_payment(_repo, order), do: {:ok, order}
+
+  def record_payment_event(repo, order, payment, change, by) do
+    OrderEvents.payment_changed(repo, order, payment, change, OrderEvents.actor(by, order))
+  end
+
   def paginate_orders(params, page_params) do
     with {:ok, {orders, meta}} <-
            params

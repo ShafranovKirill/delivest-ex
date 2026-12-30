@@ -16,7 +16,8 @@ defmodule Delivest.Integrations.Frontpad.ReconciliationWorker do
   alias Delivest.Integrations.{Frontpad, Journal}
   alias Delivest.Integrations.Crm.{Lookup, Throttle}
   alias Delivest.Integrations.Frontpad.{Api, ReconciliationScheduler, StatusCodes}
-  alias Delivest.Oms.{Order, OrderDeadline, Orders}
+  alias Delivest.Oms
+  alias Delivest.Oms.{Order, OrderDeadline}
   alias Delivest.Oms.Orders.Notifier
   alias Delivest.Payments.Payment
 
@@ -113,7 +114,7 @@ defmodule Delivest.Integrations.Frontpad.ReconciliationWorker do
         with %Order{} = locked <-
                Repo.one(from(o in Order, where: o.id == ^order.id, lock: "FOR UPDATE")),
              {:ok, :ready} <- check.(Repo, locked) do
-          Orders.update_order_crm(locked, attrs)
+          Oms.update_order_crm(locked, attrs)
         else
           nil -> {:error, :order_changed}
           error -> error
@@ -123,7 +124,7 @@ defmodule Delivest.Integrations.Frontpad.ReconciliationWorker do
   end
 
   defp advance(order, target, attrs, reason, check) do
-    Orders.advance_order(order, target, :crm,
+    Oms.advance_order(order, target, :crm,
       with: &Order.crm_changeset(&1, attrs),
       precondition: fn repo, locked ->
         with {:ok, :ready} <- check.(repo, locked),

@@ -1,5 +1,10 @@
-defmodule Delivest.Oms.Checkout do
-  @moduledoc false
+defmodule Delivest.Checkout do
+  @moduledoc """
+  Coordinates public checkout across cart validation, order creation and online payment.
+
+  The order is committed before an online request is sent. A repeated checkout key
+  recovers that order and resumes the payment attempt without creating another one.
+  """
 
   import Ecto.Query
   require Logger

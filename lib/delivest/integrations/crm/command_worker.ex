@@ -7,7 +7,8 @@ defmodule Delivest.Integrations.Crm.CommandWorker do
   alias Delivest.Integrations.Crm
   alias Delivest.Integrations.Crm.Commands
   alias Delivest.Integrations.Journal.Mask
-  alias Delivest.Oms.{Order, Orders}
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
 
   @impl Oban.Worker
   def backoff(%Oban.Job{attempt: attempt}), do: attempt * 30
@@ -16,7 +17,7 @@ defmodule Delivest.Integrations.Crm.CommandWorker do
   def perform(%Oban.Job{} = job) do
     case Commands.claim(job) do
       {:claimed, command, token} ->
-        case Orders.get_order(command.order_id) do
+        case Oms.get_order(command.order_id) do
           %Order{crm: %{status: "sent", provider: provider}} = order ->
             if to_string(provider) == command.provider do
               order

@@ -4,6 +4,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   alias Delivest.{Couriers, DeliveryMeasurement, Identity, Intake, LocalTime, Money}
   alias Delivest.Fiscal.Receipt
   alias Delivest.Integrations.{Crm, StaffAccess, YandexEda}
+  alias Delivest.Oms
   alias Delivest.Oms.{Order, OrderDeadline, Orders}
   alias Delivest.Oms.Orders.StatusChange
   alias DelivestWeb.Staff.BranchLive.IntakeControls
@@ -251,7 +252,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
   def handle_event("advance", %{"order-id" => id, "to" => to}, socket) do
     with {:ok, to} <- StatusErrors.parse_status(to),
          {:ok, order} <- fetch_branch_order(socket, id),
-         {:ok, _order} <- Orders.advance_order(order, to, staff(socket)) do
+         {:ok, _order} <- Oms.advance_order(order, to, staff(socket)) do
       load(socket)
     else
       error -> failed(socket, error)
@@ -266,7 +267,7 @@ defmodule DelivestWeb.Staff.OrderLive.Orders do
          {:ok, order} <- fetch_branch_order(socket, id),
          {:staff, %Identity.Staff{}} = actor <- staff(socket),
          {:ok, _order} <-
-           Orders.advance_order(order, to, actor,
+           Oms.advance_order(order, to, actor,
              delivery_id: delivery_id,
              reason: reason
            ) do

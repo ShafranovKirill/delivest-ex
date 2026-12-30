@@ -89,6 +89,44 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
     end)
   end
 
+  test "payment confirmation rolls back the payment and order when opening fails", ctx do
+    stub_yookassa(self())
+
+    data =
+      ctx.conn
+      |> post(~p"/client/orders", params(ctx.branch, ctx.cart_id))
+      |> json_response(200)
+      |> Map.fetch!("data")
+
+    order = Repo.get!(Order, data["id"])
+    [payment] = Payments.list(order.id)
+    events_before = Repo.aggregate(from(e in Event, where: e.aggregate_id == ^order.id), :count)
+
+    remote = %{
+      "id" => payment.external_id,
+      "status" => "succeeded",
+      "amount" => %{"value" => "3.00", "currency" => "RUB"}
+    }
+
+    fail_after_payment = fn repo, locked_order ->
+      {:ok, _} =
+        locked_order
+        |> Ecto.Changeset.change(awaiting_payment: false)
+        |> repo.update()
+
+      {:error, :opening_failed}
+    end
+
+    assert {:error, :opening_failed} =
+             Delivest.Checkout.PaymentConfirmation.apply_remote(remote, fail_after_payment)
+
+    assert %{awaiting_payment: true, status: :created} = Repo.get!(Order, order.id)
+    assert [%{status: :pending}] = Payments.list(order.id)
+
+    assert Repo.aggregate(from(e in Event, where: e.aggregate_id == ^order.id), :count) ==
+             events_before
+  end
+
   test "Android retries a confirmed decline with one new attempt on the same order", ctx do
     alias Delivest.Payments.Online
     stub_yookassa(self())

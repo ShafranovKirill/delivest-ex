@@ -1,5 +1,5 @@
 defmodule Delivest.CouriersTest do
-  use Delivest.DataCase, async: true
+  use Delivest.DataCase, async: false
 
   import Delivest.Factory
   import Delivest.OrderFixtures
@@ -8,7 +8,8 @@ defmodule Delivest.CouriersTest do
   alias Delivest.Couriers.Delivery
   alias Delivest.Features
   alias Delivest.Identity.Branch.BranchInfo
-  alias Delivest.Oms.{Order, Orders, OrderTransition}
+  alias Delivest.Features.Gate
+  alias Delivest.Oms.{Cart, Order, Orders, OrderTransition}
 
   defp branch(couriers \\ %{}) do
     branch = insert(:branch)
@@ -256,6 +257,8 @@ defmodule Delivest.CouriersTest do
       deliver_events()
 
       assert [{:delivered, nil}] = deliveries(ctx.order)
+      assert {:error, :not_yours} = Couriers.hand_over(courier, ctx.branch.id, ctx.delivery.id)
+      assert {:error, :not_yours} = Couriers.hand_over(other, ctx.branch.id, ctx.delivery.id)
 
       assert [
                {:ready, :delivering, :courier, id},
@@ -339,6 +342,100 @@ defmodule Delivest.CouriersTest do
 
       assert Repo.reload!(order).status == :ready
     end
+  end
+
+  test "two couriers on separate connections cannot take one search" do
+    unboxed = fn fun -> Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fun) end
+    actor = "courier-race-#{Ecto.UUID.generate()}"
+
+    {branch, first, second, order, cart, delivery, original_gate} =
+      unboxed.(fn ->
+        original_gate = Repo.get_by(Gate, feature: "couriers", scope_key: "franchise")
+        branch = insert(:branch)
+        first = staff(["orders.deliver"], branch)
+        second = staff(["orders.deliver"], branch)
+        cart = Repo.insert!(%Cart{branch_id: branch.id})
+
+        order =
+          Repo.insert!(%Order{
+            branch_id: branch.id,
+            cart_id: cart.id,
+            number: "courier-race-#{Ecto.UUID.generate()}",
+            business_date: Date.utc_today(),
+            daily_number: 1,
+            fulfillment_type: :delivery,
+            status: :preparing
+          })
+
+        delivery = Repo.insert!(Delivery.new(order.id, branch.id, :staff))
+        {:ok, _} = Features.configure("couriers", :franchise, true, actor: actor)
+        {:ok, _} = Features.configure("couriers", {:branch, branch.id}, true, actor: actor)
+        {branch, first, second, order, cart, delivery, original_gate}
+      end)
+
+    on_exit(fn ->
+      unboxed.(fn ->
+        Repo.delete!(delivery)
+        Repo.delete!(order)
+        Repo.delete!(cart)
+
+        Repo.delete_all(
+          from g in Gate, where: g.feature == "couriers" and g.scope_key == ^branch.id
+        )
+
+        Repo.delete_all(from a in "feature_audits", where: a.actor == ^actor)
+        Repo.delete!(first)
+        Repo.delete!(second)
+        Repo.delete!(first.role)
+        Repo.delete!(second.role)
+        Repo.delete!(branch)
+
+        case original_gate do
+          nil ->
+            Repo.delete_all(
+              from g in Gate, where: g.feature == "couriers" and g.scope_key == "franchise"
+            )
+
+          gate ->
+            Repo.update_all(
+              from(g in Gate, where: g.feature == "couriers" and g.scope_key == "franchise"),
+              set: [enabled: gate.enabled, generation: gate.generation]
+            )
+        end
+      end)
+    end)
+
+    parent = self()
+
+    tasks =
+      for courier <- [first, second] do
+        Task.async(fn ->
+          unboxed.(fn ->
+            %{rows: [[backend_pid]]} = Repo.query!("SELECT pg_backend_pid()")
+            send(parent, {:courier_ready, self(), backend_pid})
+            receive do: (:take -> :ok)
+            Couriers.take(courier, branch.id, delivery.id)
+          end)
+        end)
+      end
+
+    ready =
+      for _ <- tasks do
+        assert_receive {:courier_ready, task_pid, backend_pid}, 5_000
+        {task_pid, backend_pid}
+      end
+
+    pids = Enum.map(ready, &elem(&1, 1))
+    assert length(Enum.uniq(pids)) == 2
+    Enum.each(ready, fn {task_pid, _} -> send(task_pid, :take) end)
+    results = Enum.map(tasks, &Task.await(&1, 15_000))
+    assert Enum.count(results, &match?({:ok, %Delivery{status: :assigned}}, &1)) == 1
+    assert Enum.count(results, &(&1 == {:error, :taken})) == 1
+
+    unboxed.(fn ->
+      assert %Delivery{status: :assigned} = Repo.reload!(delivery)
+      assert Repo.aggregate(from(d in Delivery, where: d.order_id == ^order.id), :count, :id) == 1
+    end)
   end
 
   describe "revert" do

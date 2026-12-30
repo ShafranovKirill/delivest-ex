@@ -10,8 +10,7 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
   alias Delivest.Integrations.Crm.{FrontpadStopRefresh, SyncState}
   alias Delivest.Integrations.Journal.Mask
   alias Delivest.Identity
-  alias Delivest.Oms.Orders
-  alias Delivest.Oms.Orders.ScheduleGuard
+  alias Delivest.Oms
 
   @intervals [1, 1, 2, 3, 5, 8, 13]
   @cash_close_limit 7
@@ -22,7 +21,7 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"order_id" => order_id}, attempt: attempt} = job) do
-    case Orders.get_order(order_id) do
+    case Oms.get_order(order_id) do
       nil ->
         {:cancel, :order_not_found}
 
@@ -197,8 +196,8 @@ defmodule Delivest.Integrations.Crm.SyncWorker do
   @doc false
   def cash_close_action(%{cook_by: %DateTime{} = cook_by, branch_id: branch_id}, now, count) do
     with {:ok, %{info: info}} <- Identity.get_branch(branch_id, preload: [:info]),
-         %DateTime{} = opening <- ScheduleGuard.next_opening(info, now, cook_by) do
-      if not ScheduleGuard.physical_open?(info, now) or count >= @cash_close_limit do
+         %DateTime{} = opening <- Oms.next_opening(info, now, cook_by) do
+      if not Oms.physical_open?(info, now) or count >= @cash_close_limit do
         {:defer, max(div(DateTime.diff(opening, now, :microsecond) + 999_999, 1_000_000), 1)}
       else
         :retry

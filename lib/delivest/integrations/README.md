@@ -52,7 +52,8 @@
 
 ```
 Заказ в приложении
-  │  Crm.create_order: заказ со статусом :crm + Oban-задача в той же транзакции
+  │  Oms.create_order + Crm.prepare_order: заказ с CRM pending и событие order.created в одной транзакции
+  │  Event delivery ставит Oban-задачу; recovery хранится в БД
   ▼
 Crm.SyncWorker ── Crm.deliver ── Throttle ── Provider.deliver_order(order, settings)
   │                                              │

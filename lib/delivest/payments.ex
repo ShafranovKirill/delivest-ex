@@ -7,7 +7,8 @@ defmodule Delivest.Payments do
   alias Delivest.Identity.Branch.{BranchInfo, PaymentSettings}
   alias Delivest.Identity.Staff
   alias Delivest.Integrations.Yookassa
-  alias Delivest.Oms.{Order, OrderEvents, OrderFlow}
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
   alias Delivest.Payments.{Payment, Refund}
   alias Delivest.Payments.{Online, SavedMethods}
   alias Delivest.Repo
@@ -465,7 +466,7 @@ defmodule Delivest.Payments do
   end
 
   defp event(repo, order, payment, change, by) do
-    OrderEvents.payment_changed(repo, order, payment, change, OrderEvents.actor(by, order))
+    Oms.record_payment_event(repo, order, payment, change, by)
   end
 
   defp each(list, fun) do
@@ -492,5 +493,5 @@ defmodule Delivest.Payments do
   defp loaded_refunds(_payment), do: []
 
   defp staff_id(%Staff{id: id}), do: id
-  defp staff_id(by), do: by |> OrderFlow.staff() |> then(&(&1 && &1.id))
+  defp staff_id(by), do: by |> Oms.staff_actor() |> then(&(&1 && &1.id))
 end

@@ -1,14 +1,6 @@
 defmodule Delivest.Payments.Online do
-  import Ecto.Query
-
-  require Logger
-
-  alias Delivest.Integrations.Yookassa.Api
-  alias Delivest.Oms.{Order, OrderEvents, OrderFlow, Orders}
-  alias Delivest.Payments
-  alias Delivest.Payments.Online.Response
-  alias Delivest.Payments.{Payment, SavedMethods}
-  alias Delivest.Repo
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
 
   defdelegate start(order), to: Delivest.Payments.Online.Start
   defdelegate fallback(order), to: Delivest.Payments.Online.Start
@@ -16,13 +8,42 @@ defmodule Delivest.Payments.Online do
   defdelegate retry(order), to: Delivest.Payments.Online.Start
 
   def abandon(%Order{} = order) do
-    Orders.advance_order(order, :cancelled, :system, attrs: %{cancel_reason: :not_paid})
+    Oms.advance_order(order, :cancelled, :system, attrs: %{cancel_reason: :not_paid})
   end
 
   defdelegate sync(external_id), to: Delivest.Payments.Online.Recovery
   defdelegate reconcile_payment(payment), to: Delivest.Payments.Online.Recovery
 
-  def apply_remote(remote) do
+  defdelegate apply_remote(remote), to: Delivest.Checkout.PaymentConfirmation
+
+  defdelegate send_refund(refund), to: Delivest.Payments.Online.Refunds
+  defdelegate sync_refund(external_id), to: Delivest.Payments.Online.Refunds
+  defdelegate reconcile_refund(refund, expected_id \\ nil), to: Delivest.Payments.Online.Refunds
+
+  defdelegate capture(order, payment), to: Delivest.Payments.Online.Capture
+  defdelegate capture_key(payment), to: Delivest.Payments.Online.Capture
+  defdelegate request_capture(settings, key, id, amount), to: Delivest.Payments.Online.Capture
+  defdelegate confirm_capture(order, id, remote), to: Delivest.Payments.Online.Capture
+  defdelegate release(payment), to: Delivest.Payments.Online.Capture
+end
+
+defmodule Delivest.Checkout.PaymentConfirmation do
+  @moduledoc "Applies a provider payment result atomically, then dispatches committed order effects."
+
+  import Ecto.Query
+  require Logger
+
+  alias Delivest.Integrations.Yookassa.Api
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
+  alias Delivest.Payments
+  alias Delivest.Payments.Online
+  alias Delivest.Payments.Online.Response
+  alias Delivest.Payments.{Payment, SavedMethods}
+  alias Delivest.Repo
+
+  def apply_remote(remote, open_after_payment \\ &Oms.open_after_payment/2)
+      when is_function(open_after_payment, 2) do
     with {:ok, %{"id" => id, "status" => status} = remote} <-
            Response.normalize_payment(remote) do
       Repo.transaction(fn ->
@@ -32,7 +53,7 @@ defmodule Delivest.Payments.Online do
              {:ok, amount} <- check_amount(payment, remote),
              :ok <- check_payment_recipient(payment, remote),
              :ok <- maybe_save_method(payment, remote),
-             {:ok, changed} <- move(order, payment, status, amount) do
+             {:ok, changed} <- move(order, payment, status, amount, open_after_payment) do
           {order, changed}
         else
           nil -> Repo.rollback(:payment_not_found)
@@ -50,30 +71,27 @@ defmodule Delivest.Payments.Online do
     end
   end
 
-  defdelegate send_refund(refund), to: Delivest.Payments.Online.Refunds
-  defdelegate sync_refund(external_id), to: Delivest.Payments.Online.Refunds
-  defdelegate reconcile_refund(refund, expected_id \\ nil), to: Delivest.Payments.Online.Refunds
-
-  defdelegate capture(order, payment), to: Delivest.Payments.Online.Capture
-  defdelegate capture_key(payment), to: Delivest.Payments.Online.Capture
-  defdelegate request_capture(settings, key, id, amount), to: Delivest.Payments.Online.Capture
-  defdelegate confirm_capture(order, id, remote), to: Delivest.Payments.Online.Capture
-  defdelegate release(payment), to: Delivest.Payments.Online.Capture
-
   defp move(
          %Order{status: :cancelled} = order,
          %Payment{status: :pending} = payment,
          "waiting_for_capture",
-         _amount
+         _amount,
+         _open_after_payment
        ) do
     with {:ok, cancelled} <- Payments.advance(Repo, order, payment, :cancelled, :system) do
       {:ok, {:late_hold, cancelled}}
     end
   end
 
-  defp move(order, %Payment{status: :pending} = payment, "waiting_for_capture", _amount) do
+  defp move(
+         order,
+         %Payment{status: :pending} = payment,
+         "waiting_for_capture",
+         _amount,
+         open_after_payment
+       ) do
     with {:ok, _payment} <- Payments.advance(Repo, order, payment, :authorized, :system),
-         {:ok, _order} <- open_to_work(order) do
+         {:ok, _order} <- open_after_payment.(Repo, order) do
       {:ok, :authorized}
     end
   end
@@ -82,7 +100,8 @@ defmodule Delivest.Payments.Online do
          %Order{status: :cancelled} = order,
          %Payment{status: status} = payment,
          "succeeded",
-         amount
+         amount,
+         _open_after_payment
        )
        when status in [:pending, :authorized, :cancelled, :paid] do
     with {:ok, payment} <- record_capture(order, payment, amount),
@@ -95,7 +114,8 @@ defmodule Delivest.Payments.Online do
          %Order{checkout_platform: :android} = order,
          %Payment{status: :cancelled} = payment,
          "succeeded",
-         amount
+         amount,
+         _open_after_payment
        ) do
     with {:ok, payment} <- record_capture(order, payment, amount),
          {:ok, _refund} <- refund_cancelled(payment) do
@@ -103,7 +123,7 @@ defmodule Delivest.Payments.Online do
     end
   end
 
-  defp move(order, %Payment{status: status} = payment, "succeeded", amount)
+  defp move(order, %Payment{status: status} = payment, "succeeded", amount, open_after_payment)
        when status in [:pending, :authorized] do
     with {:ok, payment} <- payment |> Ecto.Changeset.change(amount: amount) |> Repo.update(),
          {:ok, _payment} <-
@@ -111,12 +131,12 @@ defmodule Delivest.Payments.Online do
              paid_at: DateTime.utc_now(:second),
              fiscalized_by: if(order.crm, do: :crm)
            }),
-         {:ok, _order} <- open_to_work(order) do
+         {:ok, _order} <- open_after_payment.(Repo, order) do
       {:ok, :paid}
     end
   end
 
-  defp move(order, %Payment{status: status} = payment, "canceled", _amount)
+  defp move(order, %Payment{status: status} = payment, "canceled", _amount, _open_after_payment)
        when status in [:pending, :authorized] do
     with {:ok, _payment} <- Payments.advance(Repo, order, payment, :cancelled, :system) do
       result =
@@ -138,11 +158,17 @@ defmodule Delivest.Payments.Online do
     end
   end
 
-  defp move(_order, %Payment{status: status} = payment, "waiting_for_capture", _amount)
+  defp move(
+         _order,
+         %Payment{status: status} = payment,
+         "waiting_for_capture",
+         _amount,
+         _open_after_payment
+       )
        when status in [:cancelled, :failed],
        do: {:ok, {:late_hold, payment}}
 
-  defp move(_order, _payment, _status, _amount), do: {:ok, :unchanged}
+  defp move(_order, _payment, _status, _amount, _open_after_payment), do: {:ok, :unchanged}
 
   defp record_capture(_order, %Payment{status: :paid} = payment, amount) do
     if payment.amount == amount,
@@ -170,28 +196,19 @@ defmodule Delivest.Payments.Online do
     end
   end
 
-  defp open_to_work(%Order{awaiting_payment: true} = order) do
-    with {:ok, order} <- order |> Ecto.Changeset.change(awaiting_payment: false) |> Repo.update(),
-         {:ok, _event} <- OrderEvents.created(Repo, order, :system) do
-      {:ok, order}
-    end
-  end
-
-  defp open_to_work(order), do: {:ok, order}
-
-  defp publish(order, :abandoned), do: abandon(Repo.get!(Order, order.id))
+  defp publish(order, :abandoned), do: Online.abandon(Repo.get!(Order, order.id))
 
   defp publish(order, :cancelled) do
     order = Repo.get!(Order, order.id)
-    if OrderFlow.active?(order), do: abandon(order), else: :ok
+    if Oms.active_order?(order), do: Online.abandon(order), else: :ok
   end
 
   defp publish(%Order{awaiting_payment: true} = order, changed)
        when changed in [:authorized, :paid] do
-    Orders.payment_confirmed(order, changed)
+    Oms.payment_confirmed(order, changed)
   end
 
-  defp publish(_order, {:late_hold, payment}), do: release(payment)
+  defp publish(_order, {:late_hold, payment}), do: Online.release(payment)
 
   defp publish(_order, _changed), do: :ok
 
@@ -592,6 +609,7 @@ end
 
 defmodule Delivest.Payments.Online.Start do
   import Ecto.Query
+  alias Delivest.Oms
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Yookassa
   alias Delivest.Integrations.Yookassa.Api
@@ -964,7 +982,7 @@ defmodule Delivest.Payments.Online.Start do
       amount: Api.amount(payment.amount),
       capture: false,
       confirmation: %{type: "redirect", return_url: return_url(order)},
-      description: "Заказ #{Order.short_number(order)}",
+      description: "Заказ #{Oms.order_short_number(order)}",
       metadata: %{order_id: order.id, payment_id: payment.id}
     }
 

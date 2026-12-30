@@ -3,7 +3,8 @@ defmodule Delivest.Integrations.YandexEda.OrderConfirmation do
 
   alias Delivest.{Identity, Repo}
   alias Delivest.Integrations.YandexEda.AcceptDeadlineWorker
-  alias Delivest.Oms.{Order, Orders}
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
 
   @provider "yandex_eda"
 
@@ -30,7 +31,7 @@ defmodule Delivest.Integrations.YandexEda.OrderConfirmation do
 
   def keep(staff, branch_id, order_id) do
     with {:ok, order} <- fetch(staff, branch_id, order_id) do
-      Orders.update_order_channel(order, %{
+      Oms.update_order_channel(order, %{
         details: Map.put(order.channel.details, "alert_dismissed", true)
       })
     end
@@ -38,13 +39,13 @@ defmodule Delivest.Integrations.YandexEda.OrderConfirmation do
 
   def accept(staff, branch_id, order_id) do
     with {:ok, order} <- fetch(staff, branch_id, order_id) do
-      Orders.advance_order(order, :accepted, {:staff, staff})
+      Oms.advance_order(order, :accepted, {:staff, staff})
     end
   end
 
   def cancel(staff, branch_id, order_id) do
     with {:ok, order} <- fetch(staff, branch_id, order_id) do
-      Orders.cancel_order(order, {:staff, staff}, %{"cancel_reason" => "not_confirmed"})
+      Oms.cancel_order(order, {:staff, staff}, %{"cancel_reason" => "not_confirmed"})
     end
   end
 

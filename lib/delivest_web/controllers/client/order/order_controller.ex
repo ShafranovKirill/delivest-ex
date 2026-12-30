@@ -5,8 +5,9 @@ defmodule DelivestWeb.Client.Order.OrderController do
   require Logger
 
   alias Delivest.Mobile.Session
+  alias Delivest.Checkout
   alias Delivest.Oms
-  alias Delivest.Oms.{Checkout, Order, Orders}
+  alias Delivest.Oms.{Order, Orders}
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
   alias DelivestWeb.Schemas.ErrorSchemas
   alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
