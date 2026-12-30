@@ -317,10 +317,7 @@ defmodule DelivestWeb.StaffNav do
   def network_report_path?(_), do: false
 
   def local_navigation_entries(assigns) do
-    navigation_branch =
-      if network_analytics_path?(assigns.current_path),
-        do: nil,
-        else: assigns.navigation_branch || assigns.branch
+    navigation_branch = assigns.navigation_branch || assigns.branch
 
     navigation_branch = navigation_branch && Identity.prepare_branch_form(navigation_branch)
 

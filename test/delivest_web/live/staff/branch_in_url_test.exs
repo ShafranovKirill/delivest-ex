@@ -3,6 +3,7 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
 
   import Phoenix.LiveViewTest
   import Delivest.Factory
+  import Delivest.OrderFixtures
 
   alias Delivest.Repo
   alias DelivestWeb.StaffBranchPath
@@ -87,27 +88,30 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
     assert redirected_to(conn) == ~p"/staff/branches/select"
   end
 
-  test "the home page asks for a branch when there is no accessible preference", ctx do
+  test "the home page falls back to the first accessible branch", ctx do
     conn =
       ctx.conn
       |> init_test_session(%{"staff_id" => ctx.staff.id, "active_branch_id" => ctx.foreign.id})
       |> get(~p"/staff")
 
-    assert redirected_to(conn) == ~p"/staff/branches/select"
+    assert redirected_to(conn) == ~p"/staff/b/#{ctx.own}/orders"
   end
 
-  test "all branches clears the active session while home still needs a preference", ctx do
+  test "explicit network access retains the working branch", ctx do
     grant_franchise_read(ctx.staff)
 
     conn =
       init_test_session(ctx.conn, %{"staff_id" => ctx.staff.id, "active_branch_id" => ctx.own.id})
 
-    assert {:error, {:redirect, %{to: "/staff/network"}}} = live(conn, ~p"/staff/dashboard")
+    expected = "/staff/b/#{ctx.own.slug}/dashboard"
+
+    assert {:error, {:redirect, %{to: ^expected}}} =
+             live(conn, ~p"/staff/dashboard")
 
     conn = get(conn, ~p"/staff/branches/all")
-    assert redirected_to(conn) == ~p"/staff/dashboard"
-    assert get_session(conn, :active_branch_id) == nil
-    assert redirected_to(conn |> recycle() |> get(~p"/staff")) == ~p"/staff/branches/select"
+    assert redirected_to(conn) == ~p"/staff/network"
+    assert get_session(conn, :active_branch_id) == ctx.own.id
+    assert redirected_to(conn |> recycle() |> get(~p"/staff")) == ~p"/staff/b/#{ctx.own}/orders"
   end
 
   test "an open card leads to the list of the section in another branch" do
@@ -316,12 +320,10 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
 
   test "network navigation retains the saved branch sidebar destinations", ctx do
     grant_franchise_read(ctx.staff)
+    selected = get(ctx.conn, "/staff/branches/select/#{ctx.own.id}")
+    assert redirected_to(selected) == "/staff/b/#{ctx.own.slug}/orders"
 
-    conn =
-      init_test_session(ctx.conn, %{
-        "staff_id" => ctx.staff.id,
-        "active_branch_id" => ctx.own.id
-      })
+    conn = init_test_session(recycle(ctx.conn), %{"staff_id" => ctx.staff.id})
 
     {:ok, network, _} = live(conn, ~p"/staff/network")
     assert has_element?(network, "#sidebar-overview-network[data-active='true']")
@@ -335,6 +337,69 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
 
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{ctx.own}/products")
     assert has_element?(scoped, "#nav-section-main a[href='/staff/b/#{ctx.own.slug}/products']")
+  end
+
+  test "explicit selection keeps a nonfirst working branch across global pages", ctx do
+    role = Repo.get!(Delivest.Identity.Role, ctx.staff.role_id)
+    role |> Ecto.Changeset.change(permissions: ["admin"]) |> Repo.update!()
+    Cachex.del(:staff_cache, ctx.staff.id)
+    own_product = insert_branch_product(ctx.own.id, name: "Own soup", price: 1_000)
+    second_product = insert_branch_product(ctx.second.id, name: "Second soup", price: 2_000)
+
+    for {branch, product} <- [{ctx.own, own_product}, {ctx.second, second_product}] do
+      branch.id
+      |> order_fixture(product: product)
+      |> Ecto.Changeset.change(status: :completed)
+      |> Repo.update!()
+    end
+
+    selected = get(ctx.conn, "/staff/branches/select/#{ctx.second.id}")
+    assert redirected_to(selected) == "/staff/b/#{ctx.second.slug}/dashboard"
+
+    assert Repo.get!(Delivest.Identity.Staff, ctx.staff.id).last_selected_branch_id ==
+             ctx.second.id
+
+    conn = init_test_session(recycle(ctx.conn), %{"staff_id" => ctx.staff.id})
+
+    for path <- ["/staff/roles", "/staff/settings", "/staff/network"] do
+      {:ok, view, _} = live(conn, path)
+      assert has_element?(view, "#header-branch summary[aria-label='Second']")
+
+      assert has_element?(
+               view,
+               "#nav-section-main a[href='/staff/b/#{ctx.second.slug}/products']"
+             )
+
+      refute has_element?(view, "#nav-section-main a[href='/staff/b/#{ctx.own.slug}/products']")
+
+      view |> form("#command-palette-form", %{query: "Products"}) |> render_change()
+
+      assert has_element?(
+               view,
+               "#command-source-page-products[href='/staff/b/#{ctx.second.slug}/products']"
+             )
+
+      view |> form("#command-palette-form", %{query: "Sales"}) |> render_change()
+
+      assert has_element?(
+               view,
+               "#command-source-page-statistics[href='/staff/b/#{ctx.second.slug}/statistics']"
+             )
+    end
+
+    {:ok, products, _} = live(conn, "/staff/b/#{ctx.second.slug}/products")
+    assert has_element?(products, "#product-row-#{second_product.id}")
+    refute has_element?(products, "#product-row-#{own_product.id}")
+
+    {:ok, network, _} = live(conn, "/staff/network?period=today")
+    assert :sys.get_state(network.pid).socket.assigns.overview.summary.revenue == 3_000
+    assert has_element?(network, "#header-branch summary[aria-label='Second']")
+
+    {:ok, explicit, _} = live(conn, "/staff/b/#{ctx.own.slug}/products")
+    assert has_element?(explicit, "#product-row-#{own_product.id}")
+
+    assert Repo.get!(Delivest.Identity.Staff, ctx.staff.id).last_selected_branch_id ==
+             ctx.second.id
   end
 
   defp grant_franchise_read(staff) do

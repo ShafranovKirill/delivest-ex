@@ -3,6 +3,7 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
 
   alias Delivest.Identity
   alias DelivestWeb.StaffBranchPath
+  alias DelivestWeb.Hooks.StaffActiveBranch
   alias DelivestWeb.Staff.DataSystemNavigation
 
   @impl true
@@ -24,7 +25,7 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
   def handle_params(params, _uri, socket) do
     staff = socket.assigns.current_staff
     branches = socket.assigns.staff_branches
-    selected = Enum.find(branches, &(&1.slug == params["branch"]))
+    selected = StaffActiveBranch.for_params(socket.assigns, params)
 
     if params["branch"] && is_nil(selected) do
       {:noreply,

@@ -122,6 +122,39 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           {:noreply, redirect(socket, to: DelivestWeb.StaffBranchPath.home(nil))}
         end
 
+      global? and action == :index and URI.parse(url).path == "/staff/analytics/comparison" ->
+        if Identity.can_view_franchise?(staff) do
+          query =
+            params
+            |> Map.take(~w(period from to compare compare_from compare_to))
+            |> scalar_query()
+            |> Map.put("branches", "compare")
+
+          {:noreply, redirect(socket, to: "/staff/network?" <> Plug.Conn.Query.encode(query))}
+        else
+          {:noreply, redirect(socket, to: DelivestWeb.StaffBranchPath.home(branch))}
+        end
+
+      global? and action == :index ->
+        if branch && Identity.authorize(staff, "statistics.read", branch.id) == :ok do
+          path = URI.parse(url).path
+          suffix = String.replace_prefix(path, "/staff", "")
+
+          query =
+            params
+            |> Map.drop(~w(section branch_slug))
+            |> scalar_query()
+            |> Plug.Conn.Query.encode()
+
+          {:noreply,
+           redirect(socket,
+             to:
+               "/staff/b/#{branch.slug}" <> suffix <> if(query == "", do: "", else: "?" <> query)
+           )}
+        else
+          {:noreply, redirect(socket, to: DelivestWeb.StaffBranchPath.home(branch))}
+        end
+
       global? and not Identity.can_view_franchise?(staff) ->
         {:noreply, redirect(socket, to: DelivestWeb.StaffBranchPath.home(nil))}
 

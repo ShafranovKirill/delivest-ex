@@ -367,12 +367,14 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            }
   end
 
-  test "global statistics renders franchise report without an active branch", %{conn: conn} do
+  test "unscoped statistics resolves the working branch and network stays explicit", %{conn: conn} do
     assert {:ok, _} = Features.configure("analytics_franchise", :franchise, true, actor: "host")
     branch = insert(:branch)
-    conn = login(conn, ["franchise.read"], [branch])
+    conn = login(conn, ["franchise.read", "statistics.read"], [branch])
 
-    assert {:error, {:redirect, %{to: "/staff/network?period=today"}}} =
+    expected = "/staff/b/#{branch.slug}/statistics?period=today"
+
+    assert {:error, {:redirect, %{to: ^expected}}} =
              live(conn, ~p"/staff/statistics?period=today")
 
     {:ok, view, _} = live(conn, "/staff/network?period=today")
@@ -390,7 +392,12 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
   } do
     branch = insert(:branch)
     conn = login(conn, ["statistics.read"], [branch])
-    assert {:error, {:redirect, _}} = live(conn, ~p"/staff/statistics")
+
+    expected = "/staff/b/#{branch.slug}/statistics"
+
+    assert {:error, {:redirect, %{to: ^expected}}} =
+             live(conn, ~p"/staff/statistics")
+
     {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/statistics")
     assert has_element?(view, "#statistics-sales-detail")
     assert has_element?(view, "#header-branch-static")
@@ -584,42 +591,27 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            }
   end
 
-  test "marketing hub requires explicit allowed branch selection", %{conn: conn} do
+  test "marketing hub defaults to the working branch and rejects inaccessible selection", %{
+    conn: conn
+  } do
     allowed = insert(:branch)
     denied = insert(:branch)
     conn = login(conn, ["stocks.read"], [allowed])
 
     {:ok, view, _} = live(conn, ~p"/staff/marketing")
-    assert has_element?(view, "#marketing-choose-branch")
+    refute has_element?(view, "#marketing-choose-branch")
     assert has_element?(view, "#staff-header-page-title")
     refute has_element?(view, "#staff-page-header h1")
 
-    assert has_element?(
-             view,
-             "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{allowed.slug}%2Fstocks']"
-           )
-
     refute has_element?(view, "#marketing-navigation")
-
-    assert has_element?(
-             view,
-             "#marketing-branches a[href='/staff/marketing?branch=#{allowed.slug}']"
-           )
+    assert has_element?(view, "#marketing-areas a[href='/staff/b/#{allowed.slug}/stocks']")
 
     {:ok, selected, _} = live(conn, ~p"/staff/marketing?branch=#{allowed.slug}")
 
-    assert has_element?(
-             selected,
-             "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{allowed.slug}%2Fstocks']"
-           )
+    assert has_element?(selected, "#marketing-areas a[href='/staff/b/#{allowed.slug}/stocks']")
 
     {:ok, rejected, _} = live(conn, ~p"/staff/marketing?branch=#{denied.slug}")
     refute has_element?(rejected, "#staff-section-navigation a[href*='/#{denied.slug}/stocks']")
-
-    assert has_element?(
-             rejected,
-             "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{allowed.slug}%2Fstocks']"
-           )
   end
 
   test "marketing hub keeps stocks available without notifications and closes a disabled section",
@@ -704,12 +696,12 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
       assert has_element?(
                view,
-               "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fstocks']"
+               "#staff-section-navigation a[href='/staff/b/#{branch.slug}/stocks']"
              )
 
       assert has_element?(
                view,
-               "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fadvertising-links']"
+               "#staff-section-navigation a[href='/staff/b/#{branch.slug}/advertising-links']"
              )
 
       refute has_element?(view, "#marketing-navigation")
@@ -718,12 +710,12 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
       assert has_element?(
                scoped,
-               "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fstocks']"
+               "#staff-section-navigation a[href='/staff/b/#{branch.slug}/stocks']"
              )
 
       assert has_element?(
                scoped,
-               "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fadvertising-links']"
+               "#staff-section-navigation a[href='/staff/b/#{branch.slug}/advertising-links']"
              )
     end
 
@@ -799,7 +791,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              view,
-             "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fpromotions']"
+             "#staff-section-navigation a[href='/staff/b/#{branch.slug}/promotions']"
            )
 
     refute has_element?(
@@ -843,16 +835,16 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     end
   end
 
-  test "marketing child without active branch keeps its section through branch selection", %{
+  test "marketing child without a branch parameter uses the working branch", %{
     conn: conn
   } do
     branch = insert(:branch)
     conn = login(conn, ["stocks.read"], [branch])
 
     {:ok, view, _} = live(conn, ~p"/staff/marketing?section=stocks")
-    assert has_element?(view, "#nav-section-main a[href='/staff/marketing?section=stocks']")
+    refute has_element?(view, "#marketing-choose-branch")
     assert has_element?(view, "#marketing-branches a[href='/staff/b/#{branch.slug}/stocks']")
-    refute has_element?(view, "#nav-section-main a[href='/staff/b/#{branch.slug}/stocks']")
+    assert has_element?(view, "#marketing-areas a[href='/staff/b/#{branch.slug}/stocks']")
   end
 
   test "settings sidebar replaces branch, delivery and integration entries", %{conn: conn} do
@@ -1068,7 +1060,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              network_transfer,
-             "#data-transfer-branch[href^='/staff/branches/select?'][href*='return_to=%2Fstaff%2Fsettings%2Fdata-transfer']"
+             "#data-transfer-branch[href='/staff/branches/#{branch.slug}/edit/snapshot']"
            )
 
     assert has_element?(network_transfer, "#data-transfer-franchise")

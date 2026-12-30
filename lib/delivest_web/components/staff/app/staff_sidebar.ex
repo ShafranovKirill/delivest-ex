@@ -6,6 +6,7 @@ defmodule DelivestWeb.StaffSidebar do
   attr :current_page, :atom, default: nil
   attr :current_staff, :map, default: nil
   attr :current_branch, :map, default: nil
+  attr :working_branch, :map, default: nil
   attr :scope_branch, :map, default: nil
   attr :navigation_branch, :map, default: nil
   attr :staff_branches, :list, default: []
@@ -17,13 +18,8 @@ defmodule DelivestWeb.StaffSidebar do
   attr :prepared_settings, :any, default: nil
 
   def staff_sidebar(assigns) do
-    network_analytics? = DelivestWeb.StaffNav.network_analytics_path?(assigns.current_path)
-    network_report? = DelivestWeb.StaffNav.network_report_path?(assigns.current_path)
-
     navigation_branch =
-      if network_analytics?,
-        do: nil,
-        else: assigns.navigation_branch || assigns.current_branch
+      assigns.navigation_branch || assigns.working_branch || assigns.current_branch
 
     navigation_branch =
       navigation_branch && Delivest.Identity.prepare_branch_form(navigation_branch)
@@ -33,7 +29,7 @@ defmodule DelivestWeb.StaffSidebar do
         DelivestWeb.StaffNav.entries(
           assigns.current_staff,
           navigation_branch,
-          if(network_analytics?, do: nil, else: assigns.current_branch || navigation_branch)
+          assigns.current_branch || navigation_branch
         )
 
     entries =
@@ -47,14 +43,7 @@ defmodule DelivestWeb.StaffSidebar do
               | entries:
                   Enum.map(items, fn
                     %{id: :dashboard} = item ->
-                      branch =
-                        DelivestWeb.StaffHeader.network_working_branch(
-                          assigns.current_staff,
-                          assigns.current_path,
-                          assigns.staff_branches
-                        )
-
-                      %{item | path: DelivestWeb.StaffBranchPath.home(branch)}
+                      %{item | path: DelivestWeb.StaffBranchPath.home(assigns.working_branch)}
 
                     item ->
                       item
@@ -89,7 +78,7 @@ defmodule DelivestWeb.StaffSidebar do
       end
 
     return_source = assigns.current_uri || assigns.current_path
-    navigation_scope = if(network_report?, do: navigation_branch, else: assigns.scope_branch)
+    navigation_scope = assigns.scope_branch || navigation_branch || assigns.working_branch
 
     entries =
       Enum.map(entries, fn section ->

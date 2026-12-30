@@ -3,6 +3,8 @@ defmodule DelivestWeb.StaffHeader do
 
   attr :current_staff, :map, default: nil
   attr :current_branch, :map, default: nil
+  attr :working_branch, :map, default: nil
+  attr :navigation_branch, :map, default: nil
   attr :staff_branches, :list, default: []
   attr :franchise_name, :string, default: nil
   attr :current_path, :string, default: nil
@@ -35,11 +37,7 @@ defmodule DelivestWeb.StaffHeader do
       if branch && Enum.any?(assigns.staff_branches, &(&1.id == branch.id)) do
         branch
       else
-        network_working_branch(
-          assigns.current_staff,
-          assigns.current_path,
-          assigns.staff_branches
-        )
+        assigns.navigation_branch || assigns.working_branch
       end
 
     assigns = assign(assigns, scope_branch: branch, switcher_branch: switcher_branch)
@@ -291,7 +289,7 @@ defmodule DelivestWeb.StaffHeader do
   end
 
   def settings_branch(assigns) do
-    branches = assigns[:staff_branches] || []
+    branches = assigns[:navigation_allowed_branches] || []
 
     Enum.find_value(
       [assigns[:settings_scope_branch], assigns[:selected_branch], assigns[:branch]],
@@ -304,7 +302,7 @@ defmodule DelivestWeb.StaffHeader do
   end
 
   def navigation_branch_from_assigns(assigns) do
-    branches = assigns[:staff_branches] || []
+    branches = assigns[:navigation_allowed_branches] || []
 
     accessible = fn candidate ->
       if candidate && Map.get(candidate, :id) && Map.get(candidate, :slug) &&
@@ -314,9 +312,14 @@ defmodule DelivestWeb.StaffHeader do
 
     scope_branch_from_assigns(assigns) ||
       Enum.find_value(
-        [assigns[:navigation_branch], settings_branch(assigns), assigns[:current_branch]],
+        [
+          assigns[:navigation_branch],
+          settings_branch(assigns),
+          assigns[:working_branch],
+          assigns[:current_branch]
+        ],
         accessible
-      ) || List.first(branches)
+      )
   end
 
   @own_title_actions [:new, :edit, :show, :details, :full, :first_order, :sale, :codes]
@@ -342,11 +345,6 @@ defmodule DelivestWeb.StaffHeader do
       _ ->
         nil
     end
-  end
-
-  def network_working_branch(staff, _path, branches) do
-    Enum.find(branches, &(&1.id == staff.last_selected_branch_id)) ||
-      List.first(branches)
   end
 
   def header_page_title(_entries, _settings_entries, _path, page_title, action)

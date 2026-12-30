@@ -145,7 +145,7 @@ defmodule DelivestWeb.StaffBranchPath do
 
   def transition(_, _), do: :error
 
-  @doc "A branch-scoped navigation target opens an explicit branch chooser from network scope."
+  @doc "Uses the working branch for branch links; opens a chooser only when no branch is available."
   def contextual_navigation_path(path, scope_branch, return_source) do
     parsed_path = if is_binary(path), do: URI.parse(path).path
 
@@ -161,7 +161,8 @@ defmodule DelivestWeb.StaffBranchPath do
         settings_path(scope_branch.slug)
 
       analytics_target?(path) ->
-        if analytics_target?(return_source) or not choosable_analytics_target?(path) do
+        if not is_nil(scope_branch) or analytics_target?(return_source) or
+             not choosable_analytics_target?(path) do
           analytics_period_path(path, return_source)
         else
           selection_path(path, return_source) || path

@@ -61,6 +61,9 @@ defmodule DelivestWeb.Staff.StaffHomeController do
       Identity.can?(staff, "products.read") ->
         ~p"/staff/b/#{branch}/products"
 
+      Identity.can?(staff, "statistics.read") ->
+        ~p"/staff/b/#{branch}/statistics"
+
       true ->
         "/staff/branches/select"
     end

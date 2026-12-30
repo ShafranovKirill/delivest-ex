@@ -3,10 +3,11 @@ defmodule DelivestWeb.Staff.SettingsLive.Home do
 
   import DelivestWeb.Staff.SettingsComponents, only: [settings_cards: 1, settings_card: 1]
   alias DelivestWeb.StaffNav
+  alias DelivestWeb.Hooks.StaffActiveBranch
 
   @impl true
   def handle_params(params, _uri, socket) do
-    branch = Enum.find(socket.assigns.staff_branches, &(&1.slug == params["branch"]))
+    branch = StaffActiveBranch.for_params(socket.assigns, params)
     staff = socket.assigns.current_staff
     entries = StaffNav.settings_entries(staff, branch)
     system? = socket.assigns.live_action == :system

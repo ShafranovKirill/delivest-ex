@@ -124,7 +124,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     end
   end
 
-  test "chooser keeps the target until the selected branch is explicit", %{conn: conn} do
+  test "chooser intent follows the working branch while manual selection remains available", %{
+    conn: conn
+  } do
     first = insert(:branch, name: "First")
     second = insert(:branch, name: "Second")
     denied = insert(:branch, name: "Denied")
@@ -136,26 +138,11 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     chooser = DelivestWeb.StaffBranchPath.selection_path(target, "/staff/dashboard")
     refute chooser =~ "modal="
 
-    for _ <- 1..2 do
-      {:ok, view, _} = live(conn, chooser)
-
-      assert has_element?(view, "#branch-select-page")
-      assert has_element?(view, "#staff-header .staff-header-back[href='/staff/network']")
-      refute has_element?(view, "#branch-select-dialog")
-      refute has_element?(view, "#branch-select-all")
-
-      assert has_element?(
-               view,
-               "#branch-select-go-#{first.id}[href^='/staff/branches/select/#{first.id}?'][href*='from=']"
-             )
-
-      assert has_element?(
-               view,
-               "#branch-select-go-#{second.id}[href^='/staff/branches/select/#{second.id}?'][href*='from=']"
-             )
-
-      refute has_element?(view, "#branch-select-go-#{denied.id}")
-    end
+    assert {:error, {:redirect, %{to: ^target}}} = live(conn, chooser)
+    {:ok, manual, _} = live(conn, ~p"/staff/branches/select")
+    assert has_element?(manual, "#branch-select-go-#{first.id}")
+    assert has_element?(manual, "#branch-select-go-#{second.id}")
+    refute has_element?(manual, "#branch-select-go-#{denied.id}")
 
     selected =
       get(conn, "/staff/branches/select/#{second.id}?" <> URI.encode_query(%{"from" => target}))
@@ -164,7 +151,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     assert get_session(selected, :active_branch_id) == second.id
   end
 
-  test "chooser keeps popular products active and sibling links inside selection", %{conn: conn} do
+  test "chooser intent opens popular products directly", %{conn: conn} do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     insert(:staff_branch, staff: staff, branch: branch)
@@ -172,21 +159,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     source = "/staff/b/#{branch.slug}/menu/popular"
     chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/segments")
 
-    {:ok, view, _} = live(conn, chooser)
-
-    assert has_element?(view, "#staff-context-navigation[data-branch-chooser-nav='true']")
-
-    assert has_element?(
-             view,
-             "#staff-section-navigation #product-section-tab-collections[aria-current='page']"
-           )
-
-    assert has_element?(
-             view,
-             "#staff-section-navigation #product-section-tab-products[href^='/staff/branches/select?'][href*='from=']"
-           )
-
-    assert has_element?(view, "#branch-select-go-#{branch.id}[href*='from=']")
+    assert {:error, {:redirect, %{to: ^source}}} = live(conn, chooser)
   end
 
   test "chooser preserves the collections destination", %{conn: conn} do
@@ -197,14 +170,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     source = "/staff/b/#{branch.slug}/products/collections"
     chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/segments")
 
-    {:ok, view, _} = live(conn, chooser)
-
-    assert has_element?(
-             view,
-             "#staff-section-navigation #product-section-tab-collections[aria-current='page']"
-           )
-
-    assert has_element?(view, "#branch-select-go-#{branch.id}[href*='products%2Fcollections']")
+    assert {:error, {:redirect, %{to: ^source}}} = live(conn, chooser)
 
     assert DelivestWeb.StaffBranchPath.selection_destination(source, "other") ==
              {:ok, "/staff/b/other/products/collections"}
@@ -216,19 +182,13 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     insert(:staff_branch, staff: staff, branch: branch)
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
-    for {source, selector} <- [
-          {"/staff/b/#{branch.slug}/orders",
-           "#staff-section-navigation #section-nav-orders[aria-current='page']"},
-          {"/staff/b/#{branch.slug}/deliveries",
-           "#staff-section-navigation #section-nav-deliveries[aria-current='page']"},
-          {"/staff/b/#{branch.slug}/integrations",
-           "#settings-navigation #settings-nav-branches[aria-current='page']"}
+    for source <- [
+          "/staff/b/#{branch.slug}/orders",
+          "/staff/b/#{branch.slug}/deliveries",
+          "/staff/b/#{branch.slug}/integrations"
         ] do
       chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/dashboard")
-      {:ok, view, _} = live(conn, chooser)
-      assert has_element?(view, "#staff-context-navigation[data-branch-chooser-nav='true']")
-      assert has_element?(view, selector)
-      assert has_element?(view, "#branch-select-go-#{branch.id}[href*='from=']")
+      assert {:error, {:redirect, %{to: ^source}}} = live(conn, chooser)
     end
   end
 
@@ -243,17 +203,10 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     source = "/staff/b/#{denied.slug}/products"
     chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/dashboard")
 
-    {:ok, view, _} = live(conn, chooser)
+    expected = "/staff/b/#{allowed.slug}/products"
 
-    assert has_element?(view, "#staff-context-navigation[data-branch-chooser-nav='true']")
-
-    assert has_element?(
-             view,
-             "#staff-section-navigation #product-section-tab-products[aria-current='page']"
-           )
-
-    assert has_element?(view, "#branch-select-go-#{allowed.id}[href*='from=']")
-    refute has_element?(view, "#branch-select-card-#{denied.id}")
+    assert {:error, {:redirect, %{to: ^expected}}} =
+             live(conn, chooser)
   end
 
   test "chooser rejects an external source and keeps Back local", %{conn: conn} do
@@ -275,13 +228,15 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
         "https://evil.example"
       )
 
-    {:ok, view, _} = live(conn, chooser)
-    assert has_element?(view, "#staff-header .staff-header-back[href='/staff/network']")
-    refute has_element?(view, "#branch-select-dialog")
+    expected = "/staff/b/#{branch.slug}/products"
+
+    assert {:error, {:redirect, %{to: ^expected}}} =
+             live(conn, chooser)
 
     legacy = chooser <> "&modal=true"
-    {:ok, old, _} = live(conn, legacy)
-    assert has_element?(old, "#branch-select-go-#{branch.id}[href*='from=']")
+
+    assert {:error, {:redirect, %{to: ^expected}}} =
+             live(conn, legacy)
   end
 
   test "chooser shows an empty state when no branches are accessible", %{conn: conn} do
@@ -316,7 +271,8 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     source = "/staff/b/#{branch.slug}/statistics?period=custom&from=2026-11-01&to=2026-11-07"
     chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/dashboard")
 
-    {:ok, limited, _} = live(conn, chooser)
+    assert {:error, {:redirect, %{to: ^source}}} = live(conn, chooser)
+    {:ok, limited, _} = live(conn, ~p"/staff/branches/select")
     refute has_element?(limited, "#branch-select-all")
 
     network_staff =
@@ -326,7 +282,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
 
     insert(:staff_branch, staff: network_staff, branch: branch)
     network_conn = init_test_session(conn, %{"staff_id" => network_staff.id})
-    {:ok, allowed, _} = live(network_conn, chooser)
+    {:ok, allowed, _} = live(network_conn, ~p"/staff/branches/select")
     refute has_element?(allowed, "#branch-select-all")
 
     selected =
@@ -354,8 +310,10 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
         "/staff/dashboard"
       )
 
-    {:ok, create_view, _} = live(staff_conn, chooser)
-    refute has_element?(create_view, "#branch-select-all")
+    expected = "/staff/b/#{branch.slug}/orders/new"
+
+    assert {:error, {:redirect, %{to: ^expected}}} =
+             live(staff_conn, chooser)
   end
 
   test "network analytics chooser filters branches by report feature and keeps both destinations",
@@ -377,6 +335,8 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     assert {:ok, _} =
              Features.configure("analytics_links", {:branch, enabled.id}, true, actor: "test")
 
+    staff |> Ecto.Changeset.change(last_selected_branch_id: enabled.id) |> Repo.update!()
+
     conn = init_test_session(conn, %{"staff_id" => staff.id})
 
     assert is_nil(
@@ -388,11 +348,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
 
     source = "/staff/b/#{enabled.slug}/analytics/sources?period=month"
     chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/dashboard")
-    {:ok, view, _} = live(conn, chooser)
-
-    refute has_element?(view, "#branch-select-all")
-    assert has_element?(view, "#branch-select-go-#{enabled.id}[href*='selection=true']")
-    refute has_element?(view, "#branch-select-card-#{disabled.id}")
+    assert {:error, {:redirect, %{to: ^source}}} = live(conn, chooser)
 
     selected =
       get(
@@ -419,8 +375,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
         "/staff/dashboard"
       )
 
-    {:ok, view, _} = live(conn, chooser)
-    assert has_element?(view, "#branch-select-go-#{branch.id}")
-    refute has_element?(view, "#branch-select-all")
+    expected = "/staff/b/#{branch.slug}/statistics"
+
+    assert {:error, {:redirect, %{to: ^expected}}} =
+             live(conn, chooser)
   end
 end

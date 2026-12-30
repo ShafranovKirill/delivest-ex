@@ -8,6 +8,7 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
   alias Delivest.Features.{Registry, Settings}
   alias Delivest.Integrations.StaffAccess
   alias DelivestWeb.StaffNav
+  alias DelivestWeb.Hooks.StaffActiveBranch
 
   @groups [
     {"delivery", ~w(couriers)},
@@ -39,7 +40,11 @@ defmodule DelivestWeb.Staff.SettingsLive.Index do
   @impl true
   def handle_params(params, _uri, socket) do
     staff = socket.assigns.current_staff
-    branch = Enum.find(socket.assigns.staff_branches, &(&1.slug == params["branch"]))
+
+    branch =
+      if params["feature"] && is_nil(params["branch"]),
+        do: nil,
+        else: StaffActiveBranch.for_params(socket.assigns, params)
 
     if params["branch"] && is_nil(branch) do
       {:noreply,

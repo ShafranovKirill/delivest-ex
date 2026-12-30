@@ -66,7 +66,7 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
            )
   end
 
-  test "data transfer search follows actual scope instead of the preferred branch", %{
+  test "data transfer search follows the working branch on global pages", %{
     conn: conn,
     branch: branch
   } do
@@ -75,7 +75,7 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
 
     assert has_element?(
              network,
-             "#command-source-page-data_transfer[href='/staff/settings/data-transfer']"
+             "#command-source-page-data_transfer[href='/staff/settings/data-transfer?branch=#{branch.slug}']"
            )
 
     {:ok, scoped, _} = live(conn, "/staff/settings?branch=#{branch.slug}")
@@ -125,30 +125,25 @@ defmodule DelivestWeb.Staff.CommandPaletteTest do
     assert has_element?(lv, "#command-source-page-clients")
   end
 
-  test "network palette asks for a branch and does not search entities in a saved branch", %{
+  test "global palette opens working branch pages and searches its entities", %{
     conn: conn,
     branch: branch
   } do
     product = insert_branch_product(branch.id, name: "Margherita")
     {:ok, network, _} = live(conn, ~p"/staff/clients")
 
-    chooser =
-      DelivestWeb.StaffBranchPath.selection_path(
-        "/staff/b/#{branch.slug}/products",
-        "/staff/clients"
-      )
-
-    assert has_element?(network, "#command-source-page-products[href='#{chooser}']")
+    assert has_element?(
+             network,
+             "#command-source-page-products[href='/staff/b/#{branch.slug}/products']"
+           )
 
     assert has_element?(
              network,
-             "#command-source-page-orders_new[href^='/staff/branches/select?']"
+             "#command-source-page-orders_new[href='/staff/b/#{branch.slug}/orders/new']"
            )
 
-    assert has_element?(network, "#command-source-page-orders_new[href*='orders%2Fnew']")
-
     network |> form("#command-palette-form", %{query: "Margherita"}) |> render_change()
-    refute has_element?(network, "#command-source-product-#{product.id}")
+    assert has_element?(network, "#command-source-product-#{product.id}")
 
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
     scoped |> form("#command-palette-form", %{query: "Margherita"}) |> render_change()

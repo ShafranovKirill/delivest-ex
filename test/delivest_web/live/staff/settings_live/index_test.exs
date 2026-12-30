@@ -81,7 +81,12 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
     {:ok, home, _} = live(conn, ~p"/staff/settings")
     assert has_element?(home, "#settings-home-branches[href='/staff/branches']")
     assert has_element?(home, "#settings-home-franchise[href='/staff/franchise']")
-    assert has_element?(home, "#settings-home-system[href='/staff/settings/system']")
+
+    assert has_element?(
+             home,
+             "#settings-home-system[href='/staff/settings/system?branch=#{branch.slug}']"
+           )
+
     refute has_element?(home, "#settings-features")
 
     {:ok, scoped, _} = live(conn, ~p"/staff/settings?#{%{branch: branch.slug}}")
@@ -214,11 +219,15 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
     assert has_element?(scoped, "#nav-section-main a[href='/staff/b/#{selected.slug}/orders']")
 
     {:ok, network_settings, _} = live(conn, ~p"/staff/settings")
-    assert has_element?(network_settings, "#settings-nav-system[href='/staff/settings/system']")
 
     assert has_element?(
              network_settings,
-             "#sidebar-settings-nav-system[href='/staff/settings/system']"
+             "#settings-nav-system[href='/staff/settings/system?branch=#{saved.slug}']"
+           )
+
+    assert has_element?(
+             network_settings,
+             "#sidebar-settings-nav-system[href='/staff/settings/system?branch=#{saved.slug}']"
            )
 
     assert has_element?(
@@ -242,11 +251,11 @@ defmodule DelivestWeb.Staff.SettingsLive.IndexTest do
 
     {:ok, network, _} = live(conn, ~p"/staff/franchise/brand")
     assert has_element?(network, "#header-branch summary[aria-label='#{saved.name}']")
-    assert has_element?(network, "#nav-section-main a[href='/staff/dashboard']")
+    assert has_element?(network, "#nav-section-main a[href='/staff/b/#{saved.slug}/dashboard']")
 
     assert has_element?(
              network,
-             "#nav-section-main a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{saved.slug}%2Forders']"
+             "#nav-section-main a[href='/staff/b/#{saved.slug}/orders']"
            )
   end
 

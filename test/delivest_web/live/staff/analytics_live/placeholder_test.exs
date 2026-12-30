@@ -72,9 +72,10 @@ defmodule DelivestWeb.Staff.AnalyticsLive.PlaceholderTest do
   end
 
   test "invalid report section redirects to statistics", %{conn: conn} do
-    {conn, _} = login(conn, ["franchise.read"])
+    {conn, branch} = login(conn, ["franchise.read"])
+    expected = "/staff/b/#{branch.slug}/analytics/unknown"
 
-    assert {:error, {:redirect, %{to: "/staff/network?"}}} =
+    assert {:error, {:redirect, %{to: ^expected}}} =
              live(conn, "/staff/analytics/unknown")
   end
 

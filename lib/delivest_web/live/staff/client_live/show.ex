@@ -19,9 +19,11 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
 
     case Identity.get_client(staff, id) do
       {:ok, client} ->
-        scope = branch_scope(staff)
-        can_see_orders = Identity.can?(staff, "orders.read")
-        can_see_finance = Identity.can?(staff, "finance.read")
+        scope = branch_scope(staff, socket.assigns[:current_branch])
+        can_see_orders = scope != []
+
+        can_see_finance =
+          branch_permission?(staff, socket.assigns[:current_branch], "finance.read")
 
         {:ok,
          socket
@@ -56,9 +58,9 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
   @impl true
   def handle_info(event, socket) when event in [:staff_updated, :role_updated] do
     staff = socket.assigns.current_staff
-    can_see_orders = Identity.can?(staff, "orders.read")
-    can_see_finance = Identity.can?(staff, "finance.read")
-    scope = branch_scope(staff)
+    scope = branch_scope(staff, socket.assigns[:current_branch])
+    can_see_orders = scope != []
+    can_see_finance = branch_permission?(staff, socket.assigns[:current_branch], "finance.read")
 
     socket =
       socket
@@ -242,11 +244,15 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
     )
   end
 
-  defp branch_scope(staff) do
-    if Identity.can?(staff, "admin"),
-      do: :all,
-      else: Enum.map(staff.branches || [], & &1.id)
-  end
+  defp branch_scope(staff, %{id: id}),
+    do: if(Identity.authorize(staff, "orders.read", id) == :ok, do: [id], else: [])
+
+  defp branch_scope(_staff, _branch), do: []
+
+  defp branch_permission?(staff, %{id: id}, permission),
+    do: Identity.authorize(staff, permission, id) == :ok
+
+  defp branch_permission?(_staff, _branch, _permission), do: false
 
   defp branches(staff), do: staff |> Identity.list_branch_for_staff() |> Map.new(&{&1.id, &1})
 

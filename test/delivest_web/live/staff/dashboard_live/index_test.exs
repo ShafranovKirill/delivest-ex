@@ -45,7 +45,7 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
   end
 
   describe "dashboard page" do
-    test "legacy network dashboard redirects and branch dashboard keeps its hourly state",
+    test "unscoped dashboard resolves the working branch and keeps its hourly state",
          %{
            conn: conn
          } do
@@ -59,10 +59,14 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
       insert(:staff_branch, staff: staff, branch: branch)
       conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
-      assert {:error, {:redirect, %{to: "/staff/network"}}} = live(conn, ~p"/staff/dashboard")
+      expected = "/staff/b/#{branch.slug}/dashboard"
 
-      assert {:error,
-              {:redirect, %{to: "/staff/network?from=2026-12-01&period=custom&to=2026-12-07"}}} =
+      assert {:error, {:redirect, %{to: ^expected}}} =
+               live(conn, ~p"/staff/dashboard")
+
+      expected_period = expected <> "?from=2026-12-01&period=custom&to=2026-12-07"
+
+      assert {:error, {:redirect, %{to: ^expected_period}}} =
                live(
                  conn,
                  "/staff/dashboard?period=custom&from=2026-12-01&to=2026-12-07&branch_id=forged"
