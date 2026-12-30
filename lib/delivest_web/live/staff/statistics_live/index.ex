@@ -1271,7 +1271,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       id="staff-page-header"
       class="mb-3 flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
     >
-      <div class="min-w-0 shrink-0">
+      <div :if={@live_action != :network_summary} class="min-w-0 shrink-0">
         <div class="relative flex items-center gap-2">
           <h2 :if={@current_branch} class="text-2xl font-semibold leading-tight">{@page_title}</h2>
           <details :if={@section} id="statistics-report-description">
@@ -1384,6 +1384,26 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       </div>
     </div>
     """
+  end
+
+  def staff_header_action(assigns) do
+    overview = assigns[:overview]
+
+    if (assigns[:live_action] in [:network_summary, :network_sales] and
+          assigns[:comparison_navigation_enabled?] and
+          is_nil(assigns[:report_error]) and is_nil(assigns[:period_error]) and
+          not assigns[:branch_comparison_open?] and
+          overview) && length(overview.branches) >= 2 do
+      ~H"""
+      <.button
+        id="network-compare-button"
+        type="button"
+        variant="outline"
+        phx-click="open_branch_comparison"
+        class="staff-button-sm"
+      >{gettext("Compare branches")}</.button>
+      """
+    end
   end
 
   def staff_page_navigation(assigns) do
@@ -1850,7 +1870,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           phx-click="refresh_report"
           class="staff-button-sm"
         >{gettext("Try again")}</.button>
-        <p class="text-sm text-base-content/70">
+        <p :if={@live_action != :network_summary} class="text-sm text-base-content/70">
           {if(@global_statistics?,
             do:
               gettext(
@@ -1912,20 +1932,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         >
           {gettext("The comparison period has no completed orders; percentage change is unavailable.")}
         </p>
-        <div :if={
-          @global_statistics? and @comparison_navigation_enabled? and
-            !@branch_comparison_open? and length(@overview.branches) >= 2
-        }>
-          <.button
-            id="network-compare-button"
-            type="button"
-            variant="outline"
-            phx-click="open_branch_comparison"
-            class="staff-button-sm"
-          >
-            {gettext("Compare branches")}
-          </.button>
-        </div>
         <section
           :if={
             @global_statistics? and @comparison_navigation_enabled? and @branch_comparison_open? and

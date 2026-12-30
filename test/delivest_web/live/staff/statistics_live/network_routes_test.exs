@@ -125,7 +125,18 @@ defmodule DelivestWeb.Staff.StatisticsLive.NetworkRoutesTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id})
     {:ok, view, _} = live(conn, "/staff/network?period=today")
 
-    assert has_element?(view, "#network-compare-button")
+    assert has_element?(view, "#staff-header-page-actions #network-compare-button")
+    refute has_element?(view, "main #network-compare-button")
+    refute has_element?(view, "#staff-page-header", "All branches")
+    refute has_element?(view, "#staff-page-header", "Time zone")
+    refute has_element?(view, "#staff-page-header", "Updated at")
+
+    refute has_element?(
+             view,
+             "#statistics-sales-detail",
+             "Completed orders by network time zone creation date"
+           )
+
     refute has_element?(view, "#network-overview-tabs")
 
     assert has_element?(view, "#network-products-detail #network-products")
@@ -145,7 +156,8 @@ defmodule DelivestWeb.Staff.StatisticsLive.NetworkRoutesTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id})
     {:ok, view, _} = live(conn, "/staff/network?period=today")
 
-    view |> element("#network-compare-button") |> render_click()
+    assert has_element?(view, "#statistics-filter")
+    view |> element("#staff-header-page-actions #network-compare-button") |> render_click()
     assert has_element?(view, "#network-comparison-panel")
 
     view
