@@ -175,6 +175,13 @@
     gap: 0.25rem;
   }
 
+  :root[data-sidebar-collapsed] .staff-sidebar :is(.staff-sidebar-top-row, .staff-sidebar-footer) {
+    justify-content: center;
+  }
+
+  :root[data-sidebar-collapsed] .staff-sidebar .staff-sidebar-footer { display: flex; }
+  :root[data-sidebar-collapsed] .staff-sidebar #staff-profile { flex: none; width: 2rem; }
+
   :root[data-sidebar-collapsed] .staff-sidebar .staff-sidebar-menu > li {
     width: 2rem;
     min-width: 0;
