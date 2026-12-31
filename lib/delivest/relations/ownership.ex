@@ -222,6 +222,26 @@ defmodule Delivest.Relations.Ownership do
   defp fetch_set(_repo, _q, :grouped, [], _max), do: {:ok, %{}}
   defp fetch_set(_repo, _q, :union, [], _max), do: {:ok, []}
 
+  defp fetch_set(repo, q, :grouped, [{_, source_id} = source], max) do
+    {source_column, target_column, from_type, to_type} = columns(q)
+
+    query =
+      from er in EntityRelation,
+        where: field(er, ^source_column) == ^source_id,
+        where: er.from_entity_type == ^from_type and er.to_entity_type == ^to_type,
+        order_by: [asc: field(er, ^target_column)],
+        limit: ^(max + 1),
+        select: field(er, ^target_column)
+
+    rows = repo.all(query)
+
+    if length(rows) > max do
+      {:error, :unavailable}
+    else
+      with {:ok, targets} <- ordered_targets(q, rows), do: {:ok, %{source => targets}}
+    end
+  end
+
   defp fetch_set(repo, q, action, sources, max) do
     {source_column, target_column, from_type, to_type} = columns(q)
     ids = Enum.map(sources, &elem(&1, 1))
@@ -286,7 +306,9 @@ defmodule Delivest.Relations.Ownership do
     end
   end
 
-  defp set_result(q, :union, _sources, rows) do
+  defp set_result(q, :union, _sources, rows), do: ordered_targets(q, rows)
+
+  defp ordered_targets(q, rows) do
     Enum.reduce_while(rows, {:ok, [], nil}, fn target, {:ok, acc, previous} ->
       ref = {q.to, target}
 
