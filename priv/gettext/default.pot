@@ -16021,3 +16021,12 @@ msgstr ""
 
 msgid "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."
 msgstr ""
+
+msgid "Drag a row by the handle on the left to change its order."
+msgstr ""
+
+msgid "Drag to reorder. Press Up or Down to move one place."
+msgstr ""
+
+msgid "Reorder %{name}. Press Up or Down to move one place."
+msgstr ""

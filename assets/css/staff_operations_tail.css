@@ -268,11 +268,11 @@ html[data-staff-ui] .foundation-shell:has(#staff-main:not(.staff-stage-five) .st
 }
 
 #product-more-actions .staff-toolbar-dropdown-content > .staff-button:is(:hover, :focus-visible),
-#product-more-actions .product-columns-disclosure[open] > summary {
+.staff-columns-disclosure[open] > summary {
   background: var(--staff-accent);
 }
 
-#product-more-actions #products-columns .staff-checkbox-row:has(:focus-visible) {
+.staff-columns-disclosure .staff-checkbox-row:has(:focus-visible) {
   background: var(--staff-accent);
 }
 

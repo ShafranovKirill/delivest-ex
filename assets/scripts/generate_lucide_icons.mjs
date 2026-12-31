@@ -128,7 +128,7 @@ const aliases = {
   'information-circle': 'info',
 };
 
-const extra = ['panel-left', 'settings-2', 'chevron-left'];
+const extra = ['panel-left', 'settings-2', 'chevron-left', 'grip-vertical'];
 const names = [...new Set([...Object.values(aliases), ...extra])].sort();
 const escape = (value) => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const icons = {};

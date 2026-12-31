@@ -15192,3 +15192,12 @@ msgstr "Первый филиал"
 
 msgid "Second branch"
 msgstr "Второй филиал"
+
+msgid "Drag a row by the handle on the left to change its order."
+msgstr "Чтобы изменить порядок, перетащите строку за значок слева."
+
+msgid "Drag to reorder. Press Up or Down to move one place."
+msgstr "Перетащите для изменения порядка. Нажмите стрелку вверх или вниз, чтобы переместить на одну позицию."
+
+msgid "Reorder %{name}. Press Up or Down to move one place."
+msgstr "Изменить порядок: %{name}. Нажмите стрелку вверх или вниз, чтобы переместить на одну позицию."

@@ -636,6 +636,7 @@ defmodule DelivestWeb.CoreComponents do
   attr :id, :string, required: true
   attr :more_id, :string, default: nil
   attr :compact, :boolean, default: false
+  attr :more_icon_only, :boolean, default: false
   slot :filters
   slot :primary_action
   slot :more_actions
@@ -669,7 +670,7 @@ defmodule DelivestWeb.CoreComponents do
             class="staff-button staff-button-ghost staff-button-sm cursor-pointer list-none"
           >
             <.icon name="hero-ellipsis-horizontal" class="size-4" />
-            {gettext("More")}
+            <span class={@more_icon_only && "sr-only"}>{gettext("More")}</span>
           </summary>
           <.action_menu_content
             id={"#{@more_id || @id <> "-more-actions"}-content"}
@@ -1036,6 +1037,36 @@ defmodule DelivestWeb.CoreComponents do
         title={@empty_title}
       />
     </div>
+    """
+  end
+
+  @doc "Renders the shared column disclosure inside a staff toolbar menu."
+  attr :id, :string, required: true
+  attr :columns, :list, required: true
+  attr :staff_id, :string, required: true
+  attr :min_one, :boolean, default: true
+  attr :separator, :boolean, default: false
+
+  def table_columns_menu(assigns) do
+    ~H"""
+    <details class={[
+      "staff-columns-disclosure w-full",
+      @separator && "border-t border-base-300 pt-1"
+    ]}>
+      <%!-- admin-ui-guard: specialized native details summary preserves column chooser disclosure semantics. --%>
+      <summary class="staff-dropdown-item cursor-pointer">
+        <.icon name="hero-adjustments-horizontal" class="size-4" /> {gettext("Visible columns")}
+        <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
+      </summary>
+      <.table_column_chooser
+        id={@id}
+        columns={@columns}
+        staff_id={@staff_id}
+        list_id={@id}
+        compact
+        min_one={@min_one}
+      />
+    </details>
     """
   end
 

@@ -5,7 +5,7 @@ import { LiveSocket } from "phoenix_live_view";
 import { hooks as colocatedHooks } from "phoenix-colocated/delivest";
 import topbar from "../vendor/topbar";
 import Sortable from "sortablejs";
-import { SortableCategories, SortableStocks, SortableProducts, SortableZones } from "./hooks/sortable";
+import { sortableHooks } from "./hooks/sortable";
 import { LocationMap } from "./hooks/location_map";
 import { ZoneMap } from "./hooks/zone_map";
 import { Alarm, ring } from "./hooks/alarm";
@@ -32,6 +32,8 @@ import { ActiveSectionNav } from "./hooks/active_section_nav";
 import { AnalyticsChart } from "./hooks/analytics_chart";
 import { DashboardGrid } from "./hooks/dashboard_grid";
 import { ThemeToggle } from "./hooks/theme_toggle";
+
+const { SortableCategories, SortableStocks, SortableProducts, SortableZones } = sortableHooks(Sortable);
 
 let Uploaders = {};
 

@@ -13461,3 +13461,12 @@ msgstr "The report is temporarily unavailable"
 
 msgid "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."
 msgstr "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."
+
+msgid "Drag a row by the handle on the left to change its order."
+msgstr "Drag a row by the handle on the left to change its order."
+
+msgid "Drag to reorder. Press Up or Down to move one place."
+msgstr "Drag to reorder. Press Up or Down to move one place."
+
+msgid "Reorder %{name}. Press Up or Down to move one place."
+msgstr "Reorder %{name}. Press Up or Down to move one place."

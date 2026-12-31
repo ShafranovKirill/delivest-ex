@@ -13,11 +13,22 @@ class FakeSortable {
   destroy() { this.destroyed = true; }
 }
 
+function element() {
+  const listeners = new Map();
+  return {
+    listeners,
+    addEventListener: (name, listener) => listeners.set(name, listener),
+    removeEventListener: (name, listener) => {
+      if (listeners.get(name) === listener) listeners.delete(name);
+    },
+  };
+}
+
 for (const [name, event] of [["SortableCategories", "reorder_category"], ["SortableStocks", "reorder_stock"], ["SortableProducts", "reorder_product"]]) {
   test(`${name} retains neighbor payload and releases the old instance`, () => {
     const hook = sortableHooks(FakeSortable)[name];
     const events = [];
-    const state = { el: {}, pushEvent: (...args) => events.push(args) };
+    const state = { el: element(), pushEvent: (...args) => events.push(args) };
     hook.mounted.call(state);
     const previous = state.sortable;
     hook.destroyed.call(state);
@@ -27,6 +38,7 @@ for (const [name, event] of [["SortableCategories", "reorder_category"], ["Sorta
     state.sortable.options.onEnd({ item: { dataset: { id: "2" }, previousElementSibling: { dataset: { order: "3" } }, nextElementSibling: null } });
     assert.deepEqual(events, [[event, { id: "2", above_order: null, below_order: 4.5 }], [event, { id: "2", above_order: 3, below_order: null }]]);
     hook.destroyed.call(state);
+    assert.equal(state.el.listeners.size, 0);
   });
 }
 
@@ -42,4 +54,44 @@ test("zones retain the ordered array after remount", () => {
   assert.equal(previous.destroyed, true);
   assert.deepEqual(events, [["reorder_zones", { ids: ["3", "1"] }]]);
   hook.destroyed.call(state);
+});
+
+function mount(kind, moveEvent) {
+  const events = [];
+  const el = element();
+  const row = { dataset: { id: "42" }, parentElement: el };
+  const handle = {
+    dataset: { moveEvent },
+    closest: (selector) => selector === "tr[data-id]" ? row : handle,
+  };
+  el.contains = (node) => node === handle;
+  const hook = { el, pushEvent: (name, payload) => events.push([name, payload]) };
+  const hooks = sortableHooks(FakeSortable);
+  hooks[kind].mounted.call(hook);
+  return { hook, hooks, listeners: el.listeners, events, handle, el };
+}
+
+for (const [kind, event] of [["SortableCategories", "move_category"], ["SortableProducts", "move_product"]]) {
+  test(`${kind} moves rows by keyboard and removes its listener`, () => {
+    const mounted = mount(kind, event);
+    for (const [key, direction] of [["ArrowUp", "up"], ["ArrowDown", "down"]]) {
+      let prevented = false;
+      mounted.listeners.get("keydown")({
+        key, target: mounted.handle, preventDefault: () => { prevented = true; },
+      });
+      assert.equal(prevented, true);
+      assert.deepEqual(mounted.events.at(-1), [event, { id: "42", direction }]);
+    }
+    mounted.listeners.get("keydown")({ key: "Enter", target: mounted.handle });
+    assert.equal(mounted.events.length, 2);
+    mounted.hooks[kind].destroyed.call(mounted.hook);
+    assert.equal(mounted.listeners.size, 0);
+    assert.equal(mounted.hook.sortable, null);
+  });
+}
+
+test("stocks retain drag behavior without a keyboard move event", () => {
+  const mounted = mount("SortableStocks", "move_stock");
+  assert.equal(mounted.listeners.size, 0);
+  mounted.hooks.SortableStocks.destroyed.call(mounted.hook);
 });
