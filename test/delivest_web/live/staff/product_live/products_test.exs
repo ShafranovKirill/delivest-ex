@@ -671,8 +671,17 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
       refute has_element?(lv, ".staff-column-chooser")
 
-      for key <- ~w(column-4 column-5 column-8 column-9 column-10 inserted_at) do
-        assert has_element?(lv, "#products-columns input[data-column='#{key}']")
+      for key <- ~w(name column-2 price column-4 column-5 column-6 column-7) do
+        assert has_element?(lv, "#products-table th[data-column='#{key}']")
+        refute has_element?(lv, "#products-columns input[data-column='#{key}']")
+      end
+
+      for key <- ~w(column-8 column-9 column-10 inserted_at) do
+        assert has_element?(
+                 lv,
+                 "#products-columns input.staff-switch[data-column='#{key}']:not([disabled])"
+               )
+
         assert has_element?(lv, "#products-table th[data-column='#{key}']")
       end
     end

@@ -812,7 +812,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           navigate={
             ~p"/staff/b/#{@current_branch}/products/operations?#{build_query_params(assigns, %{})}"
           }
-          class="staff-button-sm justify-start"
+          class="staff-dropdown-item staff-button-sm justify-start"
         >
           <.icon name="hero-wrench-screwdriver" class="size-4" /> {gettext("Product operations")}
         </.button>
@@ -821,13 +821,13 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           variant="outline"
           id="bulk-add-products"
           navigate={~p"/staff/b/#{@current_branch}/products/bulk"}
-          class="staff-button-sm justify-start"
+          class="staff-dropdown-item staff-button-sm justify-start"
         >
           <.icon name="hero-plus" class="size-4" /> {gettext("Bulk add")}
         </.button>
-        <details class="w-full border-t border-base-300 pt-1">
+        <details class="product-columns-disclosure w-full border-t border-base-300 pt-1">
           <%!-- admin-ui-guard: specialized native details summary preserves column chooser disclosure semantics. --%>
-          <summary class="staff-button staff-button-outline staff-button-sm w-full cursor-pointer justify-start">
+          <summary class="staff-dropdown-item cursor-pointer">
             <.icon name="hero-adjustments-horizontal" class="size-4" /> {gettext("Visible columns")}
             <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
           </summary>

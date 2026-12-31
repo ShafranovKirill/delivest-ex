@@ -1011,14 +1011,16 @@ defmodule DelivestWeb.CoreComponents do
       data-staff-id={@staff_id}
       data-list-id={@list_id || @id}
       data-table-id={"#{@id}-table"}
-      class={if(@compact, do: "grid grid-cols-1 gap-2 p-2", else: "flex flex-wrap gap-3 p-2")}
+      class={if(@compact, do: "grid grid-cols-1 gap-0.5 p-1", else: "flex flex-wrap gap-3 p-2")}
     >
-      <legend class="px-1 text-xs font-semibold text-base-content/60">
+      <legend class={
+        if(@compact, do: "sr-only", else: "px-1 text-xs font-semibold text-base-content/60")
+      }>
         {gettext("Visible columns")}
       </legend>
       <label
         :for={{col, index} <- Enum.with_index(@columns)}
-        :if={col[:label] not in [nil, ""]}
+        :if={!@compact && col[:label] not in [nil, ""]}
         class="flex items-center gap-2 whitespace-nowrap"
       >
         <input
@@ -1027,6 +1029,18 @@ defmodule DelivestWeb.CoreComponents do
           checked={!col[:secondary]}
           disabled={!col[:secondary]}
         />{col[:label]}
+      </label>
+      <label
+        :for={{col, index} <- Enum.with_index(@columns)}
+        :if={@compact && col[:secondary] && col[:label] not in [nil, ""]}
+        class="staff-checkbox-row justify-between whitespace-nowrap"
+      >
+        <span>{col[:label]}</span>
+        <input
+          type="checkbox"
+          class="staff-switch staff-switch-sm"
+          data-column={column_key(col, index)}
+        />
       </label>
     </fieldset>
     """

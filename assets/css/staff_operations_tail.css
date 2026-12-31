@@ -140,6 +140,21 @@
   background: color-mix(in srgb, var(--color-base-content) 7%, var(--color-base-100));
 }
 
+#product-more-actions .staff-toolbar-dropdown-content > .staff-button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#product-more-actions .staff-toolbar-dropdown-content > .staff-button:is(:hover, :focus-visible),
+#product-more-actions .product-columns-disclosure[open] > summary {
+  background: var(--staff-accent);
+}
+
+#product-more-actions #products-columns .staff-checkbox-row:has(:focus-visible) {
+  background: var(--staff-accent);
+}
+
 .statistics-metric-card {
   height: 100%;
   background: var(--staff-panel-surface, var(--color-base-100));
