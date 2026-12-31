@@ -6,7 +6,7 @@ defmodule Delivest.Marketing.Lifecycle do
   alias Delivest.Identity.{Branch, Client, Staff}
   alias Delivest.Marketing.{Issue, Policy, Queries}
   alias Delivest.Promo.Promotion
-  alias Delivest.Relations.Links
+  alias Delivest.Relations
   alias Delivest.Segments.Segment
 
   def create(
@@ -29,7 +29,7 @@ defmodule Delivest.Marketing.Lifecycle do
                {:ok, saved} ->
                  if branches != [],
                    do:
-                     Links.attach!(
+                     Relations.link_attach!(
                        Repo,
                        :marketing_policy_branches,
                        saved.id,
@@ -153,7 +153,7 @@ defmodule Delivest.Marketing.Lifecycle do
 
         if unstarted? do
           clear_exclusions(locked.id)
-          Links.replace!(Repo, :marketing_policy_branches, locked.id, [])
+          Relations.link_replace!(Repo, :marketing_policy_branches, locked.id, [])
 
           for table <- [
                 "marketing_suppressions",
@@ -400,10 +400,10 @@ defmodule Delivest.Marketing.Lifecycle do
 
   defp save_exclusions(policy_id, {clients, segments}) do
     if clients != [],
-      do: Links.attach!(Repo, :marketing_policy_excluded_clients, policy_id, clients)
+      do: Relations.link_attach!(Repo, :marketing_policy_excluded_clients, policy_id, clients)
 
     if segments != [],
-      do: Links.attach!(Repo, :marketing_policy_excluded_segments, policy_id, segments)
+      do: Relations.link_attach!(Repo, :marketing_policy_excluded_segments, policy_id, segments)
   end
 
   defp sync_branches(policy_id, branches) do
@@ -411,7 +411,7 @@ defmodule Delivest.Marketing.Lifecycle do
 
     existing =
       Repo.all(
-        from link in subquery(Links.query(:marketing_policy_branches)),
+        from link in subquery(Relations.link_query(:marketing_policy_branches)),
           where: link.policy_id == ^policy_id,
           select: link.branch_id
       )
@@ -419,13 +419,16 @@ defmodule Delivest.Marketing.Lifecycle do
 
     removed = MapSet.to_list(MapSet.difference(existing, desired))
     added = MapSet.to_list(MapSet.difference(desired, existing))
-    if removed != [], do: Links.detach!(Repo, :marketing_policy_branches, policy_id, removed)
-    if added != [], do: Links.attach!(Repo, :marketing_policy_branches, policy_id, added)
+
+    if removed != [],
+      do: Relations.link_detach!(Repo, :marketing_policy_branches, policy_id, removed)
+
+    if added != [], do: Relations.link_attach!(Repo, :marketing_policy_branches, policy_id, added)
   end
 
   defp clear_exclusions(policy_id) do
-    Links.replace!(Repo, :marketing_policy_excluded_clients, policy_id, [])
-    Links.replace!(Repo, :marketing_policy_excluded_segments, policy_id, [])
+    Relations.link_replace!(Repo, :marketing_policy_excluded_clients, policy_id, [])
+    Relations.link_replace!(Repo, :marketing_policy_excluded_segments, policy_id, [])
   end
 
   defp audit(policy, actor_id, action, details) do

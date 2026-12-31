@@ -1,4 +1,18 @@
 defmodule Delivest.Net do
+  import Ecto.Query
+
+  @doc "Read active products in a demo branch through catalog ownership."
+  def demo_active_products(repo, branch_id, ids) when is_list(ids) do
+    {edges, branch_id, ids} = Delivest.Relations.demo_product_edges(repo, branch_id, ids)
+
+    repo.all(
+      from p in Delivest.Net.Product,
+        join: r in subquery(edges),
+        on: r.from_id == ^branch_id and r.to_id == p.id,
+        where: p.id in ^ids and p.is_active and is_nil(p.deleted_at)
+    )
+  end
+
   @doc "Read-only catalog references for snapshot storage auditing."
   def snapshot_audit_records do
     %{

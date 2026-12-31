@@ -2,6 +2,7 @@ defmodule Delivest.RelationsDemoTest do
   use Delivest.DataCase, async: true
 
   import Delivest.Factory
+  alias Delivest.Net
   alias Delivest.Relations
   alias Delivest.Relations.Demo
 
@@ -31,11 +32,12 @@ defmodule Delivest.RelationsDemoTest do
     assert Enum.find(rows, &(&1.to_id == category.id)).payload == %{"keep" => true}
     assert Enum.all?(rows, &(&1.id && &1.inserted_at))
 
-    assert Enum.map(Demo.active_products(Repo, branch.id, [mine.id, foreign.id]), & &1.id) == [
-             mine.id
-           ]
+    assert Enum.map(Net.demo_active_products(Repo, branch.id, [mine.id, foreign.id]), & &1.id) ==
+             [
+               mine.id
+             ]
 
-    assert Enum.map(Demo.active_products(TrackingRepo, branch.id, [mine.id]), & &1.id) == [
+    assert Enum.map(Net.demo_active_products(TrackingRepo, branch.id, [mine.id]), & &1.id) == [
              mine.id
            ]
 

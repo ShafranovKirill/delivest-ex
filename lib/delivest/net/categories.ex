@@ -91,14 +91,7 @@ defmodule Delivest.Net.Categories do
              %Category{}
              |> Category.changeset(Map.drop(attrs, ["order", :order]))
              |> Ecto.Changeset.put_change(:order, calculate_next_order(branch_id))
-             |> Repo.insert(),
-           {:ok, _} <-
-             Relations.command(Relations.Context.creator(Repo, staff, branch_id, category.id), %{
-               key: :branch_categories,
-               from: branch_id,
-               to: category.id,
-               action: {:attach, :preserve}
-             }) do
+             |> Relations.insert_and_attach(Repo, staff, branch_id, :branch_categories) do
         Delivest.Net.Catalogs.bump_versions([branch_id])
         category
       else

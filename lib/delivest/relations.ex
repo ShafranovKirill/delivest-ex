@@ -8,6 +8,7 @@ defmodule Delivest.Relations do
     EntityRelation,
     EntityRelations,
     Context,
+    Links,
     Ownership,
     Query,
     Reads,
@@ -23,6 +24,23 @@ defmodule Delivest.Relations do
   defdelegate owners_by_id(target_type, ids), to: Query
   defdelegate uuid(id), to: EntityRelation
   defdelegate target_type(table), to: Registry
+
+  defdelegate insert_and_attach(changeset, repo, staff, branch_id, key),
+    to: Delivest.Relations.Creator
+
+  defdelegate demo_product_edges(repo, branch_id, ids),
+    to: Delivest.Relations.Demo,
+    as: :product_edges
+
+  defdelegate link_query(key), to: Links, as: :query
+  defdelegate link_sql(key), to: Links, as: :sql
+  defdelegate link_attach!(repo, key, source_id, target_ids), to: Links, as: :attach!
+  defdelegate link_detach!(repo, key, source_id, target_ids), to: Links, as: :detach!
+  defdelegate link_replace!(repo, key, source_id, target_ids), to: Links, as: :replace!
+  defdelegate popular_add!(repo, product_id, branch_id, position), to: Links
+  defdelegate popular_remove!(repo, product_id, branch_id), to: Links
+  defdelegate popular_replace!(repo, branch_id, product_ids), to: Links
+  defdelegate popular_reorder!(repo, product_id, branch_id, position), to: Links
 
   @doc "Attach a catalog entity to a branch without replacing existing payload."
   def attach(repo, branch_id, type, id) do

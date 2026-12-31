@@ -2339,20 +2339,6 @@
   },
   {
     "consumer": "lib/delivest/identity/branch.ex",
-    "target": "lib/delivest/net/stock.ex",
-    "reason": "internal_context",
-    "owner": "identity",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/identity/branch.ex",
-    "target": "lib/delivest/relations/entity_relation.ex",
-    "reason": "internal_context",
-    "owner": "identity",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/identity/branch.ex",
     "target": "lib/delivest_web/gettext.ex",
     "reason": "core_to_web",
     "owner": "identity",
@@ -3949,13 +3935,6 @@
   },
   {
     "consumer": "lib/delivest/marketing/policy.ex",
-    "target": "lib/delivest/identity/branch.ex",
-    "reason": "internal_context",
-    "owner": "marketing",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/marketing/policy.ex",
     "target": "lib/delivest/promo/promotion.ex",
     "reason": "internal_context",
     "owner": "marketing",
@@ -4137,22 +4116,8 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/net/catalogs.ex",
-    "target": "lib/delivest/relations/entity_relation.ex",
-    "reason": "internal_context",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/net/categories.ex",
     "target": "lib/delivest/identity/staff.ex",
-    "reason": "internal_context",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/net/categories.ex",
-    "target": "lib/delivest/relations/entity_relation.ex",
     "reason": "internal_context",
     "owner": "net",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -4263,13 +4228,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/net/products.ex",
-    "target": "lib/delivest/relations/entity_relation.ex",
-    "reason": "internal_context",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/net/public_offers.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
@@ -4279,20 +4237,6 @@
   {
     "consumer": "lib/delivest/net/public_offers.ex",
     "target": "lib/delivest/integrations/crm.ex",
-    "reason": "internal_context",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/net/public_offers.ex",
-    "target": "lib/delivest/popular/entry.ex",
-    "reason": "internal_context",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/net/public_offers.ex",
-    "target": "lib/delivest/relations/entity_relation.ex",
     "reason": "internal_context",
     "owner": "net",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -4699,13 +4643,6 @@
   {
     "consumer": "lib/delivest/oms/order_timing.ex",
     "target": "lib/delivest/identity/branch/branch_info.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/order_timing.ex",
-    "target": "lib/delivest/relations/entity_relation.ex",
     "reason": "internal_context",
     "owner": "oms",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -5140,20 +5077,6 @@
   {
     "consumer": "lib/delivest/popular.ex",
     "target": "lib/delivest/net/catalogs.ex",
-    "reason": "internal_context",
-    "owner": "popular",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/popular/entry.ex",
-    "target": "lib/delivest/identity/branch.ex",
-    "reason": "internal_context",
-    "owner": "popular",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/popular/entry.ex",
-    "target": "lib/delivest/net/product.ex",
     "reason": "internal_context",
     "owner": "popular",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -5698,13 +5621,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/segments/segment.ex",
-    "target": "lib/delivest/identity/branch.ex",
-    "reason": "internal_context",
-    "owner": "segments",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/site_snapshot.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
@@ -6120,13 +6036,6 @@
   {
     "consumer": "lib/delivest/site_snapshot/import_plan.ex",
     "target": "lib/delivest/net/product_modifier_group.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/import_plan.ex",
-    "target": "lib/delivest/relations/entity_relation.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
     "remove_when": "consumer uses the target context facade or shared policy"

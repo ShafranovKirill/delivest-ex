@@ -184,6 +184,8 @@ defmodule DelivestWeb.Staff.StatisticsLive.NetworkRoutesTest do
     second = insert(:branch, name: "West")
     east_category = insert(:category, name: "Meals")
     west_category = insert(:category, name: "Meals")
+    {:ok, _} = Delivest.Relations.attach(Delivest.Repo, first.id, :category, east_category.id)
+    {:ok, _} = Delivest.Relations.attach(Delivest.Repo, second.id, :category, west_category.id)
 
     east_product =
       insert_branch_product(first.id, name: "Soup", price: 1_000, category_id: east_category.id)

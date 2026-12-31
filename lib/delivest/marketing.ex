@@ -7,7 +7,7 @@ defmodule Delivest.Marketing do
   alias Delivest.Marketing.{Issue, Lifecycle, Policy, Queries, SegmentImpact}
   alias Delivest.Oms.{Order, OrderTransition}
   alias Delivest.Promo.{Issuing, PromoCode, Promotion}
-  alias Delivest.Relations.Links
+  alias Delivest.Relations
   alias Delivest.Segments.Segment
 
   defdelegate list(staff, opts \\ []), to: Queries
@@ -259,7 +259,7 @@ defmodule Delivest.Marketing do
 
     links =
       Repo.all(
-        from b in subquery(Links.query(:marketing_policy_branches)),
+        from b in subquery(Relations.link_query(:marketing_policy_branches)),
           where: b.policy_id in type(^policy_ids, {:array, :binary_id}),
           select: {type(b.policy_id, :binary_id), type(b.branch_id, :binary_id)}
       )
@@ -291,7 +291,7 @@ defmodule Delivest.Marketing do
               AND t.to='completed' AND t.reverted_at IS NULL
               AND o.branch_id=ANY($2::uuid[])
               AND (p.scope='franchise' OR EXISTS (
-                SELECT 1 FROM #{Links.sql(:marketing_policy_branches)} pb
+                SELECT 1 FROM #{Relations.link_sql(:marketing_policy_branches)} pb
                 WHERE pb.policy_id=p.id AND pb.branch_id=o.branch_id))
             ORDER BY t.inserted_at DESC, t.id DESC LIMIT 1
           ) cycle ON true WHERE p.id=ANY($3::uuid[])
@@ -776,7 +776,7 @@ defmodule Delivest.Marketing do
   defp excluded?(policy, client_id) do
     direct =
       Repo.exists?(
-        from e in subquery(Links.query(:marketing_policy_excluded_clients)),
+        from e in subquery(Relations.link_query(:marketing_policy_excluded_clients)),
           where:
             e.policy_id == type(^policy.id, :binary_id) and
               e.client_id == type(^client_id, :binary_id)
@@ -784,7 +784,7 @@ defmodule Delivest.Marketing do
 
     groups =
       Repo.all(
-        from e in subquery(Links.query(:marketing_policy_excluded_segments)),
+        from e in subquery(Relations.link_query(:marketing_policy_excluded_segments)),
           where: e.policy_id == type(^policy.id, :binary_id),
           select: e.segment_id
       )
@@ -824,7 +824,7 @@ defmodule Delivest.Marketing do
       :branches ->
         ids =
           Repo.all(
-            from b in subquery(Links.query(:marketing_policy_branches)),
+            from b in subquery(Relations.link_query(:marketing_policy_branches)),
               where: b.policy_id == type(^policy.id, :binary_id),
               select: type(b.branch_id, :binary_id)
           )
@@ -883,15 +883,15 @@ defmodule Delivest.Marketing do
       excluded_raw =
         Repo.query!(
           """
-          SELECT client_id FROM #{Links.sql(:marketing_policy_excluded_clients)} AS excluded_clients
+          SELECT client_id FROM #{Relations.link_sql(:marketing_policy_excluded_clients)} AS excluded_clients
             WHERE policy_id=$1 AND client_id=ANY($2::uuid[])
           UNION
-          SELECT m.client_id FROM #{Links.sql(:marketing_policy_excluded_segments)} e
+          SELECT m.client_id FROM #{Relations.link_sql(:marketing_policy_excluded_segments)} e
             JOIN segments s ON s.id=e.segment_id AND s.kind='manual'
-            JOIN #{Links.sql(:segment_manual_members)} m ON m.segment_id=s.id
+            JOIN #{Relations.link_sql(:segment_manual_members)} m ON m.segment_id=s.id
             WHERE e.policy_id=$1 AND m.client_id=ANY($2::uuid[])
           UNION
-          SELECT m.client_id FROM #{Links.sql(:marketing_policy_excluded_segments)} e
+          SELECT m.client_id FROM #{Relations.link_sql(:marketing_policy_excluded_segments)} e
             JOIN segments s ON s.id=e.segment_id AND s.kind='dynamic'
             JOIN segment_dynamic_members m ON m.segment_id=s.id
               AND m.snapshot_id=s.published_snapshot_id

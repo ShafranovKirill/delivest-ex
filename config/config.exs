@@ -7,6 +7,8 @@
 # General application configuration
 import Config
 
+config :delivest, ownership_policy: Delivest.Net.RelationPolicy
+
 config :phoenix,
        :filter_parameters,
        ~w(password secret token authorization code ms cid client_id yclid refresh_token measurement_token)

@@ -85,6 +85,18 @@ defmodule Delivest.RelationsCommandTest do
     assert {:ok, _} = Relations.command(Context.editor(Repo, admin, branch.id), command)
   end
 
+  test "creator context cannot attach an existing orphan with a forged proof", fixture do
+    %{branch: branch, product: product, staff: staff} = fixture
+
+    assert {:error, :forbidden} =
+             Relations.command(
+               Context.creator(Repo, staff, branch.id, product.id, make_ref()),
+               intent(branch.id, product.id, {:attach, :preserve})
+             )
+
+    refute Relations.related?("Branch", branch.id, "Product", product.id)
+  end
+
   test "Direct rejects a forged status before the surrounding transaction commits", fixture do
     %{branch: branch, product: product} = fixture
 

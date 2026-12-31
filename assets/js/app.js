@@ -10,6 +10,8 @@ import { LocationMap } from "./hooks/location_map";
 import { ZoneMap } from "./hooks/zone_map";
 import { Alarm, ring } from "./hooks/alarm";
 import { KitchenScreen } from "./hooks/kitchen_screen";
+import { CatalogScroll } from "./hooks/catalog_scroll";
+import { KitchenUndo } from "./hooks/kitchen_undo";
 import { WorkspaceFullscreen } from "./hooks/workspace_fullscreen";
 import { PosSaleRecovery } from "./hooks/pos_sale_recovery";
 import { PickupBoard } from "./hooks/pickup_board";
@@ -203,6 +205,8 @@ const liveSocket = new LiveSocket("/live", Socket, {
     ZoneMap,
     Alarm,
     KitchenScreen,
+    CatalogScroll,
+    KitchenUndo,
     WorkspaceFullscreen,
     PosSaleRecovery,
     PickupBoard,

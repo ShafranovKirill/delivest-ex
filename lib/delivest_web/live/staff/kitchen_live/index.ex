@@ -403,6 +403,7 @@ defmodule DelivestWeb.Staff.KitchenLive.Index do
           <.button
             variant="outline"
             id={"undo-#{@order.id}"}
+            phx-hook="KitchenUndo"
             type="button"
             phx-click="undo"
             phx-value-id={@order.id}

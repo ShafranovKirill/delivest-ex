@@ -4,7 +4,7 @@ defmodule Delivest.Marketing.SegmentImpact do
 
   alias Delivest.Marketing.Policy
   alias Delivest.Repo
-  alias Delivest.Relations.Links
+  alias Delivest.Relations
 
   def for_segment(segment_id) do
     policies =
@@ -14,7 +14,7 @@ defmodule Delivest.Marketing.SegmentImpact do
             is_nil(p.deleted_at) and p.status in [:active, :initializing, :paused] and
               (p.segment_id == ^segment_id or
                  p.id in subquery(
-                   from e in subquery(Links.query(:marketing_policy_excluded_segments)),
+                   from e in subquery(Relations.link_query(:marketing_policy_excluded_segments)),
                      where: e.segment_id == type(^segment_id, :binary_id),
                      select: e.policy_id
                  )),

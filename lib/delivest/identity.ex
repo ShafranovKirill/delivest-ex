@@ -46,6 +46,69 @@ defmodule Delivest.Identity do
 
   def fresh_staff(_), do: nil
 
+  @doc "Lock ownership branches inside the caller's transaction."
+  def ownership_lock_branches(repo, ids, allow_archived) do
+    rows =
+      repo.all(
+        from b in Branch,
+          where: b.id in ^ids,
+          order_by: b.id,
+          select: {b.id, b.deleted_at},
+          lock: "FOR NO KEY UPDATE"
+      )
+
+    if length(rows) == length(ids) and
+         (allow_archived or Enum.all?(rows, &match?({_, nil}, &1))),
+       do: :ok,
+       else: {:error, :forbidden}
+  end
+
+  @doc "Reload staff grants and authorize every owner while the rows are locked."
+  def ownership_authorize(repo, %Staff{id: id}, pair_type, owners, branch_id, creator),
+    do: ownership_authorize(repo, id, pair_type, owners, branch_id, creator)
+
+  def ownership_authorize(repo, staff_id, pair_type, owners, branch_id, creator)
+      when is_binary(staff_id) do
+    staff =
+      case Ecto.UUID.cast(staff_id) do
+        {:ok, id} ->
+          repo.one(from s in Staff, where: s.id == ^id and is_nil(s.deleted_at))
+          |> case do
+            nil -> nil
+            row -> repo.preload(row, [:role, :branches])
+          end
+
+        _ ->
+          nil
+      end
+
+    permission =
+      case pair_type do
+        :category -> "categories.update"
+        :product -> "products.update"
+        :stock -> "stocks.update"
+      end
+
+    ids = Enum.uniq([branch_id | owners])
+
+    cond do
+      is_reference(creator) ->
+        create_permission = String.replace_suffix(permission, ".update", ".create")
+        authorize(staff, create_permission, branch_id)
+
+      owners == [] and not can?(staff, "admin") ->
+        {:error, :forbidden}
+
+      Enum.all?(ids, &(authorize(staff, permission, &1) == :ok)) ->
+        :ok
+
+      true ->
+        {:error, :forbidden}
+    end
+  end
+
+  def ownership_authorize(_, _, _, _, _, _), do: {:error, :forbidden}
+
   defdelegate get_staff_by_login(login), to: Staffs
   defdelegate soft_delete_staff(staff, removable_staff), to: Staffs
   defdelegate authenticate(login, password), to: Staffs

@@ -84,7 +84,7 @@ defmodule Delivest.Oms.OrderTest do
         cart_id: Ecto.UUID.generate(),
         customer_phone: "+79991234567",
         customer_name: "Иван",
-        cook_by: ~U[2026-10-05 18:30:00Z]
+        cook_by: local_noon(Date.add(Delivest.LocalTime.today("Europe/Moscow"), 1))
       }
 
       assert %Ecto.Changeset{valid?: true} = Order.changeset(%Order{}, attrs)
@@ -272,6 +272,12 @@ defmodule Delivest.Oms.OrderTest do
 
     test "stores cook_by timestamp when provided by the client" do
       product = insert_branch_product(@branch_id, price: 150)
+      local =
+        Delivest.LocalTime.today("Europe/Moscow")
+        |> Date.add(1)
+        |> NaiveDateTime.new!(~T[18:30:00])
+
+      expected = Delivest.LocalTime.naive_to_utc(local, "Europe/Moscow")
 
       assert {:ok, %CartView{} = cart} =
                Carts.create_cart(%{
@@ -288,10 +294,10 @@ defmodule Delivest.Oms.OrderTest do
                  "customer_name" => "Павел",
                  "fulfillment_type" => "pickup",
                  "payment_method" => "cash",
-                 "cook_by" => "2026-10-05T18:30"
+                 "cook_by" => NaiveDateTime.to_iso8601(local)
                })
 
-      assert order.cook_by == ~U[2026-10-05 15:30:00Z]
+      assert order.cook_by == expected
     end
 
     test "stores the exact UTC moment of a local branch slot" do

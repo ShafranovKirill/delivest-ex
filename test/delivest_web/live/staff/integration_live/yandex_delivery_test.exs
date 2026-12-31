@@ -191,7 +191,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDeliveryTest do
     assert html =~ "/claims/create"
     refute html =~ "/other-branch"
 
-    html = lv |> element("#yandex-delivery-journal input[type=checkbox]") |> render_click()
+    html = lv |> element("#yandex-delivery-journal input[role=switch]") |> render_click()
     refute html =~ "/claims/info"
     assert html =~ "/claims/create"
   end

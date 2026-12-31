@@ -59,7 +59,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     insert(:staff_branch, staff: ctx.staff, branch: other)
 
     {:ok, unscoped, _} = live(ctx.conn, ~p"/staff/segments/new")
-    refute has_element?(unscoped, "#branch-#{ctx.branch.id}[checked]")
+    assert has_element?(unscoped, "#branch-#{ctx.branch.id}[checked]")
     refute has_element?(unscoped, "#branch-#{other.id}[checked]")
 
     {:ok, list, _} = live(ctx.conn, "/staff/segments?branch=#{ctx.branch.slug}")
@@ -183,7 +183,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     )
     |> render_change()
 
-    view |> element("#branch-#{branch.id}") |> render_click()
+    assert has_element?(view, "#branch-#{branch.id}[checked]")
 
     view
     |> form("#segment-settings-form",
@@ -213,7 +213,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     )
     |> render_change()
 
-    view |> element("#branch-#{branch.id}") |> render_click()
+    assert has_element?(view, "#branch-#{branch.id}[checked]")
 
     view
     |> form("#segment-settings-form",
@@ -267,7 +267,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     )
     |> render_change()
 
-    view |> element("#branch-#{branch.id}") |> render_click()
+    assert has_element?(view, "#branch-#{branch.id}[checked]")
 
     view
     |> form("#segment-settings-form", condition: %{metric: "order_count", op: "gte", value: "1"})
@@ -310,7 +310,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
     )
     |> render_change()
 
-    view |> element("#branch-#{branch.id}") |> render_click()
+    assert has_element?(view, "#branch-#{branch.id}[checked]")
 
     view
     |> form("#segment-settings-form",

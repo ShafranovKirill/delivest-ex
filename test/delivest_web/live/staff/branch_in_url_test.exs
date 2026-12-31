@@ -480,7 +480,9 @@ defmodule DelivestWeb.Staff.BranchInUrlTest do
        ctx do
     orders = "/staff/b/#{ctx.own.slug}/orders?status=new&unexpected=1"
     sales = "/staff/b/#{ctx.own.slug}/statistics?period=month&unexpected=1"
-    chooser = StaffBranchPath.contextual_navigation_path(sales, ctx.own, orders)
+    assert StaffBranchPath.contextual_navigation_path(sales, ctx.own, orders) == sales
+
+    chooser = StaffBranchPath.contextual_navigation_path(sales, nil, orders)
     assert URI.parse(chooser).path == "/staff/branches/select"
 
     params = URI.decode_query(URI.parse(chooser).query)

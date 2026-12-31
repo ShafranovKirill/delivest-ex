@@ -6,7 +6,7 @@ defmodule Delivest.Segments do
   alias Delivest.Features.Gate
   alias Delivest.Identity.{Branch, Client, Staff}
   alias Delivest.Oms.Order
-  alias Delivest.Relations.Links
+  alias Delivest.Relations
   alias Delivest.Segments.{OrderMetrics, Rules, Segment}
 
   @page_size 50
@@ -56,7 +56,7 @@ defmodule Delivest.Segments do
 
     membership =
       if segment.kind == :manual do
-        from m in subquery(Links.query(:segment_manual_members)),
+        from m in subquery(Relations.link_query(:segment_manual_members)),
           where: m.segment_id == type(^segment.id, :binary_id),
           select: m.client_id
       else
@@ -81,7 +81,7 @@ defmodule Delivest.Segments do
   def published_member?(%Segment{} = segment, client_id) do
     if segment.kind == :manual do
       Repo.exists?(
-        from m in subquery(Links.query(:segment_manual_members)),
+        from m in subquery(Relations.link_query(:segment_manual_members)),
           where:
             m.segment_id == type(^segment.id, :binary_id) and
               m.client_id == type(^client_id, :binary_id)
@@ -128,12 +128,12 @@ defmodule Delivest.Segments do
       allowed = allowed_branch_ids(staff)
 
       branch_links =
-        from sb in subquery(Links.query(:segment_branches)),
+        from sb in subquery(Relations.link_query(:segment_branches)),
           where: sb.segment_id == parent_as(:segment).id,
           select: 1
 
       hidden_links =
-        from sb in subquery(Links.query(:segment_branches)),
+        from sb in subquery(Relations.link_query(:segment_branches)),
           left_join: g in Gate,
           on:
             g.feature == "segments" and
@@ -191,7 +191,7 @@ defmodule Delivest.Segments do
     grouped =
       Repo.all(
         from b in Branch,
-          join: link in subquery(Links.query(:segment_branches)),
+          join: link in subquery(Relations.link_query(:segment_branches)),
           on: link.branch_id == b.id,
           where: link.segment_id in ^ids,
           select: {link.segment_id, b}
@@ -236,10 +236,11 @@ defmodule Delivest.Segments do
 
              case Repo.insert(changeset) do
                {:ok, segment} ->
-                 if ids != [], do: Links.attach!(Repo, :segment_branches, segment.id, ids)
+                 if ids != [],
+                   do: Relations.link_attach!(Repo, :segment_branches, segment.id, ids)
 
                  if initial_ids != [] do
-                   Links.attach!(Repo, :segment_manual_members, segment.id, initial_ids)
+                   Relations.link_attach!(Repo, :segment_manual_members, segment.id, initial_ids)
                  end
 
                  {:ok, _} =
@@ -328,7 +329,7 @@ defmodule Delivest.Segments do
       else
         membership_query =
           if segment.kind == :manual do
-            from m in subquery(Links.query(:segment_manual_members)),
+            from m in subquery(Relations.link_query(:segment_manual_members)),
               where: m.segment_id == type(^segment.id, :binary_id),
               select: m.client_id
           else
@@ -437,7 +438,7 @@ defmodule Delivest.Segments do
   defp client_page_query(segment, mode, search) do
     membership_query =
       if segment.kind == :manual do
-        from m in subquery(Links.query(:segment_manual_members)),
+        from m in subquery(Relations.link_query(:segment_manual_members)),
           where: m.segment_id == type(^segment.id, :binary_id),
           select: m.client_id
       else
@@ -654,7 +655,7 @@ defmodule Delivest.Segments do
 
           member? =
             Repo.exists?(
-              from m in subquery(Links.query(:segment_manual_members)),
+              from m in subquery(Relations.link_query(:segment_manual_members)),
                 where:
                   m.segment_id == type(^segment.id, :binary_id) and
                     m.client_id == type(^client_id, :binary_id)
@@ -667,10 +668,10 @@ defmodule Delivest.Segments do
           outcome =
             case {action, changes?} do
               {:add, true} ->
-                Links.attach!(Repo, :segment_manual_members, segment.id, [client_id])
+                Relations.link_attach!(Repo, :segment_manual_members, segment.id, [client_id])
 
               {:remove, true} ->
-                Links.detach!(Repo, :segment_manual_members, segment.id, [client_id])
+                Relations.link_detach!(Repo, :segment_manual_members, segment.id, [client_id])
 
               {_, false} ->
                 {0, nil}
