@@ -250,8 +250,10 @@ defmodule Delivest.SiteSnapshot.Apply do
 
   defp put_relations(entries) do
     Enum.each(entries, fn entry ->
-      Enum.each(entry.data["categories"] || [], &relate(entry.target_id, "Category", &1["id"]))
-      Enum.each(entry.data["products"] || [], &relate(entry.target_id, "Product", &1["id"]))
+      Enum.each(~w(categories products), fn table ->
+        {:ok, type} = Relations.target_type(table)
+        Enum.each(entry.data[table] || [], &relate(entry.target_id, type, &1["id"]))
+      end)
     end)
   end
 

@@ -4172,13 +4172,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/net/menu_import.ex",
-    "target": "lib/delivest/relations/entity_relations.ex",
-    "reason": "internal_context",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/net/modifier.ex",
     "target": "lib/delivest/money/type.ex",
     "reason": "internal_context",

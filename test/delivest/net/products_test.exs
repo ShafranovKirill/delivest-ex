@@ -35,13 +35,15 @@ defmodule Delivest.Net.ProductsTest do
       insert(:staff_branch, staff: staff, branch: branch)
       visible = insert_product(%{name: "Visible"})
       inactive = insert_product(%{name: "Inactive", is_active: false})
-      deleted = insert_product(%{name: "Deleted", deleted_at: DateTime.utc_now(:second)})
+      deleted = insert_product(%{name: "Deleted"})
       unrelated = insert_product(%{name: "Unrelated"})
 
       for product <- [visible, inactive, deleted] do
         assert {:ok, _} =
                  Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
       end
+
+      deleted |> change(deleted_at: DateTime.utc_now(:second)) |> Repo.update!()
 
       assert {:ok, {products, _meta}} = Net.list_staff_products_for_branch(staff, branch.id)
       product_ids = Enum.map(products, & &1.id)

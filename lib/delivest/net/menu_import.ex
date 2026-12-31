@@ -5,7 +5,7 @@ defmodule Delivest.Net.MenuImport do
   alias Delivest.Net.{Catalogs, Category, Modifier, ModifierGroup, Product, ProductExternalId}
   alias Delivest.Net.ProductModifierGroup
   alias Delivest.Net.SharedOwnership
-  alias Delivest.Relations.EntityRelations
+  alias Delivest.Relations
 
   @type menu :: %{categories: [map()], products: [map()]}
 
@@ -227,6 +227,13 @@ defmodule Delivest.Net.MenuImport do
     |> Enum.map(&elem(&1, 0))
   end
 
+  defp attach_to_branch(branch_id, type, id) do
+    case Relations.create_relation(Repo, "Branch", branch_id, type, id) do
+      {:ok, _} -> :ok
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
   defp upsert_category(branch_id, provider, category, index) do
     case linked(branch_id, provider, "category") |> Map.get(category.external_id) do
       nil ->
@@ -238,8 +245,7 @@ defmodule Delivest.Net.MenuImport do
             })
           )
 
-        {:ok, _relation} =
-          EntityRelations.create_relation(Repo, "Branch", branch_id, "Category", created.id)
+        attach_to_branch(branch_id, "Category", created.id)
 
         link(branch_id, provider, "category", created.id, category.external_id)
         created.id
@@ -268,8 +274,7 @@ defmodule Delivest.Net.MenuImport do
           |> Product.changeset(Map.put(attrs, :slug, slug(product)))
           |> Repo.insert!()
 
-        {:ok, _relation} =
-          EntityRelations.create_relation(Repo, "Branch", branch_id, "Product", created.id)
+        attach_to_branch(branch_id, "Product", created.id)
 
         link(branch_id, provider, "product", created.id, product.external_id)
         created.id

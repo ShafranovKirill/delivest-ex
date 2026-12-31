@@ -91,10 +91,7 @@ defmodule Delivest.Net.Categories do
       Multi.new()
       |> Multi.insert(:category, Category.changeset(%Category{}, attrs_with_order))
       |> Multi.run(:relation, fn repo, %{category: category} ->
-        case Relations.create_relation(repo, "Branch", branch_id, "Category", category.id, %{}) do
-          {:ok, relation} -> {:ok, relation}
-          {:error, reason} -> {:error, reason}
-        end
+        Relations.create_relation(repo, "Branch", branch_id, "Category", category.id)
       end)
       |> Multi.run(:catalog_version, fn _repo, _changes ->
         {:ok, Delivest.Net.Catalogs.bump_versions([branch_id])}

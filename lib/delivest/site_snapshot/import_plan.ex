@@ -348,7 +348,7 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
         source_id
 
       _existing ->
-        if any_plan_branch?(relation_type(type), source_id, target_ids),
+        if any_plan_branch?(type, source_id, target_ids),
           do: source_id,
           else: Ecto.UUID.generate()
     end
@@ -356,9 +356,6 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
 
   defp product_slug_match(slug) when is_binary(slug), do: Repo.get_by(Product, slug: slug)
   defp product_slug_match(_slug), do: nil
-
-  defp relation_type("categories"), do: "Category"
-  defp relation_type("products"), do: "Product"
 
   defp any_plan_branch?(type, id, target_ids) do
     type
@@ -375,8 +372,10 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
     end
   end
 
-  defp branch_ids("categories", id), do: branch_ids("Category", id)
-  defp branch_ids("products", id), do: branch_ids("Product", id)
+  defp branch_ids(table, id) when table in ~w(categories products) do
+    {:ok, type} = Relations.target_type(table)
+    branch_ids(type, id)
+  end
 
   defp branch_ids("groups", id) do
     from(l in ProductModifierGroup,
@@ -429,7 +428,7 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
   end
 
   defp branch_ids(type, id) when type in ["Category", "Product"] do
-    Relations.list_source_ids(type, id, "Branch")
+    Relations.list_source_ids(Repo, type, id, "Branch")
   end
 
   defp assert_target_ownership!(type, _schema, target_id, target_ids) do

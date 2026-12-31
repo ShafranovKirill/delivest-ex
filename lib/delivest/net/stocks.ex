@@ -69,14 +69,7 @@ defmodule Delivest.Net.Stocks do
       Multi.new()
       |> Multi.insert(:stock, Stock.changeset(%Stock{}, attrs_with_order))
       |> Multi.run(:relation_branch, fn repo, %{stock: stock} ->
-        Relations.create_relation(
-          repo,
-          "Branch",
-          branch_id,
-          "Stock",
-          stock.id,
-          %{}
-        )
+        Relations.create_relation(repo, "Branch", branch_id, "Stock", stock.id)
       end)
       |> Repo.transaction()
       |> case do

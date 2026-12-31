@@ -94,6 +94,9 @@ defmodule Delivest.Factory do
   end
 
   def insert_branch_product(branch_id, attrs \\ []) do
+    # Legacy order and analytics fixtures supply a stable UUID without a branch.
+    unless Delivest.Repo.get(Branch, branch_id), do: insert(:branch, id: branch_id)
+
     {external_id, attrs} = Keyword.pop(attrs, :external_id)
     product = insert(:product, attrs)
 

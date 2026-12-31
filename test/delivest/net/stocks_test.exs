@@ -50,6 +50,18 @@ defmodule Delivest.Net.StocksTest do
     |> Repo.insert!()
   end
 
+  test "a stock can be attached, looked up in both directions and detached" do
+    branch = insert(:branch)
+    stock = insert_stock(%{})
+
+    assert {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", stock.id)
+    assert Relations.list_source_ids("Stock", stock.id, "Branch") == [branch.id]
+    assert Relations.list_target_ids("Branch", branch.id, "Stock") == [stock.id]
+    assert {1, nil} = Relations.delete_relation("Branch", branch.id, "Stock", stock.id)
+    refute Relations.related?("Branch", branch.id, "Stock", stock.id)
+    assert Repo.get!(Stock, stock.id).id == stock.id
+  end
+
   describe "list_staff_stocks_for_branch/2" do
     test "returns active stocks ordered by order and includes inactive for authorized staff" do
       staff = staff_with_permissions(["stocks.read"])

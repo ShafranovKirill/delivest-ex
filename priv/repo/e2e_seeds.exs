@@ -116,7 +116,7 @@ unless Repo.exists?(from c in Category, where: c.id in ^category_ids) do
       |> Category.changeset(%{name: "Пицца", order: 1.0, is_active: true})
       |> Repo.insert!()
 
-    {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id, %{})
+    {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
 
     for {name, price, order} <- [{"Маргарита", 59_000, 1.0}, {"Пепперони", 69_000, 2.0}] do
       product =
@@ -131,7 +131,7 @@ unless Repo.exists?(from c in Category, where: c.id in ^category_ids) do
         })
         |> Repo.insert!()
 
-      {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id, %{})
+      {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
     end
   end)
 end
@@ -214,7 +214,7 @@ Repo.get_by(ProductModifierGroup, product_id: modifier_product.id, group_id: gro
 
 unless Relations.related?("Branch", board_branch.id, "Product", product.id) do
   {:ok, _} =
-    Relations.create_relation(Repo, "Branch", board_branch.id, "Product", product.id, %{})
+    Relations.create_relation(Repo, "Branch", board_branch.id, "Product", product.id)
 end
 
 order_count = 40

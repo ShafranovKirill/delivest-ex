@@ -155,7 +155,7 @@ defmodule LocalF01DemoSeeds do
 
           for branch <- branches do
             {:ok, _} =
-              Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id, %{})
+              Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
           end
 
           new_products =
@@ -175,7 +175,7 @@ defmodule LocalF01DemoSeeds do
 
               for branch <- branches do
                 {:ok, _} =
-                  Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id, %{})
+                  Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
               end
 
               {product, category}

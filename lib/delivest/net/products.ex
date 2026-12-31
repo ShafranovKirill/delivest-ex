@@ -219,17 +219,7 @@ defmodule Delivest.Net.Products do
         |> put_order()
       )
       |> Multi.run(:relation_branch, fn repo, %{product: product} ->
-        case Relations.create_relation(
-               repo,
-               "Branch",
-               branch_id,
-               "Product",
-               product.id,
-               %{}
-             ) do
-          {:ok, relation} -> {:ok, relation}
-          {:error, reason} -> {:error, reason}
-        end
+        Relations.create_relation(repo, "Branch", branch_id, "Product", product.id)
       end)
       |> Multi.run(:catalog_version, fn _repo, _changes ->
         {:ok, Delivest.Net.Catalogs.bump_versions([branch_id])}
@@ -292,7 +282,7 @@ defmodule Delivest.Net.Products do
            |> put_order()
            |> Repo.insert(),
          {:ok, _relation} <-
-           Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id, %{}) do
+           Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id) do
       {product, categories}
     else
       {:error, reason} -> Repo.rollback(reason)

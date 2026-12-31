@@ -139,7 +139,7 @@ defmodule Delivest.ExampleSeed do
               |> Repo.insert!()
 
             {:ok, _} =
-              Relations.create_relation(Repo, "Branch", branch_id, "Category", category.id, %{})
+              Relations.create_relation(Repo, "Branch", branch_id, "Category", category.id)
 
             category
           end)
@@ -176,7 +176,7 @@ defmodule Delivest.ExampleSeed do
             |> Repo.insert!()
 
           {:ok, _} =
-            Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id, %{})
+            Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id)
 
           product
         end)
@@ -211,7 +211,7 @@ defmodule Delivest.ExampleSeed do
       })
       |> Repo.insert!()
 
-      {:ok, _} = Relations.create_relation(Repo, "Branch", branch_id, "Stock", stock_id, %{})
+      {:ok, _} = Relations.create_relation(Repo, "Branch", branch_id, "Stock", stock_id)
     end)
 
     info("Created promotion #{row["text"]}")
