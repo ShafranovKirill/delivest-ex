@@ -1,5 +1,7 @@
 # Delivest
 
+Requires Elixir `~> 1.19.5` and Erlang/OTP 28 (pinned to 28.4.2 in `.tool-versions`). Upgrade older Elixir environments before compiling the server with Relix.
+
 To start your Phoenix server:
 
 - Run `mix setup` to install and setup dependencies

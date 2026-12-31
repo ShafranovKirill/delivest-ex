@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Elixir
         id: setup-beam
@@ -70,7 +72,9 @@ jobs:
             ${{ runner.os }}-plt-${{ hashFiles('**/mix.lock') }}-
 
       - name: Install dependencies
-        run: mix deps.get
+        run: |
+          mix deps.get
+          git diff --exit-code -- mix.lock
 
       - name: Check Chrome startup
         run: |
@@ -85,6 +89,22 @@ jobs:
 
       - name: Compile Code
         run: mix compile --warnings-as-errors
+
+      - name: Check Relix directory and previous manifest
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          mix relations --check
+          base_sha="${PR_BASE_SHA:-${PUSH_BEFORE_SHA:-}}"
+          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
+            base_sha=$(git rev-parse HEAD^)
+          fi
+          git cat-file -e "${base_sha}^{commit}"
+          if git cat-file -e "${base_sha}:docs/relations.json" 2>/dev/null; then
+            git show "${base_sha}:docs/relations.json" > "$RUNNER_TEMP/previous-relations.json"
+            mix relations --check --base "$RUNNER_TEMP/previous-relations.json"
+          fi
 
       - name: Run Tests
         run: mix test --exclude isolate

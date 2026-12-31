@@ -5,7 +5,22 @@ defmodule Delivest.MixProject do
     [
       app: :delivest,
       version: "0.1.0",
-      elixir: "~> 1.17",
+      elixir: "~> 1.19.5",
+      relations: [
+        main: [
+          registry: Delivest.Relations.Directory,
+          modules: fn ->
+            case Application.load(:delivest) do
+              :ok -> :ok
+              {:error, {:already_loaded, :delivest}} -> :ok
+            end
+
+            Application.spec(:delivest, :modules)
+          end,
+          markdown: "docs/relations.md",
+          manifest: "docs/relations.json"
+        ]
+      ],
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
@@ -83,7 +98,8 @@ defmodule Delivest.MixProject do
       {:tz, "~> 0.28"},
       {:vix, "~> 0.35"},
       {:igniter, "~> 0.5", only: [:dev]},
-      {:boundary, "== 0.11.0", runtime: false}
+      {:boundary, "== 0.11.0", runtime: false},
+      {:relix_relations, github: "ShafranovKirill/relix", tag: "v0.1.0"}
     ]
   end
 
