@@ -296,126 +296,108 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     ~H"""
     <div class="space-y-6">
       <%= if @live_action == :products && @ordering_category do %>
-        <div class="staff-card overflow-x-auto" data-slot="table-container">
-          <table class="staff-table" data-slot="table">
-            <thead>
-              <tr>
-                <th scope="col">{gettext("Product")}</th>
-                <th scope="col">{gettext("Order")}</th>
-                <th scope="col"><span class="sr-only">{gettext("Actions")}</span></th>
-              </tr>
-            </thead>
-            <tbody id={"category-products-#{@ordering_category.id}"} phx-hook="SortableProducts">
-              <tr
-                :for={{product, index} <- Enum.with_index(@ordering_products)}
-                id={"ordered-product-#{product.id}"}
-                data-id={product.id}
-                data-order={product.order}
-              >
-                <td>
-                  <div class="flex items-center gap-2">
-                    <span class="drag-handle cursor-grab p-1" aria-hidden="true">
-                      <.icon name="hero-bars-3" class="size-4" />
-                    </span>
-                    {product.name}
-                  </div>
-                </td>
-                <td>{index + 1}</td>
-                <td>
-                  <.move_buttons
-                    row={product}
-                    index={index}
-                    count={length(@ordering_products)}
-                    event="move_product"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <.table
+          id={"category-products-#{@ordering_category.id}"}
+          rows={Enum.with_index(@ordering_products)}
+          body_hook="SortableProducts"
+          row_id={fn {product, _index} -> "ordered-product-#{product.id}" end}
+          row_attrs={
+            fn {product, _index} -> %{"data-id" => product.id, "data-order" => product.order} end
+          }
+        >
+          <:col :let={{product, _index}} label={gettext("Product")}>
+            <div class="flex items-center gap-2">
+              <span class="drag-handle cursor-grab p-1" aria-hidden="true">
+                <.icon name="hero-bars-3" class="size-4" />
+              </span>
+              {product.name}
+            </div>
+          </:col>
+          <:col :let={{_product, index}} label={gettext("Order")} numeric>{index + 1}</:col>
+          <:action :let={{product, index}}>
+            <div class="w-max max-sm:ml-auto">
+              <.move_buttons
+                row={product}
+                index={index}
+                count={length(@ordering_products)}
+                event="move_product"
+              />
+            </div>
+          </:action>
+        </.table>
         <.empty_state
           :if={@ordering_products == []}
           title={gettext("No products in this category yet.")}
         />
       <% else %>
-        <div class="staff-card overflow-x-auto" data-slot="table-container">
-          <table class="staff-table" data-slot="table">
-            <thead>
-              <tr>
-                <th scope="col">{gettext("Name")}</th>
-                <th scope="col">{gettext("Order")}</th>
-                <th scope="col"><span class="sr-only">{gettext("Actions")}</span></th>
-              </tr>
-            </thead>
-            <tbody id="categories-list" phx-hook="SortableCategories">
-              <tr
-                :for={{category, index} <- Enum.with_index(@categories)}
-                id={"category-row-#{category.id}"}
-                data-id={category.id}
-                data-order={category.order}
+        <.table
+          id="categories-list"
+          rows={Enum.with_index(@categories)}
+          body_hook="SortableCategories"
+          row_id={fn {category, _index} -> "category-row-#{category.id}" end}
+          row_attrs={
+            fn {category, _index} -> %{"data-id" => category.id, "data-order" => category.order} end
+          }
+        >
+          <:col :let={{category, _index}} label={gettext("Name")}>
+            <div class="flex items-center gap-2">
+              <span
+                :if={Identity.can?(@current_staff, "categories.update")}
+                class="drag-handle cursor-grab p-1"
+                aria-hidden="true"
               >
-                <td>
-                  <div class="flex items-center gap-2">
-                    <span
-                      :if={Identity.can?(@current_staff, "categories.update")}
-                      class="drag-handle cursor-grab p-1"
-                      aria-hidden="true"
-                    >
-                      <.icon name="hero-bars-3" class="size-4" />
-                    </span>
-                    <.link navigate={
-                      ~p"/staff/b/#{@current_branch}/products?#{%{filters: %{"0" => %{field: "category_id", op: "==", value: category.id}}}}"
-                    }>{category.name}</.link>
-                  </div>
-                </td>
-                <td>{index + 1}</td>
-                <td>
-                  <div class="flex flex-wrap items-center gap-1">
-                    <.move_buttons
-                      :if={Identity.can?(@current_staff, "categories.update")}
-                      row={category}
-                      index={index}
-                      count={length(@categories)}
-                      event="move_category"
-                    />
-                    <.button
-                      :if={Identity.can?(@current_staff, "products.update")}
-                      variant="icon"
-                      patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/products"}
-                      class="staff-button-sm"
-                      title={gettext("Products order")}
-                      aria-label={gettext("Products order") <> ": " <> category.name}
-                    >
-                      <.icon name="hero-queue-list" class="size-4" />
-                    </.button>
-                    <.button
-                      :if={Identity.can?(@current_staff, "categories.update")}
-                      variant="icon"
-                      patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/edit"}
-                      class="staff-button-sm"
-                      title={gettext("Edit")}
-                      aria-label={gettext("Edit %{name}", name: category.name)}
-                    >
-                      <.icon name="hero-pencil-square" class="size-4" />
-                    </.button>
-                    <.button
-                      :if={Identity.can?(@current_staff, "categories.delete")}
-                      variant="icon"
-                      type="button"
-                      phx-click="delete_click"
-                      phx-value-id={category.id}
-                      class="staff-button-sm text-error"
-                      title={gettext("Delete")}
-                      aria-label={gettext("Delete %{name}", name: category.name)}
-                    >
-                      <.icon name="hero-trash" class="size-4" />
-                    </.button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                <.icon name="hero-bars-3" class="size-4" />
+              </span>
+              <.link navigate={
+                ~p"/staff/b/#{@current_branch}/products?#{%{filters: %{"0" => %{field: "category_id", op: "==", value: category.id}}}}"
+              }>{category.name}</.link>
+            </div>
+          </:col>
+          <:col :let={{_category, index}} label={gettext("Order")} numeric>{index + 1}</:col>
+          <:action :let={{category, index}}>
+            <div class="flex w-max flex-wrap items-center gap-1 max-sm:ml-auto">
+              <.move_buttons
+                :if={Identity.can?(@current_staff, "categories.update")}
+                row={category}
+                index={index}
+                count={length(@categories)}
+                event="move_category"
+              />
+              <.button
+                :if={Identity.can?(@current_staff, "products.update")}
+                variant="icon"
+                patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/products"}
+                class="staff-button-sm"
+                title={gettext("Products order")}
+                aria-label={gettext("Products order") <> ": " <> category.name}
+              >
+                <.icon name="hero-queue-list" class="size-4" />
+              </.button>
+              <.button
+                :if={Identity.can?(@current_staff, "categories.update")}
+                variant="icon"
+                patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/edit"}
+                class="staff-button-sm"
+                title={gettext("Edit")}
+                aria-label={gettext("Edit %{name}", name: category.name)}
+              >
+                <.icon name="hero-pencil-square" class="size-4" />
+              </.button>
+              <.button
+                :if={Identity.can?(@current_staff, "categories.delete")}
+                variant="icon"
+                type="button"
+                phx-click="delete_click"
+                phx-value-id={category.id}
+                class="staff-button-sm text-error"
+                title={gettext("Delete")}
+                aria-label={gettext("Delete %{name}", name: category.name)}
+              >
+                <.icon name="hero-trash" class="size-4" />
+              </.button>
+            </div>
+          </:action>
+        </.table>
         <.empty_state :if={@categories == []} title={gettext("No categories")} />
       <% end %>
 

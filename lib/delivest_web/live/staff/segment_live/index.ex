@@ -932,7 +932,7 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
           выбираете клиентов сами. <strong>Динамический:</strong>
           клиенты подбираются по условиям выполненных заказов; состав обновляется фоновым пересчётом, обычно раз в сутки.
         </div>
-        <.table id="segment-cards" rows={@streams.groups} show_column_chooser={false}>
+        <.table id="segment-cards" rows={@streams.groups}>
           <:col :let={{_id, group}} label="Сегмент">
             <.link
               navigate={
@@ -1430,7 +1430,6 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
             }
             sort_current={@client_page.sort}
             sort_direction={@client_page.direction}
-            show_column_chooser={false}
           >
             <:col :let={client} label="Имя" sort="name">
               <.link

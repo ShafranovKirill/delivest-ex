@@ -1,11 +1,11 @@
-#products-filter .product-filter-select {
+.staff-page-toolbar .staff-compact-filter .staff-filter-select {
   position: relative;
   flex: 1 1 100%;
   width: 100%;
   min-width: 0;
 }
 
-#products-filter .product-filter-select::after {
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"]::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -18,9 +18,8 @@
   pointer-events: none;
 }
 
-#products-filter .product-filter-select :is(select.staff-select, [data-slot="select-trigger"]) {
+.staff-page-toolbar .staff-compact-filter :is(select.staff-select, [data-slot="select-trigger"]) {
   box-sizing: border-box;
-  width: 100%;
   max-width: 100%;
   min-width: 0;
   height: var(--staff-control-height);
@@ -38,12 +37,15 @@
   text-overflow: ellipsis;
 }
 
-#products-filter .product-filter-select select.staff-select { display: block; appearance: none; }
-#products-filter .product-filter-select [data-slot="select-trigger"] { display: flex; }
-#products-filter .product-filter-select [data-slot="select-trigger"] > svg { display: none; }
-#products-filter .product-filter-select [data-slot="select-value"] { display: block; overflow: hidden; text-overflow: ellipsis; }
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"] :is(select, [data-slot="select-trigger"]) { width: 100%; }
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"] { display: block; position: relative; width: 100%; min-width: 0; }
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"]:has(> select.w-32) { width: 8rem; }
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"] > select { display: block; appearance: none; }
+.staff-page-toolbar .staff-compact-filter [data-slot="select-trigger"] { display: flex; }
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"] [data-slot="select-trigger"] > svg { display: none; }
+.staff-page-toolbar .staff-compact-filter [data-slot="select-value"] { display: block; overflow: hidden; text-overflow: ellipsis; }
 
-#products-filter .product-filter-select select.staff-select:has(+ [data-select-root] [data-slot="select-trigger"]) {
+.staff-page-toolbar .staff-compact-filter select.staff-select:has(+ [data-select-root] [data-slot="select-trigger"]) {
   position: absolute !important;
   width: 1px !important;
   height: 1px !important;
@@ -53,84 +55,74 @@
   clip-path: inset(50%);
 }
 
-html[data-staff-ui] .foundation-shell:has(#products-toolbar) {
+html[data-staff-ui] .foundation-shell:has(#staff-main:not(.staff-stage-five) .staff-page-toolbar) {
   display: flex;
   min-height: 100vh;
   flex-direction: column;
-}
 
-html[data-staff-ui] .foundation-shell:has(#products-toolbar) > #staff-header {
-  position: sticky;
-  top: 0;
-  inset-inline: auto;
-  width: auto;
-  margin-left: 0;
-  flex-shrink: 0;
-  align-self: stretch;
-}
+  > #staff-header {
+    position: sticky;
+    top: 0;
+    inset-inline: auto;
+    width: auto;
+    margin-left: 0;
+    flex-shrink: 0;
+    align-self: stretch;
+  }
 
-html[data-staff-ui] .foundation-shell:has(#products-toolbar) > .staff-shell-content {
-  min-height: 0;
-  padding-top: 0;
-  flex: 1 0 auto;
+  > .staff-shell-content {
+    min-height: 0;
+    padding-top: 0;
+    flex: 1 0 auto;
+  }
 }
 
 @media (min-width: 640px) {
-  #products-filter .product-filter-select { flex: 0 0 9rem; width: 9rem; }
+  #products-filter .staff-filter-select { flex: 0 0 9rem; width: 9rem; }
+  .staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"]:has(> select.sm\:w-40) { width: 10rem; }
 }
 
 @media (max-width: 639px), (pointer: coarse) {
-  #products-filter .product-filter-select :is(select.staff-select, [data-slot="select-trigger"]) {
+  .staff-page-toolbar .staff-compact-filter :is(select.staff-select, [data-slot="select-trigger"]) {
     height: var(--staff-control-touch-height);
     min-height: var(--staff-control-touch-height);
   }
 }
 
 @media (min-width: 720px) {
-  html[data-staff-ui] .foundation-shell:has(#products-toolbar) > #staff-header {
+  html[data-staff-ui] .foundation-shell:has(#staff-main:not(.staff-stage-five) .staff-page-toolbar) > #staff-header {
     margin-left: var(--staff-sidebar-width);
   }
 
-  html[data-staff-ui][data-sidebar-collapsed] .foundation-shell:has(#products-toolbar) > #staff-header {
+  html[data-staff-ui][data-sidebar-collapsed] .foundation-shell:has(#staff-main:not(.staff-stage-five) .staff-page-toolbar) > #staff-header {
     margin-left: var(--staff-sidebar-rail-width);
   }
 }
 
-#products-table tbody tr {
-  background: var(--color-base-100);
-}
+/* Shared list tables; compact operational tables keep their own geometry. */
+#staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(.staff-table-xs):not(.table-fixed):not(form table):not(.dashboard-latest-card table)) {
+  > tbody > tr {
+    background: var(--color-base-100);
 
-#products-table tbody tr + tr {
-  border-top: 1px solid var(--color-base-300);
-}
-
-#products-table tbody tr:hover {
-  background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100));
-}
-
-#products-table tbody tr:has(input[form="product-selection"]:checked) {
-  background: color-mix(in srgb, var(--color-primary) 9%, var(--color-base-100));
+    + tr { border-top: 1px solid var(--color-base-300); }
+    &:hover { background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100)); }
+    &:has(> td:first-child > input[type="checkbox"]:checked) {
+      background: color-mix(in srgb, var(--color-primary) 9%, var(--color-base-100));
+    }
+  }
 }
 
 @media (min-width: 640px) {
-  #products-table thead th,
-  #products-table tbody td {
-    text-align: center;
-  }
+  #staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(.staff-table-xs):not(.table-fixed):not(form table):not(.dashboard-latest-card table)) {
+    > thead > tr > th,
+    > tbody > tr > td { text-align: center; }
 
-  #products-table thead th > a.flex,
-  #products-table thead th > a.inline-flex {
-    justify-content: center;
-  }
-
-  #products-table thead th > a.flex::before,
-  #products-table thead th > a.inline-flex::before {
-    content: "";
-    flex: 0 0 1rem;
-  }
-
-  #products-table tbody td > div.flex {
-    justify-content: center;
+    > thead > tr > th > :is(a.flex, a.inline-flex) { justify-content: center; }
+    > thead > tr > th > :is(a.flex, a.inline-flex):has(> :is(svg, span[aria-hidden="true"]))::before {
+      content: "";
+      flex: 0 0 1rem;
+    }
+    > tbody > tr > td > div.flex { justify-content: center; }
   }
 
   #products-table .product-status::after {
@@ -162,6 +154,37 @@ html[data-staff-ui] .foundation-shell:has(#products-toolbar) > .staff-shell-cont
 
   #products-table tbody tr:has(input[form="product-selection"]:checked) td:last-child {
     background: color-mix(in srgb, var(--color-primary) 9%, var(--color-base-100));
+  }
+}
+
+#staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(form table)) td > span.staff-badge[data-slot="badge"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--staff-foreground);
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+#staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(form table)) td > span.staff-badge[data-slot="badge"]::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: 0 0 0.4rem;
+  border-radius: 50%;
+  background: var(--staff-badge-tone, var(--staff-muted-fg));
+}
+
+@media (min-width: 640px) {
+  #staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(form table)) td > span.staff-badge[data-slot="badge"]::after {
+    content: "";
+    width: 0.4rem;
+    flex: 0 0 0.4rem;
   }
 }
 

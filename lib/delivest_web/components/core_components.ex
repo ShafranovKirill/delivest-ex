@@ -827,16 +827,55 @@ defmodule DelivestWeb.CoreComponents do
         assign(assigns, row_id: assigns.row_id || fn {id, _item} -> id end)
       end
 
+    assigns =
+      assign(assigns,
+        column_chooser?:
+          assigns.show_column_chooser &&
+            Enum.count(assigns.col, &choosable_column?/1) >= 2,
+        has_primary_column?:
+          Enum.any?(assigns.col, fn col -> choosable_column?(col) && !col[:secondary] end),
+        first_named_column_key:
+          assigns.col
+          |> Enum.with_index()
+          |> Enum.find_value(fn {col, index} ->
+            choosable_column?(col) && column_key(col, index)
+          end),
+        chooser_instance_key:
+          :erlang.phash2(
+            {assigns.list_id || assigns.id,
+             Enum.map(assigns.col, fn col ->
+               {col[:key], col[:sort], col[:label], col[:secondary]}
+             end)}
+          )
+      )
+
     ~H"""
-    <div class="space-y-2">
+    <div class="staff-table-area space-y-2">
       <details
-        :if={@show_column_chooser and @variant != :foundation and Enum.any?(@col, & &1[:secondary])}
-        class="staff-column-chooser text-sm"
+        :if={@column_chooser?}
+        class="staff-column-chooser"
       >
-        <summary class="staff-button staff-button-ghost staff-button-sm">
+        <summary class="staff-dropdown-item" style={"anchor-name: --staff-columns-#{@id}"}>
+          <.icon name="hero-adjustments-horizontal" class="size-4" />
           {gettext("Visible columns")}
+          <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
         </summary>
-        <.table_column_chooser id={@id} columns={@col} staff_id={@staff_id} list_id={@list_id} />
+        <div
+          class="staff-column-chooser-panel"
+          style={"position-anchor: --staff-columns-#{@id}; top: anchor(bottom); right: anchor(right);"}
+        >
+          <div id={"#{@id}-columns"}>
+            <.table_column_chooser
+              id={@id}
+              instance_key={@chooser_instance_key}
+              columns={@col}
+              staff_id={@staff_id}
+              list_id={@list_id}
+              compact
+              min_one
+            />
+          </div>
+        </div>
       </details>
       <div
         data-slot="table-container"
@@ -867,7 +906,9 @@ defmodule DelivestWeb.CoreComponents do
                 }
                 class={[
                   col[:numeric] && "text-right",
-                  col[:secondary] && "foundation-column-secondary"
+                  col[:secondary] && "foundation-column-secondary",
+                  col[:secondary] && @column_chooser? && !@has_primary_column? &&
+                    column_key(col, index) == @first_named_column_key && "foundation-column-visible"
                 ]}
               >
                 <%= if index == 0 and @select_header != [] do %>
@@ -966,6 +1007,8 @@ defmodule DelivestWeb.CoreComponents do
                   "max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-1.5 max-sm:text-right",
                   "max-sm:before:content-[attr(data-label)] max-sm:before:text-xs max-sm:before:text-base-content/50 max-sm:before:text-left",
                   col[:secondary] && "foundation-column-secondary",
+                  col[:secondary] && @column_chooser? && !@has_primary_column? &&
+                    column_key(col, index) == @first_named_column_key && "foundation-column-visible",
                   col[:numeric] && "text-right",
                   @row_click && "hover:cursor-pointer"
                 ]}
@@ -1002,11 +1045,28 @@ defmodule DelivestWeb.CoreComponents do
   attr :list_id, :string, default: nil
   attr :compact, :boolean, default: false
   attr :min_one, :boolean, default: false
+  attr :instance_key, :integer, default: nil
 
   def table_column_chooser(assigns) do
+    columns =
+      assigns.columns
+      |> Enum.with_index()
+      |> Enum.filter(fn {col, _index} -> choosable_column?(col) end)
+
+    assigns =
+      assign(assigns,
+        choosable_columns: columns,
+        has_primary_column?: Enum.any?(columns, fn {col, _index} -> !col[:secondary] end),
+        first_named_key:
+          case columns do
+            [{col, index} | _] -> column_key(col, index)
+            [] -> nil
+          end
+      )
+
     ~H"""
     <fieldset
-      id={"#{@id}-columns"}
+      id={if(@instance_key, do: "#{@id}-columns-#{@instance_key}", else: "#{@id}-columns")}
       phx-hook="FoundationColumns"
       phx-update="ignore"
       data-staff-id={@staff_id}
@@ -1021,8 +1081,8 @@ defmodule DelivestWeb.CoreComponents do
         {gettext("Visible columns")}
       </legend>
       <label
-        :for={{col, index} <- Enum.with_index(@columns)}
-        :if={!@compact && col[:label] not in [nil, ""]}
+        :for={{col, index} <- @choosable_columns}
+        :if={!@compact}
         class="flex items-center gap-2 whitespace-nowrap"
       >
         <input
@@ -1033,15 +1093,19 @@ defmodule DelivestWeb.CoreComponents do
         />{col[:label]}
       </label>
       <label
-        :for={{col, index} <- Enum.with_index(@columns)}
-        :if={@compact && col[:label] not in [nil, ""]}
+        :for={{col, index} <- @choosable_columns}
+        :if={@compact}
         class="staff-checkbox-row whitespace-nowrap"
       >
         <input
           type="checkbox"
           class="staff-checkbox staff-checkbox-sm"
           data-column={column_key(col, index)}
-          checked={!col[:secondary]}
+          checked={
+            !col[:secondary] ||
+              (@min_one && !@has_primary_column? &&
+                 column_key(col, index) == @first_named_key)
+          }
         />{col[:label]}
       </label>
       <p :if={@compact && @min_one} class="px-2 pt-1 text-xs text-base-content/60">
@@ -1052,6 +1116,8 @@ defmodule DelivestWeb.CoreComponents do
   end
 
   defp column_key(col, index), do: col[:key] || col[:sort] || "column-#{index}"
+
+  defp choosable_column?(col), do: col[:label] not in [nil, ""] && col[:key] != "actions"
 
   @doc """
   Renders a data list.

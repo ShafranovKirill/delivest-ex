@@ -67,7 +67,6 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
         id="branch-settings"
         rows={@branches}
         row_id={&"branch-card-#{&1.id}"}
-        show_column_chooser={false}
       >
         <:col :let={branch} label={gettext("Branch")}>
           <span class="font-medium">{branch.name}</span>

@@ -128,6 +128,8 @@ defmodule DelivestWeb.Staff.FoundationComponents do
   attr :id, :string, required: true
   attr :rows, :list, required: true
   attr :columns, :list, required: true
+  attr :staff_id, :string, default: nil
+  attr :list_id, :string, default: nil
   attr :selected, :any, default: MapSet.new()
   attr :select_event, :any, default: "select"
   attr :target, :any, default: nil
@@ -158,6 +160,8 @@ defmodule DelivestWeb.Staff.FoundationComponents do
       <.table
         id={"#{@id}-rows"}
         variant={:foundation}
+        staff_id={@staff_id}
+        list_id={@list_id}
         rows={@rows}
         selected={@selected}
         select_event={@select_event}

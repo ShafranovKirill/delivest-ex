@@ -690,26 +690,40 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
       <.table
         :if={@report.rows != [] and @tab != "funnel"}
         id="statistics-report-rows"
+        list_id={"statistics-report-rows-#{@tab}"}
         rows={@report.rows}
-        show_column_chooser={false}
       >
-        <:col :let={row} label={gettext("Source / channel")}>{row_label(row, @tab)}</:col>
-        <:col :let={row} :if={@tab == "sources"} label={gettext("Clicks")} numeric>
+        <:col :let={row} label={gettext("Source / channel")} key="source_channel">
+          {row_label(row, @tab)}
+        </:col>
+        <:col :let={row} :if={@tab == "sources"} label={gettext("Clicks")} key="clicks" numeric>
           {Map.get(row.counts, "clicks", 0)}
         </:col>
-        <:col :let={row} :if={@tab == "sources"} label={gettext("First source clients")} numeric>
+        <:col
+          :let={row}
+          :if={@tab == "sources"}
+          label={gettext("First source clients")}
+          key="first_source_clients"
+          numeric
+        >
           {Map.get(row.counts, "first_source_clients", 0)}
         </:col>
-        <:col :let={row} :if={@tab != "sources"} label={gettext("Authorized orders")} numeric>
+        <:col
+          :let={row}
+          :if={@tab != "sources"}
+          label={gettext("Authorized orders")}
+          key="authorized_orders"
+          numeric
+        >
           {Map.get(row.counts, "authorized_orders", "—")}
         </:col>
-        <:col :let={row} label={gettext("Created")} numeric>
+        <:col :let={row} label={gettext("Created")} key="created" numeric>
           {Map.get(row.counts, "created", Map.get(row.counts, "sessions", "—"))}
         </:col>
-        <:col :let={row} label={gettext("Completed")} numeric>
+        <:col :let={row} label={gettext("Completed")} key="completed" numeric>
           {Map.get(row.counts, "completed", "—")}
         </:col>
-        <:col :let={row} label={gettext("Revenue")} numeric>
+        <:col :let={row} label={gettext("Revenue")} key="revenue" numeric>
           {if Map.has_key?(row.counts, "revenue"),
             do: OrderHelpers.money(row.counts["revenue"]),
             else: "—"}

@@ -452,7 +452,6 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
               <.table
                 id="backup-job-steps"
                 rows={@backup_job.status["steps"] || []}
-                show_column_chooser={false}
               >
                 <:col :let={entry} label={gettext("Step")}>{backup_step(entry["step"])}</:col>
                 <:col :let={entry} label={gettext("Updated at")}>{entry["updated_at"]}</:col>
@@ -652,7 +651,6 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
           id="franchise-documents"
           rows={@documents}
           row_id={fn document -> "document-#{document.kind}" end}
-          show_column_chooser={false}
         >
           <:col :let={document} label={gettext("Document")}>
             <span class="font-medium">{FranchiseHelpers.document_title(document.kind)}</span>
@@ -702,7 +700,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.Index do
 
   defp section_table(assigns) do
     ~H"""
-    <.table id={@id} rows={@sections} show_column_chooser={false}>
+    <.table id={@id} rows={@sections}>
       <:col :let={section} label={gettext("Settings")}>
         <span class="flex items-center gap-2 font-medium">
           <.icon name={section.icon} class="size-4 text-base-content/60" />

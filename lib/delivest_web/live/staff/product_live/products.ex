@@ -767,7 +767,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
         >
           <:filter>
             <div class="flex w-full min-w-0 items-center gap-2 flex-wrap sm:w-auto sm:flex-nowrap">
-              <div class="product-filter-select">
+              <div class="staff-filter-select">
                 <.select_control id="product-products-category-id">
                   <select
                     id="product-products-category-id"
@@ -786,7 +786,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
                   </select>
                 </.select_control>
               </div>
-              <div class="product-filter-select">
+              <div class="staff-filter-select">
                 <.select_control id="product-products-is-active">
                   <select
                     id="product-products-is-active"

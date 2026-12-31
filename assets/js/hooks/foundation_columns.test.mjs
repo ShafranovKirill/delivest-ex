@@ -6,16 +6,38 @@ function setup(store, staff, list, {minOne = false, secondary = false, blocked =
   const cells = new Map(['name', 'status'].map((key) => [key, {hidden: false, visible: true, classList: {toggle(name, value) { cells.get(key)[name === 'foundation-column-hidden' ? 'hidden' : 'visible'] = value; }}}]));
   const inputs = ['name', 'status'].map((key) => ({dataset: {column: key}, checked: key === 'name' || !secondary, disabled: !minOne && key === 'name'}));
   const listeners = new Map();
+  const selectors = [];
   const el = {dataset: {staffId: staff, listId: list, tableId: 'table', minOne: String(minOne)}, querySelectorAll: () => inputs, addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: (name) => listeners.delete(name)};
-  const table = {querySelectorAll: (selector) => [cells.get(selector.match(/"(.*?)"/)[1])]};
+  const tableRoot = {};
+  const table = {parentElement: tableRoot, querySelectorAll: (selector) => {
+    selectors.push(selector);
+    return [cells.get(selector.match(/"(.*?)"/)[1])];
+  }};
   globalThis.CSS = {escape: (key) => key};
   globalThis.localStorage = {getItem: (key) => { if (blocked) throw new Error('blocked'); return store.get(key) ?? null; }, setItem: (key, value) => { if (blocked) throw new Error('blocked'); store.set(key, value); }};
   globalThis.document = {body: {}, getElementById: () => table};
-  globalThis.MutationObserver = class {constructor(fn) { this.fn = fn; } observe() {} disconnect() {}};
+  globalThis.MutationObserver = class {
+    constructor(fn) { this.fn = fn; this.targets = []; }
+    observe(target, options) { this.targets.push({target, options}); }
+    disconnect() { this.disconnected = true; }
+  };
   const hook = {el, ...FoundationColumns};
   hook.mounted();
-  return {hook, cells, inputs, listeners};
+  return {hook, cells, inputs, listeners, tableRoot, selectors};
 }
+
+test('observer watches only its table and reapplies streamed rows', () => {
+  const state = setup(new Map(), 's1', 'clients', {minOne: true});
+  assert.equal(state.hook.observer.targets[0].target, state.tableRoot);
+  assert.deepEqual(state.hook.observer.targets[0].options, {childList: true, subtree: true});
+  assert.ok(state.selectors.every(selector => selector.startsWith(':scope > thead > tr > [data-column=')));
+  state.inputs[1].checked = false;
+  state.listeners.get('change')({stopPropagation() {}});
+  state.hook.observer.fn();
+  assert.equal(state.cells.get('status').hidden, true);
+  state.hook.destroyed();
+  assert.equal(state.hook.observer.disconnected, true);
+});
 
 test('visible columns persist by staff and list, and reapply after a server patch', () => {
   const store = new Map();

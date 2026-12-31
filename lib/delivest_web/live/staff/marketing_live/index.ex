@@ -1225,7 +1225,6 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
         :if={@live_action == :index}
         id="marketing-policies"
         rows={@streams.policies}
-        show_column_chooser={false}
       >
         <:col :let={{_id, policy}} label={gettext("Name")}>
           <.link

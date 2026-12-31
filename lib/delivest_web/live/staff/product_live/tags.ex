@@ -152,7 +152,6 @@ defmodule DelivestWeb.Staff.ProductLive.Tags do
         id="product-tags"
         rows={@tags}
         row_id={fn tag -> "product-tag-#{tag.id}" end}
-        show_column_chooser={false}
       >
         <:col :let={tag} label={gettext("Name")}>
           <div class="flex items-center gap-3">

@@ -275,7 +275,7 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
                 id="client-clients-status"
                 name="status"
                 aria-label={gettext("Status")}
-                class="staff-input w-full shrink-0 sm:w-40"
+                class="staff-select staff-select-sm w-full shrink-0 sm:w-40"
               >
                 <option value="">{gettext("All statuses")}</option>
                 <option value="active" selected={to_string(@selected_status) == "active"}>

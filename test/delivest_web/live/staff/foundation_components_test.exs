@@ -5,6 +5,70 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
   alias DelivestWeb.Staff.ReportPeriodFields
   alias DelivestWeb.CoreComponents
 
+  test "shared table chooser includes named columns and keeps service actions outside its controls" do
+    html =
+      render_component(&CoreComponents.table/1,
+        id: "sample",
+        rows: [%{id: "one", name: "One", status: "Ready"}],
+        variant: :foundation,
+        col: [
+          %{key: "name", label: "Name", inner_block: fn _, row -> row.name end},
+          %{key: "status", label: "Status", inner_block: fn _, row -> row.status end},
+          %{key: "actions", label: "Actions", inner_block: fn _, _ -> "Details" end}
+        ],
+        action: [%{inner_block: fn _, _ -> "Edit" end}]
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(html, ".staff-column-chooser #sample-columns input[data-column='name']")
+           |> Enum.count() == 1
+
+    assert LazyHTML.query(
+             html,
+             ".staff-column-chooser #sample-columns input[data-column='status']"
+           )
+           |> Enum.count() == 1
+
+    refute LazyHTML.query(html, ".staff-column-chooser input[data-column='actions']")
+           |> Enum.any?()
+
+    assert LazyHTML.query(html, "#sample-table th[data-column='actions']") |> Enum.any?()
+    assert LazyHTML.query(html, "#sample-table td:last-child") |> Enum.any?()
+
+    opted_out =
+      render_component(&CoreComponents.table/1,
+        id: "opted-out",
+        rows: [],
+        show_column_chooser: false,
+        col: [
+          %{key: "name", label: "Name", inner_block: fn _, _ -> "" end},
+          %{key: "status", label: "Status", inner_block: fn _, _ -> "" end}
+        ]
+      )
+      |> LazyHTML.from_fragment()
+
+    refute LazyHTML.query(opted_out, ".staff-column-chooser") |> Enum.any?()
+  end
+
+  test "table with only secondary columns starts with one visible" do
+    html =
+      render_component(&CoreComponents.table/1,
+        id: "secondary",
+        rows: [],
+        col: [
+          %{key: "first", label: "First", secondary: true, inner_block: fn _, _ -> "" end},
+          %{key: "second", label: "Second", secondary: true, inner_block: fn _, _ -> "" end}
+        ]
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(html, "#secondary-columns input[data-column='first'][checked]")
+           |> Enum.count() == 1
+
+    assert LazyHTML.query(html, "#secondary-columns input[data-column='second']:not([checked])")
+           |> Enum.count() == 1
+  end
+
   test "explicit button variant removes conflicting legacy class tokens" do
     document =
       render_component(&CoreComponents.button/1,
