@@ -37,7 +37,7 @@ defmodule Delivest.Net.PublicOffers do
              )
            ),
          {:ok, categories} <- Catalogs.get_menu_uncached_for_branch(uuid) do
-      {:ok, decorate(categories, uuid, false, true)}
+      {:ok, decorate(categories, uuid, false, true, stop_snapshot(uuid))}
     else
       _ -> {:error, :not_found}
     end
@@ -237,41 +237,15 @@ defmodule Delivest.Net.PublicOffers do
        ) do
     ids = categories |> Enum.flat_map(& &1.products) |> Enum.map(& &1.id) |> Enum.uniq()
     groups = Net.Modifiers.for_products(ids)
-    unavailable_components = ComboAvailability.unavailable_component_ids(branch_id, groups)
 
-    modifier_ids =
-      groups
-      |> Map.values()
-      |> List.flatten()
-      |> Enum.flat_map(& &1.modifiers)
-      |> Enum.map(& &1.id)
+    unavailable_components =
+      ComboAvailability.unavailable_component_ids(
+        branch_id,
+        groups,
+        stop_snapshot && stop_snapshot.products
+      )
 
-    now = DateTime.utc_now()
-
-    stops =
-      stop_snapshot ||
-        %{
-          products:
-            Repo.all(
-              from(s in ProductStop,
-                where:
-                  s.branch_id == ^branch_id and s.product_id in ^ids and
-                    (is_nil(s.until) or s.until > ^now),
-                select: s.product_id
-              )
-            )
-            |> MapSet.new(),
-          modifiers:
-            Repo.all(
-              from(s in ModifierStop,
-                where:
-                  s.branch_id == ^branch_id and s.modifier_id in ^modifier_ids and
-                    (is_nil(s.until) or s.until > ^now),
-                select: s.modifier_id
-              )
-            )
-            |> MapSet.new()
-        }
+    stops = stop_snapshot || fallback_stops(branch_id, ids, groups)
 
     stopped = %{
       products: stops.products,
@@ -307,6 +281,40 @@ defmodule Delivest.Net.PublicOffers do
         end)
       end)
     end)
+  end
+
+  defp fallback_stops(branch_id, ids, groups) do
+    modifier_ids =
+      groups
+      |> Map.values()
+      |> List.flatten()
+      |> Enum.flat_map(& &1.modifiers)
+      |> Enum.map(& &1.id)
+
+    now = DateTime.utc_now()
+
+    %{
+      products:
+        Repo.all(
+          from(s in ProductStop,
+            where:
+              s.branch_id == ^branch_id and s.product_id in ^ids and
+                (is_nil(s.until) or s.until > ^now),
+            select: s.product_id
+          )
+        )
+        |> MapSet.new(),
+      modifiers:
+        Repo.all(
+          from(s in ModifierStop,
+            where:
+              s.branch_id == ^branch_id and s.modifier_id in ^modifier_ids and
+                (is_nil(s.until) or s.until > ^now),
+            select: s.modifier_id
+          )
+        )
+        |> MapSet.new()
+    }
   end
 
   defp popular_ids(branch_id, ids) do

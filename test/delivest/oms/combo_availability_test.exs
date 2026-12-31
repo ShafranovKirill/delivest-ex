@@ -98,6 +98,50 @@ defmodule Delivest.Oms.ComboAvailabilityTest do
     refute PublicOffers.purchasable?(offer)
   end
 
+  test "fresh menus ignore stale stop caches in both directions for a shared combo", ctx do
+    other = insert(:branch, is_active: true)
+
+    for category_id <- [ctx.combo.category_id, ctx.component.category_id] do
+      {:ok, _} =
+        Delivest.Relations.create_relation(Repo, "Branch", other.id, "Category", category_id)
+    end
+
+    for product <- [ctx.combo, ctx.component] do
+      {:ok, _} = Delivest.Relations.attach(Repo, other.id, :product, product.id)
+    end
+
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    assert {:ok, _} = Stops.stop(staff, ctx.branch.id, ctx.component, :until_resumed)
+
+    for {branch, stopped?} <- [{ctx.branch, true}, {other, false}] do
+      assert {:ok, card} = PublicOffers.product(branch.id, ctx.combo.id)
+      assert card.stopped == stopped?
+
+      stale = if stopped?, do: [], else: [%{product_id: ctx.component.id, until: nil}]
+      Cachex.put(:stop_cache, branch.id, stale)
+      on_exit(fn -> Cachex.del(:stop_cache, branch.id) end)
+      assert Stops.stopped?(branch.id, ctx.component.id) != stopped?
+
+      snapshot = PublicOffers.stop_snapshot(branch.id)
+      assert {:ok, menu} = PublicOffers.menu_fresh(branch.id)
+      assert {:ok, known} = PublicOffers.menu_fresh_known_active(branch.id, snapshot)
+
+      for categories <- [menu, known] do
+        offers = Enum.flat_map(categories, & &1.products)
+        assert Enum.find(offers, &(&1.id == ctx.component.id)).stopped == stopped?
+        assert Enum.find(offers, &(&1.id == ctx.combo.id)) == card
+        assert [%{modifiers: [%{stopped: ^stopped?}]}] = card.modifier_groups
+      end
+
+      assert Stops.stopped?(branch.id, ctx.component.id) != stopped?
+      Cachex.del(:stop_cache, branch.id)
+    end
+
+    assert {:error, _} = Carts.add_item(ctx.cart.id, ctx.combo.id, 1, [ctx.choice.id])
+    assert {:ok, cart} = Carts.create_cart(%{session_id: "combo-other", branch_id: other.id})
+    assert {:ok, _, _} = Carts.add_item(cart.id, ctx.combo.id, 1, [ctx.choice.id])
+  end
+
   test "a stopped component blocks menu selection and checkout of a stale cart", ctx do
     assert {:ok, _, _} = Carts.add_item(ctx.cart.id, ctx.combo.id, 1, [ctx.choice.id])
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
