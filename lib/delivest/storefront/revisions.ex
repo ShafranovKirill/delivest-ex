@@ -60,15 +60,25 @@ defmodule Delivest.Storefront.Revisions do
   def db_matches?([]), do: false
 
   def db_matches?([_ | _] = dependencies) do
-    sections = Enum.map(dependencies, &elem(&1, 0))
-    scopes = Enum.map(dependencies, &elem(&1, 1))
+    {source, params} =
+      case dependencies do
+        [{section, scope, _}] ->
+          {"(SELECT $1::text AS section, $2::text AS scope, 1 AS ord) AS d", [section, scope]}
+
+        _ ->
+          sections = Enum.map(dependencies, &elem(&1, 0))
+          scopes = Enum.map(dependencies, &elem(&1, 1))
+
+          {"unnest($1::text[], $2::text[]) WITH ORDINALITY AS d(section, scope, ord)",
+           [sections, scopes]}
+      end
 
     sql = """
     /* storefront_revision_check */
     SELECT d.section, d.scope, e.epoch,
       COALESCE(SUM(r.revision) FILTER (WHERE r.scope = '*'), 0)::bigint,
       COALESCE(SUM(r.revision) FILTER (WHERE r.scope = d.scope AND d.scope <> '*'), 0)::bigint
-    FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS d(section, scope, ord)
+    FROM #{source}
     CROSS JOIN storefront_epoch e
     LEFT JOIN (
       SELECT section, scope, revision FROM storefront_revisions
@@ -80,7 +90,7 @@ defmodule Delivest.Storefront.Revisions do
     """
 
     with {:ok, %{rows: rows}} when length(rows) == length(dependencies) <-
-           Repo.query(sql, [sections, scopes]),
+           Repo.query(sql, params),
          {:ok, {:snapshot, _, _, epoch, _} = snapshot} <- fresh_snapshot() do
       now = System.system_time(:millisecond)
 

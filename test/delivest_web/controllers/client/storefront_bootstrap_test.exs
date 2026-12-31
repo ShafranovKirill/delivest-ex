@@ -281,11 +281,11 @@ defmodule DelivestWeb.Client.StorefrontBootstrapTest do
     on_exit(fn -> :telemetry.detach(handler) end)
 
     assert conn |> get(path) |> json_response(200)
-    assert_received {:check, [["branches"], ["*"]]}
-    assert_received {:check, [["franchise"], ["*"]]}
+    assert_received {:check, ["branches", "*"]}
+    assert_received {:check, ["franchise", "*"]}
     assert_received {:check, [["menu", "branches"], [^id, "*"]]}
     assert_received {:check, [["stories", "menu", "branches"], [^id, ^id, "*"]]}
-    assert_received {:check, [["advertising"], [^id]]}
+    assert_received {:check, ["advertising", ^id]}
     refute_received {:check, _}
 
     assert conn |> recycle() |> get(path) |> json_response(200)
@@ -294,7 +294,7 @@ defmodule DelivestWeb.Client.StorefrontBootstrapTest do
     Cachex.clear(:storefront_cache)
     menu_path = "/client/storefront/v1/sections/menu?branch_id=#{id}&locale=ru"
     assert conn |> recycle() |> get(menu_path) |> json_response(200)
-    assert_received {:check, [["branches"], ["*"]]}
+    assert_received {:check, ["branches", "*"]}
     assert_received {:check, [["menu", "branches"], [^id, "*"]]}
     refute_received {:check, _}
   end
