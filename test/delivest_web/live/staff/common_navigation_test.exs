@@ -523,9 +523,16 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
              live(conn, "/staff/analytics/channels?#{period}")
 
     assert URI.parse(target).path == "/staff/b/#{branch.slug}/analytics/channels"
+
+    assert URI.decode_query(URI.parse(target).query) == %{
+             "period" => "custom",
+             "from" => "2026-11-01",
+             "to" => "2026-11-07"
+           }
+
     {:ok, channels, _} = live(conn, target)
 
-    assert has_element?(channels, "#sidebar-section-nav-analytics_channels[aria-current='page']")
+    assert has_element?(channels, "#sidebar-section-nav-statistics[aria-current='page']")
   end
 
   defp assert_sidebar_period(view, selector) do
@@ -793,12 +800,12 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              view,
-             "#staff-section-navigation a[href='/staff/b/#{branch.slug}/promotions']"
+             "#marketing-areas a[href='/staff/b/#{branch.slug}/promotions']"
            )
 
     refute has_element?(
              view,
-             "#staff-section-navigation a[href='/staff/b/#{branch.slug}/loyalty']"
+             "#marketing-areas a[href='/staff/b/#{branch.slug}/loyalty']"
            )
 
     refute has_element?(view, "#marketing-navigation")
@@ -1089,7 +1096,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            |> render()
            |> LazyHTML.from_fragment()
            |> LazyHTML.query("#data-system-navigation a")
-           |> length() == 1
+           |> LazyHTML.attribute("id") == ["data-system-action-data_transfer"]
 
     refute has_element?(branch_transfer, "#data-system-action-events")
 

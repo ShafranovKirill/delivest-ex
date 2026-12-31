@@ -344,7 +344,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
 
     assert has_element?(
              view,
-             "#sidebar-section-nav-network_sources[href*='from=2026-10-01'][href*='to=2026-10-08']"
+             "#advertising-order-report[href^='/staff/network/comparison?'][href*='from=2026-10-01'][href*='to=2026-10-08']"
            )
 
     view |> element("#advertising-refresh") |> render_click()
