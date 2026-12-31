@@ -193,6 +193,18 @@ defmodule Delivest.Popular do
     with :ok <- Identity.authorize(staff, "products.update", branch_id),
          true <- is_list(ids) and Enum.all?(ids, &is_binary/1) do
       Repo.transaction(fn ->
+        lock_branch(branch_id)
+
+        if get_settings(branch_id).mode != :manual do
+          Repo.rollback(:invalid_mode)
+        end
+
+        current_ids = list_product_ids(branch_id)
+
+        if length(ids) != length(current_ids) or MapSet.new(ids) != MapSet.new(current_ids) do
+          Repo.rollback(:invalid_order)
+        end
+
         Enum.each(Enum.with_index(ids), fn {id, position} ->
           from(e in Entry, where: e.branch_id == ^branch_id and e.product_id == ^id)
           |> Repo.update_all(set: [position: position])

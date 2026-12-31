@@ -4,6 +4,7 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   alias Delivest.{Identity, Net}
   alias Delivest.Net.Category
   import DelivestWeb.Staff.FoundationComponents, only: [status_badge: 1]
+  import DelivestWeb.Staff.TableOrder, only: [drag_handle: 1]
 
   on_mount {DelivestWeb.Hooks.Permission, "categories.read"}
 
@@ -239,26 +240,9 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   end
 
   defp move_row(socket, rows, event, id, direction) do
-    index = Enum.find_index(rows, &(&1.id == id))
-    offset = %{"up" => -1, "down" => 1}[direction]
-
-    if index && offset && (index + offset) in 0..(length(rows) - 1) do
-      destination = index + offset
-      remaining = List.delete_at(rows, index)
-      above = if destination > 0, do: Enum.at(remaining, destination - 1)
-      below = Enum.at(remaining, destination)
-
-      handle_event(
-        event,
-        %{
-          "id" => id,
-          "above_order" => above && above.order,
-          "below_order" => below && below.order
-        },
-        socket
-      )
-    else
-      {:noreply, socket}
+    case DelivestWeb.Staff.TableOrder.move_payload(rows, id, direction) do
+      nil -> {:noreply, socket}
+      payload -> handle_event(event, payload, socket)
     end
   end
 
@@ -467,24 +451,6 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
         on_confirm={JS.push("confirm_delete")}
       />
     </div>
-    """
-  end
-
-  attr :id, :string, required: true
-  attr :event, :string, required: true
-  attr :name, :string, required: true
-
-  defp drag_handle(assigns) do
-    ~H"""
-    <.button
-      id={@id}
-      variant="icon"
-      type="button"
-      class="drag-handle staff-button-sm shrink-0 cursor-grab touch-none active:cursor-grabbing"
-      data-move-event={@event}
-      title={gettext("Drag to reorder. Press Up or Down to move one place.")}
-      aria-label={gettext("Reorder %{name}. Press Up or Down to move one place.", name: @name)}
-    ><.icon name="grip-vertical" class="size-4" /></.button>
     """
   end
 end

@@ -33,7 +33,7 @@ import { AnalyticsChart } from "./hooks/analytics_chart";
 import { DashboardGrid } from "./hooks/dashboard_grid";
 import { ThemeToggle } from "./hooks/theme_toggle";
 
-const { SortableCategories, SortableStocks, SortableProducts, SortableZones } = sortableHooks(Sortable);
+const { SortableCategories, SortableStocks, SortableProducts, SortableZones, SortablePopular } = sortableHooks(Sortable);
 
 let Uploaders = {};
 
@@ -195,6 +195,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     SortableStocks,
     SortableProducts,
     SortableZones,
+    SortablePopular,
     SortablePrintLayout,
     PrintingPdf,
     BulkPaste,

@@ -99,10 +99,74 @@ defmodule DelivestWeb.Staff.MenuLive.PopularTest do
     render(lv)
 
     assert Enum.map(Popular.list_products(branch.id), & &1.id) == [product.id]
+    refute has_element?(lv, "#popular-positions-table th[data-column=reorder]")
 
     lv |> element("#popular-picked-#{product.id} button[aria-label=Remove]") |> render_click()
 
     assert Popular.list_products(branch.id) == []
+  end
+
+  test "manual collection uses a dedicated drag cell and validates the whole order", %{conn: conn} do
+    branch = insert(:branch)
+    first = insert_branch_product(branch.id, name: "Pizza")
+    second = insert_branch_product(branch.id, name: "Soup")
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    {:ok, _} = Popular.update_settings(staff, branch.id, %{"mode" => "manual"})
+    {:ok, _} = Popular.replace_products(staff, branch.id, [first.id, second.id])
+
+    {:ok, lv, _} =
+      live(
+        sign_in(conn, branch, ["products.read", "products.update"]),
+        ~p"/staff/b/#{branch}/menu/popular"
+      )
+
+    assert has_element?(
+             lv,
+             "#popular-picked-#{first.id} > td:first-child[data-column=reorder] #drag-popular-#{first.id}.drag-handle[data-move-event=move]"
+           )
+
+    refute has_element?(lv, "#popular-positions-table th[data-column=column-0]")
+    refute has_element?(lv, "#popular-picked-#{first.id} button[phx-click=move]")
+    assert has_element?(lv, "#popular-picked-#{first.id} button[phx-click=remove]")
+
+    lv
+    |> element("#popular-positions")
+    |> render_hook("reorder_popular", %{"ids" => [second.id, first.id]})
+
+    assert Popular.list_product_ids(branch.id) == [second.id, first.id]
+
+    lv
+    |> element("#popular-positions")
+    |> render_hook("move", %{"id" => first.id, "direction" => "up"})
+
+    assert Popular.list_product_ids(branch.id) == [first.id, second.id]
+
+    lv
+    |> element("#popular-positions")
+    |> render_hook("reorder_popular", %{"ids" => [first.id]})
+
+    assert Popular.list_product_ids(branch.id) == [first.id, second.id]
+
+    {:ok, readonly, _} =
+      live(sign_in(build_conn(), branch, ["products.read"]), ~p"/staff/b/#{branch}/menu/popular")
+
+    refute has_element?(readonly, "#popular-positions-table th[data-column=reorder]")
+
+    readonly
+    |> element("#popular-positions")
+    |> render_hook("reorder_popular", %{"ids" => [second.id, first.id]})
+
+    assert Popular.list_product_ids(branch.id) == [first.id, second.id]
+
+    {:ok, _} = Popular.update_settings(staff, branch.id, %{"mode" => "auto"})
+    auto_ids = Popular.list_product_ids(branch.id)
+
+    lv
+    |> element("#popular-positions")
+    |> render_hook("reorder_popular", %{"ids" => [second.id, first.id]})
+
+    assert Popular.get_settings(branch.id).mode == :auto
+    assert Popular.list_product_ids(branch.id) == auto_ids
   end
 
   test "the page is read-only without products.update", %{conn: conn} do
@@ -193,6 +257,7 @@ defmodule DelivestWeb.Staff.MenuLive.PopularTest do
 
     editable |> form("#popular-settings", popular: %{mode: "auto"}) |> render_submit()
     assert has_element?(editable, "#popular-toolbar #popular-recalculate")
+    assert has_element?(editable, "#popular-toolbar-more-actions #popular-positions-columns")
 
     assert has_element?(
              editable,

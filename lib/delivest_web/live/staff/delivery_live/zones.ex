@@ -134,7 +134,13 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
   def handle_event("move_zone", %{"id" => id, "direction" => direction}, socket) do
     ids = Enum.map(socket.assigns.zones, & &1.id)
     index = Enum.find_index(ids, &(&1 == id))
-    target = if direction == "up", do: index && index - 1, else: index && index + 1
+
+    target =
+      case direction do
+        "up" -> index && index - 1
+        "down" -> index && index + 1
+        _ -> nil
+      end
 
     if is_integer(target) and target >= 0 and target < length(ids) do
       reordered = List.replace_at(ids, index, Enum.at(ids, target)) |> List.replace_at(target, id)
@@ -431,6 +437,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.Zones do
           selected_id={@selected_id}
           form={@zone_form}
           can_edit={@can_edit}
+          staff_id={to_string(@current_staff.id)}
         />
       </section>
     </div>

@@ -35,6 +35,23 @@ defmodule Delivest.PopularTest do
     assert Enum.map(Popular.list_products(branch.id), & &1.id) == [first.id]
   end
 
+  test "reorder requires manual mode and a complete unique product list" do
+    branch = insert(:branch)
+    admin = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    first = insert_branch_product(branch.id)
+    second = insert_branch_product(branch.id)
+    {:ok, _} = Popular.update_settings(admin, branch.id, %{"mode" => "manual"})
+    {:ok, _} = Popular.replace_products(admin, branch.id, [first.id, second.id])
+
+    assert {:error, :invalid_order} = Popular.reorder(admin, branch.id, [first.id])
+    assert {:error, :invalid_order} = Popular.reorder(admin, branch.id, [first.id, first.id])
+    assert Popular.list_product_ids(branch.id) == [first.id, second.id]
+
+    {:ok, _} = Popular.update_settings(admin, branch.id, %{"mode" => "auto"})
+    assert {:error, :invalid_mode} = Popular.reorder(admin, branch.id, [second.id, first.id])
+    assert Popular.list_product_ids(branch.id) == [first.id, second.id]
+  end
+
   test "bulk replacement is atomic and rejects foreign branch products" do
     branch = insert(:branch)
     other = insert(:branch)

@@ -45,7 +45,9 @@ for (const [name, event] of [["SortableCategories", "reorder_category"], ["Sorta
 test("zones retain the ordered array after remount", () => {
   const hook = sortableHooks(FakeSortable).SortableZones;
   const events = [];
-  const state = { el: { querySelectorAll: () => [{ dataset: { id: "3" } }, { dataset: { id: "1" } }] }, pushEvent: (...args) => events.push(args) };
+  const el = element();
+  el.querySelectorAll = () => [{ dataset: { id: "3" } }, { dataset: { id: "1" } }];
+  const state = { el, pushEvent: (...args) => events.push(args) };
   hook.mounted.call(state);
   const previous = state.sortable;
   hook.destroyed.call(state);
@@ -71,7 +73,7 @@ function mount(kind, moveEvent) {
   return { hook, hooks, listeners: el.listeners, events, handle, el };
 }
 
-for (const [kind, event] of [["SortableCategories", "move_category"], ["SortableProducts", "move_product"]]) {
+for (const [kind, event] of [["SortableCategories", "move_category"], ["SortableStocks", "move_stock"], ["SortableProducts", "move_product"], ["SortableZones", "move_zone"], ["SortablePopular", "move"]]) {
   test(`${kind} moves rows by keyboard and removes its listener`, () => {
     const mounted = mount(kind, event);
     for (const [key, direction] of [["ArrowUp", "up"], ["ArrowDown", "down"]]) {
@@ -90,8 +92,21 @@ for (const [kind, event] of [["SortableCategories", "move_category"], ["Sortable
   });
 }
 
-test("stocks retain drag behavior without a keyboard move event", () => {
-  const mounted = mount("SortableStocks", "move_stock");
-  assert.equal(mounted.listeners.size, 0);
-  mounted.hooks.SortableStocks.destroyed.call(mounted.hook);
+test("ordered array hooks restore DOM before sending full ids", () => {
+  for (const [kind, event] of [["SortableZones", "reorder_zones"], ["SortablePopular", "reorder_popular"]]) {
+    const el = element();
+    const children = ["3", "1", "2"].map((id) => ({ dataset: { id }, parentElement: el }));
+    el.children = children;
+    el.querySelectorAll = () => children;
+    el.removeChild = (item) => children.splice(children.indexOf(item), 1);
+    el.insertBefore = (item, before) => children.splice(before ? children.indexOf(before) : children.length, 0, item);
+    const events = [];
+    const hook = { el, pushEvent: (...args) => events.push(args) };
+    const sortable = sortableHooks(FakeSortable)[kind];
+    sortable.mounted.call(hook);
+    hook.sortable.options.onEnd({ item: children[0], oldIndex: 1 });
+    assert.deepEqual(events, [[event, { ids: ["3", "1", "2"] }]]);
+    assert.deepEqual(children.map((item) => item.dataset.id), ["1", "3", "2"]);
+    sortable.destroyed.call(hook);
+  }
 });

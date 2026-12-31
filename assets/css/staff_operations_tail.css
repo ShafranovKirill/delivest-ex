@@ -99,8 +99,8 @@ html[data-staff-ui] .foundation-shell:has(#staff-main:not(.staff-stage-five) .st
   }
 }
 
-/* Category reorder controls have a dedicated leading column. */
-#staff-main :is(#categories-list-table, [id^="category-products-"][id$="-table"]) {
+/* Reorder controls have a dedicated leading column. */
+#staff-main table.staff-table {
   :is(th, td)[data-column="reorder"] {
     width: 2.75rem;
     min-width: 2.75rem;
@@ -131,7 +131,7 @@ html[data-staff-ui] .foundation-shell:has(#staff-main:not(.staff-stage-five) .st
 }
 
 @media (max-width: 639px) {
-  #staff-main :is(#categories-list-table, [id^="category-products-"][id$="-table"]) {
+  #staff-main table.staff-table {
     tbody tr:has(> td[data-column="reorder"]) {
       display: grid;
       grid-template-columns: 2.75rem minmax(0, 1fr);

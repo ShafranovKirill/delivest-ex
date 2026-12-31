@@ -9657,7 +9657,7 @@ msgstr ""
 
 #: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:70
 #, elixir-autogen, elixir-format
-msgid "Higher zones have priority where zones overlap. Drag to reorder or use the arrow buttons."
+msgid "Higher zones have priority where zones overlap."
 msgstr ""
 
 #: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:140

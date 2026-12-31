@@ -9650,8 +9650,8 @@ msgstr "Перетащить для изменения порядка"
 
 #: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:66
 #, elixir-autogen, elixir-format
-msgid "Higher zones have priority where zones overlap. Drag to reorder or use the arrow buttons."
-msgstr "Зоны выше в списке имеют приоритет при пересечении. Перетащите зону или используйте кнопки со стрелками."
+msgid "Higher zones have priority where zones overlap."
+msgstr "Зоны выше в списке имеют приоритет при пересечении."
 
 #: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:118
 #, elixir-autogen, elixir-format
