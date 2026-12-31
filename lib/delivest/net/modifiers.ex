@@ -297,7 +297,6 @@ defmodule Delivest.Net.Modifiers do
         Catalogs.bump_versions(branch_ids)
         {rows, branch_ids}
       else
-        nil -> Repo.rollback(:not_found)
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
