@@ -4,12 +4,34 @@ defmodule Delivest.SiteSnapshotTest do
   import Delivest.Factory
 
   alias Delivest.{Relations, Repo, SiteSnapshot}
+  alias Delivest.Delivery.Zone
+  alias Delivest.SiteSnapshot.ImportPlan
   alias Delivest.Net.{Product, Modifier, ModifierGroup, ProductModifierGroup}
   alias Delivest.Media.File, as: MediaFile
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Printing.{Preset, Settings}
   alias Delivest.Franchise.Settings, as: FranchiseSettings
   alias Delivest.Relations.EntityRelation
+
+  test "snapshot preflight rejects a zone moved to another branch even with uppercase UUID" do
+    target = insert(:branch)
+    other = insert(:branch)
+
+    polygon = %{
+      "type" => "Polygon",
+      "coordinates" => [[[37.0, 55.0], [38.0, 55.0], [38.0, 56.0], [37.0, 56.0], [37.0, 55.0]]]
+    }
+
+    zone = Repo.insert!(%Zone{name: "Moved zone", branch_id: other.id, polygon: polygon})
+
+    plan = %{
+      branches: %{},
+      catalog: %{},
+      entries: [%{target_id: target.id, data: %{"zones" => [%{"id" => String.upcase(zone.id)}]}}]
+    }
+
+    assert catch_throw(ImportPlan.preflight!(plan)) == {:snapshot_abort, :zone_conflict}
+  end
 
   test "exports a branch and imports its catalog idempotently" do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
@@ -90,6 +112,67 @@ defmodule Delivest.SiteSnapshotTest do
     assert {:error, :forbidden} = SiteSnapshot.import(staff, target.id, archive)
     assert Repo.reload!(target).catalog_version == before_version
     refute Relations.related?("Branch", target.id, "Category", category.id)
+  end
+
+  test "restoring a snapshot cannot write through a retained deleted product link" do
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    branch = insert(:branch)
+    product = insert_branch_product(branch.id)
+    assert {:ok, archive} = SiteSnapshot.export(staff, branch.id)
+    deleted = DateTime.utc_now(:second)
+    product |> Ecto.Changeset.change(deleted_at: deleted, name: "Archived") |> Repo.update!()
+    version = Repo.reload!(branch).catalog_version
+
+    assert {:error, :forbidden} = SiteSnapshot.import(staff, branch.id, archive)
+    assert %{deleted_at: ^deleted, name: "Archived"} = Repo.reload!(product)
+    assert Repo.reload!(branch).catalog_version == version
+    assert Relations.related?("Branch", branch.id, "Product", product.id)
+  end
+
+  test "export excludes modifier links of deleted products but keeps shared groups" do
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    branch = insert(:branch)
+    live = insert(:product)
+    deleted = insert(:product)
+    shared_group = Repo.insert!(%ModifierGroup{name: "Shared", min: 0, max: 1})
+    deleted_group = Repo.insert!(%ModifierGroup{name: "Archived only", min: 0, max: 1})
+    Repo.insert!(%Modifier{name: "Shared option", price: 100, group_id: shared_group.id})
+    Repo.insert!(%Modifier{name: "Archived option", price: 100, group_id: deleted_group.id})
+    Repo.insert!(%ProductModifierGroup{product_id: live.id, group_id: shared_group.id})
+    Repo.insert!(%ProductModifierGroup{product_id: deleted.id, group_id: shared_group.id})
+    Repo.insert!(%ProductModifierGroup{product_id: deleted.id, group_id: deleted_group.id})
+    assert {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", live.id)
+    assert {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", deleted.id)
+    deleted |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second)) |> Repo.update!()
+
+    assert {:ok, archive} = SiteSnapshot.export(staff, branch.id)
+    {:ok, files} = :zip.extract(archive, [:memory])
+    {_, body} = Enum.find(files, fn {name, _} -> name == ~c"data.json" end)
+    data = Jason.decode!(body)
+
+    assert Enum.map(data["products"], & &1["id"]) == [live.id]
+    assert Enum.map(data["groups"], & &1["id"]) == [shared_group.id]
+    assert Enum.map(data["modifiers"], & &1["group_id"]) == [shared_group.id]
+
+    assert data["links"] == [
+             %{"product_id" => live.id, "group_id" => shared_group.id, "position" => 0}
+           ]
+  end
+
+  test "export rejects a product whose category is outside the branch snapshot" do
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    branch = insert(:branch)
+    other_branch = insert(:branch)
+    category = insert(:category)
+    product = insert(:product, category_id: category.id)
+
+    assert {:ok, _} =
+             Relations.create_relation(Repo, "Branch", other_branch.id, "Category", category.id)
+
+    assert {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
+
+    assert {:error, :invalid_archive} = SiteSnapshot.export(staff, branch.id)
+    assert Repo.reload!(product).category_id == category.id
   end
 
   test "round-trips printing settings and rejects unknown preset fields" do

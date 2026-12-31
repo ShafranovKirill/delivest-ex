@@ -116,14 +116,15 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   @impl true
   def handle_event(
         "reorder_category",
-        %{"id" => id, "above_order" => above_order, "below_order" => below_order},
+        %{"id" => id, "above_id" => above, "below_id" => below},
         socket
       ) do
     staff = Identity.fresh_staff(socket.assigns.current_staff)
     branch_id = socket.assigns.branch_id
 
-    with {:ok, category} <- Net.staff_category(staff, socket.assigns.branch_id, id),
-         {:ok, _updated} <- Net.update_category_order(staff, category, above_order, below_order) do
+    with %Category{} = category <- Enum.find(socket.assigns.categories, &(&1.id == id)),
+         true <- Net.staff_catalog_authorized?(staff, branch_id, "categories.read"),
+         {:ok, _updated} <- Net.update_category_order(staff, category, branch_id, {above, below}) do
       categories = staff_categories(staff, branch_id)
       {:noreply, assign(socket, categories: categories)}
     else
@@ -135,7 +136,7 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   @impl true
   def handle_event(
         "reorder_product",
-        %{"id" => id, "above_order" => above_order, "below_order" => below_order},
+        %{"id" => id, "above_id" => above, "below_id" => below},
         %{assigns: %{ordering_category: %Category{} = category}} = socket
       ) do
     %{branch_id: branch_id} = socket.assigns
@@ -143,7 +144,7 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
 
     with %Net.Product{} = product <-
            Enum.find(socket.assigns.ordering_products, &(&1.id == id)),
-         {:ok, _updated} <- Net.update_product_order(staff, product, above_order, below_order) do
+         {:ok, _updated} <- Net.update_product_order(staff, product, branch_id, {above, below}) do
       {:noreply,
        assign(socket,
          ordering_products: Net.staff_category_products(staff, branch_id, category.id)
@@ -154,7 +155,8 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     end
   end
 
-  def handle_event("reorder_product", _params, socket), do: {:noreply, socket}
+  def handle_event(event, _params, socket) when event in ["reorder_category", "reorder_product"],
+    do: {:noreply, socket}
 
   def handle_event("move_category", %{"id" => id, "direction" => direction}, socket) do
     move_row(socket, socket.assigns.categories, "reorder_category", id, direction)
@@ -179,6 +181,9 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   end
 
   @impl true
+  def handle_event("confirm_delete", _, %{assigns: %{category_to_delete: nil}} = socket),
+    do: {:noreply, socket}
+
   def handle_event(
         "confirm_delete",
         _,

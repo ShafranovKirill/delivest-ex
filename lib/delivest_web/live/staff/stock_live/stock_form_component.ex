@@ -48,7 +48,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
         current_media = if stock && stock.media_id, do: Media.get_file(stock.media_id), else: nil
 
         picker_products =
-          Net.list_branch_products(assigns.branch_id, preload: :category)
+          Net.stock_product_options(assigns.branch_id)
 
         socket =
           socket
@@ -67,10 +67,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
 
   @impl true
   def handle_event("validate", %{"stock" => params}, socket) do
-    base_form =
-      if socket.assigns.stock.id,
-        do: socket.assigns.stock,
-        else: %Stock{}
+    base_form = socket.assigns.form.source.data
 
     changeset =
       base_form
@@ -103,7 +100,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
   end
 
   defp save_stock_with_params(socket, :edit, params) do
-    socket.assigns.stock
+    socket.assigns.form.source.data
     |> Stock.changeset(params)
     |> Map.put(:action, :update)
     |> do_save_stock(socket, :edit)
@@ -121,7 +118,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
 
     case Net.update_stock(
            Identity.fresh_staff(socket.assigns.current_staff),
-           socket.assigns.stock,
+           changeset.data,
            params
          ) do
       {:ok, stock} ->
@@ -196,6 +193,15 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
 
   @impl true
   def render(assigns) do
+    id = assigns.form[:product_id].value
+    linked_id = if Enum.any?(assigns.picker_products, &(&1.id == id)), do: id
+
+    assigns =
+      assign(assigns,
+        linked_product_id: linked_id,
+        unavailable: id not in [nil, ""] and is_nil(linked_id)
+      )
+
     ~H"""
     <div class="h-full flex flex-col">
       <.form
@@ -231,11 +237,19 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
             />
 
             <div>
-              <input type="hidden" name="stock[product_id]" value={@form[:product_id].value || ""} />
+              <input
+                :if={!@unavailable}
+                type="hidden"
+                name="stock[product_id]"
+                value={@linked_product_id || ""}
+              />
               <p class="font-semibold">{gettext("Linked product")}</p>
-              <p>
+              <p :if={@unavailable} class="text-warning">
+                {gettext("Linked product is unpublished")}
+              </p>
+              <p :if={!@unavailable}>
                 {Enum.find_value(@picker_products, fn p ->
-                  if p.id == @form[:product_id].value, do: p.name
+                  if p.id == @linked_product_id, do: p.name
                 end) || gettext("No product")}
               </p>
               <div class="flex gap-2">
@@ -247,7 +261,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
                   phx-target={@myself}
                 >{gettext("+ Add product")}</.button>
                 <.button
-                  :if={@form[:product_id].value}
+                  :if={@linked_product_id || @unavailable}
                   variant="outline"
                   type="button"
                   phx-click="clear_product"
@@ -273,7 +287,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
         module={DelivestWeb.Staff.ProductLive.ProductPicker}
         id="stock-product-picker"
         products={@picker_products}
-        selected_ids={List.wrap(@form[:product_id].value) |> Enum.reject(&is_nil/1)}
+        selected_ids={List.wrap(@linked_product_id) |> Enum.reject(&is_nil/1)}
         title={gettext("Linked product")}
         mode={:single}
         on_save={fn ids -> send_update(__MODULE__, id: @id, picker_result: %{ids: ids}) end}

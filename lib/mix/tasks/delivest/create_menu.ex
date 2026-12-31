@@ -112,7 +112,7 @@ defmodule Mix.Tasks.Delivest.CreateMenu do
         Multi.new()
         |> Multi.insert(:category, Category.changeset(%Category{}, category_params))
         |> Multi.run(:relation, fn repo, %{category: category} ->
-          Relations.create_relation(repo, "Branch", branch_id, "Category", category.id, %{})
+          Relations.create_relation(repo, "Branch", branch_id, "Category", category.id)
         end)
         |> Repo.transaction()
         |> case do
@@ -148,7 +148,7 @@ defmodule Mix.Tasks.Delivest.CreateMenu do
         Multi.new()
         |> Multi.insert(:product, Product.changeset(%Product{}, product_params))
         |> Multi.run(:relation_branch, fn repo, %{product: product} ->
-          Relations.create_relation(repo, "Branch", branch_id, "Product", product.id, %{})
+          Relations.create_relation(repo, "Branch", branch_id, "Product", product.id)
         end)
         |> Repo.transaction()
         |> case do

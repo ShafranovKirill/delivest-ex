@@ -3,6 +3,8 @@ defmodule DelivestWeb.Staff.MenuExportControllerTest do
 
   import Delivest.Factory
 
+  alias Delivest.Relations
+
   setup %{conn: conn} do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["products.read"]))
@@ -27,6 +29,40 @@ defmodule DelivestWeb.Staff.MenuExportControllerTest do
     assert String.starts_with?(body, <<0xEF, 0xBB, 0xBF>>)
     assert body =~ "\"Margherita; large\";490,50;"
     assert body =~ ";A-1;"
+  end
+
+  test "keeps branch products but hides categories owned by another branch", %{
+    conn: conn,
+    branch: branch
+  } do
+    other_branch = insert(:branch)
+    foreign = insert(:category, name: "Foreign category")
+    local = insert(:category, name: "Local category")
+
+    assert {:ok, _} =
+             Relations.create_relation(
+               Delivest.Repo,
+               "Branch",
+               other_branch.id,
+               "Category",
+               foreign.id
+             )
+
+    assert {:ok, _} =
+             Relations.create_relation(Delivest.Repo, "Branch", branch.id, "Category", local.id)
+
+    insert_branch_product(branch.id, name: "Foreign product", category_id: foreign.id)
+    insert_branch_product(branch.id, name: "Local product", category_id: local.id)
+
+    body = conn |> get(~p"/staff/b/#{branch.slug}/products/export") |> response(200)
+    rows = body |> String.trim_leading(<<0xEF, 0xBB, 0xBF>>) |> String.split("\r\n")
+
+    foreign_row = Enum.find(rows, &String.starts_with?(&1, "Foreign product;"))
+    local_row = Enum.find(rows, &String.starts_with?(&1, "Local product;"))
+
+    assert foreign_row |> String.split(";") |> Enum.at(4) == ""
+    assert local_row |> String.split(";") |> Enum.at(4) == "Local category"
+    refute body =~ "Foreign category"
   end
 
   test "neutralizes spreadsheet formulas in user text while preserving CSV quoting", %{

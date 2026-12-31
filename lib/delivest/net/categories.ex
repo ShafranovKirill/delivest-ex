@@ -1,9 +1,8 @@
 defmodule Delivest.Net.Categories do
   import Ecto.Query
 
-  alias Ecto.Multi
   alias Delivest.{Repo, Identity, Relations}
-  alias Delivest.Net.Category
+  alias Delivest.Net.{Category, Neighbors, Product}
   alias Delivest.Net.SharedOwnership
   alias Delivest.Relations.EntityRelation
   alias Delivest.Identity.Staff
@@ -26,7 +25,7 @@ defmodule Delivest.Net.Categories do
     Category
     |> where([c], c.id in ^category_ids)
     |> where([c], c.is_active == true)
-    |> order_by([c], asc: c.order)
+    |> order_by([c], asc: c.order, asc: c.id)
     |> preload(products: ^products_query)
     |> Repo.all()
   end
@@ -36,7 +35,7 @@ defmodule Delivest.Net.Categories do
 
     Category
     |> where([c], c.id in ^category_ids)
-    |> order_by([c], asc: c.order)
+    |> order_by([c], asc: c.order, asc: c.id)
     |> Repo.all()
   end
 
@@ -45,12 +44,15 @@ defmodule Delivest.Net.Categories do
   def list_staff_categories_for_branch(staff, branch_id, opts \\ []) do
     staff = Identity.fresh_staff(staff)
 
-    if Identity.authorize(staff, "categories.read", branch_id) == :ok do
-      category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
+    if Relations.uuid(branch_id) == {:ok, branch_id} and
+         Identity.authorize(staff, "categories.read", branch_id) == :ok do
       Category
-      |> where([c], c.id in ^category_ids)
-      |> order_by([c], asc: c.order)
+      |> join(:inner, [c], owners in subquery(Relations.owners_query("Category")),
+        on: owners.id == c.id
+      )
+      |> select_merge([c, owners], %{owner_snapshot: owners.owner_ids})
+      |> where([c, owners], type(^branch_id, :binary_id) in owners.owner_ids)
+      |> order_by([c], asc: c.order, asc: c.id)
       |> maybe_preload_query(opts)
       |> Repo.all()
     else
@@ -73,47 +75,54 @@ defmodule Delivest.Net.Categories do
   @spec create_category(Staff.t(), binary(), map()) ::
           {:ok, Category.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
   def create_category(staff, branch_id, attrs) do
-    staff
-    |> do_create_category(branch_id, attrs)
-    |> Audit.track(staff, "category.created", branch_id: branch_id)
+    result = persist_create(staff, branch_id, attrs)
+
+    if match?({:ok, _}, result) and not Repo.in_transaction?(),
+      do: invalidate_menu_cache(branch_id)
+
+    Audit.track(result, staff, "category.created",
+      branch_id: branch_id,
+      publish: not Repo.in_transaction?()
+    )
   end
 
-  defp do_create_category(staff, branch_id, attrs) do
-    staff = Identity.fresh_staff(staff)
+  defp persist_create(staff, branch_id, attrs) do
+    Repo.transaction(fn ->
+      SharedOwnership.lock_branches!([branch_id])
 
-    if Identity.authorize(staff, "categories.create", branch_id) == :ok do
-      next_order = calculate_next_order(branch_id)
-
-      attrs_with_order =
-        attrs
-        |> Map.put("order", next_order)
-
-      Multi.new()
-      |> Multi.insert(:category, Category.changeset(%Category{}, attrs_with_order))
-      |> Multi.run(:relation, fn repo, %{category: category} ->
-        case Relations.create_relation(repo, "Branch", branch_id, "Category", category.id, %{}) do
-          {:ok, relation} -> {:ok, relation}
-          {:error, reason} -> {:error, reason}
-        end
-      end)
-      |> Multi.run(:catalog_version, fn _repo, _changes ->
-        {:ok, Delivest.Net.Catalogs.bump_versions([branch_id])}
-      end)
-      |> Repo.transaction()
-      |> case do
-        {:ok, %{category: created_category}} ->
-          invalidate_menu_cache(branch_id)
-          {:ok, created_category}
-
-        {:error, _failed_operation, error, _changes_so_far} ->
-          {:error, error}
+      with :ok <- Identity.authorize(Identity.fresh_staff(staff), "categories.create", branch_id),
+           {:ok, category} <-
+             %Category{}
+             |> Category.changeset(Map.drop(attrs, ["order", :order]))
+             |> Ecto.Changeset.put_change(:order, calculate_next_order(branch_id))
+             |> Repo.insert(),
+           {:ok, _} <-
+             Relations.create_relation(Repo, "Branch", branch_id, "Category", category.id) do
+        Delivest.Net.Catalogs.bump_versions([branch_id])
+        category
+      else
+        {:error, reason} -> Repo.rollback(reason)
       end
-    else
-      {:error, :forbidden}
+    end)
+  end
+
+  def find_or_create_category_by_name(staff, branch_id, name) do
+    case import_category(staff, branch_id, name) do
+      {:created, category} ->
+        unless Repo.in_transaction?(), do: invalidate_menu_cache(branch_id)
+
+        Audit.track({:ok, category}, staff, "category.created",
+          branch_id: branch_id,
+          publish: not Repo.in_transaction?()
+        )
+
+      result ->
+        result
     end
   end
 
-  def find_or_create_category_by_name(staff, branch_id, name) when is_binary(name) do
+  @doc false
+  def import_category(staff, branch_id, name) when is_binary(name) do
     name = String.trim(name)
 
     if name == "" do
@@ -132,98 +141,125 @@ defmodule Delivest.Net.Categories do
           {:ok, cat}
 
         nil ->
-          create_category(staff, branch_id, %{"name" => name, "is_active" => true})
+          persist_create(staff, branch_id, %{"name" => name, "is_active" => true})
+          |> case do
+            {:ok, category} -> {:created, category}
+            error -> error
+          end
       end
     end
   end
 
-  def find_or_create_category_by_name(_staff, _branch_id, _), do: {:ok, nil}
+  def import_category(_staff, _branch_id, _), do: {:ok, nil}
 
-  @spec update_category(Staff.t(), Category.t(), map()) ::
-          {:ok, Category.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
-  def update_category(staff, %Category{} = updateble_category, attrs) do
-    staff
-    |> do_update_category(updateble_category, attrs)
-    |> Audit.track(staff, "category.updated")
+  def update_category(staff, %Category{} = category, attrs) do
+    change_category(staff, category, "categories.update", [], fn current, _owners ->
+      current |> Category.changeset(Map.drop(attrs, ["order", :order])) |> Repo.update()
+    end)
+    |> Audit.track(staff, "category.updated", publish: not Repo.in_transaction?())
   end
 
-  defp do_update_category(staff, %Category{} = updateble_category, attrs) do
-    staff = Identity.fresh_staff(staff)
-
-    if SharedOwnership.authorize(staff, "categories.update", "Category", updateble_category.id) ==
-         :ok do
-      branch_ids = SharedOwnership.branches("Category", updateble_category.id)
-
-      updateble_category
-      |> Category.changeset(attrs)
-      |> then(&SharedOwnership.write(branch_ids, fn -> Repo.update(&1) end))
-      |> case do
-        {:ok, updated_category} ->
-          invalidate_category(updated_category.id)
-          {:ok, updated_category}
-
-        {:error, changeset} ->
-          {:error, changeset}
-      end
-    else
-      {:error, :forbidden}
-    end
-  end
-
-  @spec delete_category(Staff.t(), Category.t()) ::
-          {:ok, Category.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
   def delete_category(staff, %Category{} = category) do
-    staff
-    |> do_delete_category(category)
-    |> Audit.track(staff, "category.deleted")
+    Repo.transaction(fn ->
+      # Lock products before the category, matching product edits. The FK SET NULL
+      # changes these products even when their owners differ from the category's.
+      product_ids =
+        Repo.all(
+          from p in Product,
+            where: p.category_id == ^category.id,
+            order_by: p.id,
+            select: p.id,
+            lock: "FOR UPDATE"
+        )
+
+      {current, owners} = SharedOwnership.current!(category)
+
+      if category_product_ids(current.id) != product_ids, do: Repo.rollback(:conflict)
+
+      product_ownership =
+        Repo.all(
+          from r in EntityRelation,
+            where:
+              r.from_entity_type == "Branch" and r.to_entity_type == "Product" and
+                r.to_id in ^product_ids,
+            select: {r.to_id, r.from_id}
+        )
+
+      product_owners = product_ownership |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+      owned_product_ids = product_ownership |> Enum.map(&elem(&1, 0)) |> MapSet.new()
+      has_unowned_product? = Enum.any?(product_ids, &(not MapSet.member?(owned_product_ids, &1)))
+
+      affected = Enum.uniq(owners ++ product_owners) |> Enum.sort()
+      SharedOwnership.lock_branches!(affected)
+      staff = Identity.fresh_staff(staff)
+
+      with :ok <- SharedOwnership.authorize(staff, "categories.delete", owners),
+           true <-
+             product_owners == [] or
+               SharedOwnership.authorize(staff, "products.update", product_owners) == :ok,
+           true <- not has_unowned_product? or Identity.can?(staff, "admin"),
+           {:ok, deleted} <- Repo.delete(current) do
+        Delivest.Net.Catalogs.bump_versions(affected)
+        {deleted, affected}
+      else
+        false -> Repo.rollback(:forbidden)
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+    |> case do
+      {:ok, {deleted, affected}} ->
+        unless Repo.in_transaction?(), do: Delivest.Net.Catalogs.invalidate_menu_caches(affected)
+        {:ok, deleted}
+
+      error ->
+        error
+    end
+    |> Audit.track(staff, "category.deleted", publish: not Repo.in_transaction?())
   end
 
-  defp do_delete_category(staff, %Category{} = category) do
-    staff = Identity.fresh_staff(staff)
-    branch_ids = SharedOwnership.branches("Category", category.id)
+  defp category_product_ids(category_id) do
+    Repo.all(
+      from p in Product, where: p.category_id == ^category_id, order_by: p.id, select: p.id
+    )
+  end
 
-    if SharedOwnership.authorize(staff, "categories.delete", "Category", category.id) == :ok do
-      case SharedOwnership.write(branch_ids, fn -> Repo.delete(category) end) do
-        {:ok, deleted_category} ->
-          Enum.each(branch_ids, &invalidate_menu_cache/1)
-          {:ok, deleted_category}
-
-        {:error, changeset} ->
-          {:error, changeset}
+  def update_category_order(staff, %Category{} = category, branch_id, {above, below}) do
+    change_category(staff, category, "categories.update", [above, below], fn current, owners ->
+      with true <- branch_id in owners,
+           {:ok, a, b} <-
+             Neighbors.orders(list_branch_categories(branch_id), current.id, above, below) do
+        current |> Ecto.Changeset.change(order: calculate_new_order(a, b)) |> Repo.update()
+      else
+        false -> {:error, :forbidden}
+        error -> error
       end
-    else
-      {:error, :forbidden}
+    end)
+  end
+
+  def update_category_order(_, _, _, _), do: {:error, :forbidden}
+
+  defp change_category(staff, category, permission, neighbors, change) do
+    Repo.transaction(fn ->
+      {current, owners} = SharedOwnership.current!(category, neighbors)
+      SharedOwnership.lock_branches!(owners)
+
+      with :ok <- SharedOwnership.authorize(Identity.fresh_staff(staff), permission, owners),
+           {:ok, result} <- change.(current, owners) do
+        Delivest.Net.Catalogs.bump_versions(owners)
+        {result, owners}
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+    |> case do
+      {:ok, {result, owners}} ->
+        unless Repo.in_transaction?(), do: Enum.each(owners, &invalidate_menu_cache/1)
+        {:ok, result}
+
+      error ->
+        error
     end
   end
-
-  @spec update_category_order(Staff.t(), Category.t(), float() | nil, float() | nil) ::
-          {:ok, Category.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
-  def update_category_order(staff, %Category{} = category, above_order, below_order) do
-    staff = Identity.fresh_staff(staff)
-
-    if SharedOwnership.authorize(staff, "categories.update", "Category", category.id) == :ok do
-      branch_ids = SharedOwnership.branches("Category", category.id)
-      new_order = calculate_new_order(above_order, below_order)
-
-      category
-      |> Category.changeset(%{"order" => new_order})
-      |> then(&SharedOwnership.write(branch_ids, fn -> Repo.update(&1) end))
-      |> case do
-        {:ok, updated_category} ->
-          invalidate_category(updated_category.id)
-
-          {:ok, updated_category}
-
-        {:error, changeset} ->
-          {:error, changeset}
-      end
-    else
-      {:error, :forbidden}
-    end
-  end
-
-  defp invalidate_category(category_id),
-    do: Enum.each(SharedOwnership.branches("Category", category_id), &invalidate_menu_cache/1)
 
   defp calculate_new_order(above_order, below_order)
        when not is_nil(above_order) and not is_nil(below_order) do

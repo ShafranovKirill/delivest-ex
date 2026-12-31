@@ -6,6 +6,7 @@ defmodule Delivest.Net.CategoriesTest do
   alias Delivest.Net.Catalogs
   alias Delivest.Net.Categories
   alias Delivest.Net.Category
+  alias Delivest.Net.Product
   alias Delivest.Repo
   alias Delivest.Relations
 
@@ -130,7 +131,10 @@ defmodule Delivest.Net.CategoriesTest do
       Relations.create_relation(Repo, "Branch", other.id, "Category", category.id)
 
       assert {:error, :forbidden} = Categories.update_category(staff, category, %{"name" => "X"})
-      assert {:error, :forbidden} = Categories.update_category_order(staff, category, nil, nil)
+
+      assert {:error, :forbidden} =
+               Categories.update_category_order(staff, category, own.id, {nil, nil})
+
       assert {:error, :forbidden} = Categories.delete_category(staff, category)
       assert Repo.get!(Category, category.id).name == category.name
     end
@@ -187,6 +191,33 @@ defmodule Delivest.Net.CategoriesTest do
 
       assert {:ok, deleted} = Categories.delete_category(staff, category)
       assert {:error, :not_found} = Categories.get_category(deleted.id)
+      refute Relations.related?("Branch", branch.id, "Category", category.id)
+    end
+
+    test "requires product update rights for every owner affected by the category FK" do
+      category_owner = insert(:branch)
+      product_owner = insert(:branch)
+      category = insert(:category)
+      product = insert(:product, category: category)
+
+      {:ok, _} =
+        Relations.create_relation(Repo, "Branch", category_owner.id, "Category", category.id)
+
+      {:ok, _} =
+        Relations.create_relation(Repo, "Branch", product_owner.id, "Product", product.id)
+
+      staff = staff_with_permissions(["categories.delete", "products.update"])
+      insert(:staff_branch, staff: staff, branch: category_owner)
+
+      assert {:error, :forbidden} = Categories.delete_category(staff, category)
+      assert Repo.get!(Product, product.id).category_id == category.id
+      assert Relations.related?("Branch", category_owner.id, "Category", category.id)
+
+      insert(:staff_branch, staff: staff, branch: product_owner)
+      assert {:ok, _} = Categories.delete_category(staff, category)
+      assert is_nil(Repo.get!(Product, product.id).category_id)
+      refute Relations.related?("Branch", category_owner.id, "Category", category.id)
+      assert Relations.related?("Branch", product_owner.id, "Product", product.id)
     end
 
     test "returns {:error, :forbidden} if staff lacks permission" do
@@ -197,6 +228,34 @@ defmodule Delivest.Net.CategoriesTest do
     end
   end
 
+  test "stale edits and revoked rights cannot overwrite a category or inject an order" do
+    staff = staff_with_permissions(["categories.update"])
+    branch = insert(:branch)
+    insert(:staff_branch, staff: staff, branch: branch)
+    category = linked_category(branch, 3.0)
+
+    assert {:ok, updated} =
+             Categories.update_category(staff, category, %{"name" => "Fresh", "order" => 55})
+
+    assert updated.order == 3.0
+    assert {:error, :conflict} = Categories.update_category(staff, category, %{name: "Stale"})
+    staff.role |> Ecto.Changeset.change(permissions: []) |> Repo.update!()
+
+    assert {:error, :forbidden} =
+             Categories.update_category_order(staff, updated, branch.id, {nil, nil})
+
+    assert Repo.reload!(category).name == "Fresh"
+  end
+
+  defp linked_category(branch, order) do
+    category = insert(:category, order: order)
+
+    assert {:ok, _} =
+             Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+
+    category
+  end
+
   describe "update_category_order/4" do
     test "calculates new order based on above and below orders correctly" do
       staff = staff_with_permissions(["categories.update"])
@@ -205,7 +264,24 @@ defmodule Delivest.Net.CategoriesTest do
       insert(:staff_branch, staff: staff, branch: branch)
       Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
 
-      assert {:ok, updated} = Categories.update_category_order(staff, category, 1.0, 3.0)
+      above = linked_category(branch, 1.0)
+      below = linked_category(branch, 3.0)
+      foreign = linked_category(insert(:branch), 1.0)
+
+      assert {:error, :stale} =
+               Categories.update_category_order(
+                 staff,
+                 category,
+                 branch.id,
+                 {foreign.id, below.id}
+               )
+
+      assert {:error, :stale} =
+               Categories.update_category_order(staff, category, branch.id, {nil, below.id})
+
+      assert {:ok, updated} =
+               Categories.update_category_order(staff, category, branch.id, {above.id, below.id})
+
       assert updated.order == 2.0
     end
 
@@ -216,7 +292,14 @@ defmodule Delivest.Net.CategoriesTest do
       insert(:staff_branch, staff: staff, branch: branch)
       Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
 
-      assert {:ok, updated} = Categories.update_category_order(staff, category, nil, 4.0)
+      assert {:ok, updated} =
+               Categories.update_category_order(
+                 staff,
+                 category,
+                 branch.id,
+                 {nil, linked_category(branch, 4.0).id}
+               )
+
       assert updated.order == 2.0
     end
 
@@ -227,7 +310,14 @@ defmodule Delivest.Net.CategoriesTest do
       insert(:staff_branch, staff: staff, branch: branch)
       Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
 
-      assert {:ok, updated} = Categories.update_category_order(staff, category, 5.0, nil)
+      assert {:ok, updated} =
+               Categories.update_category_order(
+                 staff,
+                 category,
+                 branch.id,
+                 {linked_category(branch, 5.0).id, nil}
+               )
+
       assert updated.order == 6.0
     end
 
@@ -235,7 +325,8 @@ defmodule Delivest.Net.CategoriesTest do
       staff = staff_with_permissions([])
       category = insert(:category)
 
-      assert {:error, :forbidden} = Categories.update_category_order(staff, category, 1.0, 2.0)
+      assert {:error, :forbidden} =
+               Categories.update_category_order(staff, category, insert(:branch).id, {nil, nil})
     end
   end
 end

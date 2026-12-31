@@ -34,9 +34,9 @@ for (const [name, event] of [["SortableCategories", "reorder_category"], ["Sorta
     hook.destroyed.call(state);
     assert.equal(previous.destroyed, true);
     hook.mounted.call(state);
-    state.sortable.options.onEnd({ item: { dataset: { id: "2" }, previousElementSibling: null, nextElementSibling: { dataset: { order: "4.5" } } } });
-    state.sortable.options.onEnd({ item: { dataset: { id: "2" }, previousElementSibling: { dataset: { order: "3" } }, nextElementSibling: null } });
-    assert.deepEqual(events, [[event, { id: "2", above_order: null, below_order: 4.5 }], [event, { id: "2", above_order: 3, below_order: null }]]);
+    state.sortable.options.onEnd({ item: { dataset: { id: "2" }, previousElementSibling: null, nextElementSibling: { dataset: { id: "4", order: "4.5" } } } });
+    state.sortable.options.onEnd({ item: { dataset: { id: "2" }, previousElementSibling: { dataset: { id: "3", order: "3" } }, nextElementSibling: null } });
+    assert.deepEqual(events, [[event, { id: "2", above_id: null, below_id: "4", above_order: null, below_order: 4.5 }], [event, { id: "2", above_id: "3", below_id: null, above_order: 3, below_order: null }]]);
     hook.destroyed.call(state);
     assert.equal(state.el.listeners.size, 0);
   });

@@ -28,7 +28,14 @@ defmodule DelivestWeb.Staff.TableOrder do
       remaining = List.delete_at(rows, index)
       above = if destination > 0, do: Enum.at(remaining, destination - 1)
       below = Enum.at(remaining, destination)
-      %{"id" => id, "above_order" => above && above.order, "below_order" => below && below.order}
+
+      %{
+        "id" => id,
+        "above_id" => above && above.id,
+        "below_id" => below && below.id,
+        "above_order" => above && above.order,
+        "below_order" => below && below.order
+      }
     end
   end
 end

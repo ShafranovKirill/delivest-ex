@@ -61,6 +61,10 @@ defmodule Delivest.SiteSnapshot.Branches do
   end
 
   def put!(branch, attrs, opts \\ []) do
+    branch |> changeset!(attrs, opts) |> save!()
+  end
+
+  def changeset!(branch, attrs, opts \\ []) do
     if Keyword.get(opts, :validate_conflicts, true), do: validate_conflicts!(attrs, branch)
 
     code = resolve_code(attrs["code"], attrs["slug"], branch)
@@ -68,7 +72,10 @@ defmodule Delivest.SiteSnapshot.Branches do
     branch
     |> Branch.changeset(Map.put(attrs, "code", code))
     |> Ecto.Changeset.put_change(:deleted_at, nil)
-    |> save!()
+    |> case do
+      %{valid?: true} = changeset -> changeset
+      invalid -> abort!(invalid)
+    end
   end
 
   defp validate_conflicts!(attrs, branch) do

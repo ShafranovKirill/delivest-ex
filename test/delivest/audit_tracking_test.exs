@@ -15,6 +15,7 @@ defmodule Delivest.AuditTrackingTest do
 
   test "product creation is recorded with the staff and branch" do
     staff = admin()
+    insert(:branch, id: @branch_id)
 
     {:ok, product} = Net.create_product(staff, @branch_id, %{"name" => "Soup", "price" => 100})
 
@@ -27,6 +28,7 @@ defmodule Delivest.AuditTrackingTest do
   test "forbidden actions are not recorded" do
     staff = insert(:staff, role: insert(:role, permissions: []))
 
+    insert(:branch, id: @branch_id)
     assert {:error, :forbidden} = Net.create_product(staff, @branch_id, %{"name" => "Soup"})
     assert events() == []
   end

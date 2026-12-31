@@ -154,6 +154,49 @@ defmodule Delivest.Net.MenuImportTest do
     assert Repo.get!(Branch, b.id).catalog_version > before_b
   end
 
+  test "a stale external ID cannot write a product or category after detachment" do
+    staff = insert(:staff, role: build(:role, permissions: ["admin"]))
+    branch = insert(:branch)
+    other = insert(:branch)
+    assert {:ok, _} = MenuImport.apply(staff, branch.id, :iiko, Menu.parse(nomenclature(500)))
+    pizza = Repo.get_by!(Product, name: "Маргарита")
+    changed = Menu.parse(nomenclature(550))
+
+    for {type, id} <- [{"Category", pizza.category_id}, {"Product", pizza.id}] do
+      {:ok, _} = Relations.create_relation(Repo, "Branch", other.id, type, id)
+      assert {1, _} = Relations.delete_relation("Branch", branch.id, type, id)
+      before = Repo.reload!(branch).catalog_version
+      assert {:error, :forbidden} = MenuImport.apply(staff, branch.id, :iiko, changed)
+      assert Repo.reload!(branch).catalog_version == before
+      assert Repo.reload!(pizza).price == 50_000
+
+      if type == "Product" do
+        assert %{changed: [], added: [%{name: "Маргарита"}]} =
+                 MenuImport.diff(branch.id, :iiko, changed)
+      end
+
+      {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, type, id)
+    end
+  end
+
+  test "nested menu import cannot clear caches before commit" do
+    staff = insert(:staff, role: build(:role, permissions: ["admin"]))
+    branch = insert(:branch)
+    Cachex.put(:stock_cache, branch.id, [:before])
+    on_exit(fn -> Cachex.del(:stock_cache, branch.id) end)
+
+    assert {:error, :undo} =
+             Repo.transaction(fn ->
+               assert {:ok, _} =
+                        MenuImport.apply(staff, branch.id, :iiko, Menu.parse(nomenclature(500)))
+
+               Repo.rollback(:undo)
+             end)
+
+    assert {:ok, [:before]} = Cachex.get(:stock_cache, branch.id)
+    assert Relations.list_target_ids("Branch", branch.id, "Product") == []
+  end
+
   test "an imported modifier updates the catalogs using its shared group" do
     source = insert(:branch)
     linked = insert(:branch)

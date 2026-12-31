@@ -278,6 +278,40 @@ defmodule DelivestWeb.Seo.SeoControllerTest do
     )
   end
 
+  test "shared category alone never publishes products in SEO, sitemap or feed", %{conn: conn} do
+    alias Delivest.{Relations, Repo}
+    alias Delivest.Net.PublicOffers
+
+    branch = insert(:branch, is_active: true)
+    other = insert(:branch, is_active: true)
+    category = insert(:category)
+
+    for owner <- [branch, other] do
+      {:ok, _} = Relations.create_relation(Repo, "Branch", owner.id, "Category", category.id)
+    end
+
+    local = insert_branch_product(branch.id, category_id: category.id, slug: "local-seo")
+    foreign = insert_branch_product(other.id, category_id: category.id, slug: "foreign-seo")
+
+    html =
+      conn
+      |> put_req_header("x-original-uri", "/#{branch.slug}/category/#{category.id}")
+      |> get(~p"/seo/content")
+      |> html_response(200)
+
+    assert html =~ local.name
+    refute html =~ foreign.name
+    refute PublicOffers.product_exists?(branch.id, foreign.slug)
+    assert {:error, :not_found} = PublicOffers.product(branch.id, foreign.id)
+
+    xml = conn |> recycle() |> get("/seo/sitemaps/#{branch.slug}/products/0.xml") |> response(200)
+    assert xml =~ local.id
+    refute xml =~ foreign.id
+
+    assert [[%{products: [offer]}]] = Enum.to_list(PublicOffers.batches(branch.id))
+    assert offer.id == local.id
+  end
+
   test "robots.txt closes private pages and points to the sitemap", %{conn: conn} do
     body = conn |> get(~p"/seo/robots.txt") |> text_response(200)
 

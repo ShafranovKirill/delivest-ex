@@ -10,7 +10,7 @@ defmodule Delivest.Net.Modifiers do
     ModifierGroup,
     ModifierStop,
     ProductExternalId,
-    Products,
+    Product,
     ProductModifierGroup
   }
 
@@ -278,9 +278,13 @@ defmodule Delivest.Net.Modifiers do
 
   def attach(staff, product_id, group_ids, opts \\ []) do
     Repo.transaction(fn ->
-      with %{} <- Products.lock_product(product_id),
-           :ok <- SharedOwnership.authorize(staff, "products.update", "Product", product_id),
-           {:ok, group_ids} <- lock_groups(group_ids) do
+      SharedOwnership.lock!(Product, [product_id])
+      branch_ids = SharedOwnership.branches("Product", product_id)
+
+      with {:ok, group_ids} <- lock_groups(group_ids),
+           :ok <- SharedOwnership.lock_branches!(branch_ids),
+           :ok <-
+             SharedOwnership.authorize(Identity.fresh_staff(staff), "products.update", branch_ids) do
         rows =
           group_ids
           |> Enum.with_index()
@@ -290,7 +294,6 @@ defmodule Delivest.Net.Modifiers do
 
         Repo.delete_all(from(l in ProductModifierGroup, where: l.product_id == ^product_id))
         Repo.insert_all(ProductModifierGroup, rows)
-        branch_ids = SharedOwnership.branches("Product", product_id)
         Catalogs.bump_versions(branch_ids)
         {rows, branch_ids}
       else
@@ -300,7 +303,9 @@ defmodule Delivest.Net.Modifiers do
     end)
     |> case do
       {:ok, {rows, branch_ids}} ->
-        if Keyword.get(opts, :notify, true), do: Catalogs.invalidate_menu_caches(branch_ids)
+        if Keyword.get(opts, :notify, true) and not Repo.in_transaction?(),
+          do: Catalogs.invalidate_menu_caches(branch_ids)
+
         {:ok, rows}
 
       error ->

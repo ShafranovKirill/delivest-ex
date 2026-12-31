@@ -2,6 +2,8 @@ defmodule Delivest.Identity.BranchesTest do
   use Delivest.DataCase, async: true
 
   alias Delivest.Identity.{Branches, Branch}
+  alias Delivest.Relations
+  alias Delivest.Relations.EntityRelation
   import Delivest.Factory
 
   defp assert_changeset_error(result) do
@@ -103,6 +105,25 @@ defmodule Delivest.Identity.BranchesTest do
     assert is_nil(Repo.reload!(branch).deleted_at)
     assert {:ok, deleted} = Branches.soft_delete_branch(admin, renamed, "Renamed branch")
     assert deleted.deleted_at
+  end
+
+  test "soft deletion and restoration preserve the branch relation", %{admin: admin} do
+    branch = insert(:branch)
+    product = insert(:product)
+
+    {:ok, edge} =
+      Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id, %{
+        "source" => "test"
+      })
+
+    assert {:ok, deleted} = Branches.soft_delete_branch(admin, branch, branch.name)
+    assert deleted.deleted_at
+    assert Repo.get!(EntityRelation, edge.id).payload == %{"source" => "test"}
+
+    restored = deleted |> Ecto.Changeset.change(deleted_at: nil) |> Repo.update!()
+    assert restored.id == branch.id
+    assert Relations.related?("Branch", branch.id, "Product", product.id)
+    assert Repo.get!(EntityRelation, edge.id).payload == %{"source" => "test"}
   end
 
   test "unauthorized branch deletion stays forbidden" do

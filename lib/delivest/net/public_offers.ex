@@ -3,6 +3,7 @@ defmodule Delivest.Net.PublicOffers do
   import Ecto.Query
 
   alias Delivest.{Identity, Net, Popular, Promo, Repo}
+  alias Delivest.Identity.Branch
   alias Delivest.Integrations.Crm
   alias Delivest.Net.ComboAvailability
 
@@ -32,7 +33,7 @@ defmodule Delivest.Net.PublicOffers do
     with {:ok, uuid} <- Ecto.UUID.cast(branch_id),
          true <-
            Repo.exists?(
-             from(b in Delivest.Identity.Branch,
+             from(b in Branch,
                where: b.id == ^uuid and b.is_active and is_nil(b.deleted_at)
              )
            ),
@@ -347,23 +348,58 @@ defmodule Delivest.Net.PublicOffers do
     query |> preload(:media) |> Repo.one()
   end
 
-  defp product_query(branch_id) do
-    query =
-      from(p in Product,
-        join: r in EntityRelation,
-        on:
-          r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch" and
-            r.from_id == ^branch_id,
-        join: c in Category,
-        on: c.id == p.category_id,
-        join: cr in EntityRelation,
-        on:
-          cr.to_id == c.id and cr.to_entity_type == "Category" and cr.from_entity_type == "Branch" and
-            cr.from_id == ^branch_id,
-        where: p.is_active and is_nil(p.deleted_at) and c.is_active
+  @doc false
+  def product_query(branch_id) do
+    query = catalog_products([branch_id])
+    if crm_menu?(branch_id), do: where(query, [p], not p.is_combo), else: query
+  end
+
+  @doc false
+  def active_products(branch_id, ids) do
+    Repo.all(
+      from(p in product_query(branch_id),
+        join: b in Branch,
+        on: b.id == ^branch_id and b.is_active and is_nil(b.deleted_at),
+        where: p.id in ^ids
+      )
+    )
+  end
+
+  @doc "Check every placement, including CRM routing, against the writer's database snapshot."
+  def available_in_all?(repo, product_id, branch_ids) do
+    rows =
+      repo.all(
+        from([p, product_membership: r] in catalog_products(branch_ids),
+          join: b in Branch,
+          on: b.id == r.from_id and is_nil(b.deleted_at),
+          left_join: i in assoc(b, :info),
+          where: p.id == ^product_id,
+          select: {b.id, p.is_combo, i.crm}
+        )
       )
 
-    if crm_menu?(branch_id), do: where(query, [p], not p.is_combo), else: query
+    MapSet.new(rows, &elem(&1, 0)) == MapSet.new(branch_ids) and
+      Enum.all?(rows, fn {_id, combo, crm} ->
+        not combo or is_nil(Crm.provider_for(%Branch{info: %{crm: crm}}, "app"))
+      end)
+  end
+
+  # Both memberships must belong to the same branch, even for a multi-owner query.
+  defp catalog_products(branch_ids) do
+    from(p in Product,
+      join: r in EntityRelation,
+      as: :product_membership,
+      on:
+        r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch" and
+          r.from_id in ^branch_ids,
+      join: c in Category,
+      on: c.id == p.category_id,
+      join: cr in EntityRelation,
+      on:
+        cr.to_id == c.id and cr.to_entity_type == "Category" and cr.from_entity_type == "Branch" and
+          cr.from_id == r.from_id,
+      where: p.is_active and is_nil(p.deleted_at) and c.is_active
+    )
   end
 
   defp crm_menu?(branch_id) do

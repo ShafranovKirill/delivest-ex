@@ -183,6 +183,28 @@ defmodule Delivest.LoyaltyTest do
     assert Enum.count(Loyalty.history(ctx.client.id), &(&1.kind == :expire)) == 1
   end
 
+  test "single and bulk reward edits recheck grants for all product owners", ctx do
+    other = insert(:branch)
+    product = insert_branch_product(ctx.branch.id)
+    {:ok, _} = Delivest.Relations.create_relation(Repo, "Branch", other.id, "Product", product.id)
+    editor = insert(:staff, role: insert(:role, permissions: ["promotions.update"]))
+    insert(:staff_branch, staff: editor, branch: ctx.branch)
+    grant = insert(:staff_branch, staff: editor, branch: other)
+    stale = Repo.preload(editor, :branches, force: true)
+    Repo.delete!(grant)
+    attrs = %{"stars_reward" => "10"}
+    assert {:error, :forbidden} = Loyalty.set_product(stale, ctx.branch.id, product.id, attrs)
+
+    assert {:error, :forbidden} =
+             Loyalty.set_products(stale, ctx.branch.id, %{product.id => attrs})
+
+    assert Repo.reload!(product).stars_reward == product.stars_reward
+    insert(:staff_branch, staff: editor, branch: other)
+
+    assert {:ok, %{stars_reward: 10}} =
+             Loyalty.set_product(editor, ctx.branch.id, product.id, attrs)
+  end
+
   test "bulk product loyalty settings reject foreign product and roll back", ctx do
     product = insert_branch_product(ctx.branch.id, price: 25_000)
     original = Repo.reload!(product).stars_reward

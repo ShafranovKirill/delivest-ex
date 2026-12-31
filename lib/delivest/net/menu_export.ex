@@ -3,7 +3,7 @@ defmodule Delivest.Net.MenuExport do
 
   alias Delivest.{Identity, Money, Relations, Repo}
   alias Delivest.Integrations.Crm
-  alias Delivest.Net.{Product, ProductCrmIds}
+  alias Delivest.Net.{BranchScope, Product, ProductCrmIds}
 
   @bom <<0xEF, 0xBB, 0xBF>>
   @delimiter ";"
@@ -47,7 +47,7 @@ defmodule Delivest.Net.MenuExport do
     Product
     |> where([p], p.id in ^ids and is_nil(p.deleted_at))
     |> order_by([p], asc: p.name)
-    |> preload(:category)
+    |> preload(^BranchScope.preloads(Product, branch_id, :category))
     |> Repo.all()
   end
 

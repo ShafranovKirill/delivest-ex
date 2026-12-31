@@ -38,7 +38,20 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
         {:noreply, socket}
 
       {:error, _reason} ->
-        {:noreply, push_patch(socket, to: ~p"/staff/b/#{socket.assigns.current_branch}/stocks")}
+        {:noreply, leave_stocks(socket)}
+    end
+  end
+
+  defp leave_stocks(socket) do
+    socket
+    |> assign(stocks: [], stock: nil, stock_to_delete: nil)
+    |> push_navigate(to: ~p"/staff/branches")
+  end
+
+  defp reload_stocks(socket) do
+    case Net.list_staff_stocks_for_branch(socket.assigns.current_staff, socket.assigns.branch_id) do
+      stocks when is_list(stocks) -> assign(socket, stocks: stocks)
+      _ -> leave_stocks(socket)
     end
   end
 
@@ -47,8 +60,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
   end
 
   defp apply_action(socket, :new, _params) do
-    if Identity.can?(socket.assigns.current_staff, "categories.create") or
-         Identity.can?(socket.assigns.current_staff, "stocks.create") do
+    if Identity.can?(socket.assigns.current_staff, "stocks.create") do
       assign(socket, page_title: gettext("Create banner"), stock: %Stock{})
     else
       socket
@@ -59,8 +71,8 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
 
   defp apply_action(socket, :edit, %{"id" => id}) do
     if Identity.can?(socket.assigns.current_staff, "stocks.update") do
-      case Net.get_branch_stock(socket.assigns.branch_id, id, preload: [:media]) do
-        {:ok, stock} ->
+      case Enum.find(socket.assigns.stocks, &(&1.id == id)) do
+        %Stock{} = stock ->
           assign(socket, page_title: gettext("Edit banner"), stock: stock)
 
         _ ->
@@ -76,21 +88,23 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
   @impl true
   def handle_event(
         "reorder_stock",
-        %{"id" => id, "above_order" => above_order, "below_order" => below_order},
+        %{"id" => id, "above_id" => above, "below_id" => below},
         socket
       ) do
     staff = Identity.fresh_staff(socket.assigns.current_staff)
     branch_id = socket.assigns.branch_id
 
-    with {:ok, stock} <- Net.get_branch_stock(branch_id, id),
-         {:ok, _updated} <- Net.update_stock_order(staff, stock, above_order, below_order) do
-      stocks = Net.list_staff_stocks_for_branch(staff, branch_id)
-      {:noreply, assign(socket, stocks: stocks)}
+    with %Stock{} = stock <- Enum.find(socket.assigns.stocks, &(&1.id == id)),
+         {:ok, _updated} <- Net.update_stock_order(staff, stock, branch_id, {above, below}) do
+      {:noreply, reload_stocks(socket)}
     else
       _ ->
         {:noreply, put_flash(socket, :error, gettext("Failed to reorder banner"))}
     end
   end
+
+  def handle_event("reorder_stock", _, socket),
+    do: {:noreply, put_flash(socket, :error, gettext("Failed to reorder banner"))}
 
   @impl true
   def handle_event("move_stock", %{"id" => id, "direction" => direction}, socket) do
@@ -103,7 +117,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
   @impl true
   def handle_event("delete_click", %{"id" => id}, socket) do
     with true <- Identity.can?(socket.assigns.current_staff, "stocks.delete"),
-         {:ok, stock} <- Net.get_branch_stock(socket.assigns.branch_id, id) do
+         %Stock{} = stock <- Enum.find(socket.assigns.stocks, &(&1.id == id)) do
       {:noreply, assign(socket, stock_to_delete: stock)}
     else
       _ ->
@@ -118,21 +132,22 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
   def handle_event(
         "confirm_delete",
         _,
-        %{assigns: %{stock_to_delete: stock, branch_id: branch_id}} = socket
+        %{assigns: %{stock_to_delete: %Stock{} = stock}} = socket
       ) do
     case Net.delete_stock(Identity.fresh_staff(socket.assigns.current_staff), stock) do
       {:ok, _} ->
-        stocks = Net.list_staff_stocks_for_branch(socket.assigns.current_staff, branch_id)
-
         {:noreply,
          socket
          |> put_flash(:info, gettext("Banner deleted"))
-         |> assign(stocks: stocks, stock_to_delete: nil)}
+         |> assign(stock_to_delete: nil)
+         |> reload_stocks()}
 
       {:error, _} ->
         {:noreply, socket |> put_flash(:error, gettext("Failed to delete banner"))}
     end
   end
+
+  def handle_event("confirm_delete", _, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event("cancel_delete", _, socket) do
@@ -146,13 +161,9 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
 
   @impl true
   def handle_info({StockFormComponent, {:saved, _stock}}, socket) do
-    branch_id = socket.assigns.branch_id
-    stocks = Net.list_staff_stocks_for_branch(socket.assigns.current_staff, branch_id)
-
     {:noreply,
      socket
      |> put_flash(:info, gettext("Banner saved"))
-     |> assign(stocks: stocks)
      |> push_patch(to: ~p"/staff/b/#{socket.assigns.current_branch}/stocks")}
   end
 

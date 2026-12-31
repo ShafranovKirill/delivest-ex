@@ -499,7 +499,7 @@ defmodule Delivest.Identity.Branches do
   def soft_delete_branch(staff, %Branch{} = branch, confirmation) do
     staff
     |> do_soft_delete_branch(branch, confirmation)
-    |> Audit.track(staff, "branch.deleted")
+    |> Audit.track(staff, "branch.deleted", publish: not Repo.in_transaction?())
   end
 
   defp do_soft_delete_branch(staff, %Branch{} = branch, confirmation) do
@@ -531,8 +531,10 @@ defmodule Delivest.Identity.Branches do
       |> Repo.transaction()
       |> case do
         {:ok, %{soft_delete_branch: deleted_branch}} ->
-          Cachex.del(:branch_cache, deleted_branch.id)
-          Cachex.del(:branch_cache, "slug:#{deleted_branch.slug}")
+          unless Repo.in_transaction?() do
+            Cachex.del(:branch_cache, deleted_branch.id)
+            Cachex.del(:branch_cache, "slug:#{deleted_branch.slug}")
+          end
 
           {:ok, deleted_branch}
 

@@ -13,15 +13,11 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
   alias Delivest.{Repo, Relations}
   alias Delivest.Delivery.Zone
   alias Delivest.Identity.Branch
-  alias Delivest.Media.File, as: MediaFile
 
   alias Delivest.Net.{
-    Category,
     Modifier,
-    ModifierGroup,
     Product,
-    ProductModifierGroup,
-    ProductTag
+    ProductModifierGroup
   }
 
   alias Delivest.Relations.EntityRelation
@@ -78,13 +74,14 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
 
     Enum.each(plan.catalog, fn {type, entries} ->
       schema = Fields.catalog_schemas()[type]
+      owners = branch_owners(type, Map.values(entries))
 
       Enum.each(entries, fn {_source_id, target_id} ->
-        assert_target_ownership!(type, schema, target_id, target_ids)
+        assert_target_ownership!(type, schema, target_id, target_ids, owners)
       end)
     end)
 
-    Enum.each(plan.entries, &assert_zones!(&1.data, &1.target_id))
+    assert_zones!(plan.entries)
     plan
   end
 
@@ -147,8 +144,13 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
 
           {branch, created?} =
             case Branches.find_target(source, source_id, attrs["slug"]) do
-              nil -> {Branches.put!(%Branch{}, attrs), true}
-              %Branch{} = branch -> {Branches.put!(branch, attrs), false}
+              nil ->
+                {Branches.put!(%Branch{}, attrs), true}
+
+              %Branch{} = branch ->
+                # Validate before upload, defer the write until the catalog is locked.
+                Branches.changeset!(branch, attrs)
+                {branch, false}
             end
 
           if MapSet.member?(used, branch.id) do
@@ -217,23 +219,32 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
 
     Enum.reduce(grouped, {%{}, %{created: 0, updated: 0}}, fn {type, entries},
                                                               {catalog, counts} ->
-      {targets, counts} =
-        Enum.reduce(entries, {%{}, counts}, fn {source_id, group}, {targets, counts} ->
-          target_id = resolve_target(source, type, group, branches, target_ids, targets)
+      resolution = resolution_context(source, type, entries)
 
-          group.branches
-          |> Enum.each(fn branch_source ->
-            put_catalog_mapping!(
-              source,
-              type,
-              Map.fetch!(branches, branch_source),
-              source_id,
-              target_id
-            )
-          end)
+      {targets, counts, _resolution} =
+        Enum.reduce(entries, {%{}, counts, resolution}, fn {source_id, group},
+                                                           {targets, counts, resolution} ->
+          target_id = resolve_target(type, group, branches, target_ids, resolution)
 
-          state = if Repo.get(group.schema, target_id), do: :updated, else: :created
-          {Map.put(targets, source_id, target_id), Map.update!(counts, state, &(&1 + 1))}
+          resolution =
+            Enum.reduce(group.branches, resolution, fn branch_source, resolution ->
+              put_catalog_mapping!(
+                resolution,
+                source,
+                type,
+                Map.fetch!(branches, branch_source),
+                source_id,
+                target_id
+              )
+            end)
+
+          state =
+            if MapSet.member?(resolution.existing, canonical_id(target_id)),
+              do: :updated,
+              else: :created
+
+          {Map.put(targets, source_id, target_id), Map.update!(counts, state, &(&1 + 1)),
+           resolution}
         end)
 
       {Map.put(catalog, type, targets),
@@ -241,20 +252,141 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
     end)
   end
 
-  defp resolve_target(source, type, group, branches, target_ids, _resolved) do
-    rows =
+  defp resolution_context(source, type, entries) do
+    source_ids = Map.keys(entries)
+
+    source_mappings =
       Repo.all(
         from m in Mapping,
           where:
             m.source_installation_id == ^source and m.entity_type == ^type and
-              m.source_id == ^group.item["id"]
+              m.source_id in ^source_ids
       )
+
+    slugs =
+      if type == "products" do
+        values =
+          entries
+          |> Map.values()
+          |> Enum.map(& &1.item["slug"])
+          |> Enum.reject(&is_nil/1)
+
+        Repo.all(from p in Product, where: p.slug in ^values)
+        |> Map.new(&{&1.slug, &1})
+      else
+        %{}
+      end
+
+    candidate_ids =
+      (source_ids ++
+         Enum.map(source_mappings, & &1.target_id) ++ Enum.map(slugs, fn {_, p} -> p.id end))
+      |> Enum.map(&canonical_id/1)
+      |> Enum.uniq()
+
+    mappings =
+      Repo.all(
+        from m in Mapping,
+          where:
+            m.source_installation_id == ^source and m.entity_type == ^type and
+              (m.source_id in ^source_ids or m.target_id in ^candidate_ids)
+      )
+
+    schema = Map.fetch!(Fields.catalog_schemas(), type)
+
+    existing =
+      Repo.all(from entity in schema, where: entity.id in ^candidate_ids, select: entity.id)
+      |> Enum.map(&canonical_id/1)
+      |> MapSet.new()
+
+    %{
+      mappings: Enum.group_by(mappings, &canonical_id(&1.source_id)),
+      by_source:
+        Map.new(mappings, &{{&1.target_branch_id, canonical_id(&1.source_id)}, &1.target_id}),
+      by_target:
+        Map.new(mappings, &{{&1.target_branch_id, canonical_id(&1.target_id)}, &1.source_id}),
+      existing: existing,
+      slugs: slugs,
+      owners: branch_owners(type, candidate_ids)
+    }
+  end
+
+  defp branch_owners("zones", ids) do
+    Repo.all(from z in Zone, where: z.id in ^ids, select: {z.id, z.branch_id})
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  defp branch_owners(type, ids) when type in ~w(categories products) do
+    {:ok, entity_type} = Relations.target_type(type)
+
+    Repo.all(from owner in Relations.owners_query(entity_type), where: owner.to_id in ^ids)
+    |> Map.new(&{&1.id, &1.owner_ids})
+  end
+
+  defp branch_owners("groups", ids) do
+    Repo.all(
+      from l in ProductModifierGroup,
+        join: r in EntityRelation,
+        on:
+          r.to_id == l.product_id and r.to_entity_type == "Product" and
+            r.from_entity_type == "Branch",
+        where: l.group_id in ^ids,
+        select: {l.group_id, r.from_id}
+    )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  defp branch_owners("modifiers", ids) do
+    Repo.all(
+      from m in Modifier,
+        join: l in ProductModifierGroup,
+        on: l.group_id == m.group_id,
+        join: r in EntityRelation,
+        on:
+          r.to_id == l.product_id and r.to_entity_type == "Product" and
+            r.from_entity_type == "Branch",
+        where: m.id in ^ids,
+        select: {m.id, r.from_id}
+    )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  defp branch_owners("tags", ids) do
+    selected_ids = MapSet.new(ids)
+
+    Repo.all(
+      from p in Product,
+        join: r in EntityRelation,
+        on: r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch",
+        where: fragment("? && ?::varchar[]", p.tags, ^ids),
+        select: {p.tags, r.from_id}
+    )
+    |> Enum.flat_map(fn {tags, branch_id} ->
+      for id <- tags,
+          MapSet.member?(selected_ids, canonical_id(id)),
+          do: {canonical_id(id), branch_id}
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  defp branch_owners("media", ids) do
+    Repo.all(
+      from p in Product,
+        join: r in EntityRelation,
+        on: r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch",
+        where: p.media_id in ^ids,
+        select: {p.media_id, r.from_id}
+    )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  defp resolve_target(type, group, branches, target_ids, resolution) do
+    rows = Map.get(resolution.mappings, canonical_id(group.item["id"]), [])
 
     targets = rows |> Enum.map(& &1.target_id) |> Enum.uniq()
 
     case targets do
       [target_id] ->
-        assert_target_ownership!(type, group.schema, target_id, target_ids)
+        assert_target_ownership!(type, group.schema, target_id, target_ids, resolution.owners)
         target_id
 
       [_ | _] ->
@@ -263,30 +395,30 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
         )
 
       [] ->
-        target_id = candidate_id(type, group, branches, target_ids)
-        assert_target_ownership!(type, group.schema, target_id, target_ids)
+        target_id = candidate_id(type, group, branches, target_ids, resolution)
+        assert_target_ownership!(type, group.schema, target_id, target_ids, resolution.owners)
         target_id
     end
   end
 
-  defp candidate_id("zones", group, branches, _target_ids) do
+  defp candidate_id("zones", group, branches, _target_ids, resolution) do
     target_branch = branches |> Map.fetch!(Enum.at(group.branches, 0))
 
-    case Repo.get(Zone, group.item["id"]) do
-      %Zone{branch_id: ^target_branch} -> group.item["id"]
+    case Map.get(resolution.owners, canonical_id(group.item["id"])) do
+      [^target_branch] -> group.item["id"]
       _ -> Ecto.UUID.generate()
     end
   end
 
-  defp candidate_id("products", group, _branches, target_ids) do
+  defp candidate_id("products", group, _branches, target_ids, resolution) do
     item = group.item
 
-    case product_slug_match(item["slug"]) do
+    case Map.get(resolution.slugs, item["slug"]) do
       nil ->
-        candidate_by_source_id("products", Product, item["id"], target_ids)
+        candidate_by_source_id("products", item["id"], target_ids, resolution)
 
       %Product{id: id} ->
-        if any_plan_branch?("Product", id, target_ids) do
+        if any_plan_branch?("Product", id, target_ids, resolution.owners) do
           id
         else
           abort!({:shared_catalog_conflict, "Product", id})
@@ -294,146 +426,35 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
     end
   end
 
-  defp candidate_id("categories", group, _branches, target_ids),
-    do: candidate_by_source_id("categories", Category, group.item["id"], target_ids)
+  defp candidate_id("categories", group, _branches, target_ids, resolution),
+    do: candidate_by_source_id("categories", group.item["id"], target_ids, resolution)
 
-  defp candidate_id("groups", group, _branches, target_ids) do
-    id = group.item["id"]
-
-    case Repo.get(ModifierGroup, id) do
-      nil ->
-        id
-
-      _existing ->
-        if any_plan_branch?("groups", id, target_ids), do: id, else: Ecto.UUID.generate()
-    end
+  defp candidate_id(type, group, _branches, target_ids, resolution)
+       when type in ~w(groups modifiers tags media) do
+    candidate_by_source_id(type, group.item["id"], target_ids, resolution)
   end
 
-  defp candidate_id("modifiers", group, _branches, target_ids) do
-    id = group.item["id"]
-
-    case Repo.get(Modifier, id) do
-      nil ->
-        id
-
-      _existing ->
-        if any_plan_branch?("modifiers", id, target_ids), do: id, else: Ecto.UUID.generate()
-    end
-  end
-
-  defp candidate_id("tags", group, _branches, target_ids) do
-    id = group.item["id"]
-
-    case Repo.get(ProductTag, id) do
-      nil -> id
-      _existing -> if any_plan_branch?("tags", id, target_ids), do: id, else: Ecto.UUID.generate()
-    end
-  end
-
-  defp candidate_id("media", group, _branches, target_ids) do
-    id = group.item["id"]
-
-    case Repo.get(MediaFile, id) do
-      nil ->
-        id
-
-      %MediaFile{} ->
-        if any_plan_branch?("media", id, target_ids), do: id, else: Ecto.UUID.generate()
-    end
-  end
-
-  defp candidate_by_source_id(type, schema, source_id, target_ids) do
-    case Repo.get(schema, source_id) do
-      nil ->
+  defp candidate_by_source_id(type, source_id, target_ids, resolution) do
+    case MapSet.member?(resolution.existing, canonical_id(source_id)) do
+      false ->
         source_id
 
-      _existing ->
-        if any_plan_branch?(relation_type(type), source_id, target_ids),
+      true ->
+        if any_plan_branch?(type, source_id, target_ids, resolution.owners),
           do: source_id,
           else: Ecto.UUID.generate()
     end
   end
 
-  defp product_slug_match(slug) when is_binary(slug), do: Repo.get_by(Product, slug: slug)
-  defp product_slug_match(_slug), do: nil
-
-  defp relation_type("categories"), do: "Category"
-  defp relation_type("products"), do: "Product"
-
-  defp any_plan_branch?(type, id, target_ids) do
-    type
-    |> branch_ids(id)
-    |> any_in?(target_ids)
-  end
+  defp any_plan_branch?(_type, id, target_ids, owners),
+    do: owners |> Map.get(canonical_id(id), []) |> any_in?(target_ids)
 
   defp any_in?(ids, target_ids), do: Enum.any?(ids, &MapSet.member?(target_ids, &1))
 
-  defp branch_ids("zones", id) do
-    case Repo.get(Zone, id) do
-      %Zone{branch_id: branch_id} -> [branch_id]
-      nil -> []
-    end
-  end
+  defp canonical_id(id), do: String.downcase(id)
 
-  defp branch_ids("categories", id), do: branch_ids("Category", id)
-  defp branch_ids("products", id), do: branch_ids("Product", id)
-
-  defp branch_ids("groups", id) do
-    from(l in ProductModifierGroup,
-      join: r in EntityRelation,
-      on:
-        r.to_id == l.product_id and r.to_entity_type == "Product" and
-          r.from_entity_type == "Branch",
-      where: l.group_id == ^id,
-      select: r.from_id,
-      distinct: true
-    )
-    |> Repo.all()
-  end
-
-  defp branch_ids("modifiers", id) do
-    from(m in Modifier,
-      join: l in ProductModifierGroup,
-      on: l.group_id == m.group_id,
-      join: r in EntityRelation,
-      on:
-        r.to_id == l.product_id and r.to_entity_type == "Product" and
-          r.from_entity_type == "Branch",
-      where: m.id == ^id,
-      select: r.from_id,
-      distinct: true
-    )
-    |> Repo.all()
-  end
-
-  defp branch_ids("tags", id) do
-    from(p in Product,
-      join: r in EntityRelation,
-      on: r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch",
-      where: ^id in p.tags,
-      select: r.from_id,
-      distinct: true
-    )
-    |> Repo.all()
-  end
-
-  defp branch_ids("media", id) do
-    from(p in Product,
-      join: r in EntityRelation,
-      on: r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch",
-      where: p.media_id == ^id,
-      select: r.from_id,
-      distinct: true
-    )
-    |> Repo.all()
-  end
-
-  defp branch_ids(type, id) when type in ["Category", "Product"] do
-    Relations.list_source_ids(type, id, "Branch")
-  end
-
-  defp assert_target_ownership!(type, _schema, target_id, target_ids) do
-    owners = branch_ids(type, target_id) |> MapSet.new()
+  defp assert_target_ownership!(type, _schema, target_id, target_ids, owners) do
+    owners = owners |> Map.get(canonical_id(target_id), []) |> MapSet.new()
 
     if MapSet.subset?(owners, target_ids) do
       :ok
@@ -443,28 +464,19 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
     end
   end
 
-  defp put_catalog_mapping!(source, type, target_branch_id, source_id, target_id) do
-    existing =
-      Repo.get_by(Mapping,
-        source_installation_id: source,
-        target_branch_id: target_branch_id,
-        entity_type: type,
-        source_id: source_id
-      )
+  defp put_catalog_mapping!(resolution, source, type, target_branch_id, source_id, target_id) do
+    source_key = canonical_id(source_id)
+    target_key = canonical_id(target_id)
+    existing = Map.get(resolution.by_source, {target_branch_id, source_key})
 
     cond do
-      existing && existing.target_id == target_id ->
-        :ok
+      existing && canonical_id(existing) == target_key ->
+        resolution
 
       existing ->
-        abort!({:conflicting_mapping, type, source_id, [existing.target_id, target_id]})
+        abort!({:conflicting_mapping, type, source_id, [existing, target_id]})
 
-      Repo.get_by(Mapping,
-        source_installation_id: source,
-        target_branch_id: target_branch_id,
-        entity_type: type,
-        target_id: target_id
-      ) ->
+      Map.has_key?(resolution.by_target, {target_branch_id, target_key}) ->
         abort!({:conflicting_mapping, type, source_id, [target_branch_id]})
 
       true ->
@@ -475,6 +487,10 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
           source_id: source_id,
           target_id: target_id
         })
+
+        resolution
+        |> Map.update!(:by_source, &Map.put(&1, {target_branch_id, source_key}, target_id))
+        |> Map.update!(:by_target, &Map.put(&1, {target_branch_id, target_key}, source_id))
     end
   end
 
@@ -565,13 +581,21 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
   defp mapped_id(catalog, type, source_id),
     do: Map.fetch!(catalog, type) |> Map.fetch!(source_id)
 
-  defp assert_zones!(data, target_branch_id) do
-    Enum.each(data["zones"] || [], fn zone ->
-      case Repo.get(Zone, zone["id"]) do
-        %Zone{branch_id: ^target_branch_id} -> :ok
-        nil -> :ok
-        _ -> abort!(:zone_conflict)
-      end
+  defp assert_zones!(entries) do
+    ids = for entry <- entries, zone <- entry.data["zones"] || [], do: zone["id"]
+
+    owners =
+      Repo.all(from zone in Zone, where: zone.id in ^ids, select: {zone.id, zone.branch_id})
+      |> Map.new(fn {id, branch_id} -> {canonical_id(id), branch_id} end)
+
+    Enum.each(entries, fn entry ->
+      Enum.each(entry.data["zones"] || [], fn zone ->
+        case Map.get(owners, canonical_id(zone["id"])) do
+          nil -> :ok
+          owner when owner == entry.target_id -> :ok
+          _ -> abort!(:zone_conflict)
+        end
+      end)
     end)
   end
 

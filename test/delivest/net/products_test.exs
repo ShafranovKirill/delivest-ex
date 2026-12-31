@@ -8,6 +8,7 @@ defmodule Delivest.Net.ProductsTest do
   alias Delivest.Net.Product
   alias Delivest.Identity.Branch
   alias Delivest.Relations
+  alias Delivest.Relations.EntityRelation
 
   defp staff_with_permissions(permissions) do
     role = insert(:role, permissions: permissions)
@@ -29,19 +30,96 @@ defmodule Delivest.Net.ProductsTest do
   end
 
   describe "list_staff_products_for_branch/4" do
+    test "branch category preloads hide another branch's category without hiding products" do
+      staff = staff_with_permissions(["products.read"])
+      branch = insert(:branch)
+      other_branch = insert(:branch)
+      insert(:staff_branch, staff: staff, branch: branch)
+      foreign = insert(:category)
+      local = insert(:category)
+
+      assert {:ok, _} =
+               Relations.create_relation(Repo, "Branch", other_branch.id, "Category", foreign.id)
+
+      assert {:ok, _} =
+               Relations.create_relation(Repo, "Branch", branch.id, "Category", local.id)
+
+      foreign_product = insert_product(%{name: "Foreign category", category_id: foreign.id})
+      local_product = insert_product(%{name: "Local category", category_id: local.id})
+
+      for product <- [foreign_product, local_product] do
+        assert {:ok, _} =
+                 Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
+      end
+
+      assert {:ok, scoped_foreign} =
+               Net.staff_product(staff, branch.id, foreign_product.id,
+                 preload: [:category, :external_ids]
+               )
+
+      assert scoped_foreign.category == nil
+
+      assert {:ok, scoped_local} =
+               Net.staff_product(staff, branch.id, local_product.id, preload: :category)
+
+      assert scoped_local.category.id == local.id
+
+      assert {:ok, {staff_rows, _}} =
+               Net.list_staff_products_for_branch(staff, branch.id, %{}, preload: :category)
+
+      assert {:ok, {[], _}} =
+               Net.list_staff_products_for_branch(staff, branch.id, %{
+                 filters: [%{field: :category_id, op: :==, value: foreign.id}]
+               })
+
+      assert {:ok, {[filtered_local], _}} =
+               Net.list_staff_products_for_branch(staff, branch.id, %{
+                 filters: [%{field: :category_id, op: :==, value: local.id}]
+               })
+
+      assert filtered_local.id == local_product.id
+
+      for rows <- [
+            staff_rows,
+            Net.list_branch_products(branch.id, preload: :category),
+            Net.list_branch_products_by_ids(branch.id, [foreign_product.id, local_product.id],
+              preload: [:category]
+            )
+            |> Map.values(),
+            Net.Products.list_branch_cart_products_by_ids(
+              branch.id,
+              [foreign_product.id, local_product.id],
+              preload: [:category]
+            )
+            |> Map.values(),
+            Net.Products.list_branch_products_by_refs(
+              branch.id,
+              [foreign_product.id, local_product.id],
+              []
+            )
+            |> Map.values()
+          ] do
+        assert length(rows) == 2
+        assert Enum.find(rows, &(&1.id == foreign_product.id)).category == nil
+        assert Enum.find(rows, &(&1.id == local_product.id)).category.id == local.id
+      end
+    end
+
     test "returns non-deleted products linked to the branch" do
       staff = staff_with_permissions(["products.read"])
       branch = insert(:branch)
       insert(:staff_branch, staff: staff, branch: branch)
       visible = insert_product(%{name: "Visible"})
       inactive = insert_product(%{name: "Inactive", is_active: false})
-      deleted = insert_product(%{name: "Deleted", deleted_at: DateTime.utc_now(:second)})
+      deleted = insert_product(%{name: "Deleted"})
       unrelated = insert_product(%{name: "Unrelated"})
 
       for product <- [visible, inactive, deleted] do
         assert {:ok, _} =
                  Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
       end
+
+      deleted |> change(deleted_at: DateTime.utc_now(:second)) |> Repo.update!()
 
       assert {:ok, {products, _meta}} = Net.list_staff_products_for_branch(staff, branch.id)
       product_ids = Enum.map(products, & &1.id)
@@ -144,6 +222,28 @@ defmodule Delivest.Net.ProductsTest do
         assert meta.total_count == count
       end
     end
+  end
+
+  test "CSV import still matches a live category after another category was deleted" do
+    staff = staff_with_permissions(["products.create", "categories.delete"])
+    branch = insert(:branch)
+    insert(:staff_branch, staff: staff, branch: branch)
+
+    {:ok, _} =
+      Delivest.Features.configure("product_import", {:branch, branch.id}, true, actor: "test")
+
+    removed = insert(:category)
+    kept = insert(:category, name: "Soups")
+
+    for category <- [removed, kept] do
+      assert {:ok, _} =
+               Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+    end
+
+    assert {:ok, _} = Net.delete_category(staff, removed)
+    rows = [%{"name" => "Broth", "price" => 100, "category" => " SOUPS "}]
+    assert {:ok, [product]} = Net.import_products(staff, branch.id, rows)
+    assert product.category_id == kept.id
   end
 
   describe "create_product/3" do
@@ -259,14 +359,79 @@ defmodule Delivest.Net.ProductsTest do
     end
   end
 
+  test "an owner added after the form was opened invalidates even an admin snapshot" do
+    staff = staff_with_permissions(["admin"])
+    product = insert_product()
+    branch = grant_product_branch(staff, product).branch
+    assert {:ok, before} = Net.staff_product(staff, branch.id, product.id)
+    grant_product_branch(staff, product)
+    assert {:error, :conflict} = Net.soft_delete_product(staff, before)
+    assert {:error, :conflict} = Net.update_product(staff, before, %{name: "Stale"})
+    assert is_nil(Repo.reload!(product).deleted_at)
+  end
+
+  test "nested rollback preserves product, branch revision and cached stocks without broadcasts" do
+    staff = staff_with_permissions(["products.update"])
+    product = insert_product()
+    branch = grant_product_branch(staff, product).branch |> Repo.reload!()
+    Delivest.Net.Products.subscribe_branch(branch.id)
+    Cachex.put(:stock_cache, branch.id, :keep)
+    on_exit(fn -> Cachex.del(:stock_cache, branch.id) end)
+
+    assert {:error, :abort} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = Net.update_product(staff, product, %{is_active: false})
+               Repo.rollback(:abort)
+             end)
+
+    assert Repo.reload!(product).is_active
+    assert Repo.reload!(branch).catalog_version == branch.catalog_version
+    assert {:ok, :keep} = Cachex.get(:stock_cache, branch.id)
+    refute_receive {:product_updated, _}
+  end
+
+  test "cannot change a shared product to a category owned by just one branch" do
+    staff = staff_with_permissions(["products.update"])
+    product = insert_product()
+    a = grant_product_branch(staff, product).branch
+    grant_product_branch(staff, product)
+    category = insert(:category)
+    Relations.create_relation(Repo, "Branch", a.id, "Category", category.id)
+    assert {:error, :forbidden} = Net.update_product(staff, product, %{category_id: category.id})
+    assert is_nil(Repo.reload!(product).category_id)
+  end
+
+  test "a suggestion batch cannot change a shared product without access to every owner" do
+    staff = staff_with_permissions(["products.update"])
+    shared = insert_product()
+    local = insert_product()
+    branch = grant_product_branch(staff, shared).branch
+    grant_product_branch(staff_with_permissions([]), shared)
+    Relations.create_relation(Repo, "Branch", branch.id, "Product", local.id)
+
+    assert {:error, :forbidden} =
+             Delivest.Net.Suggestions.replace(staff, branch.id, [], [local.id, shared.id])
+
+    refute Repo.reload!(local).suggested
+    refute Repo.reload!(shared).suggested
+    assert {:ok, [_]} = Delivest.Net.Suggestions.replace(staff, branch.id, [], [local.id])
+  end
+
   describe "soft_delete_product/2" do
     test "sets deleted_at when permitted" do
       staff = staff_with_permissions(["products.delete"])
       product = insert_product()
       grant_product_branch(staff, product)
+      [branch_id] = Relations.list_source_ids("Product", product.id, "Branch")
+      edge = Repo.get_by!(EntityRelation, to_entity_type: "Product", to_id: product.id)
 
       assert {:ok, deleted} = Net.soft_delete_product(staff, product)
       assert %DateTime{} = deleted.deleted_at
+      assert Relations.list_source_ids("Product", product.id, "Branch") == [branch_id]
+
+      restored = deleted |> Ecto.Changeset.change(deleted_at: nil) |> Repo.update!()
+      assert restored.id == product.id
+      assert Repo.get!(EntityRelation, edge.id).payload == edge.payload
     end
 
     test "returns forbidden without products.delete permission" do
@@ -339,6 +504,7 @@ defmodule Delivest.Net.ProductsTest do
       branch = insert(:branch)
       insert(:staff_branch, staff: staff, branch: branch)
       category = insert(:category)
+      Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
 
       assert {:ok, first} =
                Net.create_product(staff, branch.id, %{
@@ -366,6 +532,7 @@ defmodule Delivest.Net.ProductsTest do
       insert(:staff_branch, staff: staff, branch: branch)
       from = insert(:category)
       to = insert(:category)
+      Relations.create_relation(Repo, "Branch", branch.id, "Category", to.id)
       product = branch_product(branch, %{name: "Moved", category_id: from.id, order: 1.0})
       branch_product(branch, %{name: "There", category_id: to.id, order: 5.0})
 
@@ -378,11 +545,20 @@ defmodule Delivest.Net.ProductsTest do
       branch = insert(:branch)
       insert(:staff_branch, staff: staff, branch: branch)
       category = insert(:category)
+      Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
       a = branch_product(branch, %{name: "A", category_id: category.id, order: 1.0})
       b = branch_product(branch, %{name: "B", category_id: category.id, order: 2.0})
       c = branch_product(branch, %{name: "C", category_id: category.id, order: 3.0})
 
-      assert {:ok, _} = Net.update_product_order(staff, c, a.order, b.order)
+      foreign = branch_product(insert(:branch), %{category_id: category.id, order: 2.0})
+      assert {:error, :stale} = Net.update_product_order(staff, c, branch.id, {foreign.id, b.id})
+      assert {:error, :forbidden} = Net.update_product_order(staff, c, branch.id, {"bad", b.id})
+
+      assert {:error, :forbidden} =
+               Net.update_product_order(staff, c, insert(:branch).id, {a.id, b.id})
+
+      assert Repo.reload!(c).order == 3.0
+      assert {:ok, _} = Net.update_product_order(staff, c, branch.id, {a.id, b.id})
 
       assert Enum.map(Net.list_category_products(branch.id, category.id), & &1.id) ==
                [a.id, c.id, b.id]
@@ -392,7 +568,8 @@ defmodule Delivest.Net.ProductsTest do
       staff = staff_with_permissions([])
       product = insert_product()
 
-      assert {:error, :forbidden} = Net.update_product_order(staff, product, nil, nil)
+      assert {:error, :forbidden} =
+               Net.update_product_order(staff, product, insert(:branch).id, {nil, nil})
     end
   end
 

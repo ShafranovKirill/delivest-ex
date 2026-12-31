@@ -9,6 +9,7 @@ defmodule Delivest.Net.Category do
   schema "categories" do
     field :name, :string
     field :order, :float
+    field :owner_snapshot, {:array, :binary_id}, virtual: true
     field :is_active, :boolean
 
     has_many :products, Product

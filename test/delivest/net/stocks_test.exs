@@ -50,6 +50,18 @@ defmodule Delivest.Net.StocksTest do
     |> Repo.insert!()
   end
 
+  test "a stock can be attached, looked up in both directions and detached" do
+    branch = insert(:branch)
+    stock = insert_stock(%{})
+
+    assert {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", stock.id)
+    assert Relations.list_source_ids("Stock", stock.id, "Branch") == [branch.id]
+    assert Relations.list_target_ids("Branch", branch.id, "Stock") == [stock.id]
+    assert {1, nil} = Relations.delete_relation("Branch", branch.id, "Stock", stock.id)
+    refute Relations.related?("Branch", branch.id, "Stock", stock.id)
+    assert Repo.get!(Stock, stock.id).id == stock.id
+  end
+
   describe "list_staff_stocks_for_branch/2" do
     test "returns active stocks ordered by order and includes inactive for authorized staff" do
       staff = staff_with_permissions(["stocks.read"])
@@ -196,7 +208,21 @@ defmodule Delivest.Net.StocksTest do
       assert {:ok, _relation} =
                Relations.create_relation(Repo, "Branch", branch.id, "Stock", stock.id, %{})
 
-      assert {:ok, %Stock{} = updated} = Net.update_stock_order(staff, stock, 1.0, 3.0)
+      first = insert_stock(%{"order" => 1.0})
+      last = insert_stock(%{"order" => 3.0})
+      foreign = insert_stock(%{"order" => 4.0})
+
+      for row <- [first, last] do
+        {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", row.id)
+      end
+
+      assert {:error, _} = Net.update_stock_order(staff, stock, branch.id, {first.id, foreign.id})
+      assert {:error, _} = Net.update_stock_order(staff, stock, branch.id, {nil, last.id})
+      assert {:error, _} = Net.update_stock_order(staff, stock, insert(:branch).id, {nil, nil})
+
+      assert {:ok, %Stock{} = updated} =
+               Net.update_stock_order(staff, stock, branch.id, {first.id, last.id})
+
       assert updated.order == 2.0
     end
 
@@ -204,7 +230,8 @@ defmodule Delivest.Net.StocksTest do
       staff = staff_with_permissions([])
       stock = insert_stock(%{"order" => 2.0})
 
-      assert {:error, :forbidden} = Net.update_stock_order(staff, stock, 1.0, 3.0)
+      assert {:error, :forbidden} =
+               Net.update_stock_order(staff, stock, insert(:branch).id, {nil, nil})
     end
   end
 
@@ -221,6 +248,40 @@ defmodule Delivest.Net.StocksTest do
       assert {:ok, %Stock{} = deleted} = Net.delete_stock(staff, stock)
       assert deleted.id == stock.id
       assert Repo.get(Stock, stock.id) == nil
+      refute Relations.related?("Branch", branch.id, "Stock", stock.id)
+    end
+
+    test "archived owner blocks deletion while an unowned stock remains admin manageable" do
+      branch = insert(:branch)
+      archived = insert_stock(%{})
+      {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", archived.id)
+      branch |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second)) |> Repo.update!()
+
+      admin = staff_with_permissions(["admin"])
+      assert {:error, :forbidden} = Net.delete_stock(admin, archived)
+      assert Repo.get!(Stock, archived.id)
+
+      unowned = insert_stock(%{})
+      assert {:ok, _} = Net.delete_stock(admin, unowned)
+    end
+
+    test "outer rollback restores a shared stock and every ownership edge" do
+      branches = for _ <- 1..2, do: insert(:branch)
+      stock = insert_stock(%{})
+      admin = staff_with_permissions(["admin"])
+
+      for branch <- branches do
+        {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", stock.id)
+      end
+
+      assert {:error, :cancelled} =
+               Repo.transaction(fn ->
+                 assert {:ok, _} = Net.delete_stock(admin, stock)
+                 Repo.rollback(:cancelled)
+               end)
+
+      assert Repo.get!(Stock, stock.id)
+      assert Enum.all?(branches, &Relations.related?("Branch", &1.id, "Stock", stock.id))
     end
 
     test "returns {:error, :forbidden} without permission" do
@@ -229,5 +290,106 @@ defmodule Delivest.Net.StocksTest do
 
       assert {:error, :forbidden} = Net.delete_stock(staff, stock)
     end
+  end
+
+  test "all owners are required for writes, including delete and reordering" do
+    a = insert(:branch)
+    b = insert(:branch)
+    stock = insert_stock(%{})
+
+    for owner <- [a, b] do
+      {:ok, _} = Relations.create_relation(Repo, "Branch", owner.id, "Stock", stock.id)
+      Cachex.put(:stock_cache, owner.id, [:unchanged])
+    end
+
+    permissions = ~w(stocks.read stocks.update stocks.delete)
+
+    for grants <- [[], [a], [b]] do
+      staff = staff_with_permissions(permissions)
+      for owner <- grants, do: insert(:staff_branch, staff: staff, branch: owner)
+      assert {:error, :forbidden} = Net.update_stock(staff, stock, %{"text" => "Denied"})
+      assert {:error, :forbidden} = Net.update_stock_order(staff, stock, a.id, {nil, nil})
+      assert {:error, :forbidden} = Net.delete_stock(staff, stock)
+    end
+
+    for owner <- [a, b], do: assert({:ok, [:unchanged]} == Cachex.get(:stock_cache, owner.id))
+    assert Repo.reload!(stock).text == stock.text
+
+    staff = staff_with_permissions(permissions)
+    insert(:staff_branch, staff: staff, branch: a)
+    grant = insert(:staff_branch, staff: staff, branch: b)
+    [snapshot] = Net.list_staff_stocks_for_branch(staff, a.id)
+
+    assert {:ok, updated} =
+             Net.update_stock(staff, snapshot, %{"text" => "Allowed", "order" => 55})
+
+    assert updated.order == stock.order
+    assert updated.text == "Allowed"
+    for owner <- [a, b], do: assert({:ok, nil} == Cachex.get(:stock_cache, owner.id))
+    assert {:error, :conflict} = Net.delete_stock(staff, snapshot)
+    stale_staff = Repo.preload(staff, :branches, force: true)
+    Repo.delete!(grant)
+    assert {:error, :forbidden} = Net.delete_stock(stale_staff, updated)
+    assert {:ok, _} = Net.delete_stock(staff_with_permissions(["admin"]), updated)
+  end
+
+  test "a new product link requires product and category visibility for every owner" do
+    staff = staff_with_permissions(["admin"])
+    a = insert(:branch)
+    b = insert(:branch)
+    stock = insert_stock(%{})
+    category = insert(:category)
+    product = insert_branch_product(a.id, category_id: category.id)
+    {:ok, _} = Relations.create_relation(Repo, "Branch", a.id, "Category", category.id)
+    {:ok, _} = Relations.create_relation(Repo, "Branch", a.id, "Stock", stock.id)
+    [snapshot] = Net.list_staff_stocks_for_branch(staff, a.id)
+    {:ok, _} = Relations.create_relation(Repo, "Branch", b.id, "Stock", stock.id)
+    assert {:error, :conflict} = Net.update_stock(staff, snapshot, %{"text" => "stale"})
+    attrs = %{"product_id" => product.id}
+
+    assert {:error, %Ecto.Changeset{}} =
+             Net.create_stock(staff, b.id, Map.put(attrs, "media_id", stock.media_id))
+
+    assert {:error, %Ecto.Changeset{}} = Net.update_stock(staff, stock, attrs)
+    {:ok, _} = Relations.create_relation(Repo, "Branch", b.id, "Product", product.id)
+    assert {:error, %Ecto.Changeset{}} = Net.update_stock(staff, stock, attrs)
+    assert Repo.reload!(stock).product_id == nil
+    {:ok, _} = Relations.create_relation(Repo, "Branch", b.id, "Category", category.id)
+    assert {:ok, linked} = Net.update_stock(staff, stock, attrs)
+    assert linked.product_id == product.id
+  end
+
+  test "an unrelated edit preserves a legacy link without exposing the product" do
+    branch = insert(:branch)
+    foreign = insert_branch_product(insert(:branch).id)
+    stock = insert_stock(%{"product_id" => foreign.id})
+    {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", stock.id)
+    admin = staff_with_permissions(["admin"])
+    [snapshot] = Net.list_staff_stocks_for_branch(admin, branch.id)
+    assert is_nil(snapshot.product)
+    assert {:ok, saved} = Net.update_stock(admin, snapshot, %{"text" => "Revised"})
+    assert saved.product_id == foreign.id
+    assert {:ok, cleared} = Net.update_stock(admin, saved, %{"product_id" => ""})
+    assert is_nil(cleared.product_id)
+  end
+
+  test "outer rollback keeps the committed cache and admin can repair unowned banners" do
+    stock = insert_stock(%{})
+    staff = staff_with_permissions(["admin"])
+    assert {:ok, updated} = Net.update_stock(staff, stock, %{"text" => "Repair"})
+    branch = insert(:branch)
+    {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", updated.id)
+    Cachex.put(:stock_cache, branch.id, [:unchanged])
+
+    assert {:error, :undo} =
+             Repo.transaction(fn ->
+               assert {:ok, _} =
+                        Net.update_stock(staff, Repo.reload!(stock), %{"text" => "Transient"})
+
+               Repo.rollback(:undo)
+             end)
+
+    assert {:ok, [:unchanged]} = Cachex.get(:stock_cache, branch.id)
+    assert Repo.reload!(stock).text == "Repair"
   end
 end

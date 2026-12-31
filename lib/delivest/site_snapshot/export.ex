@@ -135,16 +135,27 @@ defmodule Delivest.SiteSnapshot.Export do
     products =
       Repo.all(from p in Product, where: p.id in ^product_ids and is_nil(p.deleted_at))
 
+    exported_category_ids = MapSet.new(Enum.map(categories, & &1.id))
+
+    if Enum.any?(products, fn product ->
+         product.category_id &&
+           not MapSet.member?(exported_category_ids, product.category_id)
+       end) do
+      Repo.rollback(:invalid_archive)
+    end
+
+    live_product_ids = Enum.map(products, & &1.id)
+
     group_ids =
       Repo.all(
         from l in ProductModifierGroup,
-          where: l.product_id in ^product_ids,
+          where: l.product_id in ^live_product_ids,
           select: l.group_id
       )
 
     groups = Repo.all(from g in ModifierGroup, where: g.id in ^group_ids)
     modifiers = Repo.all(from m in Modifier, where: m.group_id in ^group_ids)
-    links = Repo.all(from l in ProductModifierGroup, where: l.product_id in ^product_ids)
+    links = Repo.all(from l in ProductModifierGroup, where: l.product_id in ^live_product_ids)
     media_ids = products |> Enum.map(& &1.media_id) |> Enum.reject(&is_nil/1)
     media = Repo.all(from m in MediaFile, where: m.id in ^media_ids)
     tag_ids = products |> Enum.flat_map(&(&1.tags || [])) |> Enum.uniq()

@@ -168,6 +168,91 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
     assert slug == product.slug
   end
 
+  test "a shared story never discloses an unavailable product in REST, section or bootstrap", %{
+    conn: conn
+  } do
+    alias Delivest.{Net, Relations}
+
+    a = insert(:branch, is_active: true)
+    b = insert(:branch, is_active: true)
+    category = insert(:category)
+    product = insert_branch_product(a.id, category: category, slug: "story-private")
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+
+    for branch <- [a, b] do
+      {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+    end
+
+    media =
+      Repo.insert!(%Delivest.Media.File{
+        bucket: "delivest",
+        key: "stock/shared-#{a.id}.png",
+        original_name: "shared.png",
+        mime_type: "image/png",
+        size: 100,
+        context: :stock,
+        owner_id: staff.id,
+        is_private: false
+      })
+
+    {:ok, stock} =
+      Net.create_stock(staff, a.id, %{
+        "media_id" => media.id,
+        "text" => "Shared",
+        "product_id" => product.id
+      })
+
+    {:ok, _} = Relations.create_relation(Repo, "Branch", b.id, "Stock", stock.id)
+    refresh_worker()
+
+    for {branch, slug} <- [{a, product.slug}, {b, nil}] do
+      rest = conn |> recycle() |> get("/client/#{branch.id}/stocks") |> json_response(200)
+
+      section =
+        conn
+        |> recycle()
+        |> get("/client/storefront/v1/sections/stories?branch_id=#{branch.id}")
+        |> json_response(200)
+
+      bootstrap =
+        conn
+        |> recycle()
+        |> get("/client/storefront/v1/bootstrap?slug=#{branch.slug}")
+        |> json_response(200)
+
+      assert [%{"text" => "Shared", "product_slug" => ^slug}] = rest["data"]
+      assert section["data"] == rest["data"]
+      assert bootstrap["stories"] == rest["data"]
+      assert bootstrap["revisions"]["stories"] == section["revision"]
+    end
+
+    assert [%{product: nil, product_id: nil}] = Net.list_stocks_for_branch(b.id)
+    assert [%{product: nil}] = Net.list_staff_stocks_for_branch(staff, b.id)
+
+    path = "/client/storefront/v1/sections/stories?branch_id=#{a.id}"
+    [etag] = conn |> recycle() |> get(path) |> get_resp_header("etag")
+    category |> Ecto.Changeset.change(is_active: false) |> Repo.update!()
+    refresh_worker()
+
+    changed =
+      conn
+      |> recycle()
+      |> put_req_header("if-none-match", etag)
+      |> get(path)
+      |> json_response(200)
+
+    assert [%{"text" => "Shared", "product_slug" => nil}] = changed["data"]
+    assert [%{product: nil, product_id: nil}] = Net.list_stocks_for_branch(a.id)
+
+    manifest =
+      conn
+      |> recycle()
+      |> get("/client/storefront/v1/manifest?branch_id=#{a.id}")
+      |> json_response(200)
+
+    assert manifest["revisions"]["stories"] == changed["revision"]
+  end
+
   test "CRM route changes menu revision, section ETag and manifest", %{conn: conn} do
     branch = insert(:branch, is_active: true)
     category = insert(:category)

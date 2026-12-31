@@ -139,7 +139,7 @@ defmodule Delivest.ExampleSeed do
               |> Repo.insert!()
 
             {:ok, _} =
-              Relations.create_relation(Repo, "Branch", branch_id, "Category", category.id, %{})
+              Relations.create_relation(Repo, "Branch", branch_id, "Category", category.id)
 
             category
           end)
@@ -176,7 +176,7 @@ defmodule Delivest.ExampleSeed do
             |> Repo.insert!()
 
           {:ok, _} =
-            Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id, %{})
+            Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id)
 
           product
         end)
@@ -192,15 +192,17 @@ defmodule Delivest.ExampleSeed do
     stock_id = Ecto.UUID.generate()
     media_id = upload(Path.join("stocks", row["photo"]), :stock, stock_id)
 
-    product_id =
-      Repo.one(
-        from p in Product,
-          where: p.name == ^row["product"] and is_nil(p.deleted_at),
-          select: p.id,
-          limit: 1
-      )
-
     Repo.transaction(fn ->
+      product_id =
+        Repo.one(
+          from p in Delivest.Net.stock_products_query(branch_id),
+            where: p.name == ^row["product"],
+            order_by: p.id,
+            select: p.id,
+            limit: 1,
+            lock: fragment("FOR UPDATE OF ?", p)
+        )
+
       %Stock{id: stock_id}
       |> Stock.changeset(%{
         media_id: media_id,
@@ -211,7 +213,7 @@ defmodule Delivest.ExampleSeed do
       })
       |> Repo.insert!()
 
-      {:ok, _} = Relations.create_relation(Repo, "Branch", branch_id, "Stock", stock_id, %{})
+      {:ok, _} = Relations.create_relation(Repo, "Branch", branch_id, "Stock", stock_id)
     end)
 
     info("Created promotion #{row["text"]}")

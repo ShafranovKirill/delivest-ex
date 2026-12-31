@@ -160,6 +160,16 @@ defmodule Delivest.Net.Catalogs do
     Phoenix.PubSub.broadcast(Delivest.PubSub, "branch_products:#{branch_id}", :catalog_changed)
   end
 
+  def lock_branches(ids) do
+    Repo.all(
+      from b in Branch,
+        where: b.id in ^ids and is_nil(b.deleted_at),
+        order_by: b.id,
+        select: b.id,
+        lock: "FOR NO KEY UPDATE"
+    )
+  end
+
   def bump_versions([]), do: :ok
 
   def bump_versions(branch_ids) do

@@ -5,16 +5,27 @@ defmodule Delivest.Net.MenuImport do
   alias Delivest.Net.{Catalogs, Category, Modifier, ModifierGroup, Product, ProductExternalId}
   alias Delivest.Net.ProductModifierGroup
   alias Delivest.Net.SharedOwnership
-  alias Delivest.Relations.EntityRelations
+  alias Delivest.Relations
 
   @type menu :: %{categories: [map()], products: [map()]}
 
   def diff(branch_id, provider, %{products: products}) do
     linked = linked(branch_id, provider, "product")
 
-    ours =
-      Repo.all(from(p in Product, where: p.id in ^Map.values(linked))) |> Map.new(&{&1.id, &1})
+    ids = Relations.list_target_ids("Branch", branch_id, "Product")
 
+    ours =
+      Repo.all(
+        from(p in Product,
+          where: p.id in ^Map.values(linked) and p.id in ^ids and is_nil(p.deleted_at)
+        )
+      )
+      |> Map.new(&{&1.id, &1})
+
+    compare(products, linked, ours)
+  end
+
+  defp compare(products, linked, ours) do
     seen = MapSet.new(products, & &1.external_id)
 
     {added, changed} =
@@ -40,79 +51,156 @@ defmodule Delivest.Net.MenuImport do
     %{added: Enum.reverse(added), changed: Enum.reverse(changed), hidden: hidden}
   end
 
-  def apply(staff, branch_id, provider, %{categories: categories, products: products} = menu) do
-    staff = Identity.fresh_staff(staff)
+  def apply(staff, branch_id, provider, %{categories: categories, products: products}) do
+    provider = to_string(provider)
 
-    with :ok <- authorize_import(staff, branch_id, provider, menu) do
-      provider = to_string(provider)
-      plan = diff(branch_id, provider, menu)
+    Repo.transaction(fn ->
+      product_links = linked(branch_id, provider, "product")
+      category_links = linked(branch_id, provider, "category")
+      product_ids = Enum.flat_map(products, &List.wrap(product_links[&1.external_id]))
+      category_ids = Enum.flat_map(categories, &List.wrap(category_links[&1.external_id]))
 
-      Repo.transaction(fn ->
-        product_links = linked(branch_id, provider, "product")
-        hidden_ids = Enum.map(plan.hidden, & &1.id)
-        product_ids = Enum.flat_map(products, &List.wrap(product_links[&1.external_id]))
-        affected_ids = product_ids ++ hidden_ids
+      # The disappearance list and updates must use the same locked product rows.
+      ours =
+        Repo.all(
+          from p in Product,
+            where: p.id in ^Map.values(product_links),
+            order_by: p.id,
+            lock: "FOR UPDATE"
+        )
+        |> Map.new(&{&1.id, &1})
 
-        lock_import_products(affected_ids)
+      unless Enum.all?(product_ids, &match?(%Product{deleted_at: nil}, ours[&1])),
+        do: Repo.rollback(:forbidden)
 
-        affected_branches =
-          affected_branches(branch_id, provider, categories, products, affected_ids)
+      dependencies = lock_modifier_branches(branch_id, provider, products)
+      SharedOwnership.lock!(Category, category_ids)
+      plan = compare(products, product_links, ours)
+      hidden_ids = Enum.map(plan.hidden, & &1.id)
+      product_owners = owners!("Product", product_ids ++ hidden_ids, branch_id)
+      category_owners = owners!("Category", category_ids, branch_id)
+      updated = branch_union(product_owners, product_ids)
+      hidden = branch_union(product_owners, hidden_ids)
+      renamed = branch_union(category_owners, category_ids)
+      affected = Enum.uniq([branch_id | updated ++ hidden ++ renamed ++ dependencies])
+      SharedOwnership.lock_branches!(affected)
 
-        category_ids =
-          categories
-          |> Enum.with_index()
-          |> Map.new(fn {category, index} ->
-            {category.external_id, upsert_category(branch_id, provider, category, index)}
-          end)
+      if product_links != linked(branch_id, provider, "product") or
+           category_links != linked(branch_id, provider, "category"),
+         do: Repo.rollback(:catalog_conflict)
 
-        Enum.each(products, fn product ->
-          id = upsert_product(branch_id, provider, product, product_links, category_ids)
-          Enum.each(Enum.with_index(product.groups), &upsert_group(branch_id, provider, id, &1))
+      staff = Identity.fresh_staff(staff)
+      new_categories? = Enum.any?(categories, &(not Map.has_key?(category_links, &1.external_id)))
+
+      permissions = [
+        {"products.create", if(plan.added != [], do: [branch_id], else: [])},
+        {"products.update", updated},
+        {"products.delete", hidden},
+        {"categories.create", if(new_categories?, do: [branch_id], else: [])},
+        {"categories.update", renamed}
+      ]
+
+      authorize_import!(staff, permissions, products)
+
+      category_map =
+        categories
+        |> Enum.with_index()
+        |> Map.new(fn {category, index} ->
+          id =
+            upsert_category(
+              branch_id,
+              provider,
+              category,
+              index,
+              category_links[category.external_id]
+            )
+
+          {category.external_id, id}
         end)
 
-        Repo.update_all(from(p in Product, where: p.id in ^hidden_ids), set: [is_active: false])
+      Enum.each(products, fn product ->
+        product_id = product_links[product.external_id]
+        category_id = category_map[product[:category]]
 
-        Catalogs.bump_versions(affected_branches)
+        if product_id && category_id && ours[product_id].category_id != category_id do
+          branches = Map.get(category_owners, category_id, [branch_id])
 
-        summary = %{
-          added: length(plan.added),
-          changed: length(plan.changed),
-          hidden: length(hidden_ids)
-        }
+          unless Enum.all?(product_owners[product_id], &(&1 in branches)),
+            do: Repo.rollback(:forbidden)
+        end
 
-        {summary, affected_branches}
+        id = upsert_product(branch_id, provider, product, product_links, category_map)
+        Enum.each(Enum.with_index(product.groups), &upsert_group(branch_id, provider, id, &1))
       end)
-      |> case do
-        {:ok, {summary, affected_branches}} ->
-          Catalogs.invalidate_menu_caches(affected_branches)
-          Enum.each(affected_branches, &invalidate_offers/1)
-          branch = Repo.get(Delivest.Identity.Branch, branch_id)
-          Audit.record(staff, "menu.imported", branch, metadata: summary)
-          {:ok, summary}
 
-        error ->
-          error
-      end
+      if hidden_ids != [],
+        do:
+          Repo.update_all(from(p in Product, where: p.id in ^hidden_ids), set: [is_active: false])
+
+      Catalogs.bump_versions(affected)
+
+      summary = %{
+        added: length(plan.added),
+        changed: length(plan.changed),
+        hidden: length(hidden_ids)
+      }
+
+      {summary, affected, staff}
+    end)
+    |> case do
+      {:ok, {summary, affected, actor}} ->
+        unless Repo.in_transaction?() do
+          Catalogs.invalidate_menu_caches(affected)
+          Enum.each(affected, &invalidate_offers/1)
+        end
+
+        branch = Repo.get(Delivest.Identity.Branch, branch_id)
+
+        Audit.record(actor, "menu.imported", branch,
+          metadata: summary,
+          publish: not Repo.in_transaction?()
+        )
+
+        {:ok, summary}
+
+      error ->
+        error
     end
   end
 
-  defp lock_import_products([]), do: :ok
+  defp authorize_import!(staff, permissions, products) do
+    required = Enum.reject(permissions, fn {_, ids} -> ids == [] end)
 
-  defp lock_import_products(ids) do
-    Repo.all(
-      from p in Product, where: p.id in ^ids, order_by: p.id, select: p.id, lock: "FOR UPDATE"
-    )
+    allowed? =
+      Enum.all?(required, fn {permission, ids} ->
+        SharedOwnership.authorize(staff, permission, ids) == :ok
+      end)
 
-    :ok
+    global? = Enum.any?(products, &(&1.groups != []))
+
+    if required == [] or not allowed? or
+         (global? and not Identity.can?(staff, "catalog.global.manage")),
+       do: Repo.rollback(:forbidden)
   end
 
-  defp affected_branches(branch_id, provider, categories, products, product_ids) do
-    local = affected_local_branches(branch_id, provider, categories, product_ids)
+  defp owners!(_type, [], _branch_id), do: %{}
 
+  defp owners!(type, ids, branch_id) do
+    owners = SharedOwnership.branches_by_id(type, ids)
+
+    unless Enum.all?(owners, fn {_, branches} -> branch_id in branches end),
+      do: Repo.rollback(:forbidden)
+
+    owners
+  end
+
+  defp branch_union(owners, ids), do: ids |> Enum.flat_map(&Map.fetch!(owners, &1)) |> Enum.uniq()
+
+  defp lock_modifier_branches(branch_id, provider, products) do
     groups = Enum.flat_map(products, & &1.groups)
 
     if groups == [] do
-      local
+      []
     else
       group_links = linked(branch_id, provider, "modifier_group")
       modifier_links = linked(branch_id, provider, "modifier")
@@ -133,7 +221,7 @@ defmodule Delivest.Net.MenuImport do
       if not Enum.all?(modifier_groups(modifier_ids), &(&1 in group_ids)),
         do: Repo.rollback(:catalog_conflict)
 
-      Enum.uniq(local ++ Catalogs.branches_using_modifier_groups(group_ids))
+      Catalogs.branches_using_modifier_groups(group_ids)
     end
   end
 
@@ -141,80 +229,6 @@ defmodule Delivest.Net.MenuImport do
 
   defp modifier_groups(ids),
     do: Repo.all(from m in Modifier, where: m.id in ^ids, select: m.group_id)
-
-  defp affected_local_branches(branch_id, provider, categories, product_ids) do
-    category_links = linked(branch_id, provider, "category")
-
-    category_ids = Enum.map(categories, &Map.get(category_links, &1.external_id))
-
-    ([branch_id] ++
-       Enum.flat_map(product_ids, &SharedOwnership.branches("Product", &1)) ++
-       Enum.flat_map(
-         Enum.reject(category_ids, &is_nil/1),
-         &SharedOwnership.branches("Category", &1)
-       ))
-    |> Enum.uniq()
-  end
-
-  defp authorize_import(
-         staff,
-         branch_id,
-         provider,
-         %{categories: categories, products: products} = menu
-       ) do
-    provider = to_string(provider)
-    plan = diff(branch_id, provider, menu)
-    linked_products = linked(branch_id, provider, "product")
-    linked_categories = linked(branch_id, provider, "category")
-
-    updated_product_ids =
-      products |> Enum.map(&Map.get(linked_products, &1.external_id)) |> Enum.reject(&is_nil/1)
-
-    updated_category_ids =
-      categories
-      |> Enum.map(&Map.get(linked_categories, &1.external_id))
-      |> Enum.reject(&is_nil/1)
-
-    checks =
-      []
-      |> maybe_require(plan.added != [], Identity.authorize(staff, "products.create", branch_id))
-      |> maybe_require(
-        updated_product_ids != [],
-        Identity.authorize(staff, "products.update", branch_id)
-      )
-      |> maybe_require(plan.hidden != [], Identity.authorize(staff, "products.delete", branch_id))
-      |> maybe_require(
-        Enum.any?(categories, &(not Map.has_key?(linked_categories, &1.external_id))),
-        Identity.authorize(staff, "categories.create", branch_id)
-      )
-      |> maybe_require(
-        updated_category_ids != [],
-        Identity.authorize(staff, "categories.update", branch_id)
-      )
-      |> maybe_require(
-        Enum.any?(products, &(&1.groups != [])),
-        if(Identity.can?(staff, "catalog.global.manage"), do: :ok, else: {:error, :forbidden})
-      )
-
-    shared_checks =
-      Enum.map(
-        updated_product_ids,
-        &SharedOwnership.authorize(staff, "products.update", "Product", &1)
-      ) ++
-        Enum.map(
-          plan.hidden,
-          &SharedOwnership.authorize(staff, "products.delete", "Product", &1.id)
-        ) ++
-        Enum.map(
-          updated_category_ids,
-          &SharedOwnership.authorize(staff, "categories.update", "Category", &1)
-        )
-
-    if Enum.all?(checks ++ shared_checks, &(&1 == :ok)), do: :ok, else: {:error, :forbidden}
-  end
-
-  defp maybe_require(checks, true, result), do: [result | checks]
-  defp maybe_require(checks, false, _result), do: checks
 
   defp changes(%Product{} = our, product) do
     [
@@ -227,8 +241,15 @@ defmodule Delivest.Net.MenuImport do
     |> Enum.map(&elem(&1, 0))
   end
 
-  defp upsert_category(branch_id, provider, category, index) do
-    case linked(branch_id, provider, "category") |> Map.get(category.external_id) do
+  defp attach_to_branch(branch_id, type, id) do
+    case Relations.create_relation(Repo, "Branch", branch_id, type, id) do
+      {:ok, _} -> :ok
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  defp upsert_category(branch_id, provider, category, index, category_id) do
+    case category_id do
       nil ->
         created =
           Repo.insert!(
@@ -238,8 +259,7 @@ defmodule Delivest.Net.MenuImport do
             })
           )
 
-        {:ok, _relation} =
-          EntityRelations.create_relation(Repo, "Branch", branch_id, "Category", created.id)
+        attach_to_branch(branch_id, "Category", created.id)
 
         link(branch_id, provider, "category", created.id, category.external_id)
         created.id
@@ -268,8 +288,7 @@ defmodule Delivest.Net.MenuImport do
           |> Product.changeset(Map.put(attrs, :slug, slug(product)))
           |> Repo.insert!()
 
-        {:ok, _relation} =
-          EntityRelations.create_relation(Repo, "Branch", branch_id, "Product", created.id)
+        attach_to_branch(branch_id, "Product", created.id)
 
         link(branch_id, provider, "product", created.id, product.external_id)
         created.id
