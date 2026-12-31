@@ -128,7 +128,17 @@ defmodule DelivestWeb.Staff.ProductLive.Tags do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="tags-toolbar">
+    <.page_toolbar id="tags-toolbar" more_icon_only>
+      <:more_actions>
+        <.table_columns_menu
+          id="product-tags"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "column-0", label: gettext("Name")},
+            %{key: "column-1", label: gettext("Products")}
+          ]}
+        />
+      </:more_actions>
       <:primary_action>
         <.button
           :if={Identity.can?(@current_staff, "catalog.global.manage")}
@@ -150,6 +160,7 @@ defmodule DelivestWeb.Staff.ProductLive.Tags do
     <div class="space-y-6">
       <.table
         id="product-tags"
+        show_column_chooser={false}
         rows={@tags}
         row_id={fn tag -> "product-tag-#{tag.id}" end}
       >

@@ -107,6 +107,20 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
           navigate={~p"/staff/b/#{@current_branch}/finance/payments"}
           class="staff-button-sm justify-start"
         >{gettext("Payment methods")}</.button>
+        <.table_columns_menu
+          id="transactions"
+          staff_id={to_string(@current_staff.id)}
+          separator
+          columns={[
+            %{key: "order", label: gettext("Order")},
+            %{key: "amount", label: gettext("Amount")},
+            %{key: "status", label: gettext("Status")},
+            %{key: "method", label: gettext("Method"), secondary: true},
+            %{key: "provider", label: gettext("Provider"), secondary: true},
+            %{key: "external_id", label: gettext("External ID"), secondary: true},
+            %{key: "created", label: gettext("Created at")}
+          ]}
+        />
       </:more_actions>
     </.page_toolbar>
     """
@@ -120,6 +134,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
     <div id="transactions-page" class="space-y-5">
       <.table
         id="transactions"
+        show_column_chooser={false}
         rows={@rows}
         row_id={fn {payment, _number} -> "payment-row-#{payment.id}" end}
         empty_title={if @query == %{}, do: gettext("No payments yet"), else: gettext("Nothing found")}

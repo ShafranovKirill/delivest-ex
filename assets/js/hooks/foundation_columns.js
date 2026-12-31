@@ -12,7 +12,7 @@ export const FoundationColumns = {
     if (Array.isArray(stored)) {
       const saved = stored.filter(key => typeof key === 'string' && keys.has(key));
       visible = new Set(this.minOne ? [...this.defaults, ...saved] : saved);
-    } else if (this.minOne && stored?.version === 2 && Array.isArray(stored.visible)) {
+    } else if (stored?.version === 2 && Array.isArray(stored.visible)) {
       const saved = stored.visible.filter(key => typeof key === 'string' && keys.has(key));
       if (saved.length > 0) visible = new Set(saved);
     }
@@ -38,7 +38,7 @@ export const FoundationColumns = {
     this.el.addEventListener('input', this.onInput);
     this.observer = new MutationObserver(() => this.apply());
     this.watchTable();
-    this.disclosure = this.el.closest?.('details.staff-column-chooser');
+    this.disclosure = this.el.closest?.('details.staff-columns-disclosure');
     if (this.disclosure) {
       this.onOutside = event => {
         if (this.disclosure.open && !this.disclosure.contains(event.target)) this.disclosure.open = false;

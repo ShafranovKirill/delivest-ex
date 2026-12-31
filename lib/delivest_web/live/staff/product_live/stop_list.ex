@@ -214,7 +214,17 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="stop-list-toolbar">
+    <.page_toolbar id="stop-list-toolbar" more_icon_only>
+      <:more_actions>
+        <.table_columns_menu
+          id="stop-list"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "column-0", label: gettext("Name")},
+            %{key: "column-1", label: gettext("Category")}
+          ]}
+        />
+      </:more_actions>
       <:filters>
         <.filter_bar
           id="stop-list-filter-bar"
@@ -270,7 +280,13 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
     ~H"""
     <div class="space-y-6">
       <% path_fn = fn overrides -> stop_path(assigns, overrides) end %>
-      <.table id="stop-list" rows={@streams.stopped_products} meta={@meta} path_fn={path_fn}>
+      <.table
+        id="stop-list"
+        rows={@streams.stopped_products}
+        meta={@meta}
+        path_fn={path_fn}
+        show_column_chooser={false}
+      >
         <:col :let={{_id, product}} label={gettext("Name")}>{product.name}</:col>
         <:col :let={{_id, product}} label={gettext("Category")}>
           {(product.category && product.category.name) || "—"}

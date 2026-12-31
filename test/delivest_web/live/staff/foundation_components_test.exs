@@ -20,16 +20,31 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
       )
       |> LazyHTML.from_fragment()
 
-    assert LazyHTML.query(html, ".staff-column-chooser #sample-columns input[data-column='name']")
+    assert LazyHTML.query(
+             html,
+             ".staff-table-column-actions details[data-toolbar-dropdown] > summary .sr-only"
+           )
+           |> Enum.any?()
+
+    assert LazyHTML.query(
+             html,
+             ".staff-table-column-actions details.staff-columns-disclosure > summary"
+           )
+           |> Enum.any?()
+
+    assert LazyHTML.query(
+             html,
+             ".staff-table-column-actions #sample-columns input[data-column='name']"
+           )
            |> Enum.count() == 1
 
     assert LazyHTML.query(
              html,
-             ".staff-column-chooser #sample-columns input[data-column='status']"
+             ".staff-table-column-actions #sample-columns input[data-column='status']"
            )
            |> Enum.count() == 1
 
-    refute LazyHTML.query(html, ".staff-column-chooser input[data-column='actions']")
+    refute LazyHTML.query(html, ".staff-table-column-actions input[data-column='actions']")
            |> Enum.any?()
 
     assert LazyHTML.query(html, "#sample-table th[data-column='actions']") |> Enum.any?()
@@ -47,7 +62,7 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
       )
       |> LazyHTML.from_fragment()
 
-    refute LazyHTML.query(opted_out, ".staff-column-chooser") |> Enum.any?()
+    refute LazyHTML.query(opted_out, ".staff-table-column-actions") |> Enum.any?()
   end
 
   test "table with only secondary columns starts with one visible" do

@@ -106,3 +106,17 @@ test('version two permits only an optional column and rejects empty or invalid s
     state.hook.destroyed();
   }
 });
+
+test('version two keeps fixed columns and honors saved visibility without min-one', () => {
+  const key = 'staff-columns:s1:zones';
+  const store = new Map([[key, JSON.stringify({version: 2, visible: ['name']})]]);
+  let state = setup(store, 's1', 'zones');
+  assert.equal(state.inputs[0].checked, true);
+  assert.equal(state.inputs[1].checked, false);
+  state.hook.destroyed();
+  store.set(key, JSON.stringify({version: 2, visible: ['status']}));
+  state = setup(store, 's1', 'zones');
+  assert.equal(state.inputs[0].checked, true);
+  assert.equal(state.inputs[1].checked, true);
+  state.hook.destroyed();
+});

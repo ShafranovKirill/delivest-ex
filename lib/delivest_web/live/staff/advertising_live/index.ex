@@ -106,6 +106,18 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
       <:actions>
         <.button variant="primary" type="submit" form="advertising-link-form">{gettext("Create link")}</.button>
       </:actions>
+      <:more_actions>
+        <.table_columns_menu
+          id="advertising-links"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "column-0", label: gettext("Name")},
+            %{key: "column-1", label: gettext("Campaign")},
+            %{key: "column-2", label: gettext("Advertising URL")},
+            %{key: "column-3", label: gettext("Status")}
+          ]}
+        />
+      </:more_actions>
     </.page_header>
     """
   end
@@ -137,14 +149,14 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
       </.form>
       <p :if={@error} id="advertising-link-error" role="alert" class="text-error">{@error}</p>
 
-      <.table id="advertising-links" rows={@streams.links}>
-        <:col :let={{_id, link}} label={gettext("Name")}>
+      <.table id="advertising-links" show_column_chooser={false} rows={@streams.links}>
+        <:col :let={{_id, link}} key="column-0" label={gettext("Name")}>
           <span class="font-semibold">{link.name}</span>
         </:col>
-        <:col :let={{_id, link}} label={gettext("Campaign")}>
+        <:col :let={{_id, link}} key="column-1" label={gettext("Campaign")}>
           {link.campaign}
         </:col>
-        <:col :let={{_id, link}} label={gettext("Advertising URL")}>
+        <:col :let={{_id, link}} key="column-2" label={gettext("Advertising URL")}>
           <div class="flex min-w-0 flex-wrap items-center gap-2">
             <input
               id={"advertising-url-#{link.id}"}
@@ -172,7 +184,7 @@ defmodule DelivestWeb.Staff.AdvertisingLive.Index do
           >
           </p>
         </:col>
-        <:col :let={{_id, link}} label={gettext("Status")}>
+        <:col :let={{_id, link}} key="column-3" label={gettext("Status")}>
           <.status_badge
             id={"advertising-status-#{link.id}"}
             tone={if link.enabled && is_nil(link.archived_at), do: :success, else: :muted}
