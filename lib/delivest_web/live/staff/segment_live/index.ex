@@ -96,9 +96,17 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
           {:ok, _} ->
             case Segments.list_page(staff, after: params["after"]) do
               {:ok, %{entries: groups, next_cursor: next_cursor}} ->
+                current = socket.assigns[:working_branch]
+
+                selected =
+                  params["branch"] ||
+                    if(current && Enum.any?(socket.assigns.branches, &(&1.id == current.id)),
+                      do: current.slug
+                    )
+
                 new_path =
-                  if params["branch"],
-                    do: ~p"/staff/segments/new?#{%{branch: params["branch"]}}",
+                  if selected,
+                    do: ~p"/staff/segments/new?#{%{branch: selected}}",
                     else: ~p"/staff/segments/new"
 
                 {:noreply,
@@ -124,6 +132,14 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
         end
 
       :new ->
+        current = socket.assigns[:working_branch]
+
+        params =
+          if params["branch"] || is_nil(current) ||
+               not Enum.any?(socket.assigns.branches, &(&1.id == current.id)),
+             do: params,
+             else: Map.put(params, "branch", current.slug)
+
         case {socket.assigns.can_manage,
               StaffBranchPath.prefill_branch_ids(params, socket.assigns.branches)} do
           {true, {:ok, selected_branches}} ->

@@ -10,10 +10,15 @@ defmodule DelivestWeb.Staff.DiagnosticsLive.Index do
     {:ok, assign(socket, page_title: gettext("Metrics"))}
   end
 
+  def staff_page_navigation(assigns) do
+    ~H"""
+    <DataSystemNavigation.tabs active={:metrics} staff={@current_staff} />
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
-    <DataSystemNavigation.tabs active={:metrics} staff={@current_staff} />
     <.button
       variant="outline"
       href={~p"/staff/metrics"}

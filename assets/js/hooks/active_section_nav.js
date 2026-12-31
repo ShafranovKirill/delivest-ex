@@ -14,7 +14,7 @@ export const ActiveSectionNav = {
   updated() { this.revealActiveTab(); },
   destroyed() { this.resizeObserver.disconnect(); this.el.removeEventListener('click', this.anchorClick); },
   revealActiveTab() {
-    const active = this.el.querySelector('[aria-current="page"]');
+    const active = this.el.querySelector('[aria-current="page"], [aria-pressed="true"]');
     if (!active || !active.getClientRects().length) return;
     const left = active.getBoundingClientRect().left - this.el.getBoundingClientRect().left + this.el.scrollLeft;
     const right = left + active.offsetWidth;

@@ -45,7 +45,7 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
   end
 
   describe "dashboard page" do
-    test "legacy network dashboard redirects and branch dashboard keeps its hourly state",
+    test "unscoped dashboard resolves the working branch and keeps its hourly state",
          %{
            conn: conn
          } do
@@ -59,10 +59,14 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
       insert(:staff_branch, staff: staff, branch: branch)
       conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
-      assert {:error, {:redirect, %{to: "/staff/network"}}} = live(conn, ~p"/staff/dashboard")
+      expected = "/staff/b/#{branch.slug}/dashboard"
 
-      assert {:error,
-              {:redirect, %{to: "/staff/network?from=2026-12-01&period=custom&to=2026-12-07"}}} =
+      assert {:error, {:redirect, %{to: ^expected}}} =
+               live(conn, ~p"/staff/dashboard")
+
+      expected_period = expected <> "?from=2026-12-01&period=custom&to=2026-12-07"
+
+      assert {:error, {:redirect, %{to: ^expected_period}}} =
                live(
                  conn,
                  "/staff/dashboard?period=custom&from=2026-12-01&to=2026-12-07&branch_id=forged"
@@ -184,10 +188,11 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
       Delivest.OrderFixtures.order_fixture(branch.id, price: 10_000)
       {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/dashboard")
 
-      assert has_element?(lv, "#header-new-orders-count", "1")
+      assert has_element?(lv, "#new-orders-notifier[hidden][data-count='1']")
 
       Delivest.OrderFixtures.order_fixture(branch.id, price: 10_000)
-      assert has_element?(lv, "#header-new-orders-count", "2")
+      assert has_element?(lv, "#new-orders-notifier[hidden][data-count='2']")
+      refute has_element?(lv, "#header-new-orders")
     end
 
     test "dashboard shows current attention counts and links to the branch's problem orders", %{
@@ -237,7 +242,7 @@ defmodule DelivestWeb.Staff.DashboardLive.IndexTest do
       assert has_element?(lv, "#staff-header #staff-header-page-title")
       assert has_element?(lv, "main #staff-page-header h2")
       assert render(element(lv, "#staff-page-header")) =~ "Today"
-      assert has_element?(lv, "#staff-header #command-palette-trigger")
+      refute has_element?(lv, "#staff-header #command-palette-trigger")
       refute has_element?(lv, "#main-sidebar #command-palette-trigger")
     end
   end

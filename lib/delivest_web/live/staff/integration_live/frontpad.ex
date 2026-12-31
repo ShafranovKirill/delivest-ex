@@ -579,6 +579,29 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
     """
   end
 
+  def staff_page_navigation(assigns) do
+    ~H"""
+    <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
+      <:tab value={:settings} icon="hero-cog-6-tooth">
+        {gettext("Settings")}
+      </:tab>
+      <:tab value={:check} icon="hero-check-badge">
+        {gettext("Check")}
+      </:tab>
+      <:tab value={:products} icon="hero-cube">
+        {gettext("Frontpad products")}
+        <span :if={@snapshot}>({length(@snapshot.products)})</span>
+      </:tab>
+      <:tab value={:certificates} icon="hero-ticket">
+        Сертификаты
+      </:tab>
+      <:tab value={:journal} icon="hero-queue-list">
+        {gettext("Request journal")}
+      </:tab>
+    </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -601,25 +624,6 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
           }
         }
       </script>
-
-      <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
-        <:tab value={:settings} icon="hero-cog-6-tooth">
-          {gettext("Settings")}
-        </:tab>
-        <:tab value={:check} icon="hero-check-badge">
-          {gettext("Check")}
-        </:tab>
-        <:tab value={:products} icon="hero-cube">
-          {gettext("Frontpad products")}
-          <span :if={@snapshot}>({length(@snapshot.products)})</span>
-        </:tab>
-        <:tab value={:certificates} icon="hero-ticket">
-          Сертификаты
-        </:tab>
-        <:tab value={:journal} icon="hero-queue-list">
-          {gettext("Request journal")}
-        </:tab>
-      </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
 
       <section
         :if={@tab == :settings}

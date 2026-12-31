@@ -26,11 +26,13 @@ defmodule DelivestWeb.Staff.DashboardLive.Index do
         |> Map.new()
 
       destination =
-        if Identity.can_view_franchise?(staff) do
-          ~p"/staff/network" <>
-            if(query == %{}, do: "", else: "?" <> Plug.Conn.Query.encode(query))
-        else
-          ~p"/staff/branches/select"
+        case socket.assigns[:working_branch] do
+          %{slug: slug} ->
+            "/staff/b/#{slug}/dashboard" <>
+              if(query == %{}, do: "", else: "?" <> Plug.Conn.Query.encode(query))
+
+          nil ->
+            ~p"/staff/branches/select"
         end
 
       {:ok, redirect(socket, to: destination)}

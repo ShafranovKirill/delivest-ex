@@ -1,25 +1,14 @@
 <% branches = assigns[:staff_branches] || [] %>
 <% settings_branch = DelivestWeb.StaffHeader.settings_branch(assigns) %>
 <% actual_scope_branch = DelivestWeb.StaffHeader.scope_branch_from_assigns(assigns) %>
-<% navigation_branch = DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns) %>
 <% network_report = DelivestWeb.StaffNav.network_report_path?(assigns[:current_path]) %>
-<% network_working_branch =
-  DelivestWeb.StaffHeader.network_working_branch(
-    @current_staff,
-    assigns[:current_path],
-    assigns[:navigation_allowed_branches] || []
-  ) %>
 <% navigation_branch =
-  if network_report or DelivestWeb.StaffNav.network_analytics_path?(assigns[:current_path]),
-    do: nil,
-    else: navigation_branch %>
+  if network_report,
+    do: assigns[:working_branch],
+    else: DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns) %>
 <% prepared_navigation = assigns[:prepared_staff_navigation] %>
 <% navigation_branch =
-  if prepared_navigation &&
-       (prepared_navigation.branch && prepared_navigation.branch.id) ==
-         (navigation_branch && navigation_branch.id),
-     do: prepared_navigation.branch,
-     else: navigation_branch %>
+  if prepared_navigation, do: prepared_navigation.branch, else: navigation_branch %>
 <% chooser_path = assigns[:chooser_navigation_path] %>
 <% section_path = if chooser_path, do: URI.parse(chooser_path).path, else: assigns[:current_path] %>
 <% section_page =
@@ -28,7 +17,7 @@
     else: assigns[:current_page] %>
 <% section_branch =
   if chooser_path, do: assigns[:chooser_navigation_branch], else: navigation_branch %>
-<% section_scope = if chooser_path, do: nil, else: actual_scope_branch %>
+<% section_scope = if chooser_path, do: nil, else: actual_scope_branch || navigation_branch %>
 <% shared_entries =
   if prepared_navigation &&
        (prepared_navigation.branch && prepared_navigation.branch.id) ==
@@ -71,6 +60,9 @@
         )
       ),
     else: [] %>
+<% route_entries = if(settings_page, do: settings_entries, else: local_entries) %>
+<% inner_navigation = DelivestWeb.StaffHeader.page_navigation(assigns) %>
+<% upper_picker = not is_nil(inner_navigation) and length(route_entries) > 1 %>
 <% compact_settings_header = not is_nil(settings_page) %>
 <% page_header =
   DelivestWeb.StaffHeader.page_header(
@@ -140,11 +132,16 @@
   <DelivestWeb.StaffHeader.staff_header
     current_staff={@current_staff}
     current_branch={assigns[:current_branch]}
-    network_working_branch={network_working_branch}
-    staff_branches={assigns[:staff_branches] || []}
+    working_branch={assigns[:working_branch]}
+    navigation_branch={navigation_branch}
+    staff_branches={assigns[:navigation_allowed_branches] || []}
+    franchise_name={assigns[:staff_franchise_name]}
     current_path={assigns[:current_path]}
     current_uri={assigns[:current_uri]}
     settings_branch={settings_branch}
+    route_entries={route_entries}
+    upper_picker={upper_picker}
+    settings_route={not is_nil(settings_page)}
     page_title={
       DelivestWeb.StaffHeader.header_page_title(
         local_entries,
@@ -156,7 +153,11 @@
     }
     group_title={
       if network_report,
-        do: gettext("Network overview"),
+        do:
+          if(assigns[:page_title] == gettext("Network overview"),
+            do: nil,
+            else: gettext("Network overview")
+          ),
         else:
           DelivestWeb.StaffHeader.group_title(
             local_entries,
@@ -183,33 +184,13 @@
     <:action :if={header_action}>{header_action}</:action>
     <:navigation>
       <div id="staff-context-navigation" data-branch-chooser-nav={chooser_path && "true"}>
-        <DelivestWeb.Staff.SettingsComponents.settings_navigation
-          :if={DelivestWeb.StaffNav.active_setting(section_path)}
-          entries_override={settings_entries}
-          staff={@current_staff}
-          branches={branches}
-          selected={section_branch && section_branch.id}
-          current_path={section_path}
-          scope_branch={section_scope}
-          return_source={section_return}
+        <DelivestWeb.StaffHeader.route_tabs
+          :if={!upper_picker}
+          id={if(settings_page, do: "settings-navigation", else: "staff-section-navigation")}
+          label={gettext("Page sections")}
+          entries={route_entries}
         />
-        <DelivestWeb.Staff.LocalNavigation.local_navigation
-          entries_override={local_entries}
-          capability_revision={assigns[:capability_revision] || 0}
-          staff={@current_staff}
-          branch={if chooser_path, do: nil, else: assigns[:current_branch]}
-          navigation_branch={section_branch}
-          current_page={section_page}
-          current_path={section_path}
-          prepared_entries={
-            if chooser_path,
-              do: assigns[:chooser_navigation_entries],
-              else: prepared_local_entries
-          }
-          scope_branch={section_scope}
-          return_source={section_return}
-        />
-        {DelivestWeb.StaffHeader.page_navigation(assigns)}
+        {inner_navigation}
       </div>
     </:navigation>
   </DelivestWeb.StaffHeader.staff_header>
@@ -217,7 +198,7 @@
   <DelivestWeb.CommandPalette.command_palette
     query={assigns[:command_query] || ""}
     groups={assigns[:command_groups] || []}
-    scope_branch={actual_scope_branch}
+    scope_branch={actual_scope_branch || navigation_branch}
     return_source={assigns[:current_uri] || assigns[:current_path]}
   />
 
@@ -247,16 +228,14 @@
     capability_revision={assigns[:capability_revision] || 0}
     current_staff={@current_staff}
     current_branch={assigns[:current_branch]}
+    working_branch={assigns[:working_branch]}
     scope_branch={actual_scope_branch}
     navigation_branch={navigation_branch}
-    staff_branches={assigns[:staff_branches] || []}
+    staff_branches={assigns[:navigation_allowed_branches] || []}
     current_path={assigns[:current_path]}
     current_uri={assigns[:current_uri]}
     current_page={assigns[:current_page]}
     new_orders_count={assigns[:new_orders_count] || 0}
-    page_navigation={
-      DelivestWeb.StaffHeader.page_navigation(Map.put(assigns, :navigation_id_prefix, "sidebar-"))
-    }
   />
 
   <div class="staff-shell-content flex min-h-screen flex-col transition-[margin] duration-300">

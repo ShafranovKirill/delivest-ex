@@ -165,6 +165,7 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     staff = insert(:staff, role: role)
     insert(:staff_branch, staff: staff, branch: first_branch)
     second_assignment = insert(:staff_branch, staff: staff, branch: second_branch)
+    {:ok, _staff} = Delivest.Identity.save_last_selected_branch(staff, first_branch)
     client = insert(:client)
     first_order = insert_history_order(client, first_branch, 1, total_amount: 10_000)
     second_order = insert_history_order(client, second_branch, 2, total_amount: 20_000)
@@ -172,7 +173,7 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
 
     {:ok, view, _} = live(conn, ~p"/staff/clients/#{client.id}")
     assert has_element?(view, "#client-order-#{first_order.id}")
-    assert has_element?(view, "#client-order-#{second_order.id}")
+    refute has_element?(view, "#client-order-#{second_order.id}")
     assert has_element?(view, "#client-finance-stats")
 
     Repo.delete!(second_assignment)

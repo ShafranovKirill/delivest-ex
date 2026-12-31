@@ -11,10 +11,33 @@ defmodule DelivestWeb.Hooks.StaffPath do
 
   defp refresh_navigation(message, socket)
        when message in [:staff_updated, :role_updated] do
-    branches =
-      Delivest.Identity.list_branch_for_staff(socket.assigns.current_staff, preload: :info)
+    refresh_navigation_for_staff(socket, socket.assigns.current_staff)
+  end
 
-    socket = assign(socket, :navigation_allowed_branches, branches)
+  defp refresh_navigation_for_staff(socket, staff) do
+    socket = assign(socket, :current_staff, staff)
+    old_working_id = socket.assigns[:working_branch] && socket.assigns.working_branch.id
+
+    branches =
+      Delivest.Identity.list_branch_for_staff(staff, preload: :info)
+
+    explicit_branch =
+      case Regex.run(~r{^/staff/b/([^/]+)(?:/|$)}, socket.assigns[:current_path] || "") do
+        [_, slug] -> Enum.find(branches, &(&1.slug == slug))
+        _ -> nil
+      end
+
+    working_branch =
+      explicit_branch ||
+        DelivestWeb.Hooks.StaffActiveBranch.working_branch(
+          staff,
+          branches
+        )
+
+    socket =
+      socket
+      |> assign(:navigation_allowed_branches, branches)
+      |> assign(:working_branch, working_branch)
 
     socket =
       if DelivestWeb.StaffNav.network_report_path?(socket.assigns[:current_path]) or
@@ -22,7 +45,26 @@ defmodule DelivestWeb.Hooks.StaffPath do
          do: socket,
          else: assign(socket, :staff_branches, branches)
 
-    {:cont, prepare_navigation(socket)}
+    socket =
+      if DelivestWeb.StaffNav.network_report_path?(socket.assigns[:current_path]) do
+        assign(socket, :current_branch, nil)
+      else
+        socket
+        |> assign(:current_branch, working_branch)
+        |> assign(:active_branch_id, working_branch && working_branch.id)
+      end
+
+    socket = socket |> prepare_navigation() |> DelivestWeb.Hooks.CommandPalette.refresh()
+
+    path = socket.assigns[:current_path] || ""
+
+    if old_working_id != (working_branch && working_branch.id) and
+         not String.starts_with?(path, "/staff/b/") and
+         not DelivestWeb.StaffNav.network_report_path?(path) do
+      {:halt, redirect(socket, to: socket.assigns[:current_uri] || path)}
+    else
+      {:cont, socket}
+    end
   end
 
   defp refresh_navigation(_message, socket), do: {:cont, socket}
@@ -46,6 +88,7 @@ defmodule DelivestWeb.Hooks.StaffPath do
         page
       )
       |> prepare_navigation()
+      |> DelivestWeb.Hooks.CommandPalette.refresh_if_branch_changed()
 
     {:cont, socket}
   end
@@ -74,10 +117,13 @@ defmodule DelivestWeb.Hooks.StaffPath do
       end)
 
     branch =
-      if DelivestWeb.StaffNav.network_report_path?(path) or
-           DelivestWeb.StaffNav.network_analytics_path?(path),
-         do: nil,
-         else: url_branch || DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns)
+      cond do
+        DelivestWeb.StaffNav.network_report_path?(path) ->
+          assigns[:working_branch]
+
+        true ->
+          url_branch || DelivestWeb.StaffHeader.navigation_branch_from_assigns(assigns)
+      end
 
     branch = if branch, do: Delivest.Identity.prepare_branch_form(branch)
 
@@ -85,7 +131,7 @@ defmodule DelivestWeb.Hooks.StaffPath do
       DelivestWeb.StaffNav.entries(
         assigns.current_staff,
         branch,
-        if(branch, do: assigns[:current_branch])
+        if(branch, do: assigns[:current_branch] || branch)
       )
 
     local_entries =

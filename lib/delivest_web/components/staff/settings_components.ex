@@ -97,6 +97,7 @@ defmodule DelivestWeb.Staff.SettingsComponents do
               return_source
             ),
           label: if(entry.id == :settings, do: gettext("All settings"), else: entry.label),
+          icon: entry.icon,
           active: entry.id == active_id
         }
       end)

@@ -6,25 +6,20 @@ defmodule DelivestWeb.StaffSidebar do
   attr :current_page, :atom, default: nil
   attr :current_staff, :map, default: nil
   attr :current_branch, :map, default: nil
+  attr :working_branch, :map, default: nil
   attr :scope_branch, :map, default: nil
   attr :navigation_branch, :map, default: nil
   attr :staff_branches, :list, default: []
   attr :current_path, :string, default: nil
   attr :current_uri, :string, default: nil
   attr :new_orders_count, :integer, default: 0
-  attr :page_navigation, :any, default: nil
   attr :capability_revision, :integer, default: 0
   attr :prepared_entries, :any, default: nil
   attr :prepared_settings, :any, default: nil
 
   def staff_sidebar(assigns) do
-    network_analytics? = DelivestWeb.StaffNav.network_analytics_path?(assigns.current_path)
-    network_report? = DelivestWeb.StaffNav.network_report_path?(assigns.current_path)
-
     navigation_branch =
-      if network_analytics? or network_report?,
-        do: nil,
-        else: assigns.navigation_branch || assigns.current_branch
+      assigns.navigation_branch || assigns.working_branch || assigns.current_branch
 
     navigation_branch =
       navigation_branch && Delivest.Identity.prepare_branch_form(navigation_branch)
@@ -34,7 +29,7 @@ defmodule DelivestWeb.StaffSidebar do
         DelivestWeb.StaffNav.entries(
           assigns.current_staff,
           navigation_branch,
-          if(network_analytics? or network_report?, do: nil, else: assigns.current_branch)
+          assigns.current_branch || navigation_branch
         )
 
     entries =
@@ -47,8 +42,11 @@ defmodule DelivestWeb.StaffSidebar do
               section
               | entries:
                   Enum.map(items, fn
-                    %{id: :dashboard} = item -> %{item | path: ~p"/staff/dashboard"}
-                    item -> item
+                    %{id: :dashboard} = item ->
+                      %{item | path: DelivestWeb.StaffBranchPath.home(assigns.working_branch)}
+
+                    item ->
+                      item
                   end)
             }
 
@@ -80,6 +78,7 @@ defmodule DelivestWeb.StaffSidebar do
       end
 
     return_source = assigns.current_uri || assigns.current_path
+    navigation_scope = assigns.scope_branch || navigation_branch || assigns.working_branch
 
     entries =
       Enum.map(entries, fn section ->
@@ -88,12 +87,12 @@ defmodule DelivestWeb.StaffSidebar do
           | entries:
               Enum.map(
                 section.entries,
-                &contextual_entry(&1, assigns.scope_branch, return_source)
+                &contextual_entry(&1, navigation_scope, return_source)
               )
         }
       end)
 
-    assigns = assign(assigns, entries: entries)
+    assigns = assign(assigns, entries: entries, navigation_scope: navigation_scope)
 
     ~H"""
     <aside
@@ -111,19 +110,14 @@ defmodule DelivestWeb.StaffSidebar do
             href={~p"/staff"}
             data-sidebar="menu-button"
             class="staff-sidebar-brand"
-            title="Delivest"
-            aria-label="Delivest"
+            title={gettext("Branches")}
+            aria-label={gettext("Branches")}
           >
             <span class="staff-sidebar-brand-icon">
-              <img src={~p"/images/logo-dark.png"} alt="" class="size-5 object-contain dark:hidden" />
-              <img
-                src={~p"/images/logo-white.png"}
-                alt=""
-                class="hidden size-5 object-contain dark:block"
-              />
+              <img src={~p"/images/admin/logo-gray.svg"} alt="" class="size-4 object-contain" />
             </span>
             <span class="staff-sidebar-label min-w-0 flex-1 truncate font-semibold tracking-tight">
-              Delivest
+              {gettext("Branches")}
             </span>
           </.link>
           <DelivestWeb.NewOrdersBell.new_orders_bell
@@ -163,19 +157,12 @@ defmodule DelivestWeb.StaffSidebar do
                     navigation_branch={@navigation_branch}
                     current_page={@current_page}
                     current_path={@current_path}
-                    scope_branch={@scope_branch}
+                    scope_branch={@navigation_scope}
                     return_source={@current_uri || @current_path}
                   />
-                  {if active, do: @page_navigation}
                 </.sidebar_details>
               <% else %>
-                <%= if @page_navigation && @current_page in entry.pages do %>
-                  <.sidebar_details id={"sidebar-group-#{entry.id}"} item={entry} open>
-                    {@page_navigation}
-                  </.sidebar_details>
-                <% else %>
-                  <.nav_link item={entry} current_page={@current_page} />
-                <% end %>
+                <.nav_link item={entry} current_page={@current_page} current_path={@current_path} />
               <% end %>
             </li>
           </ul>
@@ -197,11 +184,10 @@ defmodule DelivestWeb.StaffSidebar do
                   branches={@staff_branches}
                   selected={@navigation_branch && @navigation_branch.id}
                   current_path={@current_path}
-                  scope_branch={@scope_branch}
+                  scope_branch={@navigation_scope}
                   return_source={@current_uri || @current_path}
                   prepared_settings={@prepared_settings}
                 />
-                {if active, do: @page_navigation}
               </.sidebar_details>
             </li>
           </ul>
@@ -226,6 +212,8 @@ defmodule DelivestWeb.StaffSidebar do
   defp contextual_entry(%{kind: :group, items: items} = group, scope_branch, return_source) do
     %{group | items: Enum.map(items, &contextual_entry(&1, scope_branch, return_source))}
   end
+
+  defp contextual_entry(%{id: :dashboard} = item, _scope_branch, _return_source), do: item
 
   defp contextual_entry(%{path: path} = item, scope_branch, return_source) do
     %{
@@ -288,7 +276,7 @@ defmodule DelivestWeb.StaffSidebar do
       >
         <.icon name={@item.icon} class="staff-sidebar-menu-icon" />
         <span>{@item.label}</span>
-        <.icon name="chevron-right" class="staff-sidebar-disclosure" />
+        <.icon name="chevron-down" class="staff-sidebar-disclosure" />
       </summary>
       {render_slot(@inner_block)}
     </details>
@@ -309,17 +297,28 @@ defmodule DelivestWeb.StaffSidebar do
 
   attr :item, :map, required: true
   attr :current_page, :atom, default: nil
+  attr :current_path, :string, default: nil
 
   defp nav_link(assigns) do
     ~H"""
     <.link
+      id={if(@item.id == :network_overview, do: "sidebar-overview-network")}
       navigate={@item.path}
       title={@item.label}
       aria-label={@item.label}
       data-slot="sidebar-menu-button"
       data-sidebar="menu-button"
-      data-active={to_string(@current_page in @item.pages)}
-      aria-current={@current_page in @item.pages && "page"}
+      data-active={
+        to_string(
+          @current_page in @item.pages ||
+            (@item.id == :network_overview && DelivestWeb.StaffNav.network_report_path?(@current_path))
+        )
+      }
+      aria-current={
+        (@current_page in @item.pages ||
+           (@item.id == :network_overview && DelivestWeb.StaffNav.network_report_path?(@current_path))) &&
+          "page"
+      }
       class="staff-sidebar-button"
     >
       <.icon name={@item.icon} class="staff-sidebar-menu-icon" />

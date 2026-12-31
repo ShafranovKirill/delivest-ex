@@ -15158,3 +15158,12 @@ msgstr "Отчёт временно недоступен"
 
 msgid "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."
 msgstr "Платежи относятся к дате подтверждения. Выручка от продаж учитывает завершённые заказы по дате создания заказа."
+
+msgid "Showing up to 100 items"
+msgstr "Показано до 100 позиций"
+
+msgid "First branch"
+msgstr "Первый филиал"
+
+msgid "Second branch"
+msgstr "Второй филиал"

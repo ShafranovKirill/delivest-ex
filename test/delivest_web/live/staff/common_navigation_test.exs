@@ -173,8 +173,10 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
       assert Enum.count(pages, &(&1.id == :statistics)) ==
                if("statistics.read" in permissions, do: 1, else: 0)
 
-      assert Enum.any?(pages, &(&1.id == :network_sales)) ==
+      assert Enum.any?(pages, &(&1.id == :network_overview)) ==
                "franchise.read" in permissions
+
+      refute Enum.any?(pages, &(&1.id == :network_sales))
 
       if "statistics.read" in permissions do
         assert Enum.find(pages, &(&1.id == :statistics)).path ==
@@ -239,7 +241,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
              [:statistics, :analytics_acquisition]
   end
 
-  test "network analytics uses all franchise branches with franchise permission" do
+  test "network navigation stays flat while legacy reports remain direct URLs" do
     allowed = insert(:branch)
     other = insert(:branch)
 
@@ -254,23 +256,23 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     insert(:staff_branch, staff: staff, branch: allowed)
     staff = Repo.preload(staff, [:role, :branches])
 
-    assert :network_sources in Enum.map(network_report_entries(staff), & &1.id)
+    assert Enum.map(network_report_entries(staff), & &1.id) == [:network_overview]
 
     assert {:ok, _} = Features.configure("yandex_ads", :franchise, true, actor: "test")
     assert {:ok, _} = Features.configure("yandex_costs", :franchise, true, actor: "test")
-    assert :network_advertising in Enum.map(network_report_entries(staff), & &1.id)
+    assert Enum.map(network_report_entries(staff), & &1.id) == [:network_overview]
 
     assert {:ok, _} =
              Features.configure("analytics_links", {:branch, allowed.id}, true, actor: "test")
 
-    assert :network_sources in Enum.map(network_report_entries(staff), & &1.id)
+    assert Enum.map(network_report_entries(staff), & &1.id) == [:network_overview]
 
     assert {:ok, _} = Features.configure("analytics_extended", :franchise, true, actor: "test")
 
     assert {:ok, _} =
              Features.configure("analytics_extended", {:branch, allowed.id}, true, actor: "test")
 
-    assert :network_customers in Enum.map(network_report_entries(staff), & &1.id)
+    assert Enum.map(network_report_entries(staff), & &1.id) == [:network_overview]
 
     limited = insert(:staff, role: insert(:role, permissions: ["statistics.read"]))
     insert(:staff_branch, staff: limited, branch: allowed)
@@ -288,8 +290,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
   defp network_report_entries(staff) do
     DelivestWeb.StaffNav.entries(staff, nil)
     |> Enum.flat_map(& &1.entries)
-    |> Enum.find(&(&1.id == :network_reports))
-    |> then(fn group -> if group, do: group.items, else: [] end)
+    |> Enum.filter(&(&1.id == :network_overview))
   end
 
   test "advertising feature link requires franchise viewing" do
@@ -320,10 +321,10 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
       insert(:staff, role: insert(:role, permissions: ["statistics.network"]))
       |> Repo.preload([:role, :branches])
 
-    assert :network_summary in Enum.map(network_report_entries(franchise_reader), & &1.id)
+    assert Enum.map(network_report_entries(franchise_reader), & &1.id) == [:network_overview]
     assert network_report_entries(old_network_reader) == []
 
-    assert DelivestWeb.CommandSearch.run(franchise_reader, nil, "Sales")
+    refute DelivestWeb.CommandSearch.run(franchise_reader, nil, "Sales")
            |> Enum.flat_map(& &1.items)
            |> Enum.any?(&(&1.path == "/staff/network/sales"))
 
@@ -366,19 +367,23 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            }
   end
 
-  test "global statistics renders franchise report without an active branch", %{conn: conn} do
+  test "unscoped statistics resolves the working branch and network stays explicit", %{conn: conn} do
+    assert {:ok, _} = Features.configure("analytics_franchise", :franchise, true, actor: "host")
     branch = insert(:branch)
-    conn = login(conn, ["franchise.read"], [branch])
+    conn = login(conn, ["franchise.read", "statistics.read"], [branch])
 
-    assert {:error, {:redirect, %{to: "/staff/network?period=today"}}} =
+    expected = "/staff/b/#{branch.slug}/statistics?period=today"
+
+    assert {:error, {:redirect, %{to: ^expected}}} =
              live(conn, ~p"/staff/statistics?period=today")
 
     {:ok, view, _} = live(conn, "/staff/network?period=today")
 
     assert has_element?(view, "#statistics-filter")
 
-    assert has_element?(view, "#header-network-scope")
-    assert has_element?(view, "#header-network-return[href='/staff/b/#{branch.slug}/dashboard']")
+    assert has_element?(view, "#header-branch-static .staff-branch-name", branch.name)
+    refute has_element?(view, "#network-compare-button")
+    refute has_element?(view, "#network-overview-tabs")
     refute has_element?(view, "#statistics-scope")
   end
 
@@ -387,7 +392,12 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
   } do
     branch = insert(:branch)
     conn = login(conn, ["statistics.read"], [branch])
-    assert {:error, {:redirect, _}} = live(conn, ~p"/staff/statistics")
+
+    expected = "/staff/b/#{branch.slug}/statistics"
+
+    assert {:error, {:redirect, %{to: ^expected}}} =
+             live(conn, ~p"/staff/statistics")
+
     {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/statistics")
     assert has_element?(view, "#statistics-sales-detail")
     assert has_element?(view, "#header-branch-static")
@@ -395,15 +405,15 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     refute has_element?(view, "#sidebar-section-nav-analytics_comparison")
   end
 
-  test "network reader without branch grants has no branch return link", %{conn: conn} do
-    branch = insert(:branch)
+  test "network reader without branch grants has no branch selector", %{conn: conn} do
+    insert(:branch)
     conn = login(conn, ["franchise.read"], [])
 
     {:ok, view, _} = live(conn, ~p"/staff/network")
 
-    assert has_element?(view, "#header-network-scope")
-    refute has_element?(view, "#header-network-return")
-    refute has_element?(view, "#header-network-return[href='/staff/b/#{branch.slug}/dashboard']")
+    refute has_element?(view, "#header-branch")
+    refute has_element?(view, "#header-branch-static")
+    refute has_element?(view, "#header-network-scope")
   end
 
   test "network navigation rerenders without SQL", %{conn: conn} do
@@ -515,14 +525,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     assert URI.parse(target).path == "/staff/network/channels"
     {:ok, channels, _} = live(conn, target)
 
-    assert has_element?(channels, "#sidebar-group-network_reports[open]")
-
-    assert has_element?(
-             channels,
-             "#sidebar-section-nav-network_channels[aria-current='page'][href^='/staff/network/channels?']"
-           )
-
-    assert_sidebar_period(channels, "#sidebar-section-nav-network_sources")
+    assert has_element?(channels, "#sidebar-overview-network[data-active='true']")
   end
 
   defp assert_sidebar_period(view, selector) do
@@ -588,42 +591,27 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            }
   end
 
-  test "marketing hub requires explicit allowed branch selection", %{conn: conn} do
+  test "marketing hub defaults to the working branch and rejects inaccessible selection", %{
+    conn: conn
+  } do
     allowed = insert(:branch)
     denied = insert(:branch)
     conn = login(conn, ["stocks.read"], [allowed])
 
     {:ok, view, _} = live(conn, ~p"/staff/marketing")
-    assert has_element?(view, "#marketing-choose-branch")
+    refute has_element?(view, "#marketing-choose-branch")
     assert has_element?(view, "#staff-header-page-title")
     refute has_element?(view, "#staff-page-header h1")
 
-    assert has_element?(
-             view,
-             "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{allowed.slug}%2Fstocks']"
-           )
-
     refute has_element?(view, "#marketing-navigation")
-
-    assert has_element?(
-             view,
-             "#marketing-branches a[href='/staff/marketing?branch=#{allowed.slug}']"
-           )
+    assert has_element?(view, "#marketing-areas a[href='/staff/b/#{allowed.slug}/stocks']")
 
     {:ok, selected, _} = live(conn, ~p"/staff/marketing?branch=#{allowed.slug}")
 
-    assert has_element?(
-             selected,
-             "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{allowed.slug}%2Fstocks']"
-           )
+    assert has_element?(selected, "#marketing-areas a[href='/staff/b/#{allowed.slug}/stocks']")
 
     {:ok, rejected, _} = live(conn, ~p"/staff/marketing?branch=#{denied.slug}")
     refute has_element?(rejected, "#staff-section-navigation a[href*='/#{denied.slug}/stocks']")
-
-    assert has_element?(
-             rejected,
-             "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{allowed.slug}%2Fstocks']"
-           )
   end
 
   test "marketing hub keeps stocks available without notifications and closes a disabled section",
@@ -708,12 +696,12 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
       assert has_element?(
                view,
-               "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fstocks']"
+               "#staff-section-navigation a[href='/staff/b/#{branch.slug}/stocks']"
              )
 
       assert has_element?(
                view,
-               "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fadvertising-links']"
+               "#staff-section-navigation a[href='/staff/b/#{branch.slug}/advertising-links']"
              )
 
       refute has_element?(view, "#marketing-navigation")
@@ -722,12 +710,12 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
       assert has_element?(
                scoped,
-               "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fstocks']"
+               "#staff-section-navigation a[href='/staff/b/#{branch.slug}/stocks']"
              )
 
       assert has_element?(
                scoped,
-               "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fadvertising-links']"
+               "#staff-section-navigation a[href='/staff/b/#{branch.slug}/advertising-links']"
              )
     end
 
@@ -740,7 +728,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              clients,
-             "#staff-section-navigation.staff-tabs-box.rounded-none .staff-tab-active"
+             "#staff-section-navigation.staff-header-route-tabs .staff-tab-active"
            )
 
     refute has_element?(clients, "#staff-section-navigation > span")
@@ -803,7 +791,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              view,
-             "#staff-section-navigation a[href^='/staff/branches/select?'][href*='from=%2Fstaff%2Fb%2F#{branch.slug}%2Fpromotions']"
+             "#staff-section-navigation a[href='/staff/b/#{branch.slug}/promotions']"
            )
 
     refute has_element?(
@@ -847,16 +835,16 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     end
   end
 
-  test "marketing child without active branch keeps its section through branch selection", %{
+  test "marketing child without a branch parameter uses the working branch", %{
     conn: conn
   } do
     branch = insert(:branch)
     conn = login(conn, ["stocks.read"], [branch])
 
     {:ok, view, _} = live(conn, ~p"/staff/marketing?section=stocks")
-    assert has_element?(view, "#nav-section-main a[href='/staff/marketing?section=stocks']")
+    refute has_element?(view, "#marketing-choose-branch")
     assert has_element?(view, "#marketing-branches a[href='/staff/b/#{branch.slug}/stocks']")
-    refute has_element?(view, "#nav-section-main a[href='/staff/b/#{branch.slug}/stocks']")
+    assert has_element?(view, "#marketing-areas a[href='/staff/b/#{branch.slug}/stocks']")
   end
 
   test "settings sidebar replaces branch, delivery and integration entries", %{conn: conn} do
@@ -1011,7 +999,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              admin,
-             "#settings-navigation.staff-tabs-box.rounded-none .staff-tab-active"
+             ".staff-header-title-wrap .staff-header-title-picker .staff-header-title-option[aria-current='page']"
            )
 
     assert has_element?(admin, "#data-system-content #audit-events")
@@ -1033,11 +1021,11 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
         ] do
       assert has_element?(
                admin,
-               "main #data-system-navigation #data-system-action-#{id}[href='#{path}']"
+               "#staff-context-navigation #data-system-navigation #data-system-action-#{id}[href='#{path}']"
              )
     end
 
-    refute has_element?(admin, "#staff-context-navigation #data-system-navigation")
+    assert has_element?(admin, "#staff-context-navigation #data-system-navigation")
     refute has_element?(admin, "#main-sidebar #data-system-navigation")
 
     {:ok, transfer, _} = live(admin_conn, "/staff/settings/data-transfer?branch=#{branch.slug}")
@@ -1048,7 +1036,11 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            )
 
     assert has_element?(transfer, "#data-transfer-franchise[href='/staff/franchise/snapshot']")
-    assert has_element?(transfer, "main #data-system-action-data_transfer[aria-current='page']")
+
+    assert has_element?(
+             transfer,
+             "#staff-context-navigation #data-system-action-data_transfer[aria-current='page']"
+           )
 
     {:ok, branch_snapshot, _} = live(admin_conn, "/staff/branches/#{branch.slug}/edit/snapshot")
 
@@ -1068,7 +1060,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              network_transfer,
-             "#data-transfer-branch[href^='/staff/branches/select?'][href*='return_to=%2Fstaff%2Fsettings%2Fdata-transfer']"
+             "#data-transfer-branch[href='/staff/branches/#{branch.slug}/edit/snapshot']"
            )
 
     assert has_element?(network_transfer, "#data-transfer-franchise")
@@ -1084,6 +1076,19 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(branch_transfer, "#data-transfer-branch")
     refute has_element?(branch_transfer, "#data-transfer-franchise")
+
+    assert has_element?(
+             branch_transfer,
+             "#staff-context-navigation #data-system-navigation #data-system-action-data_transfer[aria-current='page']"
+           )
+
+    assert branch_transfer
+           |> render()
+           |> LazyHTML.from_fragment()
+           |> LazyHTML.query("#data-system-navigation a")
+           |> length() == 1
+
+    refute has_element?(branch_transfer, "#data-system-action-events")
 
     reader_conn = login(conn, ["branches.read"], [branch], branch.id)
 
@@ -1175,7 +1180,12 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
            )
 
     assert has_element?(logs, "#sidebar-settings-nav-system[aria-current='page']")
-    assert has_element?(logs, "main #data-system-action-events[aria-current='page']")
+
+    assert has_element?(
+             logs,
+             "#staff-context-navigation #data-system-action-events[aria-current='page']"
+           )
+
     refute has_element?(logs, "#data-system-action-data_transfer")
     refute has_element?(logs, "#sidebar-group-data-system")
     refute has_element?(logs, "#group-data-system")

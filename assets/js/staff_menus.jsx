@@ -93,7 +93,7 @@ export function positionStaffMenu(trigger, popup, kind) {
         offset(profile ? 8 : 6), flip({ padding: 8 }), shift({ padding: 8 }),
         size({ padding: 8, apply({ availableHeight, availableWidth, rects }) {
           if (!active) return;
-          const width = profile ? (desktopProfile ? 280 : rects.reference.width) : 320;
+          const width = profile ? (desktopProfile ? 304 : rects.reference.width) : 320;
           popup.style.width = Math.min(width, availableWidth) + "px";
           popup.style.maxHeight = Math.max(0, availableHeight) + "px";
         } }),

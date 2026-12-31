@@ -3,6 +3,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Bonuses do
 
   alias Delivest.{Gateway, Identity}
   alias DelivestWeb.Staff.MarketingLive.Navigation
+  alias DelivestWeb.Hooks.StaffActiveBranch
 
   @impl true
   def mount(_params, _session, socket) do
@@ -33,8 +34,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Bonuses do
 
   @impl true
   def handle_params(params, _url, socket) do
-    navigation_branch =
-      Enum.find(socket.assigns.staff_branches, &(&1.slug == params["branch"]))
+    navigation_branch = StaffActiveBranch.for_params(socket.assigns, params)
 
     {:noreply,
      socket

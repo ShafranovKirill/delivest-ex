@@ -53,8 +53,9 @@ defmodule DelivestWeb.Staff.StaffBranchPreferenceTest do
       |> init_test_session(%{"staff_id" => other.id, "active_branch_id" => second.id})
       |> get("/staff")
 
-    assert redirected_to(shared_device) == "/staff/branches/select"
-    assert get_session(shared_device, :active_branch_id) == nil
+    fallback = Enum.min_by([first, second], &{String.downcase(&1.name), &1.id})
+    assert redirected_to(shared_device) == "/staff/b/#{fallback.slug}/dashboard"
+    assert get_session(shared_device, :active_branch_id) == fallback.id
     assert Repo.get!(Staff, other.id).last_selected_branch_id == nil
   end
 
@@ -96,7 +97,7 @@ defmodule DelivestWeb.Staff.StaffBranchPreferenceTest do
       |> init_test_session(%{"staff_id" => staff.id})
       |> get("/staff/branches/all")
 
-    assert redirected_to(network) == "/staff/dashboard"
+    assert redirected_to(network) == "/staff/network"
     assert Repo.get!(Staff, staff.id).last_selected_branch_id == first.id
   end
 
@@ -164,6 +165,28 @@ defmodule DelivestWeb.Staff.StaffBranchPreferenceTest do
     assert redirected_to(restored) == "/staff/b/#{first.slug}/dashboard"
     assert get_session(restored, :active_branch_id) == first.id
     assert Repo.get!(Staff, staff.id).last_selected_branch_id == second.id
+  end
+
+  test "working branch falls back by name and id, then disappears with no grants", ctx do
+    %{conn: conn, staff: staff, first: first, second: second} = ctx
+
+    renamed = [
+      Repo.update!(Ecto.Changeset.change(first, name: "Zulu")),
+      Repo.update!(Ecto.Changeset.change(second, name: "Alpha"))
+    ]
+
+    expected = Enum.min_by(renamed, &{String.downcase(&1.name), &1.id})
+
+    fresh_staff = Staff |> Repo.get!(staff.id) |> Repo.preload([:role, :branches], force: true)
+    assert DelivestWeb.Hooks.StaffActiveBranch.working_branch(fresh_staff).id == expected.id
+
+    Repo.delete_all(from(sb in StaffBranch, where: sb.staff_id == ^staff.id))
+    Cachex.del(:staff_cache, staff.id)
+    fresh_staff = Staff |> Repo.get!(staff.id) |> Repo.preload([:role, :branches], force: true)
+    assert DelivestWeb.Hooks.StaffActiveBranch.working_branch(fresh_staff) == nil
+
+    denied = conn |> init_test_session(%{"staff_id" => staff.id}) |> get("/staff")
+    assert redirected_to(denied) == "/staff/branches/select"
   end
 
   test "logging in as another actor clears the previous session branch", ctx do

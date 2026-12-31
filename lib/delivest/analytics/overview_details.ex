@@ -76,18 +76,37 @@ defmodule Delivest.Analytics.OverviewDetails do
         :categories -> {"i.category_id::text", "max(i.category_name)"}
       end
 
+    {select, grouping, ordering} =
+      if scope == :network do
+        {
+          "s.branch_id::text,s.branch_name,#{key},#{title}",
+          "s.branch_id,s.branch_name,#{key}",
+          "5 DESC,1,3 NULLS FIRST"
+        }
+      else
+        {"#{key},#{title}", key, "3 DESC,1 NULLS FIRST"}
+      end
+
     Repo.query!(
       base_sql(scope) <>
         """
-        SELECT #{key},#{title},sum(i.price*i.quantity)::bigint,
+        SELECT #{select},sum(i.price*i.quantity)::bigint,
           count(DISTINCT s.id)::bigint,sum(i.quantity)::bigint
         FROM selected s JOIN order_items i ON i.order_id=s.id
         WHERE s.status='completed'
-        GROUP BY #{key} ORDER BY 3 DESC LIMIT 100
+        GROUP BY #{grouping} ORDER BY #{ordering} LIMIT 100
         """,
       [ids, from, to]
     ).rows
-    |> Enum.map(fn [key, title, revenue, orders, quantity] ->
+    |> Enum.map(fn row ->
+      {branch, [key, title, revenue, orders, quantity]} =
+        if scope == :network do
+          [branch_id, branch_name | details] = row
+          {%{branch_id: branch_id, branch_name: branch_name}, details}
+        else
+          {%{}, row}
+        end
+
       %{
         key: key,
         title: title,
@@ -96,6 +115,7 @@ defmodule Delivest.Analytics.OverviewDetails do
         quantity: quantity,
         revenue_basis: :gross_before_refunds
       }
+      |> Map.merge(branch)
     end)
   end
 

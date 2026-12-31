@@ -76,8 +76,8 @@ defmodule DelivestWeb.Staff.StatisticsLive.SalesChart do
         label={@title || metric_label(@metric)}
         height="h-80"
       >
-        <details class="mt-2 text-xs">
-          <summary class="cursor-pointer">{gettext("Chart data")}</summary>
+        <DelivestWeb.Staff.Disclosure.section id={@chart_id <> "-data"} class="mt-2 text-xs">
+          <:title>{gettext("Chart data")}</:title>
           <div class="max-h-64 overflow-auto">
             <table class="staff-table staff-table-xs w-full">
               <thead>
@@ -102,7 +102,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.SalesChart do
               </tbody>
             </table>
           </div>
-        </details>
+        </DelivestWeb.Staff.Disclosure.section>
       </.analytics_chart>
     </section>
     """

@@ -3,6 +3,7 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
 
   alias Delivest.Identity
   alias DelivestWeb.StaffBranchPath
+  alias DelivestWeb.Hooks.StaffActiveBranch
   alias DelivestWeb.Staff.DataSystemNavigation
 
   @impl true
@@ -24,7 +25,7 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
   def handle_params(params, _uri, socket) do
     staff = socket.assigns.current_staff
     branches = socket.assigns.staff_branches
-    selected = Enum.find(branches, &(&1.slug == params["branch"]))
+    selected = StaffActiveBranch.for_params(socket.assigns, params)
 
     if params["branch"] && is_nil(selected) do
       {:noreply,
@@ -72,6 +73,16 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
     end
   end
 
+  def staff_page_navigation(assigns) do
+    ~H"""
+    <DataSystemNavigation.tabs
+      active={:data_transfer}
+      staff={@current_staff}
+      scope_branch={@settings_scope_branch}
+    />
+    """
+  end
+
   @impl true
   def render(assigns) do
     rows =
@@ -88,11 +99,6 @@ defmodule DelivestWeb.Staff.SettingsLive.DataTransfer do
 
     ~H"""
     <div id="data-transfer-content" class="space-y-6">
-      <DataSystemNavigation.tabs
-        active={:data_transfer}
-        staff={@current_staff}
-        scope_branch={@settings_scope_branch}
-      />
       <.table id="data-transfer-directions" rows={@transfers}>
         <:col :let={{_, title, _, _}} label={gettext("Snapshot")}>{title}</:col>
         <:col :let={{_, _, scope, _}} label={gettext("Scope")}>{scope}</:col>

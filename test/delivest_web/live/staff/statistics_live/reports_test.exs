@@ -80,6 +80,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
 
   test "franchise tab needs network permission and feature gate", %{conn: conn} do
     branch = insert(:branch)
+    insert(:branch)
     assert {:ok, _} = Features.configure("analytics_franchise", :franchise, true, actor: "host")
 
     assert {:ok, _} =
@@ -90,10 +91,21 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportsTest do
     {:ok, analyst_branch, _} = live(analyst_conn, ~p"/staff/b/#{branch}/statistics")
     refute has_element?(analyst_branch, "#statistics-tab-franchise")
     manager_conn = login(conn, ["statistics.read", "franchise.read"], branch)
-    {:ok, manager, _} = live(manager_conn, ~p"/staff/network/comparison?period=today")
-    assert has_element?(manager, "#statistics-report-state")
-    refute has_element?(manager, "#statistics-scope")
-    refute has_element?(manager, "select[name=branch_id]")
+
+    assert {:error, {:redirect, %{to: target}}} =
+             live(manager_conn, ~p"/staff/network/comparison?period=today")
+
+    assert URI.parse(target).path == "/staff/network"
+
+    assert URI.decode_query(URI.parse(target).query) == %{
+             "branches" => "compare",
+             "period" => "today"
+           }
+
+    {:ok, manager, _} = live(manager_conn, target)
+    assert has_element?(manager, "#network-comparison-panel")
+    assert has_element?(manager, "#network-compare-left")
+    assert has_element?(manager, "#network-compare-right")
   end
 
   test "franchise ranking and exact table use filtered report branch rows", %{conn: conn} do

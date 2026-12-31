@@ -219,7 +219,7 @@ defmodule DelivestWeb.StaffNav do
     (settings_entries(staff, branch) ++
        frontpad ++
        menu_items(staff, branch) ++
-       network_report_items(staff) ++ legacy)
+       Enum.reject([network_overview_entry(staff)], &is_nil/1) ++ legacy)
     |> Enum.reject(&(is_nil(branch) and &1.id == :statistics))
     |> Enum.filter(&visible_capability?(&1, features))
     |> Enum.uniq_by(& &1.id)
@@ -317,11 +317,7 @@ defmodule DelivestWeb.StaffNav do
   def network_report_path?(_), do: false
 
   def local_navigation_entries(assigns) do
-    navigation_branch =
-      if network_analytics_path?(assigns.current_path) or
-           network_report_path?(assigns.current_path),
-         do: nil,
-         else: assigns.navigation_branch || assigns.branch
+    navigation_branch = assigns.navigation_branch || assigns.branch
 
     navigation_branch = navigation_branch && Identity.prepare_branch_form(navigation_branch)
 
@@ -343,7 +339,7 @@ defmodule DelivestWeb.StaffNav do
         items =
           cond do
             network_report_path?(assigns.current_path) ->
-              if(group && group.id == :network_reports, do: group.items, else: [])
+              []
 
             not is_nil(active_setting(assigns.current_path)) ->
               []
@@ -419,6 +415,7 @@ defmodule DelivestWeb.StaffNav do
               assigns.return_source
             ),
           label: item.label,
+          icon: item.icon,
           active: active_local?(item, assigns.current_page, assigns.current_path),
           group: Map.get(item, :navigation_group),
           title_group: Map.get(item, :title_group)
@@ -578,7 +575,7 @@ defmodule DelivestWeb.StaffNav do
               [find.(:statistics) | analytics_entries(staff, branch)]
             )
         ),
-        network_report_group(staff)
+        network_overview_entry(staff)
       ]
       |> Enum.reject(&is_nil/1)
 
@@ -592,144 +589,13 @@ defmodule DelivestWeb.StaffNav do
   defp primary_label(nil, _label), do: nil
   defp primary_label(item, label), do: %{item | label: label}
 
-  defp network_report_group(staff) do
-    case network_report_items(staff) do
-      [] ->
-        nil
-
-      items ->
-        %{
-          kind: :group,
-          id: :network_reports,
-          label: gettext("Network overview"),
-          icon: "hero-globe-alt",
-          items: items
-        }
+  defp network_overview_entry(staff) do
+    if Identity.can_view_franchise?(staff) and Features.enabled?("analytics_basic", :franchise) do
+      item(:network_overview, "/staff/network", "hero-globe-alt", gettext("Network overview"))
+      |> Map.put(:pages, [:network_overview])
+      |> Map.put(:read_permissions, ["franchise.read"])
     end
   end
-
-  def network_report_items(staff) do
-    if Identity.can_view_franchise?(staff) do
-      branch_ids = Enum.map(Identity.list_franchise_branches(), & &1.id)
-
-      enabled =
-        Features.enabled_branches_many(
-          ~w(analytics_basic analytics_extended analytics_franchise analytics_links analytics_funnel promotions loyalty),
-          branch_ids
-        )
-
-      [
-        network_report(
-          :network_summary,
-          "",
-          pgettext("sales statistics", "Summary"),
-          gettext("Sales")
-        ),
-        network_report(
-          :network_comparison,
-          "comparison",
-          gettext("Branch comparison"),
-          gettext("Sales")
-        ),
-        network_report(:network_sales, "sales", gettext("Sales"), gettext("Sales")),
-        network_report(:network_products, "products", gettext("Products"), gettext("Sales")),
-        network_report(
-          :network_categories,
-          "categories",
-          gettext("Categories"),
-          gettext("Sales")
-        ),
-        network_report(:network_orders, "orders", gettext("Orders"), gettext("Sales")),
-        network_report(
-          :network_cancellations,
-          "cancellations",
-          gettext("Cancellations"),
-          gettext("Sales")
-        ),
-        network_report(:network_money, "money", gettext("Money"), gettext("Finance")),
-        network_report(:network_payments, "payments", gettext("Payments"), gettext("Finance")),
-        network_report(:network_refunds, "refunds", gettext("Refunds"), gettext("Finance")),
-        network_report(:network_receipts, "receipts", gettext("Receipts"), gettext("Finance")),
-        network_report(:network_channels, "channels", gettext("Channels"), gettext("Audience")),
-        network_report(:network_sources, "sources", gettext("Sources"), gettext("Audience")),
-        network_report(:network_funnel, "funnel", gettext("Sales funnel"), gettext("Audience")),
-        network_report(:network_customers, "customers", gettext("Buyers"), gettext("Audience")),
-        network_report(:network_delivery, "delivery", gettext("Delivery"), gettext("Operations")),
-        network_report(
-          :network_promotions,
-          "promotions",
-          gettext("Promotions"),
-          gettext("Operations")
-        ),
-        network_report(:network_loyalty, "loyalty", gettext("Loyalty"), gettext("Operations")),
-        network_report(
-          :network_advertising,
-          "advertising",
-          gettext("Advertising"),
-          gettext("Operations")
-        )
-      ]
-      |> Enum.filter(&network_report_feature?(&1, enabled))
-    else
-      []
-    end
-  end
-
-  defp network_report(id, suffix, label, navigation_group) do
-    path = if suffix == "", do: "/staff/network", else: "/staff/network/#{suffix}"
-
-    item(id, path, "hero-chart-bar", label)
-    |> Map.merge(%{
-      parent: :network_reports,
-      navigation_group: navigation_group,
-      read_permissions: ["franchise.read"],
-      switch_rule: :network
-    })
-  end
-
-  defp network_report_feature?(%{id: id}, enabled) do
-    case id do
-      :network_comparison ->
-        network_feature_enabled?(enabled, "analytics_franchise")
-
-      :network_channels ->
-        network_feature_enabled?(enabled, "analytics_extended")
-
-      :network_sources ->
-        network_feature_enabled?(enabled, "analytics_links")
-
-      :network_funnel ->
-        network_feature_enabled?(enabled, "analytics_funnel")
-
-      :network_customers ->
-        network_feature_enabled?(enabled, "analytics_extended")
-
-      :network_advertising ->
-        Features.enabled?("yandex_costs", :franchise)
-
-      :network_promotions ->
-        network_feature_enabled?(enabled, "promotions")
-
-      :network_loyalty ->
-        network_feature_enabled?(enabled, "loyalty")
-
-      id
-      when id in [
-             :network_money,
-             :network_payments,
-             :network_refunds,
-             :network_receipts,
-             :network_delivery
-           ] ->
-        true
-
-      _ ->
-        network_feature_enabled?(enabled, "analytics_basic")
-    end
-  end
-
-  defp network_feature_enabled?(enabled, key),
-    do: MapSet.size(Map.get(enabled, key, MapSet.new())) > 0
 
   defp legacy_entries(staff, branch, marketing_branch, features) do
     marketing_features = if branch && branch == marketing_branch, do: features

@@ -29,10 +29,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLiveTest do
         assert has_element?(view, "#network-operations-rows")
         assert has_element?(view, "#staff-page-header")
 
-        assert has_element?(
-                 view,
-                 "#sidebar-group-network_reports [aria-current='page'][href^='#{path}']"
-               )
+        assert has_element?(view, "#sidebar-overview-network[data-active='true']")
 
         refute has_element?(view, "#network-operations [phx-click='refund']")
         refute has_element?(view, "#network-operations [phx-click='delete']")
@@ -310,10 +307,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLiveTest do
     assert has_element?(promotions, "#network-operations-error")
     refute has_element?(promotions, "#network-operations-rows")
 
-    refute has_element?(
-             promotions,
-             "#sidebar-group-network_reports a[href^='/staff/network/promotions']"
-           )
+    refute has_element?(promotions, "#main-sidebar a[href^='/staff/network/promotions']")
 
     assert {:ok, _} = Features.configure("promotions", {:branch, first.id}, true, actor: "host")
     promotions |> element("#network-operations-retry") |> render_click()

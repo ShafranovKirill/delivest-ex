@@ -154,16 +154,20 @@ defmodule DelivestWeb.Staff.IntegrationLive.Iiko do
     """
   end
 
+  def staff_page_navigation(assigns) do
+    ~H"""
+    <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
+      <:tab value={:settings}>{gettext("Settings")}</:tab>
+      <:tab value={:menu}>{gettext("Menu")}</:tab>
+      <:tab value={:journal}>{gettext("Request journal")}</:tab>
+    </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
     <div class="space-y-6">
-      <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
-        <:tab value={:settings}>{gettext("Settings")}</:tab>
-        <:tab value={:menu}>{gettext("Menu")}</:tab>
-        <:tab value={:journal}>{gettext("Request journal")}</:tab>
-      </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
-
       <.live_component
         :if={@tab == :settings}
         module={HealthComponent}

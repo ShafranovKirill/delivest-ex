@@ -202,8 +202,6 @@
   .staff-spinner { animation: none; }
 }
 
-#header-branch-picker [data-slot="input-group"] { margin-bottom: 0.5rem; }
-#header-branch-picker [data-slot="input-group-control"] { font-size: 1rem; }
 .foundation-shell #flash-group [role="alert"] > .staff-alert {
   border: 1px solid var(--staff-border);
   border-radius: var(--staff-radius);

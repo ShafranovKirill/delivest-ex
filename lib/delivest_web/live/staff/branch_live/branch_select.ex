@@ -9,7 +9,33 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
 
   @impl true
   def mount(params, _session, socket) do
-    {:ok, load_choices(socket, params)}
+    socket = load_choices(socket, params)
+    working = socket.assigns[:working_branch]
+
+    entry =
+      Enum.find(socket.assigns.entries, fn %{branch: branch, kitchen?: available?} ->
+        (available? and working) && branch.id == working.id
+      end)
+
+    destination =
+      cond do
+        is_nil(entry) ->
+          nil
+
+        socket.assigns.from ->
+          case StaffBranchPath.selection_destination(socket.assigns.from, entry.branch.slug) do
+            {:ok, path} -> path
+            _ -> nil
+          end
+
+        socket.assigns.to ->
+          "/staff/b/#{entry.branch.slug}" <> socket.assigns.to
+
+        true ->
+          nil
+      end
+
+    {:ok, if(destination, do: redirect(socket, to: destination), else: socket)}
   end
 
   defp load_choices(socket, params) do

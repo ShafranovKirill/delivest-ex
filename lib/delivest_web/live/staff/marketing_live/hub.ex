@@ -2,6 +2,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
   use DelivestWeb, :live_view
 
   alias DelivestWeb.Staff.MarketingLive.Navigation
+  alias DelivestWeb.Hooks.StaffActiveBranch
 
   @impl true
   def mount(_params, _session, socket) do
@@ -43,7 +44,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
 
   @impl true
   def handle_params(params, _url, socket) do
-    branch = Enum.find(socket.assigns.staff_branches, &(&1.slug == params["branch"]))
+    branch = StaffActiveBranch.for_params(socket.assigns, params)
 
     section =
       case params["section"] do
