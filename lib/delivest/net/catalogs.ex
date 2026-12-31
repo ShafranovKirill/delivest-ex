@@ -237,24 +237,12 @@ defmodule Delivest.Net.Catalogs do
   end
 
   defp build(branch_id) do
-    menu =
-      branch_id
-      |> Net.list_category_for_branch(preload: [products: :media])
-      |> MenuView.build(Delivest.Net.ProductTags.menu_tags())
-
+    categories = Net.list_category_for_branch(branch_id, preload: [products: :media])
+    tags = Delivest.Net.ProductTags.menu_tags()
     settings = Popular.get_settings(branch_id)
     ids = if settings.mode == :off, do: [], else: popular_ids(settings, branch_id)
-    selected = MapSet.new(ids)
-
-    menu =
-      Enum.map(menu, fn category ->
-        Map.update!(category, :products, fn products ->
-          Enum.map(
-            products,
-            &Map.put(&1, :popular, settings.show_in_cart and MapSet.member?(selected, &1.id))
-          )
-        end)
-      end)
+    selected = if settings.show_in_cart, do: MapSet.new(ids), else: MapSet.new()
+    menu = MenuView.build(categories, tags, selected)
 
     if settings.show_in_menu and ids != [] do
       by_id = menu |> Enum.flat_map(& &1.products) |> Map.new(&{&1.id, &1})

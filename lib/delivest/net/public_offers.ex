@@ -269,15 +269,12 @@ defmodule Delivest.Net.PublicOffers do
         products
         |> Enum.reject(&(Map.get(&1, :is_combo, false) and crm_route?))
         |> Enum.map(fn product ->
-          product
-          |> Map.put(
-            :popular,
-            if(popular,
-              do: MapSet.member?(popular, product.id),
-              else: Map.get(product, :popular, false)
-            )
-          )
-          |> PublicOffer.data(stopped)
+          product =
+            if popular,
+              do: %{product | popular: MapSet.member?(popular, product.id)},
+              else: product
+
+          PublicOffer.data(product, stopped)
         end)
       end)
     end)
