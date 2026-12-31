@@ -8,6 +8,22 @@ defmodule Delivest.Net.SharedOwnership do
   def branches(type, id),
     do: Relations.list_source_ids(type, id, "Branch") |> Enum.uniq() |> Enum.sort()
 
+  def branches_by_id(_type, []), do: %{}
+
+  def branches_by_id(type, ids) when is_list(ids) do
+    ids = Enum.uniq(ids)
+
+    owners =
+      from(o in subquery(Relations.owners_query(type)),
+        where: o.id in ^ids,
+        select: {o.id, o.owner_ids}
+      )
+      |> Repo.all()
+      |> Map.new()
+
+    Map.new(ids, &{&1, Map.get(owners, &1, [])})
+  end
+
   def lock!(schema, ids) do
     unless Repo.in_transaction?(), do: raise(ArgumentError, "target locks require a transaction")
     ids = Enum.uniq(ids)

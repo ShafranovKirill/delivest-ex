@@ -30,6 +30,69 @@ defmodule Delivest.Net.ProductsTest do
   end
 
   describe "list_staff_products_for_branch/4" do
+    test "branch category preloads hide another branch's category without hiding products" do
+      staff = staff_with_permissions(["products.read"])
+      branch = insert(:branch)
+      other_branch = insert(:branch)
+      insert(:staff_branch, staff: staff, branch: branch)
+      foreign = insert(:category)
+      local = insert(:category)
+
+      assert {:ok, _} =
+               Relations.create_relation(Repo, "Branch", other_branch.id, "Category", foreign.id)
+
+      assert {:ok, _} =
+               Relations.create_relation(Repo, "Branch", branch.id, "Category", local.id)
+
+      foreign_product = insert_product(%{name: "Foreign category", category_id: foreign.id})
+      local_product = insert_product(%{name: "Local category", category_id: local.id})
+
+      for product <- [foreign_product, local_product] do
+        assert {:ok, _} =
+                 Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
+      end
+
+      assert {:ok, scoped_foreign} =
+               Net.staff_product(staff, branch.id, foreign_product.id,
+                 preload: [:category, :external_ids]
+               )
+
+      assert scoped_foreign.category == nil
+
+      assert {:ok, scoped_local} =
+               Net.staff_product(staff, branch.id, local_product.id, preload: :category)
+
+      assert scoped_local.category.id == local.id
+
+      assert {:ok, {staff_rows, _}} =
+               Net.list_staff_products_for_branch(staff, branch.id, %{}, preload: :category)
+
+      for rows <- [
+            staff_rows,
+            Net.list_branch_products(branch.id, preload: :category),
+            Net.list_branch_products_by_ids(branch.id, [foreign_product.id, local_product.id],
+              preload: [:category]
+            )
+            |> Map.values(),
+            Net.Products.list_branch_cart_products_by_ids(
+              branch.id,
+              [foreign_product.id, local_product.id],
+              preload: [:category]
+            )
+            |> Map.values(),
+            Net.Products.list_branch_products_by_refs(
+              branch.id,
+              [foreign_product.id, local_product.id],
+              []
+            )
+            |> Map.values()
+          ] do
+        assert length(rows) == 2
+        assert Enum.find(rows, &(&1.id == foreign_product.id)).category == nil
+        assert Enum.find(rows, &(&1.id == local_product.id)).category.id == local.id
+      end
+    end
+
     test "returns non-deleted products linked to the branch" do
       staff = staff_with_permissions(["products.read"])
       branch = insert(:branch)

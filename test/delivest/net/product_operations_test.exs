@@ -481,6 +481,53 @@ defmodule Delivest.Net.ProductOperationsTest do
              ProductOperations.apply_changes(ctx.staff, preview, %{source.id => "update"})
   end
 
+  test "multi-row copy fingerprints retain each product's groups and owners", ctx do
+    group =
+      %Delivest.Net.ModifierGroup{}
+      |> Delivest.Net.ModifierGroup.changeset(%{name: "Extras", min: 0, max: 1})
+      |> Repo.insert!()
+
+    first = insert_branch_product(ctx.source.id, name: "First")
+    second = insert_branch_product(ctx.source.id, name: "Second")
+    third = insert(:branch)
+    assert {:ok, _} = Relations.create_relation(Repo, "Branch", third.id, "Product", second.id)
+    assert {:ok, _} = Delivest.Net.Modifiers.attach(ctx.staff, first.id, [group.id])
+
+    assert {:ok, preview} =
+             ProductOperations.copy_preview(ctx.staff, :all, ctx.source.id, ctx.target.id)
+
+    assert preview.counts == %{new: 2}
+    assert Enum.map(preview.rows, & &1.values["modifier_group_ids"]) == [group.id, ""]
+    versions = Map.new(preview.rows, &{&1.values["source_key"], &1.source_version})
+    assert is_binary(versions[first.id])
+    assert is_binary(versions[second.id])
+
+    assert {:ok, repeated} =
+             ProductOperations.copy_preview(ctx.staff, :all, ctx.source.id, ctx.target.id)
+
+    assert Map.new(repeated.rows, &{&1.values["source_key"], &1.source_version}) == versions
+
+    assert {:ok, _} = Delivest.Net.Modifiers.attach(ctx.staff, second.id, [group.id])
+    assert {:error, :stale_source} = ProductOperations.apply_changes(ctx.staff, preview)
+  end
+
+  test "export and copy reject a category outside the source branch", ctx do
+    foreign = insert(:branch)
+    category = insert(:category)
+
+    assert {:ok, _} =
+             Relations.create_relation(Repo, "Branch", foreign.id, "Category", category.id)
+
+    insert_branch_product(ctx.source.id, name: "Valid without category")
+    insert_branch_product(ctx.source.id, name: "Invalid category", category_id: category.id)
+
+    assert {:error, :invalid_category_reference} =
+             ProductOperations.export(ctx.staff, ctx.source.id)
+
+    assert {:error, :invalid_category_reference} =
+             ProductOperations.copy_preview(ctx.staff, :all, ctx.source.id, ctx.target.id)
+  end
+
   test "a category becoming shared after preview cannot silently change the copy target", ctx do
     category = insert(:category)
     {:ok, _} = Relations.create_relation(Repo, "Branch", ctx.source.id, "Category", category.id)

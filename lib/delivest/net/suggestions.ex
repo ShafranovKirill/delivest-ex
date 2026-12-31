@@ -32,7 +32,12 @@ defmodule Delivest.Net.Suggestions do
       products = Products.lock_active_branch_products(branch_id)
       desired = MapSet.new(desired_ids)
       changed = Enum.filter(products, &(&1.suggested != MapSet.member?(desired, &1.id)))
-      owners = Enum.flat_map(changed, &SharedOwnership.branches("Product", &1.id))
+
+      owners =
+        SharedOwnership.branches_by_id("Product", Enum.map(changed, & &1.id))
+        |> Map.values()
+        |> List.flatten()
+
       SharedOwnership.lock_branches!([branch_id | owners])
       staff = Identity.fresh_staff(staff)
 

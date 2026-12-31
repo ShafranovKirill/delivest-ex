@@ -186,18 +186,12 @@ defmodule Delivest.Net.MenuImport do
   defp owners!(_type, [], _branch_id), do: %{}
 
   defp owners!(type, ids, branch_id) do
-    rows =
-      Repo.all(
-        from o in subquery(Relations.owners_query(type)),
-          where: o.id in ^ids,
-          select: {o.id, o.owner_ids}
-      )
+    owners = SharedOwnership.branches_by_id(type, ids)
 
-    unless length(rows) == length(Enum.uniq(ids)) and
-             Enum.all?(rows, fn {_, branches} -> branch_id in branches end),
-           do: Repo.rollback(:forbidden)
+    unless Enum.all?(owners, fn {_, branches} -> branch_id in branches end),
+      do: Repo.rollback(:forbidden)
 
-    Map.new(rows)
+    owners
   end
 
   defp branch_union(owners, ids), do: ids |> Enum.flat_map(&Map.fetch!(owners, &1)) |> Enum.uniq()

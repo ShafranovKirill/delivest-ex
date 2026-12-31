@@ -107,6 +107,52 @@ defmodule Delivest.SiteSnapshotTest do
     assert Relations.related?("Branch", branch.id, "Product", product.id)
   end
 
+  test "export excludes modifier links of deleted products but keeps shared groups" do
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    branch = insert(:branch)
+    live = insert(:product)
+    deleted = insert(:product)
+    shared_group = Repo.insert!(%ModifierGroup{name: "Shared", min: 0, max: 1})
+    deleted_group = Repo.insert!(%ModifierGroup{name: "Archived only", min: 0, max: 1})
+    Repo.insert!(%Modifier{name: "Shared option", price: 100, group_id: shared_group.id})
+    Repo.insert!(%Modifier{name: "Archived option", price: 100, group_id: deleted_group.id})
+    Repo.insert!(%ProductModifierGroup{product_id: live.id, group_id: shared_group.id})
+    Repo.insert!(%ProductModifierGroup{product_id: deleted.id, group_id: shared_group.id})
+    Repo.insert!(%ProductModifierGroup{product_id: deleted.id, group_id: deleted_group.id})
+    assert {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", live.id)
+    assert {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", deleted.id)
+    deleted |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second)) |> Repo.update!()
+
+    assert {:ok, archive} = SiteSnapshot.export(staff, branch.id)
+    {:ok, files} = :zip.extract(archive, [:memory])
+    {_, body} = Enum.find(files, fn {name, _} -> name == ~c"data.json" end)
+    data = Jason.decode!(body)
+
+    assert Enum.map(data["products"], & &1["id"]) == [live.id]
+    assert Enum.map(data["groups"], & &1["id"]) == [shared_group.id]
+    assert Enum.map(data["modifiers"], & &1["group_id"]) == [shared_group.id]
+
+    assert data["links"] == [
+             %{"product_id" => live.id, "group_id" => shared_group.id, "position" => 0}
+           ]
+  end
+
+  test "export rejects a product whose category is outside the branch snapshot" do
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    branch = insert(:branch)
+    other_branch = insert(:branch)
+    category = insert(:category)
+    product = insert(:product, category_id: category.id)
+
+    assert {:ok, _} =
+             Relations.create_relation(Repo, "Branch", other_branch.id, "Category", category.id)
+
+    assert {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
+
+    assert {:error, :invalid_archive} = SiteSnapshot.export(staff, branch.id)
+    assert Repo.reload!(product).category_id == category.id
+  end
+
   test "round-trips printing settings and rejects unknown preset fields" do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     source = insert(:branch)

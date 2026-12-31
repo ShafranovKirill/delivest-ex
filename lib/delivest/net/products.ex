@@ -1,7 +1,16 @@
 defmodule Delivest.Net.Products do
   import Ecto.Query
 
-  alias Delivest.Net.{Catalogs, Category, Neighbors, Product, ProductCrmIds, SharedOwnership}
+  alias Delivest.Net.{
+    BranchScope,
+    Catalogs,
+    Category,
+    Neighbors,
+    Product,
+    ProductCrmIds,
+    SharedOwnership
+  }
+
   alias Delivest.{Repo, Identity, Relations}
   alias Delivest.Audit
   alias Delivest.Relations.EntityRelation
@@ -16,7 +25,7 @@ defmodule Delivest.Net.Products do
       |> where([p], p.id in ^product_ids)
       |> where([p], is_nil(p.deleted_at))
       |> only_ids(Keyword.get(opts, :only_ids))
-      |> maybe_preload_query(opts)
+      |> maybe_preload_branch_query(opts, branch_id)
       |> run_staff_product_page(params)
     else
       {:error, :forbidden}
@@ -84,7 +93,7 @@ defmodule Delivest.Net.Products do
     Product
     |> where([p], p.id in ^product_ids and is_nil(p.deleted_at) and p.is_active == true)
     |> order_by([p], asc: p.name)
-    |> maybe_preload_query(opts)
+    |> maybe_preload_branch_query(opts, branch_id)
     |> Repo.all()
   end
 
@@ -114,7 +123,7 @@ defmodule Delivest.Net.Products do
           r.from_entity_type == "Branch" and r.from_id == ^branch_id
     )
     |> where([p], p.id in ^ids and is_nil(p.deleted_at) and p.is_active == true)
-    |> maybe_preload_query(opts)
+    |> maybe_preload_branch_query(opts, branch_id)
     |> Repo.all()
     |> Map.new(&{&1.id, &1})
   end
@@ -156,7 +165,7 @@ defmodule Delivest.Net.Products do
           r.from_entity_type == "Branch" and r.from_id == ^branch_id
     )
     |> where([p], p.id in ^ids)
-    |> maybe_preload_query(opts)
+    |> maybe_preload_branch_query(opts, branch_id)
     |> Repo.all()
     |> Map.new(&{&1.id, &1})
   end
@@ -172,7 +181,7 @@ defmodule Delivest.Net.Products do
       [p],
       (p.id in ^ids or p.slug in ^slugs) and is_nil(p.deleted_at) and p.is_active == true
     )
-    |> preload([:category, :media])
+    |> preload(^BranchScope.preloads(Product, branch_id, [:category, :media]))
     |> Repo.all()
     |> Map.new(&{&1.id, &1})
   end
@@ -729,7 +738,7 @@ defmodule Delivest.Net.Products do
   def soft_delete_products(staff, branch_id, ids) when is_list(ids) do
     Repo.transaction(fn ->
       products = SharedOwnership.lock!(Product, ids)
-      affected = Map.new(products, &{&1.id, SharedOwnership.branches("Product", &1.id)})
+      affected = SharedOwnership.branches_by_id("Product", Enum.map(products, & &1.id))
       owners = affected |> Map.values() |> List.flatten() |> Enum.uniq()
       SharedOwnership.lock_branches!([branch_id | owners])
       staff = Identity.fresh_staff(staff)
@@ -805,6 +814,13 @@ defmodule Delivest.Net.Products do
     case Keyword.get(opts, :preload) do
       nil -> query
       preloads -> preload(query, ^preloads)
+    end
+  end
+
+  defp maybe_preload_branch_query(query, opts, branch_id) do
+    case Keyword.get(opts, :preload) do
+      nil -> query
+      preloads -> preload(query, ^BranchScope.preloads(Product, branch_id, preloads))
     end
   end
 end

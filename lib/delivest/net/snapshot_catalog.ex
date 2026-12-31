@@ -4,6 +4,7 @@ defmodule Delivest.Net.SnapshotCatalog do
   import Ecto.Query
 
   alias Delivest.Identity
+  alias Delivest.Relations
   alias Delivest.Net.{Catalogs, Category, Product, SharedOwnership}
   alias Delivest.Repo
 
@@ -21,7 +22,12 @@ defmodule Delivest.Net.SnapshotCatalog do
   defp lock_existing!(schema, ids) do
     rows = Repo.all(from r in schema, where: r.id in ^ids, order_by: r.id, lock: "FOR UPDATE")
     if Enum.any?(rows, &Map.get(&1, :deleted_at)), do: throw({:snapshot_abort, :forbidden})
-    Map.new(rows, &{&1.id, &1})
+    {:ok, type} = Relations.target_type(schema.__schema__(:source))
+    owners = SharedOwnership.branches_by_id(type, Enum.map(rows, & &1.id))
+
+    Map.new(rows, fn row ->
+      {row.id, %{row | owner_snapshot: Map.fetch!(owners, row.id)}}
+    end)
   end
 
   def put_category(staff, item, fields, branch_ids),
@@ -35,7 +41,7 @@ defmodule Delivest.Net.SnapshotCatalog do
     old = Map.fetch!(locked, schema)[item["id"]]
     scope = if type == "Category", do: "categories", else: "products"
     permission = if old, do: "#{scope}.update", else: "#{scope}.create"
-    owners = if old, do: SharedOwnership.branches(type, old.id), else: []
+    owners = if old, do: old.owner_snapshot, else: []
 
     allowed? =
       Repo.in_transaction?() and branch_ids != [] and

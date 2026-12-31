@@ -35,7 +35,10 @@ defmodule Delivest.Net.ProductOperations do
         |> order_by([p], asc: p.name)
         |> Repo.all()
 
-      ProductWorkbook.encode(Enum.map(rows, &export_row/1))
+      with :ok <- validate_export_categories(rows, branch_id) do
+        lookup = product_lookup(Enum.map(rows, & &1.id))
+        ProductWorkbook.encode(Enum.map(rows, &export_row(&1, lookup)))
+      end
     end
   end
 
@@ -57,14 +60,24 @@ defmodule Delivest.Net.ProductOperations do
 
         query = if selection == :all, do: query, else: where(query, [p], p.id in ^selection)
 
-        rows =
-          Repo.all(query)
-          |> Enum.with_index(1)
-          |> Enum.map(fn {product, line} ->
-            %{line: line, values: export_row(product), source_version: fingerprint(product)}
-          end)
+        products = Repo.all(query)
 
-        preview(staff, target_id, rows, source_id)
+        with :ok <- validate_export_categories(products, source_id) do
+          lookup = product_lookup(Enum.map(products, & &1.id))
+
+          rows =
+            products
+            |> Enum.with_index(1)
+            |> Enum.map(fn {product, line} ->
+              %{
+                line: line,
+                values: export_row(product, lookup),
+                source_version: fingerprint(product, lookup)
+              }
+            end)
+
+          preview(staff, target_id, rows, source_id)
+        end
       end
     end
   end
@@ -232,9 +245,11 @@ defmodule Delivest.Net.ProductOperations do
         {:error, :duplicate_source_keys}
 
       true ->
+        lookup = preview_lookup(rows, branch_id)
+
         evaluated =
           Enum.map(rows, fn row ->
-            case validate_row(staff, branch_id, source_id, row) do
+            case validate_row(staff, branch_id, source_id, row, lookup) do
               {:ok, attrs, group_ids, target, resolved_category} ->
                 Map.merge(row, %{
                   resolved_category: resolved_category,
@@ -242,8 +257,8 @@ defmodule Delivest.Net.ProductOperations do
                   attrs: attrs,
                   group_ids: group_ids,
                   target_id: target && target.id,
-                  target_version: target && fingerprint(target),
-                  update_allowed: target && update_allowed?(staff, branch_id, target),
+                  target_version: target && fingerprint(target, lookup),
+                  update_allowed: target && update_allowed?(staff, branch_id, target, lookup),
                   status: if(target, do: :match, else: :new),
                   errors: []
                 })
@@ -268,11 +283,13 @@ defmodule Delivest.Net.ProductOperations do
     end
   end
 
-  defp validate_row(staff, branch_id, source_id, %{values: values} = row) do
-    with :ok <- validate_source(source_id, values["source_key"], Map.get(row, :source_version)),
+  defp validate_row(staff, branch_id, source_id, %{values: values} = row, lookup) do
+    with :ok <-
+           validate_source(source_id, values["source_key"], Map.get(row, :source_version), lookup),
          {:ok, attrs} <- parse_values(values),
-         {:ok, target} <- target_for(values["source_key"], branch_id),
-         {:ok, category} <- category_ref(staff, branch_id, source_id, attrs[:category_id], false),
+         {:ok, target} <- target_for(values["source_key"], branch_id, lookup),
+         {:ok, category} <-
+           category_ref_preview(staff, branch_id, source_id, attrs[:category_id], lookup),
          {:ok, groups} <- group_refs(staff, branch_id, values["modifier_group_ids"]),
          :ok <- media_ref(staff, source_id, attrs[:media_id]) do
       {:ok, attrs, groups, target, category}
@@ -353,17 +370,13 @@ defmodule Delivest.Net.ProductOperations do
   defp optional_money(value) when value in [nil, ""], do: {:ok, nil}
   defp optional_money(value), do: Money.parse(value)
 
-  defp target_for(key, branch_id) do
-    case Repo.one(
-           from m in ProductOperationMapping,
-             where:
-               m.source_key == ^key and m.target_branch_id == ^branch_id and
-                 m.entity_type == "product"
-         ) do
+  defp target_for(key, branch_id, lookup) do
+    key_id = uuid(key)
+
+    case Map.get(lookup.product_mappings, key) do
       nil ->
-        if match?({:ok, _}, Ecto.UUID.cast(key)) and
-             Relations.related?("Branch", branch_id, "Product", key) do
-          case Repo.get(Product, key) do
+        if not is_nil(key_id) and branch_id in owners(lookup, key) do
+          case Map.get(lookup.products, key_id) do
             %Product{deleted_at: nil} = target -> {:ok, target}
             %Product{} -> {:error, :deleted_target}
             nil -> {:error, :stale_mapping}
@@ -373,14 +386,14 @@ defmodule Delivest.Net.ProductOperations do
         end
 
       mapping ->
-        target = Repo.get(Product, mapping.target_entity_id)
+        target = Map.get(lookup.products, mapping.target_entity_id)
 
-        if mapping.target_entity_id != key and match?({:ok, _}, Ecto.UUID.cast(key)) and
-             Relations.related?("Branch", branch_id, "Product", key) do
+        if not is_nil(key_id) and mapping.target_entity_id != key_id and
+             branch_id in owners(lookup, key) do
           {:error, :ambiguous_mapping}
         else
           if target && is_nil(target.deleted_at) &&
-               Relations.related?("Branch", branch_id, "Product", target.id),
+               branch_id in owners(lookup, target.id),
              do: {:ok, target},
              else: {:error, :stale_mapping}
         end
@@ -391,6 +404,55 @@ defmodule Delivest.Net.ProductOperations do
     if update_allowed?(staff, branch_id, target),
       do: :ok,
       else: {:error, :shared_or_forbidden_target}
+  end
+
+  defp category_ref_preview(_staff, _branch_id, _source_id, nil, _lookup), do: {:ok, nil}
+
+  defp category_ref_preview(staff, branch_id, source_id, category_id, lookup) do
+    id = uuid(category_id)
+    category_owners = Map.get(lookup.category_owners, id, [])
+
+    cond do
+      is_nil(id) ->
+        {:error, :invalid_category_reference}
+
+      branch_id in category_owners ->
+        {:ok, category_id}
+
+      source_id && source_id in category_owners &&
+          Identity.authorize(staff, "categories.read", source_id) == :ok ->
+        clone_category_preview_lookup(staff, branch_id, category_id, lookup)
+
+      is_nil(source_id) && Map.has_key?(lookup.categories, id) &&
+          Enum.any?(category_owners, &(Identity.authorize(staff, "categories.read", &1) == :ok)) ->
+        clone_category_preview_lookup(staff, branch_id, category_id, lookup)
+
+      true ->
+        {:error, :invalid_category_reference}
+    end
+  end
+
+  defp clone_category_preview_lookup(staff, branch_id, category_id, lookup) do
+    result =
+      case Map.get(lookup.category_mappings, category_id) do
+        nil ->
+          {:ok, :new_category}
+
+        mapping ->
+          if branch_id in Map.get(lookup.category_owners, mapping.target_entity_id, []),
+            do: {:ok, mapping.target_entity_id},
+            else: {:error, :stale_category_mapping}
+      end
+
+    case result do
+      {:ok, :new_category} ->
+        if Identity.authorize(staff, "categories.create", branch_id) == :ok,
+          do: result,
+          else: {:error, :forbidden_category}
+
+      other ->
+        other
+    end
   end
 
   defp category_ref(_staff, _branch_id, _source_id, nil, _create?), do: {:ok, nil}
@@ -635,6 +697,11 @@ defmodule Delivest.Net.ProductOperations do
       SharedOwnership.branches("Product", target.id) == [branch_id] and
         Identity.authorize(staff, "products.update", branch_id) == :ok
 
+  defp update_allowed?(staff, branch_id, target, lookup),
+    do:
+      owners(lookup, target.id) == [branch_id] and
+        Identity.authorize(staff, "products.update", branch_id) == :ok
+
   defp target_menu_guard(branch_id) do
     branch =
       if match?({:ok, _}, Ecto.UUID.cast(branch_id)) do
@@ -652,17 +719,17 @@ defmodule Delivest.Net.ProductOperations do
   defp different(id, id), do: {:error, :same_branch}
   defp different(_, _), do: :ok
 
-  defp validate_source(nil, _key, _version), do: :ok
+  defp validate_source(nil, _key, _version, _lookup), do: :ok
 
-  defp validate_source(source_id, key, version) do
-    product = Repo.get(Product, key)
+  defp validate_source(source_id, key, version, lookup) do
+    product = Map.get(lookup.products, uuid(key))
 
     if product && is_nil(product.deleted_at) &&
-         Relations.related?("Branch", source_id, "Product", key) &&
-         fingerprint(product) == version, do: :ok, else: {:error, :stale_source}
+         source_id in owners(lookup, key) &&
+         fingerprint(product, lookup) == version, do: :ok, else: {:error, :stale_source}
   end
 
-  defp fingerprint(product) do
+  defp fingerprint(product, lookup) do
     data =
       {Map.take(product, [
          :name,
@@ -685,13 +752,92 @@ defmodule Delivest.Net.ProductOperations do
          :stars_reward,
          :category_id,
          :media_id
-       ]), Modifiers.group_ids(product.id),
-       SharedOwnership.branches("Product", product.id) |> Enum.sort()}
+       ]), groups(lookup, product.id), owners(lookup, product.id)}
 
     :crypto.hash(:sha256, :erlang.term_to_binary(data))
   end
 
-  defp export_row(product) do
+  defp preview_lookup(rows, branch_id) do
+    keys = rows |> Enum.map(& &1.values["source_key"]) |> Enum.filter(&is_binary/1)
+    category_ids = rows |> Enum.map(& &1.values["category_id"]) |> Enum.filter(&is_binary/1)
+
+    mappings =
+      Repo.all(
+        from m in ProductOperationMapping,
+          where:
+            m.source_key in ^(keys ++ category_ids) and m.target_branch_id == ^branch_id and
+              m.entity_type in ["product", "category"]
+      )
+
+    product_mappings =
+      mappings |> Enum.filter(&(&1.entity_type == "product")) |> Map.new(&{&1.source_key, &1})
+
+    category_mappings =
+      mappings |> Enum.filter(&(&1.entity_type == "category")) |> Map.new(&{&1.source_key, &1})
+
+    product_ids =
+      Enum.reject(Enum.map(keys, &uuid/1), &is_nil/1) ++
+        Enum.map(product_mappings, fn {_, m} -> m.target_entity_id end)
+
+    category_ids =
+      Enum.reject(Enum.map(category_ids, &uuid/1), &is_nil/1) ++
+        Enum.map(category_mappings, fn {_, m} -> m.target_entity_id end)
+
+    product_ids = Enum.uniq(product_ids)
+    category_ids = Enum.uniq(category_ids)
+
+    products = Repo.all(from p in Product, where: p.id in ^product_ids) |> Map.new(&{&1.id, &1})
+
+    categories =
+      Repo.all(from c in Category, where: c.id in ^category_ids) |> Map.new(&{&1.id, &1})
+
+    product_lookup(product_ids)
+    |> Map.merge(%{
+      products: products,
+      product_mappings: product_mappings,
+      categories: categories,
+      category_mappings: category_mappings,
+      category_owners: SharedOwnership.branches_by_id("Category", category_ids)
+    })
+  end
+
+  defp uuid(value) when is_binary(value) do
+    case Relations.uuid(value) do
+      {:ok, id} -> id
+      :error -> nil
+    end
+  end
+
+  defp uuid(_), do: nil
+
+  defp product_lookup(ids) do
+    ids = Enum.uniq(ids)
+
+    groups =
+      Repo.all(
+        from l in ProductModifierGroup,
+          where: l.product_id in ^ids,
+          order_by: [asc: l.product_id, asc: l.position],
+          select: {l.product_id, l.group_id}
+      )
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    %{owners: SharedOwnership.branches_by_id("Product", ids), groups: groups}
+  end
+
+  defp owners(lookup, id), do: Map.get(lookup.owners, uuid(id), [])
+  defp groups(lookup, id), do: Map.get(lookup.groups, id, [])
+
+  defp validate_export_categories(products, branch_id) do
+    ids = products |> Enum.map(& &1.category_id) |> Enum.reject(&is_nil/1)
+    owners = SharedOwnership.branches_by_id("Category", ids)
+
+    if Enum.all?(ids, &(branch_id in Map.get(owners, &1, []))),
+      do: :ok,
+      else: {:error, :invalid_category_reference}
+  end
+
+  defp export_row(product, lookup) do
     Map.new(ProductWorkbook.headers(), fn key ->
       value =
         case key do
@@ -699,7 +845,7 @@ defmodule Delivest.Net.ProductOperations do
           "source_key" -> product.id
           "price_rub" -> Money.input(product.price)
           "old_price_rub" -> Money.input(product.old_price)
-          "modifier_group_ids" -> Enum.join(Modifiers.group_ids(product.id), ",")
+          "modifier_group_ids" -> Enum.join(groups(lookup, product.id), ",")
           "tags" -> Jason.encode!(product.tags || [])
           field -> Map.get(product, String.to_existing_atom(field))
         end
