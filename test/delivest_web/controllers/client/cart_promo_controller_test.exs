@@ -4,6 +4,9 @@ defmodule DelivestWeb.Client.CartPromoControllerTest do
   import Delivest.Factory
 
   setup %{conn: conn} do
+    Cachex.clear(:franchise_cache)
+    on_exit(fn -> Cachex.clear(:franchise_cache) end)
+
     branch = insert(:branch, is_active: true)
     pizza = insert_branch_product(branch.id, slug: "pizza", name: "Pizza", price: 50_000)
     insert_branch_product(branch.id, slug: "cola", name: "Cola", price: 9000)

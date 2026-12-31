@@ -368,6 +368,10 @@ article:has(> .order-card-header .order-card-printer[open]) {
   box-shadow: none;
 }
 
+@media (scripting: none) {
+  #orders-filters { position: static; }
+}
+
 #orders-page:fullscreen #orders-filters { top: 0; }
 #orders-filters .orders-search-field { grid-area: search; min-width: 0; }
 #orders-filters .orders-period-field { grid-area: period; display: flex; min-width: 0; align-items: center; gap: .25rem; }
