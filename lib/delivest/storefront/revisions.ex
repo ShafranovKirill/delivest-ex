@@ -15,27 +15,28 @@ defmodule Delivest.Storefront.Revisions do
   def sync, do: GenServer.call(__MODULE__, :sync, 5_000)
 
   def current(section, scope \\ "*") when is_binary(section) and is_binary(scope) do
-    case :ets.whereis(@table) do
-      :undefined ->
-        {:error, :stale}
-
-      _ ->
-        case :ets.lookup(@table, :snapshot) do
-          [{:snapshot, revisions, boundaries, epoch, checked_at}]
-          when is_integer(checked_at) ->
-            if System.monotonic_time(:millisecond) - checked_at <= @max_age_ms do
-              global = Map.get(revisions, {section, "*"}, 0)
-              local = if scope == "*", do: 0, else: Map.get(revisions, {section, scope}, 0)
-              phase = temporal_phase(boundaries, section, scope, System.system_time(:millisecond))
-              {:ok, "#{epoch}:#{global}:#{local}:#{phase}"}
-            else
-              {:error, :stale}
-            end
-
-          _ ->
-            {:error, :stale}
-        end
+    with {:ok, snapshot} <- fresh_snapshot() do
+      {:ok, version(snapshot, section, scope, System.system_time(:millisecond))}
     end
+  end
+
+  defp fresh_snapshot do
+    with [{:snapshot, _, _, _, checked_at} = snapshot] when is_integer(checked_at) <-
+           :ets.lookup(@table, :snapshot),
+         true <- System.monotonic_time(:millisecond) - checked_at <= @max_age_ms do
+      {:ok, snapshot}
+    else
+      _ -> {:error, :stale}
+    end
+  rescue
+    ArgumentError -> {:error, :stale}
+  end
+
+  defp version({:snapshot, revisions, boundaries, epoch, _}, section, scope, now) do
+    global = Map.get(revisions, {section, "*"}, 0)
+    local = if scope == "*", do: 0, else: Map.get(revisions, {section, scope}, 0)
+    phase = temporal_phase(boundaries, section, scope, now)
+    "#{epoch}:#{global}:#{local}:#{phase}"
   end
 
   def lease_remaining_ms do
@@ -54,35 +55,47 @@ defmodule Delivest.Storefront.Revisions do
     end
   end
 
-  def db_matches?(section, scope, expected) do
+  def db_matches?(section, scope, expected), do: db_matches?([{section, scope, expected}])
+
+  def db_matches?([]), do: false
+
+  def db_matches?([_ | _] = dependencies) do
+    sections = Enum.map(dependencies, &elem(&1, 0))
+    scopes = Enum.map(dependencies, &elem(&1, 1))
+
     sql = """
-    WITH effective_revisions AS (
-      SELECT section, scope, SUM(revision)::bigint AS revision
-      FROM (
-        SELECT section, scope, revision FROM storefront_revisions
-        UNION ALL
-        SELECT section, scope, delta FROM storefront_revision_pending
-      ) changes
-      WHERE section = $1 AND scope IN ('*', $2)
-      GROUP BY section, scope
-    )
-    SELECT e.epoch,
-      COALESCE(MAX(r.revision) FILTER (WHERE r.scope = '*'), 0),
-      COALESCE(MAX(r.revision) FILTER (WHERE r.scope = $2), 0)
-    FROM storefront_epoch e
-    LEFT JOIN effective_revisions r ON true
-    GROUP BY e.epoch
+    /* storefront_revision_check */
+    SELECT d.section, d.scope, e.epoch,
+      COALESCE(SUM(r.revision) FILTER (WHERE r.scope = '*'), 0)::bigint,
+      COALESCE(SUM(r.revision) FILTER (WHERE r.scope = d.scope AND d.scope <> '*'), 0)::bigint
+    FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS d(section, scope, ord)
+    CROSS JOIN storefront_epoch e
+    LEFT JOIN (
+      SELECT section, scope, revision FROM storefront_revisions
+      UNION ALL
+      SELECT section, scope, delta FROM storefront_revision_pending
+    ) r ON r.section = d.section AND r.scope IN ('*', d.scope)
+    GROUP BY d.ord, d.section, d.scope, e.epoch
+    ORDER BY d.ord
     """
 
-    case Repo.query(sql, [section, scope]) do
-      {:ok, %{rows: [[epoch, global, local]]}} ->
-        local = if scope == "*", do: 0, else: local
+    with {:ok, %{rows: rows}} when length(rows) == length(dependencies) <-
+           Repo.query(sql, [sections, scopes]),
+         {:ok, {:snapshot, _, _, epoch, _} = snapshot} <- fresh_snapshot() do
+      now = System.system_time(:millisecond)
 
-        String.starts_with?(expected, "#{epoch}:#{global}:#{local}:") and
-          current(section, scope) == {:ok, expected}
+      dependencies
+      |> Enum.zip(rows)
+      |> Enum.all?(fn
+        {{section, scope, expected}, [section, scope, ^epoch, global, local]} ->
+          version(snapshot, section, scope, now) == expected and
+            String.starts_with?(expected, "#{epoch}:#{global}:#{local}:")
 
-      _ ->
-        false
+        _ ->
+          false
+      end)
+    else
+      _ -> false
     end
   end
 

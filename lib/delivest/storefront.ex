@@ -334,7 +334,7 @@ defmodule Delivest.Storefront do
               {:ignore, error}
 
             {:timed, _data, boundary} = timed ->
-              if fresh_key?(key),
+              if fresh_key?(key) and not crossed_boundary?(boundary),
                 do: {:commit, timed, expire: ttl_until(boundary)},
                 else: {:ignore, {:error, :stale}}
 
@@ -363,10 +363,9 @@ defmodule Delivest.Storefront do
   defp fresh_key?({:branches, revision}), do: Revisions.db_matches?("branches", "*", revision)
 
   defp fresh_key?({:menu, branch_id, _locale, revision}) do
-    case String.split(revision, "|", parts: 2) do
+    case String.split(revision, "|") do
       [menu, branches] ->
-        Revisions.db_matches?("menu", branch_id, menu) and
-          Revisions.db_matches?("branches", "*", branches)
+        Revisions.db_matches?([{"menu", branch_id, menu}, {"branches", "*", branches}])
 
       _ ->
         false
@@ -374,10 +373,13 @@ defmodule Delivest.Storefront do
   end
 
   defp fresh_key?({:stories, branch_id, revision}) do
-    case String.split(revision, "|", parts: 2) do
-      [stories, menu] ->
-        Revisions.db_matches?("stories", branch_id, stories) and
-          fresh_key?({:menu, branch_id, nil, menu})
+    case String.split(revision, "|") do
+      [stories, menu, branches] ->
+        Revisions.db_matches?([
+          {"stories", branch_id, stories},
+          {"menu", branch_id, menu},
+          {"branches", "*", branches}
+        ])
 
       _ ->
         false
