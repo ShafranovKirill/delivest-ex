@@ -248,6 +248,40 @@ defmodule Delivest.Net.StocksTest do
       assert {:ok, %Stock{} = deleted} = Net.delete_stock(staff, stock)
       assert deleted.id == stock.id
       assert Repo.get(Stock, stock.id) == nil
+      refute Relations.related?("Branch", branch.id, "Stock", stock.id)
+    end
+
+    test "archived owner blocks deletion while an unowned stock remains admin manageable" do
+      branch = insert(:branch)
+      archived = insert_stock(%{})
+      {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", archived.id)
+      branch |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second)) |> Repo.update!()
+
+      admin = staff_with_permissions(["admin"])
+      assert {:error, :forbidden} = Net.delete_stock(admin, archived)
+      assert Repo.get!(Stock, archived.id)
+
+      unowned = insert_stock(%{})
+      assert {:ok, _} = Net.delete_stock(admin, unowned)
+    end
+
+    test "outer rollback restores a shared stock and every ownership edge" do
+      branches = for _ <- 1..2, do: insert(:branch)
+      stock = insert_stock(%{})
+      admin = staff_with_permissions(["admin"])
+
+      for branch <- branches do
+        {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", stock.id)
+      end
+
+      assert {:error, :cancelled} =
+               Repo.transaction(fn ->
+                 assert {:ok, _} = Net.delete_stock(admin, stock)
+                 Repo.rollback(:cancelled)
+               end)
+
+      assert Repo.get!(Stock, stock.id)
+      assert Enum.all?(branches, &Relations.related?("Branch", &1.id, "Stock", stock.id))
     end
 
     test "returns {:error, :forbidden} without permission" do

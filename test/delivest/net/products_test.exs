@@ -8,6 +8,7 @@ defmodule Delivest.Net.ProductsTest do
   alias Delivest.Net.Product
   alias Delivest.Identity.Branch
   alias Delivest.Relations
+  alias Delivest.Relations.EntityRelation
 
   defp staff_with_permissions(permissions) do
     role = insert(:role, permissions: permissions)
@@ -346,9 +347,16 @@ defmodule Delivest.Net.ProductsTest do
       staff = staff_with_permissions(["products.delete"])
       product = insert_product()
       grant_product_branch(staff, product)
+      [branch_id] = Relations.list_source_ids("Product", product.id, "Branch")
+      edge = Repo.get_by!(EntityRelation, to_entity_type: "Product", to_id: product.id)
 
       assert {:ok, deleted} = Net.soft_delete_product(staff, product)
       assert %DateTime{} = deleted.deleted_at
+      assert Relations.list_source_ids("Product", product.id, "Branch") == [branch_id]
+
+      restored = deleted |> Ecto.Changeset.change(deleted_at: nil) |> Repo.update!()
+      assert restored.id == product.id
+      assert Repo.get!(EntityRelation, edge.id).payload == edge.payload
     end
 
     test "returns forbidden without products.delete permission" do

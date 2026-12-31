@@ -6,6 +6,7 @@ defmodule Delivest.Net.CategoriesTest do
   alias Delivest.Net.Catalogs
   alias Delivest.Net.Categories
   alias Delivest.Net.Category
+  alias Delivest.Net.Product
   alias Delivest.Repo
   alias Delivest.Relations
 
@@ -190,6 +191,33 @@ defmodule Delivest.Net.CategoriesTest do
 
       assert {:ok, deleted} = Categories.delete_category(staff, category)
       assert {:error, :not_found} = Categories.get_category(deleted.id)
+      refute Relations.related?("Branch", branch.id, "Category", category.id)
+    end
+
+    test "requires product update rights for every owner affected by the category FK" do
+      category_owner = insert(:branch)
+      product_owner = insert(:branch)
+      category = insert(:category)
+      product = insert(:product, category: category)
+
+      {:ok, _} =
+        Relations.create_relation(Repo, "Branch", category_owner.id, "Category", category.id)
+
+      {:ok, _} =
+        Relations.create_relation(Repo, "Branch", product_owner.id, "Product", product.id)
+
+      staff = staff_with_permissions(["categories.delete", "products.update"])
+      insert(:staff_branch, staff: staff, branch: category_owner)
+
+      assert {:error, :forbidden} = Categories.delete_category(staff, category)
+      assert Repo.get!(Product, product.id).category_id == category.id
+      assert Relations.related?("Branch", category_owner.id, "Category", category.id)
+
+      insert(:staff_branch, staff: staff, branch: product_owner)
+      assert {:ok, _} = Categories.delete_category(staff, category)
+      assert is_nil(Repo.get!(Product, product.id).category_id)
+      refute Relations.related?("Branch", category_owner.id, "Category", category.id)
+      assert Relations.related?("Branch", product_owner.id, "Product", product.id)
     end
 
     test "returns {:error, :forbidden} if staff lacks permission" do

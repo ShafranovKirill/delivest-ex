@@ -2,7 +2,7 @@ defmodule Delivest.Net.Categories do
   import Ecto.Query
 
   alias Delivest.{Repo, Identity, Relations}
-  alias Delivest.Net.{Category, Neighbors}
+  alias Delivest.Net.{Category, Neighbors, Product}
   alias Delivest.Net.SharedOwnership
   alias Delivest.Relations.EntityRelation
   alias Delivest.Identity.Staff
@@ -160,10 +160,67 @@ defmodule Delivest.Net.Categories do
   end
 
   def delete_category(staff, %Category{} = category) do
-    change_category(staff, category, "categories.delete", [], fn current, _owners ->
-      Repo.delete(current)
+    Repo.transaction(fn ->
+      # Lock products before the category, matching product edits. The FK SET NULL
+      # changes these products even when their owners differ from the category's.
+      product_ids =
+        Repo.all(
+          from p in Product,
+            where: p.category_id == ^category.id,
+            order_by: p.id,
+            select: p.id,
+            lock: "FOR UPDATE"
+        )
+
+      {current, owners} = SharedOwnership.current!(category)
+
+      if category_product_ids(current.id) != product_ids, do: Repo.rollback(:conflict)
+
+      product_ownership =
+        Repo.all(
+          from r in EntityRelation,
+            where:
+              r.from_entity_type == "Branch" and r.to_entity_type == "Product" and
+                r.to_id in ^product_ids,
+            select: {r.to_id, r.from_id}
+        )
+
+      product_owners = product_ownership |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+      owned_product_ids = product_ownership |> Enum.map(&elem(&1, 0)) |> MapSet.new()
+      has_unowned_product? = Enum.any?(product_ids, &(not MapSet.member?(owned_product_ids, &1)))
+
+      affected = Enum.uniq(owners ++ product_owners) |> Enum.sort()
+      SharedOwnership.lock_branches!(affected)
+      staff = Identity.fresh_staff(staff)
+
+      with :ok <- SharedOwnership.authorize(staff, "categories.delete", owners),
+           true <-
+             product_owners == [] or
+               SharedOwnership.authorize(staff, "products.update", product_owners) == :ok,
+           true <- not has_unowned_product? or Identity.can?(staff, "admin"),
+           {:ok, deleted} <- Repo.delete(current) do
+        Delivest.Net.Catalogs.bump_versions(affected)
+        {deleted, affected}
+      else
+        false -> Repo.rollback(:forbidden)
+        {:error, reason} -> Repo.rollback(reason)
+      end
     end)
+    |> case do
+      {:ok, {deleted, affected}} ->
+        unless Repo.in_transaction?(), do: Delivest.Net.Catalogs.invalidate_menu_caches(affected)
+        {:ok, deleted}
+
+      error ->
+        error
+    end
     |> Audit.track(staff, "category.deleted", publish: not Repo.in_transaction?())
+  end
+
+  defp category_product_ids(category_id) do
+    Repo.all(
+      from p in Product, where: p.category_id == ^category_id, order_by: p.id, select: p.id
+    )
   end
 
   def update_category_order(staff, %Category{} = category, branch_id, {above, below}) do
