@@ -272,6 +272,7 @@ defmodule Delivest.Oms.OrderTest do
 
     test "stores cook_by timestamp when provided by the client" do
       product = insert_branch_product(@branch_id, price: 150)
+
       local =
         Delivest.LocalTime.today("Europe/Moscow")
         |> Date.add(1)

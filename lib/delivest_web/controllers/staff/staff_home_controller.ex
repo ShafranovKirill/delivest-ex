@@ -21,8 +21,14 @@ defmodule DelivestWeb.Staff.StaffHomeController do
       conn =
         if Kitchen.account?(staff) and path == "/staff/branches/select" do
           case resolved do
-            {:ok, branch} -> put_flash(conn, :error, KitchenAccess.message(branch.id))
-            :error -> conn
+            {:ok, branch} ->
+              put_flash(conn, :error, KitchenAccess.message(branch.id))
+
+            :error ->
+              case Identity.list_branch_for_staff(staff, preload: :info) do
+                [branch | _] -> put_flash(conn, :error, KitchenAccess.message(branch.id))
+                [] -> conn
+              end
           end
         else
           conn

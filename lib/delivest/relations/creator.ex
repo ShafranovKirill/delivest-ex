@@ -28,6 +28,8 @@ defmodule Delivest.Relations.Creator do
     end
   end
 
+  def insert_and_attach(_, _, _, _, _), do: {:error, :forbidden}
+
   defp attach_or_rollback(repo, staff, branch_id, key, entity) do
     proof = make_ref()
     Process.put({__MODULE__, proof}, {repo, Map.fetch!(@types, key), entity.id})
