@@ -15,6 +15,38 @@
 }
 
 @media (min-width: 640px) {
+  #products-table thead th,
+  #products-table tbody td {
+    text-align: center;
+  }
+
+  #products-table thead th > a.flex,
+  #products-table thead th > a.inline-flex {
+    justify-content: center;
+  }
+
+  #products-table thead th > a.flex::before,
+  #products-table thead th > a.inline-flex::before {
+    content: "";
+    flex: 0 0 1rem;
+  }
+
+  #products-table tbody td > div.flex {
+    justify-content: center;
+  }
+
+  #products-table .product-status::after {
+    content: "";
+    width: 0.4rem;
+    flex: 0 0 0.4rem;
+  }
+
+  #products-table .product-stop-trigger::before {
+    content: "";
+    width: 0.75rem;
+    flex: 0 0 0.75rem;
+  }
+
   #products-table thead th:last-child,
   #products-table tbody tr td:last-child {
     position: sticky;
