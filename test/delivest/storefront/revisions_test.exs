@@ -127,9 +127,20 @@ defmodule Delivest.Storefront.RevisionsTest do
     :ets.insert(table, snapshot)
 
     Repo.query!("SELECT storefront_record_revision('missing', '*')")
+    refute Revisions.db_matches?("missing", "*", zero)
+    refute Revisions.db_matches?("missing", scope, zero)
     refute Revisions.db_matches?(dependencies)
     :ok = Revisions.sync()
     dependencies = [{"missing", "*", "#{epoch}:1:0:0"}, {"missing", scope, "#{epoch}:1:0:0"}]
+    assert Revisions.db_matches?(dependencies)
+
+    assert Revisions.db_matches?("missing", "*", "#{epoch}:1:0:0")
+    Repo.query!("SELECT storefront_record_revision('missing', $1)", [scope])
+    assert Revisions.db_matches?("missing", "*", "#{epoch}:1:0:0")
+    refute Revisions.db_matches?("missing", scope, "#{epoch}:1:0:0")
+    :ok = Revisions.sync()
+    assert Revisions.db_matches?("missing", scope, "#{epoch}:1:1:0")
+    dependencies = [{"missing", "*", "#{epoch}:1:0:0"}, {"missing", scope, "#{epoch}:1:1:0"}]
     assert Revisions.db_matches?(dependencies)
 
     # Shadow the singleton only in this sandbox transaction.
