@@ -42,10 +42,12 @@ defmodule Delivest.Net.MenuExport do
   end
 
   defp products(branch_id) do
-    ids = Relations.list_target_ids("Branch", branch_id, "Product")
-
     Product
-    |> where([p], p.id in ^ids and is_nil(p.deleted_at))
+    |> where(
+      [p],
+      p.id in subquery(Relations.branch_targets_query("Product", [branch_id])) and
+        is_nil(p.deleted_at)
+    )
     |> order_by([p], asc: p.name)
     |> preload(^BranchScope.preloads(Product, branch_id, :category))
     |> Repo.all()

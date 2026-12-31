@@ -20,7 +20,6 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
     ProductModifierGroup
   }
 
-  alias Delivest.Relations.EntityRelation
   alias Delivest.SiteSnapshot.{Branches, Fields, Mapping}
 
   @catalog_order ~w(categories groups media tags products modifiers)
@@ -317,18 +316,14 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
 
   defp branch_owners(type, ids) when type in ~w(categories products) do
     {:ok, entity_type} = Relations.target_type(type)
-
-    Repo.all(from owner in Relations.owners_query(entity_type), where: owner.to_id in ^ids)
-    |> Map.new(&{&1.id, &1.owner_ids})
+    Relations.owners_by_id(entity_type, ids)
   end
 
   defp branch_owners("groups", ids) do
     Repo.all(
       from l in ProductModifierGroup,
-        join: r in EntityRelation,
-        on:
-          r.to_id == l.product_id and r.to_entity_type == "Product" and
-            r.from_entity_type == "Branch",
+        join: r in subquery(Relations.edges("Product")),
+        on: r.to_id == l.product_id,
         where: l.group_id in ^ids,
         select: {l.group_id, r.from_id}
     )
@@ -340,10 +335,8 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
       from m in Modifier,
         join: l in ProductModifierGroup,
         on: l.group_id == m.group_id,
-        join: r in EntityRelation,
-        on:
-          r.to_id == l.product_id and r.to_entity_type == "Product" and
-            r.from_entity_type == "Branch",
+        join: r in subquery(Relations.edges("Product")),
+        on: r.to_id == l.product_id,
         where: m.id in ^ids,
         select: {m.id, r.from_id}
     )
@@ -355,8 +348,8 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
 
     Repo.all(
       from p in Product,
-        join: r in EntityRelation,
-        on: r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch",
+        join: r in subquery(Relations.edges("Product")),
+        on: r.to_id == p.id,
         where: fragment("? && ?::varchar[]", p.tags, ^ids),
         select: {p.tags, r.from_id}
     )
@@ -371,8 +364,8 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
   defp branch_owners("media", ids) do
     Repo.all(
       from p in Product,
-        join: r in EntityRelation,
-        on: r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch",
+        join: r in subquery(Relations.edges("Product")),
+        on: r.to_id == p.id,
         where: p.media_id in ^ids,
         select: {p.media_id, r.from_id}
     )

@@ -4,26 +4,23 @@ defmodule Delivest.Net.Categories do
   alias Delivest.{Repo, Identity, Relations}
   alias Delivest.Net.{Category, Neighbors, Product}
   alias Delivest.Net.SharedOwnership
-  alias Delivest.Relations.EntityRelation
   alias Delivest.Identity.Staff
   alias Delivest.Audit
 
   @spec list_category_for_branch(binary(), keyword()) :: [Category.t()]
   def list_category_for_branch(branch_id, _opts \\ []) do
-    category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
     products_query =
       from p in Delivest.Net.Product,
-        join: r in EntityRelation,
+        join: r in subquery(Relations.edges("Product")),
         on:
-          r.to_entity_type == "Product" and r.to_id == p.id and
-            r.from_entity_type == "Branch" and r.from_id == ^branch_id,
+          r.to_id == p.id and
+            r.from_id == ^branch_id,
         where: p.is_active == true and is_nil(p.deleted_at),
         order_by: [asc_nulls_last: p.order, asc: p.name],
         preload: [:media]
 
     Category
-    |> where([c], c.id in ^category_ids)
+    |> where([c], c.id in subquery(Relations.branch_membership_query("Category", branch_id)))
     |> where([c], c.is_active == true)
     |> order_by([c], asc: c.order, asc: c.id)
     |> preload(products: ^products_query)
@@ -31,10 +28,8 @@ defmodule Delivest.Net.Categories do
   end
 
   def list_branch_categories(branch_id) do
-    category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
     Category
-    |> where([c], c.id in ^category_ids)
+    |> where([c], c.id in subquery(Relations.branch_membership_query("Category", branch_id)))
     |> order_by([c], asc: c.order, asc: c.id)
     |> Repo.all()
   end
@@ -128,11 +123,9 @@ defmodule Delivest.Net.Categories do
     if name == "" do
       {:ok, nil}
     else
-      category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
       existing =
         Category
-        |> where([c], c.id in ^category_ids)
+        |> where([c], c.id in subquery(Relations.branch_membership_query("Category", branch_id)))
         |> where([c], fragment("lower(?) = lower(?)", c.name, ^name))
         |> Repo.one()
 
@@ -178,10 +171,8 @@ defmodule Delivest.Net.Categories do
 
       product_ownership =
         Repo.all(
-          from r in EntityRelation,
-            where:
-              r.from_entity_type == "Branch" and r.to_entity_type == "Product" and
-                r.to_id in ^product_ids,
+          from r in subquery(Relations.edges("Product")),
+            where: r.to_id in ^product_ids,
             select: {r.to_id, r.from_id}
         )
 
@@ -303,11 +294,9 @@ defmodule Delivest.Net.Categories do
   end
 
   defp calculate_next_order(branch_id) when not is_nil(branch_id) do
-    category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
     max_order =
       Category
-      |> where([c], c.id in ^category_ids)
+      |> where([c], c.id in subquery(Relations.branch_membership_query("Category", branch_id)))
       |> select([c], max(c.order))
       |> Repo.one()
 

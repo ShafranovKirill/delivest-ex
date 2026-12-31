@@ -477,13 +477,17 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
 
     issues = Catalog.issues(branch_id, snapshot)
 
-    shared_products =
+    mismatch_ids =
       issues
-      |> Enum.filter(
-        &(&1.type == :price_mismatch and
-            length(SharedOwnership.branches("Product", &1.product_id)) > 1)
-      )
-      |> MapSet.new(& &1.product_id)
+      |> Enum.filter(&(&1.type == :price_mismatch))
+      |> Enum.map(& &1.product_id)
+
+    owners = SharedOwnership.branches_by_id("Product", mismatch_ids)
+
+    shared_products =
+      mismatch_ids
+      |> Enum.filter(&(length(Map.fetch!(owners, &1)) > 1))
+      |> MapSet.new()
 
     socket
     |> assign(snapshot: snapshot, issues: issues, shared_products: shared_products)

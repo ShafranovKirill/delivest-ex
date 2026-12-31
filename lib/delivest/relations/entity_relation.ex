@@ -15,8 +15,14 @@ defmodule Delivest.Relations.EntityRelation do
     timestamps()
   end
 
-  # Ecto.UUID.cast/1 also accepts arbitrary 16-byte binaries as raw UUIDs.
-  def uuid(<<_::binary-size(36)>> = id), do: Ecto.UUID.cast(id)
+  # Relix accepts only textual UUIDs and folds mixed case to canonical form.
+  def uuid(id) when is_binary(id) do
+    case Relix.Relations.reference(Delivest.Relations.Directory, :branch, {:branch, id}) do
+      {:ok, {:branch, canonical}} -> {:ok, canonical}
+      _ -> :error
+    end
+  end
+
   def uuid(_), do: :error
 
   def changeset(entity_relation, attrs) do

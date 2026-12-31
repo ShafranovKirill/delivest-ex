@@ -27,11 +27,13 @@ defmodule Delivest.Net.ProductOperations do
     staff = Identity.fresh_staff(staff)
 
     with :ok <- Identity.authorize(staff, "products.read", branch_id) do
-      ids = Relations.list_target_ids("Branch", branch_id, "Product")
-
       rows =
         Product
-        |> where([p], p.id in ^ids and is_nil(p.deleted_at))
+        |> where(
+          [p],
+          p.id in subquery(Relations.branch_targets_query("Product", [branch_id])) and
+            is_nil(p.deleted_at)
+        )
         |> order_by([p], asc: p.name)
         |> Repo.all()
 
@@ -49,34 +51,44 @@ defmodule Delivest.Net.ProductOperations do
          :ok <- Identity.authorize(staff, "products.create", target_id),
          :ok <- target_menu_guard(target_id),
          :ok <- different(source_id, target_id) do
-      ids = Relations.list_target_ids("Branch", source_id, "Product")
-
       if selection != :all and
-           (not is_list(selection) or Enum.any?(selection, &(&1 not in ids))) do
+           (not is_list(selection) or
+              not Enum.all?(selection, &(Relations.uuid(&1) == {:ok, &1}))) do
         {:error, :forbidden}
       else
         query =
-          from p in Product, where: p.id in ^ids and is_nil(p.deleted_at), order_by: [asc: p.name]
+          from p in Product,
+            where: p.id in subquery(Relations.branch_targets_query("Product", [source_id])),
+            order_by: [asc: p.name]
 
-        query = if selection == :all, do: query, else: where(query, [p], p.id in ^selection)
+        query =
+          if selection == :all,
+            do: where(query, [p], is_nil(p.deleted_at)),
+            else: where(query, [p], p.id in ^selection)
 
-        products = Repo.all(query)
+        selected = Repo.all(query)
 
-        with :ok <- validate_export_categories(products, source_id) do
-          lookup = product_lookup(Enum.map(products, & &1.id))
+        if selection != :all and MapSet.new(selected, & &1.id) != MapSet.new(selection) do
+          {:error, :forbidden}
+        else
+          products = Enum.reject(selected, & &1.deleted_at)
 
-          rows =
-            products
-            |> Enum.with_index(1)
-            |> Enum.map(fn {product, line} ->
-              %{
-                line: line,
-                values: export_row(product, lookup),
-                source_version: fingerprint(product, lookup)
-              }
-            end)
+          with :ok <- validate_export_categories(products, source_id) do
+            lookup = product_lookup(Enum.map(products, & &1.id))
 
-          preview(staff, target_id, rows, source_id)
+            rows =
+              products
+              |> Enum.with_index(1)
+              |> Enum.map(fn {product, line} ->
+                %{
+                  line: line,
+                  values: export_row(product, lookup),
+                  source_version: fingerprint(product, lookup)
+                }
+              end)
+
+            preview(staff, target_id, rows, source_id)
+          end
         end
       end
     end
@@ -140,15 +152,27 @@ defmodule Delivest.Net.ProductOperations do
           {:ok, locked} ->
             if unchanged?(preview, locked) != :ok, do: Repo.rollback(:stale_preview)
 
-            summary =
-              Enum.reduce(locked.rows, %{created: 0, updated: 0, skipped: 0}, fn row, acc ->
-                choice = Map.get(choices, row.values["source_key"], "skip")
+            target_ids = Enum.flat_map(locked.rows, &List.wrap(&1.target_id))
+            target_owners = SharedOwnership.branches_by_id("Product", target_ids)
+            category_context = category_context(locked.rows, branch_id)
 
-                case apply_row(staff, branch_id, row, choice) do
-                  {:ok, status} -> Map.update!(acc, status, &(&1 + 1))
-                  {:error, error} -> Repo.rollback({:row, row.line, error})
+            {summary, _category_context} =
+              Enum.reduce(
+                locked.rows,
+                {%{created: 0, updated: 0, skipped: 0}, category_context},
+                fn row, {acc, ctx} ->
+                  choice = Map.get(choices, row.values["source_key"], "skip")
+
+                  case apply_row(staff, branch_id, row, choice, target_owners, ctx) do
+                    {:ok, status, category_id} ->
+                      {Map.update!(acc, status, &(&1 + 1)),
+                       remember_category(ctx, row, category_id, branch_id)}
+
+                    {:error, error} ->
+                      Repo.rollback({:row, row.line, error})
+                  end
                 end
-              end)
+              )
 
             if summary.created + summary.updated > 0 do
               Catalogs.bump_versions([branch_id])
@@ -401,10 +425,11 @@ defmodule Delivest.Net.ProductOperations do
     end
   end
 
-  defp validate_target(staff, branch_id, target) do
-    if update_allowed?(staff, branch_id, target),
-      do: :ok,
-      else: {:error, :shared_or_forbidden_target}
+  defp validate_target(staff, branch_id, target, owners) do
+    if Map.fetch!(owners, target.id) == [branch_id] and
+         Identity.authorize(staff, "products.update", branch_id) == :ok,
+       do: :ok,
+       else: {:error, :shared_or_forbidden_target}
   end
 
   defp category_ref_preview(_staff, _branch_id, _source_id, nil, _lookup), do: {:ok, nil}
@@ -456,32 +481,35 @@ defmodule Delivest.Net.ProductOperations do
     end
   end
 
-  defp category_ref(_staff, _branch_id, _source_id, nil, _create?), do: {:ok, nil}
+  defp category_ref(_staff, _branch_id, _source_id, nil, _create?, _ctx), do: {:ok, nil}
 
-  defp category_ref(staff, branch_id, source_id, category_id, create?) do
+  defp category_ref(staff, branch_id, source_id, category_id, create?, ctx) do
+    category_id = uuid(category_id)
+    owners = Map.get(ctx.owners, category_id, [])
+
     cond do
-      Relations.related?("Branch", branch_id, "Category", category_id) ->
+      branch_id in owners ->
         {:ok, category_id}
 
-      source_id && Relations.related?("Branch", source_id, "Category", category_id) &&
+      source_id && source_id in owners &&
           Identity.authorize(staff, "categories.read", source_id) == :ok ->
-        clone_category(staff, branch_id, category_id, create?)
+        clone_category(staff, branch_id, category_id, create?, ctx)
 
       is_nil(source_id) && match?({:ok, _}, Ecto.UUID.cast(category_id)) &&
-        Repo.get(Category, category_id) &&
+        Map.has_key?(ctx.categories, category_id) &&
           Enum.any?(
-            SharedOwnership.branches("Category", category_id),
+            owners,
             &(Identity.authorize(staff, "categories.read", &1) == :ok)
           ) ->
-        clone_category(staff, branch_id, category_id, create?)
+        clone_category(staff, branch_id, category_id, create?, ctx)
 
       true ->
         {:error, :invalid_category_reference}
     end
   end
 
-  defp clone_category(staff, branch_id, source_id, false) do
-    case clone_category_preview(branch_id, source_id) do
+  defp clone_category(staff, branch_id, source_id, false, ctx) do
+    case clone_category_preview(branch_id, source_id, ctx) do
       {:ok, :new_category} ->
         if Identity.authorize(staff, "categories.create", branch_id) == :ok,
           do: {:ok, :new_category},
@@ -492,11 +520,11 @@ defmodule Delivest.Net.ProductOperations do
     end
   end
 
-  defp clone_category(staff, branch_id, source_id, true) do
-    case clone_category(staff, branch_id, source_id, false) do
+  defp clone_category(staff, branch_id, source_id, true, ctx) do
+    case clone_category(staff, branch_id, source_id, false, ctx) do
       {:ok, :new_category} ->
         if Identity.authorize(staff, "categories.create", branch_id) == :ok do
-          source = Repo.get!(Category, source_id)
+          source = Map.fetch!(ctx.categories, source_id)
 
           with {:ok, copy} <-
                  Category.changeset(%Category{}, Map.take(source, [:name, :order, :is_active]))
@@ -515,20 +543,56 @@ defmodule Delivest.Net.ProductOperations do
     end
   end
 
-  defp clone_category_preview(branch_id, source_id) do
-    case Repo.one(
-           from m in ProductOperationMapping,
-             where:
-               m.source_key == ^source_id and m.target_branch_id == ^branch_id and
-                 m.entity_type == "category"
-         ) do
+  defp clone_category_preview(branch_id, source_id, ctx) do
+    case Map.get(ctx.mappings, source_id) do
       nil ->
         {:ok, :new_category}
 
       mapping ->
-        if Relations.related?("Branch", branch_id, "Category", mapping.target_entity_id),
+        if branch_id in Map.get(ctx.owners, mapping.target_entity_id, []),
           do: {:ok, mapping.target_entity_id},
           else: {:error, :stale_category_mapping}
+    end
+  end
+
+  defp category_context(rows, branch_id) do
+    source_ids =
+      rows
+      |> Enum.map(&(get_in(&1, [:attrs, :category_id]) |> uuid()))
+      |> Enum.filter(&is_binary/1)
+      |> Enum.uniq()
+
+    mappings =
+      Repo.all(
+        from m in ProductOperationMapping,
+          where:
+            m.source_key in ^source_ids and m.target_branch_id == ^branch_id and
+              m.entity_type == "category"
+      )
+      |> Map.new(&{&1.source_key, &1})
+
+    target_ids = Enum.map(mappings, fn {_, mapping} -> mapping.target_entity_id end)
+    ids = Enum.uniq(source_ids ++ target_ids)
+
+    %{
+      owners: SharedOwnership.branches_by_id("Category", ids),
+      categories:
+        Repo.all(from c in Category, where: c.id in ^source_ids) |> Map.new(&{&1.id, &1}),
+      mappings: mappings
+    }
+  end
+
+  defp remember_category(ctx, row, target_id, branch_id) do
+    source_id = get_in(row, [:attrs, :category_id]) |> uuid()
+
+    if source_id && target_id && source_id != target_id do
+      %{
+        ctx
+        | mappings: Map.put(ctx.mappings, source_id, %{target_entity_id: target_id}),
+          owners: Map.put_new(ctx.owners, target_id, [branch_id])
+      }
+    else
+      ctx
     end
   end
 
@@ -637,37 +701,39 @@ defmodule Delivest.Net.ProductOperations do
        else: {:error, :invalid_media_reference}
   end
 
-  defp apply_row(_staff, _branch_id, %{status: :error, errors: errors}, _choice),
+  defp apply_row(_staff, _branch_id, %{status: :error, errors: errors}, _choice, _owners, _ctx),
     do: {:error, errors}
 
-  defp apply_row(_staff, _branch_id, %{status: :match}, "skip"), do: {:ok, :skipped}
+  defp apply_row(_staff, _branch_id, %{status: :match}, "skip", _owners, _ctx),
+    do: {:ok, :skipped, nil}
 
-  defp apply_row(staff, branch_id, %{status: :match, target_id: id} = row, "update") do
+  defp apply_row(staff, branch_id, %{status: :match, target_id: id} = row, "update", owners, ctx) do
     product = Repo.get!(Product, id)
 
-    with :ok <- validate_target(staff, branch_id, product),
-         {:ok, attrs} <- resolved_attrs(staff, branch_id, row),
+    with :ok <- validate_target(staff, branch_id, product, owners),
+         {:ok, attrs} <- resolved_attrs(staff, branch_id, row, ctx),
          {:ok, _} <- Product.changeset(product, attrs) |> Repo.update(),
          :ok <- replace_groups(id, row.group_ids) do
-      {:ok, :updated}
+      {:ok, :updated, attrs.category_id}
     end
   end
 
-  defp apply_row(_staff, _branch_id, %{status: :match}, _), do: {:error, :invalid_choice}
+  defp apply_row(_staff, _branch_id, %{status: :match}, _, _owners, _ctx),
+    do: {:error, :invalid_choice}
 
-  defp apply_row(staff, branch_id, %{status: :new} = row, _choice) do
-    with {:ok, attrs} <- resolved_attrs(staff, branch_id, row),
+  defp apply_row(staff, branch_id, %{status: :new} = row, _choice, _owners, ctx) do
+    with {:ok, attrs} <- resolved_attrs(staff, branch_id, row, ctx),
          attrs = Map.put(attrs, :slug, unique_slug(attrs.name)),
          {:ok, product} <- Product.changeset(%Product{}, attrs) |> Repo.insert(),
          {:ok, _} <- Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id),
          {:ok, _} <- map_source(row.values["source_key"], branch_id, "product", product.id),
          :ok <- replace_groups(product.id, row.group_ids) do
-      {:ok, :created}
+      {:ok, :created, attrs.category_id}
     end
   end
 
-  defp resolved_attrs(staff, branch_id, row) do
-    case category_ref(staff, branch_id, row.source_branch_id, row.attrs.category_id, true) do
+  defp resolved_attrs(staff, branch_id, row, ctx) do
+    case category_ref(staff, branch_id, row.source_branch_id, row.attrs.category_id, true, ctx) do
       {:ok, id} -> {:ok, Map.put(row.attrs, :category_id, id)}
       error -> error
     end
@@ -748,11 +814,6 @@ defmodule Delivest.Net.ProductOperations do
       do: :ok,
       else: {:error, :disabled}
   end
-
-  defp update_allowed?(staff, branch_id, target),
-    do:
-      SharedOwnership.branches("Product", target.id) == [branch_id] and
-        Identity.authorize(staff, "products.update", branch_id) == :ok
 
   defp update_allowed?(staff, branch_id, target, lookup),
     do:

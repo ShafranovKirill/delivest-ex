@@ -4,10 +4,14 @@ defmodule Delivest.Relations do
   of archived entities. The caller checks access and current visibility.
   """
 
-  alias Delivest.Relations.{EntityRelation, EntityRelations, Registry}
+  alias Delivest.Relations.{EntityRelation, EntityRelations, Ownership, Query, Reads, Registry}
+  alias Delivest.Repo
 
-  defdelegate owners_query(target_type), to: EntityRelations
-  defdelegate branch_targets_query(target_type, branch_ids), to: EntityRelations
+  defdelegate owners_query(target_type), to: Query
+  defdelegate branch_targets_query(target_type, branch_ids), to: Query
+  defdelegate branch_membership_query(target_type, branch_id), to: Query
+  defdelegate edges(target_type), to: Query
+  defdelegate owners_by_id(target_type, ids), to: Query
   defdelegate uuid(id), to: EntityRelation
   defdelegate target_type(table), to: Registry
 
@@ -20,10 +24,66 @@ defmodule Delivest.Relations do
 
   defdelegate delete_relation(from_type, from_id, to_type, to_id), to: EntityRelations
   defdelegate delete_relation(repo, from_type, from_id, to_type, to_id), to: EntityRelations
-  defdelegate list_target_ids(from_type, from_id, target_type), to: EntityRelations
-  defdelegate list_target_ids(repo, from_type, from_id, target_type), to: EntityRelations
-  defdelegate related?(from_type, from_id, to_type, to_id), to: EntityRelations
-  defdelegate related?(repo, from_type, from_id, to_type, to_id), to: EntityRelations
-  defdelegate list_source_ids(target_type, target_id, source_type), to: EntityRelations
-  defdelegate list_source_ids(repo, target_type, target_id, source_type), to: EntityRelations
+
+  def list_target_ids(from_type, from_id, target_type),
+    do: list_target_ids(Repo, from_type, from_id, target_type)
+
+  def list_target_ids(repo, "Branch", from_id, target_type) do
+    case pair(target_type, from_id) do
+      {:ok, pair, source} ->
+        unwrap_group(Reads.grouped(repo, {:ownership, pair.forward}, [source]), {:branch, source})
+
+      :error ->
+        []
+    end
+  end
+
+  def list_target_ids(_, _, _, _), do: []
+
+  def list_source_ids(target_type, target_id, source_type),
+    do: list_source_ids(Repo, target_type, target_id, source_type)
+
+  def list_source_ids(repo, target_type, target_id, "Branch") do
+    case pair(target_type, target_id) do
+      {:ok, pair, source} ->
+        unwrap_group(
+          Reads.grouped(repo, {:ownership, pair.reverse}, [source]),
+          {pair.type, source}
+        )
+
+      :error ->
+        []
+    end
+  end
+
+  def list_source_ids(_, _, _, _), do: []
+
+  def related?(from_type, from_id, to_type, to_id),
+    do: related?(Repo, from_type, from_id, to_type, to_id)
+
+  def related?(repo, "Branch", from_id, to_type, to_id) do
+    with {:ok, pair, source} <- pair(to_type, from_id),
+         {:ok, target} <- EntityRelation.uuid(to_id) do
+      case Reads.exists(repo, {:ownership, pair.forward}, source, target) do
+        {:ok, value} -> value
+        {:error, reason} -> raise "ownership read failed: #{inspect(reason)}"
+      end
+    else
+      _ -> false
+    end
+  end
+
+  def related?(_, _, _, _, _), do: false
+
+  defp pair(target_type, id) do
+    with pair when not is_nil(pair) <- Ownership.pair(target_type),
+         {:ok, source} <- EntityRelation.uuid(id) do
+      {:ok, pair, source}
+    else
+      _ -> :error
+    end
+  end
+
+  defp unwrap_group({:ok, groups}, source), do: Enum.map(Map.fetch!(groups, source), &elem(&1, 1))
+  defp unwrap_group({:error, reason}, _), do: raise("ownership read failed: #{inspect(reason)}")
 end

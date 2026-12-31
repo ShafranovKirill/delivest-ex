@@ -12,12 +12,13 @@ defmodule Delivest.Net.MenuImport do
   def diff(branch_id, provider, %{products: products}) do
     linked = linked(branch_id, provider, "product")
 
-    ids = Relations.list_target_ids("Branch", branch_id, "Product")
-
     ours =
       Repo.all(
         from(p in Product,
-          where: p.id in ^Map.values(linked) and p.id in ^ids and is_nil(p.deleted_at)
+          where:
+            p.id in ^Map.values(linked) and
+              p.id in subquery(Relations.branch_targets_query("Product", [branch_id])) and
+              is_nil(p.deleted_at)
         )
       )
       |> Map.new(&{&1.id, &1})

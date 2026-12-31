@@ -43,7 +43,7 @@ defmodule Delivest.Net.Stocks do
          end) do
       {:ok, stocks} -> StockProducts.preload(stocks, branch_id)
       {:commit, stocks} -> StockProducts.preload(stocks, branch_id)
-      _ -> []
+      _ -> fetch_stocks_for_branch(branch_id) |> StockProducts.preload(branch_id)
     end
   end
 
@@ -92,11 +92,10 @@ defmodule Delivest.Net.Stocks do
   def update_stock_order(staff, %Stock{} = stock, branch_id, {above, below}) do
     mutate(staff, stock, "stocks.update", [above, below], nil, fn current, owners ->
       with true <- branch_id in owners,
-           ids = Relations.list_target_ids("Branch", branch_id, "Stock"),
            rows =
              Repo.all(
                from s in Stock,
-                 where: s.id in ^ids,
+                 where: s.id in subquery(Relations.branch_targets_query("Stock", [branch_id])),
                  order_by: [s.order, s.id],
                  select: %{id: s.id, order: s.order}
              ),
@@ -164,17 +163,15 @@ defmodule Delivest.Net.Stocks do
   end
 
   defp fetch_stocks_for_branch(branch_id) do
-    stock_ids = Relations.list_target_ids("Branch", branch_id, "Stock")
-
-    if stock_ids != [] do
-      Stock
-      |> where([s], s.id in ^stock_ids and s.is_active == true)
-      |> order_by([s], asc: s.order, asc: s.id)
-      |> preload([:media])
-      |> Repo.all()
-    else
-      []
-    end
+    Stock
+    |> where(
+      [s],
+      s.id in subquery(Relations.branch_targets_query("Stock", [branch_id])) and
+        s.is_active == true
+    )
+    |> order_by([s], asc: s.order, asc: s.id)
+    |> preload([:media])
+    |> Repo.all()
   end
 
   defp calculate_new_order(above_order, below_order)
@@ -197,11 +194,9 @@ defmodule Delivest.Net.Stocks do
   defp calculate_new_order(nil, nil), do: 1.0
 
   defp calculate_next_order(branch_id) when not is_nil(branch_id) do
-    stock_ids = Relations.list_target_ids("Branch", branch_id, "Stock")
-
     max_order =
       Stock
-      |> where([s], s.id in ^stock_ids)
+      |> where([s], s.id in subquery(Relations.branch_targets_query("Stock", [branch_id])))
       |> select([s], max(s.order))
       |> Repo.one()
 

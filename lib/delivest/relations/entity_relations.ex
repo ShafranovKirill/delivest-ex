@@ -149,61 +149,6 @@ defmodule Delivest.Relations.EntityRelations do
   defp visible(query, :attach, :keep_on_soft_delete), do: where(query, [e], is_nil(e.deleted_at))
   defp visible(query, _, _), do: query
 
-  def related?(repo \\ Repo, from_type, from_id, to_type, to_id) do
-    with {:ok, _} <- Registry.fetch(from_type, to_type),
-         {:ok, source} <- EntityRelation.uuid(from_id),
-         {:ok, target} <- EntityRelation.uuid(to_id) do
-      repo.exists?(edge(from_type, source, to_type, target))
-    else
-      _ -> false
-    end
-  end
-
-  @doc "Ordered branch IDs for joining a staff record and its ownership snapshot in one read."
-  def owners_query(target_type) do
-    {:ok, _} = Registry.fetch("Branch", target_type)
-
-    from er in pair("Branch", target_type),
-      group_by: er.to_id,
-      select: %{
-        id: er.to_id,
-        owner_ids:
-          type(fragment("array_agg(? ORDER BY ?)", er.from_id, er.from_id), {:array, :binary_id})
-      }
-  end
-
-  @doc "Distinct target IDs belonging to the given branches, as a composable query."
-  def branch_targets_query(target_type, branch_ids) do
-    {:ok, _} = Registry.fetch("Branch", target_type)
-
-    from er in pair("Branch", target_type),
-      where: er.from_id in ^branch_ids,
-      select: er.to_id,
-      distinct: true
-  end
-
-  def list_target_ids(repo \\ Repo, from_type, from_id, target_type) do
-    with {:ok, _} <- Registry.fetch(from_type, target_type),
-         {:ok, source} <- EntityRelation.uuid(from_id) do
-      repo.all(
-        from er in pair(from_type, target_type), where: er.from_id == ^source, select: er.to_id
-      )
-    else
-      _ -> []
-    end
-  end
-
-  def list_source_ids(repo \\ Repo, target_type, target_id, source_type) do
-    with {:ok, _} <- Registry.fetch(source_type, target_type),
-         {:ok, target} <- EntityRelation.uuid(target_id) do
-      repo.all(
-        from er in pair(source_type, target_type), where: er.to_id == ^target, select: er.from_id
-      )
-    else
-      _ -> []
-    end
-  end
-
   defp pair(from_type, to_type) do
     from er in EntityRelation,
       where: er.from_entity_type == ^from_type and er.to_entity_type == ^to_type

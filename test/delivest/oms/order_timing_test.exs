@@ -75,6 +75,66 @@ defmodule Delivest.Oms.OrderTimingTest do
     assert OrderTiming.prep_minutes(settings, [%{product_id: product}]) == 30
   end
 
+  test "timing overrides accept a shared product but reject a foreign category and raw UUID", %{
+    branch: branch,
+    staff: staff
+  } do
+    other = insert(:branch)
+    product = insert_branch_product(other.id)
+    category = insert(:category)
+    own_category = insert(:category)
+
+    assert {:ok, _} =
+             Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
+
+    assert {:ok, _} =
+             Delivest.Relations.create_relation(Repo, "Branch", other.id, "Category", category.id)
+
+    assert {:ok, _} =
+             Delivest.Relations.create_relation(
+               Repo,
+               "Branch",
+               branch.id,
+               "Category",
+               own_category.id
+             )
+
+    handler = "timing-ownership-sql-#{System.unique_integer([:positive])}"
+    parent = self()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        fn _, _, metadata, _ ->
+          if self() == parent and String.starts_with?(metadata.query, "SELECT") and
+               String.contains?(metadata.query, "entity_relations"),
+             do: send(parent, :timing_ownership_sql)
+        end,
+        nil
+      )
+
+    try do
+      assert {:ok, _} =
+               OrderTiming.update(staff, branch.id, %{
+                 product_minutes: %{product.id => "12"},
+                 category_minutes: %{own_category.id => "12"}
+               })
+
+      assert_receive :timing_ownership_sql
+      assert_receive :timing_ownership_sql
+      refute_receive :timing_ownership_sql
+    after
+      :telemetry.detach(handler)
+    end
+
+    assert {:error, :foreign_timing_override} =
+             OrderTiming.update(staff, branch.id, %{category_minutes: %{category.id => "12"}})
+
+    assert {:error, :invalid_timing_override} =
+             OrderTiming.update(staff, branch.id, %{product_minutes: %{<<0::128>> => "12"}})
+  end
+
   test "mixed products add ten percent of work beyond the longest portion, rounded up" do
     short = Ecto.UUID.generate()
     medium = Ecto.UUID.generate()

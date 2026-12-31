@@ -13,16 +13,13 @@ defmodule Delivest.Net.Products do
 
   alias Delivest.{Repo, Identity, Relations}
   alias Delivest.Audit
-  alias Delivest.Relations.EntityRelation
 
   def list_staff_products_for_branch(staff, branch_id, params \\ %{}, opts \\ []) do
     staff = Identity.fresh_staff(staff)
 
     if Identity.authorize(staff, "products.read", branch_id) == :ok do
-      product_ids = Relations.list_target_ids("Branch", branch_id, "Product")
-
       Product
-      |> where([p], p.id in ^product_ids)
+      |> where([p], p.id in subquery(Relations.branch_membership_query("Product", branch_id)))
       |> where([p], is_nil(p.deleted_at))
       |> only_ids(Keyword.get(opts, :only_ids))
       |> maybe_preload_branch_query(opts, branch_id)
@@ -89,20 +86,20 @@ defmodule Delivest.Net.Products do
 
   defp active_branch_products(branch_id) do
     Product
-    |> join(:inner, [p], r in EntityRelation,
-      on:
-        r.to_id == p.id and r.to_entity_type == "Product" and
-          r.from_entity_type == "Branch" and r.from_id == ^branch_id
+    |> join(:inner, [p], r in subquery(Relations.edges("Product")),
+      on: r.to_id == p.id and r.from_id == ^branch_id
     )
     |> where([p], is_nil(p.deleted_at) and p.is_active == true)
     |> order_by([p], p.id)
   end
 
   def list_branch_products(branch_id, opts \\ []) do
-    product_ids = Relations.list_target_ids("Branch", branch_id, "Product")
-
     Product
-    |> where([p], p.id in ^product_ids and is_nil(p.deleted_at) and p.is_active == true)
+    |> where(
+      [p],
+      p.id in subquery(Relations.branch_membership_query("Product", branch_id)) and
+        is_nil(p.deleted_at) and p.is_active == true
+    )
     |> order_by([p], asc: p.name)
     |> maybe_preload_branch_query(opts, branch_id)
     |> Repo.all()
@@ -128,10 +125,8 @@ defmodule Delivest.Net.Products do
 
   def list_branch_products_by_ids(branch_id, ids, opts) when is_list(ids) do
     Product
-    |> join(:inner, [p], r in EntityRelation,
-      on:
-        r.to_id == p.id and r.to_entity_type == "Product" and
-          r.from_entity_type == "Branch" and r.from_id == ^branch_id
+    |> join(:inner, [p], r in subquery(Relations.edges("Product")),
+      on: r.to_id == p.id and r.from_id == ^branch_id
     )
     |> where([p], p.id in ^ids and is_nil(p.deleted_at) and p.is_active == true)
     |> maybe_preload_branch_query(opts, branch_id)
@@ -143,16 +138,12 @@ defmodule Delivest.Net.Products do
 
   def list_branch_menu_products_by_ids(branch_id, ids) when is_list(ids) do
     Product
-    |> join(:inner, [p], r in EntityRelation,
-      on:
-        r.to_id == p.id and r.to_entity_type == "Product" and
-          r.from_entity_type == "Branch" and r.from_id == ^branch_id
+    |> join(:inner, [p], r in subquery(Relations.edges("Product")),
+      on: r.to_id == p.id and r.from_id == ^branch_id
     )
     |> join(:inner, [p], c in Category, on: c.id == p.category_id)
-    |> join(:inner, [_p, _r, c], cr in EntityRelation,
-      on:
-        cr.to_id == c.id and cr.to_entity_type == "Category" and
-          cr.from_entity_type == "Branch" and cr.from_id == ^branch_id
+    |> join(:inner, [_p, _r, c], cr in subquery(Relations.edges("Category")),
+      on: cr.to_id == c.id and cr.from_id == ^branch_id
     )
     |> where(
       [p, _r, c],
@@ -170,10 +161,8 @@ defmodule Delivest.Net.Products do
 
   def list_branch_cart_products_by_ids(branch_id, ids, opts) when is_list(ids) do
     Product
-    |> join(:inner, [p], r in EntityRelation,
-      on:
-        r.to_id == p.id and r.to_entity_type == "Product" and
-          r.from_entity_type == "Branch" and r.from_id == ^branch_id
+    |> join(:inner, [p], r in subquery(Relations.edges("Product")),
+      on: r.to_id == p.id and r.from_id == ^branch_id
     )
     |> where([p], p.id in ^ids)
     |> maybe_preload_branch_query(opts, branch_id)
@@ -183,10 +172,8 @@ defmodule Delivest.Net.Products do
 
   def list_branch_products_by_refs(branch_id, ids, slugs) do
     Product
-    |> join(:inner, [p], r in EntityRelation,
-      on:
-        r.to_id == p.id and r.to_entity_type == "Product" and
-          r.from_entity_type == "Branch" and r.from_id == ^branch_id
+    |> join(:inner, [p], r in subquery(Relations.edges("Product")),
+      on: r.to_id == p.id and r.from_id == ^branch_id
     )
     |> where(
       [p],
@@ -203,10 +190,8 @@ defmodule Delivest.Net.Products do
   def product_available_in_branch?(product_id, branch_id) do
     product_id
     |> available_query()
-    |> join(:inner, [p], r in EntityRelation,
-      on:
-        r.to_id == p.id and r.to_entity_type == "Product" and
-          r.from_entity_type == "Branch" and r.from_id == ^branch_id
+    |> join(:inner, [p], r in subquery(Relations.edges("Product")),
+      on: r.to_id == p.id and r.from_id == ^branch_id
     )
     |> Repo.exists?()
   end
@@ -328,12 +313,7 @@ defmodule Delivest.Net.Products do
   defp import_categories_query(branch_id, rows) do
     names = for %{"category" => name} <- rows, is_binary(name), uniq: true, do: String.trim(name)
 
-    ids =
-      from r in EntityRelation,
-        where:
-          r.from_entity_type == "Branch" and r.from_id == ^branch_id and
-            r.to_entity_type == "Category",
-        select: r.to_id
+    ids = Relations.branch_membership_query("Category", branch_id)
 
     from c in Category,
       where: c.id in subquery(ids),
@@ -559,10 +539,12 @@ defmodule Delivest.Net.Products do
   end
 
   def get_branch_product_by_slug(branch_id, slug) when is_binary(slug) do
-    product_ids = Relations.list_target_ids("Branch", branch_id, "Product")
-
     Product
-    |> where([p], p.slug == ^slug and p.id in ^product_ids)
+    |> where(
+      [p],
+      p.slug == ^slug and
+        p.id in subquery(Relations.branch_membership_query("Product", branch_id))
+    )
     |> where([p], is_nil(p.deleted_at) and p.is_active == true)
     |> Repo.one()
   end
@@ -571,10 +553,8 @@ defmodule Delivest.Net.Products do
 
   def list_branch_products_by_slugs(branch_id, slugs) when is_list(slugs) do
     Product
-    |> join(:inner, [p], r in EntityRelation,
-      on:
-        r.to_id == p.id and r.to_entity_type == "Product" and
-          r.from_entity_type == "Branch" and r.from_id == ^branch_id
+    |> join(:inner, [p], r in subquery(Relations.edges("Product")),
+      on: r.to_id == p.id and r.from_id == ^branch_id
     )
     |> where([p], p.slug in ^slugs and is_nil(p.deleted_at) and p.is_active == true)
     |> preload(:media)
@@ -583,10 +563,12 @@ defmodule Delivest.Net.Products do
   end
 
   def list_product_options_for_branch(branch_id) do
-    product_ids = Relations.list_target_ids("Branch", branch_id, "Product")
-
     Product
-    |> where([p], p.id in ^product_ids and is_nil(p.deleted_at))
+    |> where(
+      [p],
+      p.id in subquery(Relations.branch_membership_query("Product", branch_id)) and
+        is_nil(p.deleted_at)
+    )
     |> order_by([p], asc: p.name)
     |> select([p], {p.name, p.id})
     |> Repo.all()
