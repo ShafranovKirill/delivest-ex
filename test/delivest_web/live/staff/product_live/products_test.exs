@@ -669,7 +669,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
                "#product-more-actions #products-columns[phx-hook='FoundationColumns']"
              )
 
-      refute has_element?(lv, ".staff-column-chooser")
+      refute has_element?(lv, "#products-columns-actions")
       assert has_element?(lv, "#products-columns[data-min-one='true']")
 
       for key <- ~w(name column-2 price column-4 column-5 column-6 column-7) do
@@ -829,22 +829,33 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       end
     end
 
-    test "read-only sections have no header actions", %{conn: conn} do
+    test "read-only sections show no write actions", %{conn: conn} do
       branch = insert(:branch)
       staff = insert(:staff, role: insert(:role, permissions: ["products.read"]))
       insert(:staff_branch, staff: staff, branch: branch)
       conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
-      for section <- ["modifiers", "tags"] do
-        {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/products" <> "/" <> section)
+      {:ok, modifiers, _} = live(conn, ~p"/staff/b/#{branch}/products/modifiers")
 
-        assert has_element?(
-                 lv,
-                 "#staff-context-navigation #staff-section-navigation [aria-current='page']"
-               )
+      assert has_element?(
+               modifiers,
+               "#staff-context-navigation #staff-section-navigation [aria-current='page']"
+             )
 
-        refute has_element?(lv, ".staff-page-toolbar-actions > *")
-      end
+      refute has_element?(modifiers, ".staff-page-toolbar-actions > *")
+
+      {:ok, tags, _} = live(conn, ~p"/staff/b/#{branch}/products/tags")
+
+      assert has_element?(
+               tags,
+               "#staff-context-navigation #staff-section-navigation [aria-current='page']"
+             )
+
+      assert has_element?(tags, "#tags-toolbar .staff-columns-disclosure")
+      assert has_element?(tags, "#product-tags-columns[phx-hook='FoundationColumns']")
+      refute has_element?(tags, "#tags-toolbar .staff-page-toolbar-actions > a")
+      refute has_element?(tags, "#tags-toolbar .staff-page-toolbar-actions > button")
+      refute has_element?(tags, "#tags-toolbar a[href$='/tags/new']")
     end
 
     test "read-only staff sees product operations but no create actions", %{conn: conn} do

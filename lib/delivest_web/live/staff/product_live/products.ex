@@ -833,21 +833,12 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
         >
           <.icon name="hero-plus" class="size-4" /> {gettext("Bulk add")}
         </.button>
-        <details class="product-columns-disclosure w-full border-t border-base-300 pt-1">
-          <%!-- admin-ui-guard: specialized native details summary preserves column chooser disclosure semantics. --%>
-          <summary class="staff-dropdown-item cursor-pointer">
-            <.icon name="hero-adjustments-horizontal" class="size-4" /> {gettext("Visible columns")}
-            <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
-          </summary>
-          <.table_column_chooser
-            id="products"
-            columns={product_columns()}
-            staff_id={to_string(@current_staff.id)}
-            list_id="products"
-            compact
-            min_one
-          />
-        </details>
+        <.table_columns_menu
+          id="products"
+          columns={product_columns()}
+          staff_id={to_string(@current_staff.id)}
+          separator
+        />
       </:more_actions>
     </.page_toolbar>
     """

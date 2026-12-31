@@ -254,7 +254,19 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="clients-toolbar">
+    <.page_toolbar id="clients-toolbar" more_icon_only>
+      <:more_actions>
+        <.table_columns_menu
+          id="clients"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "name", label: gettext("Name")},
+            %{key: "phone", label: gettext("Phone")},
+            %{key: "status", label: gettext("Status")},
+            %{key: "inserted_at", label: gettext("Created At"), secondary: true}
+          ]}
+        />
+      </:more_actions>
       <:filters>
         <.filter_bar
           id="clients-filter"
@@ -338,6 +350,7 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
 
       <.table
         id="clients"
+        show_column_chooser={false}
         rows={@streams.clients}
         meta={@meta}
         path_fn={path_fn}

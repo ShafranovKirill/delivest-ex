@@ -9635,8 +9635,8 @@ msgstr "Drag to reorder"
 
 #: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:66
 #, elixir-autogen, elixir-format
-msgid "Higher zones have priority where zones overlap. Drag to reorder or use the arrow buttons."
-msgstr "Higher zones have priority where zones overlap. Drag to reorder or use the arrow buttons."
+msgid "Higher zones have priority where zones overlap."
+msgstr "Higher zones have priority where zones overlap."
 
 #: lib/delivest_web/live/staff/delivery_live/zone_panel.ex:118
 #, elixir-autogen, elixir-format
@@ -13461,3 +13461,12 @@ msgstr "The report is temporarily unavailable"
 
 msgid "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."
 msgstr "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."
+
+msgid "Drag a row by the handle on the left to change its order."
+msgstr "Drag a row by the handle on the left to change its order."
+
+msgid "Drag to reorder. Press Up or Down to move one place."
+msgstr "Drag to reorder. Press Up or Down to move one place."
+
+msgid "Reorder %{name}. Press Up or Down to move one place."
+msgstr "Reorder %{name}. Press Up or Down to move one place."

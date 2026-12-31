@@ -1171,6 +1171,18 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
           navigate={branch_path(~p"/staff/marketing/new", @navigation_branch)}
         >{gettext("New policy")}</.button>
       </:actions>
+      <:more_actions :if={@live_action == :index}>
+        <.table_columns_menu
+          id="marketing-policies"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "column-0", label: gettext("Name")},
+            %{key: "column-1", label: gettext("Status")},
+            %{key: "column-2", label: gettext("Scope")},
+            %{key: "column-3", label: gettext("Issued")}
+          ]}
+        />
+      </:more_actions>
     </.page_header>
     """
   end
@@ -1224,21 +1236,22 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       <.table
         :if={@live_action == :index}
         id="marketing-policies"
+        show_column_chooser={false}
         rows={@streams.policies}
       >
-        <:col :let={{_id, policy}} label={gettext("Name")}>
+        <:col :let={{_id, policy}} key="column-0" label={gettext("Name")}>
           <.link
             navigate={branch_path(~p"/staff/marketing/#{policy.id}", @navigation_branch)}
             class="font-semibold hover:text-primary"
           >{policy.name}</.link>
         </:col>
-        <:col :let={{_id, policy}} label={gettext("Status")}>
+        <:col :let={{_id, policy}} key="column-1" label={gettext("Status")}>
           <span class="staff-badge staff-badge-soft">{policy_status_label(policy)}</span>
         </:col>
-        <:col :let={{_id, policy}} label={gettext("Scope")}>
+        <:col :let={{_id, policy}} key="column-2" label={gettext("Scope")}>
           {PolicyEditor.scope_label(policy.scope)}
         </:col>
-        <:col :let={{_id, policy}} label={gettext("Issued")}>
+        <:col :let={{_id, policy}} key="column-3" label={gettext("Issued")}>
           {gettext("%{count} issues", count: policy.issued_count)}
         </:col>
         <:action :let={{_id, policy}}>

@@ -97,6 +97,7 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonesTest do
 
     render_hook(lv, "zone_drawn", %{"polygon" => @square})
     assert [zone] = Delivery.list_zones(branch.id)
+    refute has_element?(lv, "#delivery-zones-list-table th[data-column=reorder]")
     assert_push_event(lv, "zones:reset", %{selected: selected})
     assert selected == zone.id
     assert has_element?(lv, "#delivery-zone-form input[name='zone[price]']:not([disabled])")
@@ -211,7 +212,17 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonesTest do
       )
 
     assert has_element?(lv, "#delivery-zones-list")
-    lv |> element("#delivery-zone-down-#{second.id}") |> render_click()
+    assert has_element?(lv, "#delivery-zone-columns-actions #delivery-zones-list-columns")
+
+    assert has_element?(
+             lv,
+             "#delivery-zone-row-#{second.id} > td:first-child[data-column=reorder] #drag-zone-#{second.id}.drag-handle[data-move-event=move_zone]"
+           )
+
+    lv
+    |> element("#delivery-zones-list")
+    |> render_hook("move_zone", %{"id" => second.id, "direction" => "down"})
+
     assert Enum.map(Delivery.list_zones(branch.id), & &1.id) == [first.id, second.id]
     assert_push_event(lv, "zones:reset", %{zones: [%{id: first_id}, %{id: second_id}]})
     assert {first_id, second_id} == {first.id, second.id}

@@ -13,50 +13,9 @@
 .staff-header #header-branch-static > span { min-width: 0; flex: 1; }
 .foundation-column-hidden { display: none !important; }
 .foundation-column-secondary:not(.foundation-column-visible) { display: none; }
-.staff-table-area .staff-column-chooser {
-  width: fit-content;
-  margin-left: auto;
-}
-.staff-table-area .staff-column-chooser > summary {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2rem;
-  list-style: none;
-  cursor: pointer;
-}
-.staff-table-area .staff-column-chooser > summary::-webkit-details-marker { display: none; }
-.staff-table-area .staff-column-chooser[open] > summary {
-  background: var(--staff-accent);
-}
-.staff-table-area .staff-column-chooser[open] > summary .staff-dropdown-disclosure {
-  transform: rotate(90deg);
-}
-.staff-table-area .staff-column-chooser-panel {
-  position: fixed;
-  z-index: 45;
-  width: min(16rem, calc(100vw - 1rem));
-  max-height: min(65dvh, 30rem);
-  overflow: auto;
-  margin-top: 0.25rem;
-  border: 1px solid var(--staff-border);
-  border-radius: var(--staff-radius);
-  background: var(--staff-popover);
-  box-shadow: var(--staff-shadow, 0 8px 20px rgb(0 0 0 / 12%));
-  position-try-fallbacks: flip-block;
-}
-@supports not (top: anchor(bottom)) {
-  .staff-table-area .staff-column-chooser { position: relative; }
-  .staff-table-area .staff-column-chooser-panel {
-    position: absolute;
-    top: 100%;
-    right: 0;
-  }
-}
-.staff-table-area .staff-column-chooser:not([open]) > .staff-column-chooser-panel { display: none; }
-.staff-table-area .staff-column-chooser-panel .staff-checkbox-row:has(:focus-visible) {
-  background: var(--staff-accent);
-}
+.staff-table-column-actions { display: flex; justify-content: flex-end; }
+#staff-header-more-actions { flex: none; margin-inline-end: 0.5rem; }
+#staff-header-more-actions > .staff-popover-content { inset-inline-end: auto; inset-inline-start: 0; }
 #product-form.product-readonly-form fieldset[disabled] :is(.staff-input, .staff-select, .staff-textarea) {
   opacity: 1;
   color: var(--color-base-content);

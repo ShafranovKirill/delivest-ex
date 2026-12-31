@@ -48,7 +48,7 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
              [c.id, a.id, b.id]
   end
 
-  test "position buttons move the selected category and product", %{
+  test "keyboard drag handles move the selected category and product", %{
     conn: conn,
     branch: branch,
     category: category
@@ -59,20 +59,54 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
     second = branch_product(branch, %{name: "Hawaii", category_id: category.id, order: 2.0})
 
     {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/categories")
-    assert has_element?(lv, "#move_category-up-#{category.id}[disabled]")
 
-    lv |> element("#move_category-down-#{category.id}") |> render_click()
+    assert has_element?(
+             lv,
+             "#category-row-#{category.id} > td:first-child[data-column=reorder] #drag-category-#{category.id}.drag-handle[data-move-event=move_category]"
+           )
+
+    lv
+    |> element("#categories-list")
+    |> render_hook("move_category", %{"id" => category.id, "direction" => "down"})
+
     assert Enum.map(Net.list_branch_categories(branch.id), & &1.id) == [other.id, category.id]
 
     {:ok, products, _} = live(conn, ~p"/staff/b/#{branch}/categories/#{category.id}/products")
-    assert has_element?(products, "#move_product-up-#{first.id}[disabled]")
 
-    products |> element("#move_product-up-#{second.id}") |> render_click()
+    assert has_element?(
+             products,
+             "#ordered-product-#{first.id} > td:first-child[data-column=reorder] #drag-product-#{first.id}.drag-handle[data-move-event=move_product]"
+           )
+
+    products
+    |> element("#category-products-#{category.id}")
+    |> render_hook("move_product", %{"id" => second.id, "direction" => "up"})
 
     assert Enum.map(Net.list_category_products(branch.id, category.id), & &1.id) == [
              second.id,
              first.id
            ]
+  end
+
+  test "single rows do not show a reorder column", %{
+    conn: conn,
+    branch: branch,
+    category: category
+  } do
+    product = branch_product(branch, %{name: "Margherita", category_id: category.id})
+
+    {:ok, categories, _} = live(conn, ~p"/staff/b/#{branch}/categories")
+    refute has_element?(categories, "#categories-list-table th[data-column=reorder]")
+    refute has_element?(categories, "#category-row-#{category.id} td[data-column=reorder]")
+
+    {:ok, products, _} = live(conn, ~p"/staff/b/#{branch}/categories/#{category.id}/products")
+
+    refute has_element?(
+             products,
+             "#category-products-#{category.id}-table th[data-column=reorder]"
+           )
+
+    refute has_element?(products, "#ordered-product-#{product.id} td[data-column=reorder]")
   end
 
   test "products of another category cannot be reordered from the panel", %{

@@ -199,7 +199,21 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
   def staff_page_header(assigns) do
     ~H"""
     <%= if @live_action == :index do %>
-      <.page_toolbar id="staff-list-toolbar">
+      <.page_toolbar id="staff-list-toolbar" more_icon_only>
+        <:more_actions>
+          <.table_columns_menu
+            id="staff"
+            staff_id={to_string(@current_staff.id)}
+            columns={[
+              %{key: "id", label: "ID", secondary: true},
+              %{key: "login", label: gettext("Login")},
+              %{key: "column-2", label: gettext("Employee name")},
+              %{key: "column-3", label: gettext("Role")},
+              %{key: "branches", label: gettext("Branches"), secondary: true},
+              %{key: "inserted_at", label: gettext("Created At"), secondary: true}
+            ]}
+          />
+        </:more_actions>
         <:filters>
           <.filter_bar
             id="staff-filter"
@@ -247,6 +261,7 @@ defmodule DelivestWeb.Staff.StaffLive.Staffs do
 
         <.table
           id="staff"
+          show_column_chooser={@live_action != :index}
           rows={@streams.staff}
           meta={@meta}
           path_fn={path_fn}

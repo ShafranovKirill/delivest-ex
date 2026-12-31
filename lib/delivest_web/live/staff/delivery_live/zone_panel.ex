@@ -4,11 +4,13 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
   alias Delivest.Money
   alias Delivest.Delivery.Conditions
   alias DelivestWeb.Staff.DeliveryLive.ZoneFields
+  import DelivestWeb.Staff.TableOrder, only: [drag_handle: 1]
 
   attr :zones, :list, required: true
   attr :selected_id, :string, default: nil
   attr :form, :any, default: nil
   attr :can_edit, :boolean, required: true
+  attr :staff_id, :string, required: true
   attr :branch_point?, :boolean, default: false
 
   def panel(assigns) do
@@ -67,33 +69,45 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
         title={gettext("No zones yet, every delivery address is refused")}
       />
 
-      <p :if={@zones != []} class="text-xs text-base-content/60">
-        {gettext(
-          "Higher zones have priority where zones overlap. Drag to reorder or use the arrow buttons."
-        )}
-      </p>
+      <div :if={@zones != []} class="flex items-start justify-between gap-2">
+        <p :if={length(@zones) > 1} class="min-w-0 text-xs text-base-content/60">
+          {gettext("Higher zones have priority where zones overlap.")}
+          <span :if={@can_edit}>
+            {gettext("Drag a row by the handle on the left to change its order.")}
+          </span>
+        </p>
+        <div class="ml-auto shrink-0">
+          <.toolbar_dropdown id="delivery-zone-columns-actions" icon_only>
+            <.table_columns_menu
+              id="delivery-zones-list"
+              staff_id={@staff_id}
+              min_one={false}
+              columns={[
+                %{key: "column-0", label: gettext("Priority")},
+                %{key: "column-2", label: gettext("Time")},
+                %{key: "column-3", label: gettext("Delivery price")}
+              ]}
+            />
+          </.toolbar_dropdown>
+        </div>
+      </div>
 
       <.table
         :if={@zones != []}
         id="delivery-zones-list"
+        show_column_chooser={false}
         rows={Enum.with_index(@zones)}
         body_hook={if @can_edit, do: "SortableZones"}
         row_id={fn {zone, _} -> "delivery-zone-row-#{zone.id}" end}
         row_attrs={fn {zone, _} -> %{"data-id" => zone.id} end}
       >
-        <:col :let={{_, index}} label={gettext("Priority")}>
-          <span class="inline-flex items-center gap-1 tabular-nums">
-            <span
-              :if={@can_edit}
-              class="drag-handle cursor-grab text-base-content/70"
-              aria-label={gettext("Drag to reorder")}
-            >
-              <.icon name="hero-bars-3" class="size-4" />
-            </span>
-            {index + 1}
-          </span>
+        <:col :let={{zone, _}} :if={@can_edit and length(@zones) > 1} key="reorder" label="">
+          <.drag_handle id={"drag-zone-#{zone.id}"} event="move_zone" name={zone.name} />
         </:col>
-        <:col :let={{zone, _}} label={gettext("Name")}>
+        <:col :let={{_, index}} key="column-0" label={gettext("Priority")}>
+          <span class="tabular-nums">{index + 1}</span>
+        </:col>
+        <:col :let={{zone, _}} key="column-1" label={gettext("Name")}>
           <button
             id={"delivery-zone-#{zone.id}"}
             type="button"
@@ -111,40 +125,14 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
             <span class="whitespace-normal break-words">{zone.name}</span>
           </button>
         </:col>
-        <:col :let={{zone, _}} label={gettext("Time")}>
+        <:col :let={{zone, _}} key="column-2" label={gettext("Time")}>
           {if zone.delivery_minutes,
             do: gettext("%{count} min", count: zone.delivery_minutes),
             else: "—"}
         </:col>
-        <:col :let={{zone, _}} label={gettext("Delivery price")}>
+        <:col :let={{zone, _}} key="column-3" label={gettext("Delivery price")}>
           <span class="whitespace-normal">{summary(zone)}</span>
         </:col>
-        <:action :let={{zone, index}}>
-          <div :if={@can_edit} class="flex items-center gap-1">
-            <.button
-              variant="outline"
-              id={"delivery-zone-up-#{zone.id}"}
-              type="button"
-              phx-click="move_zone"
-              phx-value-id={zone.id}
-              phx-value-direction="up"
-              disabled={index == 0}
-              aria-label={gettext("Move zone up")}
-              class="staff-button-xs"
-            ><.icon name="hero-chevron-up" class="size-3" /></.button>
-            <.button
-              variant="outline"
-              id={"delivery-zone-down-#{zone.id}"}
-              type="button"
-              phx-click="move_zone"
-              phx-value-id={zone.id}
-              phx-value-direction="down"
-              disabled={index == length(@zones) - 1}
-              aria-label={gettext("Move zone down")}
-              class="staff-button-xs"
-            ><.icon name="hero-chevron-down" class="size-3" /></.button>
-          </div>
-        </:action>
       </.table>
 
       <.form

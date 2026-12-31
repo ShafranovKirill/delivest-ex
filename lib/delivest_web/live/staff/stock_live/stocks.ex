@@ -4,6 +4,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
   alias Delivest.{Identity, Net}
   alias Delivest.Net.Stock
   alias DelivestWeb.Staff.StockLive.StockFormComponent
+  import DelivestWeb.Staff.TableOrder, only: [drag_handle: 1]
 
   on_mount {DelivestWeb.Hooks.Permission, "stocks.read"}
 
@@ -88,6 +89,14 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
     else
       _ ->
         {:noreply, put_flash(socket, :error, gettext("Failed to reorder banner"))}
+    end
+  end
+
+  @impl true
+  def handle_event("move_stock", %{"id" => id, "direction" => direction}, socket) do
+    case DelivestWeb.Staff.TableOrder.move_payload(socket.assigns.stocks, id, direction) do
+      nil -> {:noreply, socket}
+      payload -> handle_event("reorder_stock", payload, socket)
     end
   end
 
@@ -204,7 +213,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="banners-toolbar">
+    <.page_toolbar id="banners-toolbar" more_icon_only>
       <:primary_action>
         <.button
           :if={Identity.can?(@current_staff, "stocks.create")}
@@ -217,31 +226,53 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
           {gettext("Create Banner")}
         </.button>
       </:primary_action>
+      <:more_actions>
+        <.table_columns_menu
+          id="stocks-list"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "column-0", label: gettext("Preview")},
+            %{key: "column-1", label: gettext("Description")},
+            %{key: "column-2", label: gettext("Product")},
+            %{key: "column-3", label: gettext("Status")}
+          ]}
+        />
+      </:more_actions>
     </.page_toolbar>
     """
   end
 
   @impl true
   def render(assigns) do
+    assigns =
+      assign(assigns,
+        can_reorder_stocks:
+          Identity.can?(assigns.current_staff, "stocks.update") and length(assigns.stocks) > 1
+      )
+
     ~H"""
     <div class="space-y-6">
-      <p class="text-sm text-base-content/60">
+      <p :if={@can_reorder_stocks} class="text-sm text-base-content/60">
         {gettext("Photos shown as stories on the website. Drag and drop to reorder.")}
       </p>
       <.table
         id="stocks-list"
+        show_column_chooser={false}
         rows={@stocks}
         row_id={&"stock-#{&1.id}"}
         body_hook="SortableStocks"
         row_attrs={fn stock -> %{"data-id" => stock.id, "data-order" => stock.order} end}
         empty_title={gettext("No banners yet")}
       >
-        <:col :let={stock} label={gettext("Preview")}>
+        <:col :let={stock} :if={@can_reorder_stocks} key="reorder" label="">
+          <.drag_handle
+            id={"drag-stock-#{stock.id}"}
+            event="move_stock"
+            name={if(stock.text in [nil, ""], do: gettext("Banner"), else: stock.text)}
+          />
+        </:col>
+        <:col :let={stock} key="column-0" label={gettext("Preview")}>
           <div class="flex items-center gap-2">
-            <span class="drag-handle cursor-grab hover:text-primary text-base-content/50 p-1 shrink-0">
-              <.icon name="hero-bars-3" class="w-5 h-5" />
-            </span>
-
             <div class="w-16 h-12 rounded-field bg-base-200 overflow-hidden shrink-0 border border-base-300 flex items-center justify-center">
               <%= if stock.media do %>
                 <img
@@ -255,7 +286,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
             </div>
           </div>
         </:col>
-        <:col :let={stock} label={gettext("Description")}>
+        <:col :let={stock} key="column-1" label={gettext("Description")}>
           <span class="font-medium text-base truncate">
             <%= if stock.text && stock.text != "" do %>
               {stock.text}
@@ -264,7 +295,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
             <% end %>
           </span>
         </:col>
-        <:col :let={stock} label={gettext("Product")}>
+        <:col :let={stock} key="column-2" label={gettext("Product")}>
           <span
             :if={match?(%Delivest.Net.Product{}, stock.product)}
             class="staff-badge staff-badge-ghost staff-badge-xs gap-1"
@@ -280,7 +311,7 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
             class="staff-badge staff-badge-warning staff-badge-xs"
           >{gettext("Linked product is unpublished")}</span>
         </:col>
-        <:col :let={stock} label={gettext("Status")}>
+        <:col :let={stock} key="column-3" label={gettext("Status")}>
           <%= if stock.is_active do %>
             <span class="staff-badge staff-badge-success staff-badge-xs">{gettext("Active")}</span>
           <% else %>
@@ -288,9 +319,6 @@ defmodule DelivestWeb.Staff.StockLive.Stocks do
               "Inactive"
             )}</span>
           <% end %>
-        </:col>
-        <:col :let={stock} label={gettext("Order")} numeric>
-          {stock.order}
         </:col>
         <:action :let={stock}>
           <div class="flex items-center gap-1 sm:w-max">

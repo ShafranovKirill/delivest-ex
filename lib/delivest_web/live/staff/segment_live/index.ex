@@ -841,7 +841,19 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="segments-toolbar">
+    <.page_toolbar id="segments-toolbar" more_icon_only={@live_action == :index}>
+      <:more_actions :if={@live_action == :index}>
+        <.table_columns_menu
+          id="segment-cards"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "column-0", label: "Сегмент"},
+            %{key: "column-1", label: "Тип"},
+            %{key: "column-2", label: "Область"},
+            %{key: "column-3", label: "Последний пересчёт"}
+          ]}
+        />
+      </:more_actions>
       <:filters :if={
         @live_action == :show and not is_nil(@group) and @active_tab == "clients" and
           not is_nil(@client_page)
@@ -932,7 +944,7 @@ defmodule DelivestWeb.Staff.SegmentLive.Index do
           выбираете клиентов сами. <strong>Динамический:</strong>
           клиенты подбираются по условиям выполненных заказов; состав обновляется фоновым пересчётом, обычно раз в сутки.
         </div>
-        <.table id="segment-cards" rows={@streams.groups}>
+        <.table id="segment-cards" rows={@streams.groups} show_column_chooser={false}>
           <:col :let={{_id, group}} label="Сегмент">
             <.link
               navigate={

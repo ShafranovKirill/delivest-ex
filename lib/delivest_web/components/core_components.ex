@@ -570,11 +570,12 @@ defmodule DelivestWeb.CoreComponents do
   attr :navigation_label, :string, default: nil
   slot :navigation
   slot :actions
+  slot :more_actions
 
   def page_header(assigns) do
     ~H"""
     <div
-      :if={@navigation != [] || @actions != [] || @subtitle}
+      :if={@navigation != [] || @actions != [] || @more_actions != [] || @subtitle}
       id="staff-page-header"
       class={["w-full min-w-0", @compact && "staff-settings-page-header"]}
     >
@@ -587,11 +588,14 @@ defmodule DelivestWeb.CoreComponents do
         </.header_navigation>
       </div>
       <div
-        :if={@actions != []}
+        :if={@actions != [] || @more_actions != []}
         id="staff-header-actions"
         phx-hook="HeaderScroll"
         class="staff-header-actions staff-header-scroll"
       >
+        <.toolbar_dropdown :if={@more_actions != []} id="staff-header-more-actions" icon_only>
+          {render_slot(@more_actions)}
+        </.toolbar_dropdown>
         <div id="staff-header-actions-scroll" class="staff-header-actions-scroll" data-scroll-viewport>
           <div
             id="staff-page-header-actions"
@@ -636,6 +640,7 @@ defmodule DelivestWeb.CoreComponents do
   attr :id, :string, required: true
   attr :more_id, :string, default: nil
   attr :compact, :boolean, default: false
+  attr :more_icon_only, :boolean, default: false
   slot :filters
   slot :primary_action
   slot :more_actions
@@ -654,34 +659,49 @@ defmodule DelivestWeb.CoreComponents do
         :if={@more_actions != [] or @primary_action != []}
         class="staff-page-toolbar-actions ml-auto flex shrink-0 items-center gap-2"
       >
-        <details
+        <.toolbar_dropdown
           :if={@more_actions != []}
           id={@more_id || "#{@id}-more-actions"}
-          class="staff-popover-anchor staff-popover-anchor-end staff-toolbar-dropdown"
-          data-toolbar-dropdown
+          icon_only={@more_icon_only}
         >
-          <summary
-            data-slot="dropdown-menu-trigger"
-            aria-haspopup="menu"
-            aria-expanded="false"
-            phx-mounted={JS.ignore_attributes(["aria-expanded"])}
-            aria-controls={"#{@more_id || @id <> "-more-actions"}-content"}
-            class="staff-button staff-button-ghost staff-button-sm cursor-pointer list-none"
-          >
-            <.icon name="hero-ellipsis-horizontal" class="size-4" />
-            {gettext("More")}
-          </summary>
-          <.action_menu_content
-            id={"#{@more_id || @id <> "-more-actions"}-content"}
-            aria-label={gettext("More")}
-            class="staff-popover-content staff-toolbar-dropdown-content"
-          >
-            {render_slot(@more_actions)}
-          </.action_menu_content>
-        </details>
+          {render_slot(@more_actions)}
+        </.toolbar_dropdown>
         {render_slot(@primary_action)}
       </div>
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :icon_only, :boolean, default: false
+  slot :inner_block, required: true
+
+  def toolbar_dropdown(assigns) do
+    ~H"""
+    <details
+      id={@id}
+      class="staff-popover-anchor staff-popover-anchor-end staff-toolbar-dropdown"
+      data-toolbar-dropdown
+    >
+      <summary
+        data-slot="dropdown-menu-trigger"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        phx-mounted={JS.ignore_attributes(["aria-expanded"])}
+        aria-controls={"#{@id}-content"}
+        class="staff-button staff-button-ghost staff-button-sm cursor-pointer list-none"
+      >
+        <.icon name="hero-ellipsis-horizontal" class="size-4" />
+        <span class={@icon_only && "sr-only"}>{gettext("More")}</span>
+      </summary>
+      <.action_menu_content
+        id={"#{@id}-content"}
+        aria-label={gettext("More")}
+        class="staff-popover-content staff-toolbar-dropdown-content"
+      >
+        {render_slot(@inner_block)}
+      </.action_menu_content>
+    </details>
     """
   end
 
@@ -851,32 +871,17 @@ defmodule DelivestWeb.CoreComponents do
 
     ~H"""
     <div class="staff-table-area space-y-2">
-      <details
-        :if={@column_chooser?}
-        class="staff-column-chooser"
-      >
-        <summary class="staff-dropdown-item" style={"anchor-name: --staff-columns-#{@id}"}>
-          <.icon name="hero-adjustments-horizontal" class="size-4" />
-          {gettext("Visible columns")}
-          <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
-        </summary>
-        <div
-          class="staff-column-chooser-panel"
-          style={"position-anchor: --staff-columns-#{@id}; top: anchor(bottom); right: anchor(right);"}
-        >
-          <div id={"#{@id}-columns"}>
-            <.table_column_chooser
-              id={@id}
-              instance_key={@chooser_instance_key}
-              columns={@col}
-              staff_id={@staff_id}
-              list_id={@list_id}
-              compact
-              min_one
-            />
-          </div>
-        </div>
-      </details>
+      <div :if={@column_chooser?} class="staff-table-column-actions">
+        <.toolbar_dropdown id={"#{@id}-columns-actions"} icon_only>
+          <.table_columns_menu
+            id={@id}
+            instance_key={@chooser_instance_key}
+            columns={@col}
+            staff_id={@staff_id}
+            list_id={@list_id}
+          />
+        </.toolbar_dropdown>
+      </div>
       <div
         data-slot="table-container"
         class="overflow-x-auto overflow-y-visible sm:border sm:border-base-300 rounded-box"
@@ -1036,6 +1041,41 @@ defmodule DelivestWeb.CoreComponents do
         title={@empty_title}
       />
     </div>
+    """
+  end
+
+  @doc "Renders the shared column disclosure inside a staff toolbar menu."
+  attr :id, :string, required: true
+  attr :columns, :list, required: true
+  attr :staff_id, :string, required: true
+  attr :list_id, :string, default: nil
+  attr :instance_key, :integer, default: nil
+  attr :min_one, :boolean, default: true
+  attr :separator, :boolean, default: false
+
+  def table_columns_menu(assigns) do
+    ~H"""
+    <details class={[
+      "staff-columns-disclosure w-full",
+      @separator && "border-t border-base-300 pt-1"
+    ]}>
+      <%!-- admin-ui-guard: specialized native details summary preserves column chooser disclosure semantics. --%>
+      <summary class="staff-dropdown-item cursor-pointer">
+        <.icon name="hero-adjustments-horizontal" class="size-4" /> {gettext("Visible columns")}
+        <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
+      </summary>
+      <div id={@instance_key && "#{@id}-columns"}>
+        <.table_column_chooser
+          id={@id}
+          instance_key={@instance_key}
+          columns={@columns}
+          staff_id={@staff_id}
+          list_id={@list_id || @id}
+          compact
+          min_one={@min_one}
+        />
+      </div>
+    </details>
     """
   end
 

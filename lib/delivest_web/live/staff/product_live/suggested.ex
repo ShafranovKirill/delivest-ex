@@ -119,7 +119,17 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="suggested-toolbar">
+    <.page_toolbar id="suggested-toolbar" more_icon_only>
+      <:more_actions>
+        <.table_columns_menu
+          id="suggested-list"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "column-0", label: gettext("Product")},
+            %{key: "column-1", label: gettext("Recommended")}
+          ]}
+        />
+      </:more_actions>
       <:filters>
         <.filter_bar
           id="suggested-filter"
@@ -150,6 +160,7 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
     <div class="space-y-6">
       <.table
         id="suggested-list"
+        show_column_chooser={false}
         rows={@shown}
         row_id={&"suggested-list-#{&1.id}"}
         empty_title={if(@search == "", do: gettext("No products"), else: gettext("Nothing found"))}

@@ -41,7 +41,18 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
     <.page_toolbar
       compact={assigns[:compact_settings_header] || false}
       id="branches-toolbar"
+      more_icon_only
     >
+      <:more_actions :if={Identity.can?(@current_staff, "branches.read")}>
+        <.table_columns_menu
+          id="branch-settings"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "column-0", label: gettext("Branch")},
+            %{key: "column-1", label: gettext("Address")}
+          ]}
+        />
+      </:more_actions>
       <:primary_action :if={
         Identity.can?(@current_staff, "branches.read") and
           Identity.can?(@current_staff, "branches.create")
@@ -65,6 +76,7 @@ defmodule DelivestWeb.Staff.BranchLive.Branches do
     <div id="branch-settings-list" class="space-y-6">
       <.table
         id="branch-settings"
+        show_column_chooser={false}
         rows={@branches}
         row_id={&"branch-card-#{&1.id}"}
       >

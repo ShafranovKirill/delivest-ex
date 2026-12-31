@@ -78,7 +78,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
       )
 
     ~H"""
-    <.page_toolbar id="receipts-toolbar">
+    <.page_toolbar id="receipts-toolbar" more_icon_only={not (@show_fiscal or @show_printing)}>
       <:filters>
         <div class="flex min-w-0 flex-wrap items-center gap-2 min-[800px]:flex-nowrap">
           <div class="staff-tabs staff-tabs-box max-w-64 shrink-0 flex-nowrap overflow-x-auto">
@@ -135,7 +135,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
           </.filter_bar>
         </div>
       </:filters>
-      <:more_actions :if={@show_fiscal or @show_printing}>
+      <:more_actions>
         <.button
           :if={@show_fiscal}
           variant="outline"
@@ -150,6 +150,18 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
           navigate={~p"/staff/franchise/printing"}
           class="staff-button-sm justify-start"
         >{gettext("Network print templates")}</.button>
+        <.table_columns_menu
+          id="receipts"
+          staff_id={to_string(@current_staff.id)}
+          separator={@show_fiscal or @show_printing}
+          columns={[
+            %{key: "column-0", label: gettext("Order")},
+            %{key: "column-1", label: gettext("Receipt"), secondary: true},
+            %{key: "column-2", label: gettext("Amount")},
+            %{key: "column-3", label: gettext("Status")},
+            %{key: "column-4", label: gettext("Created at")}
+          ]}
+        />
       </:more_actions>
     </.page_toolbar>
     """
@@ -175,6 +187,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
       <.card>
         <.table
           id="receipts"
+          show_column_chooser={false}
           rows={@receipts}
           row_id={fn {receipt, _number} -> "receipt-row-#{receipt.id}" end}
           empty_title={if @query == %{}, do: gettext("No receipts"), else: gettext("Nothing found")}

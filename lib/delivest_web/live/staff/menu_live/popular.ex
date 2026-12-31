@@ -1,5 +1,6 @@
 defmodule DelivestWeb.Staff.MenuLive.Popular do
   use DelivestWeb, :live_view
+  import DelivestWeb.Staff.TableOrder, only: [drag_handle: 1]
 
   alias Phoenix.LiveView.JS
 
@@ -114,22 +115,43 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
   end
 
   def handle_event("move", %{"id" => id, "direction" => direction}, socket) do
-    ids = socket.assigns.picked_ids
+    ids = Popular.list_product_ids(socket.assigns.branch_id)
     index = Enum.find_index(ids, &(&1 == id))
-    target = if direction == "up", do: index && index - 1, else: index && index + 1
+
+    target =
+      case direction do
+        "up" -> index && index - 1
+        "down" -> index && index + 1
+        _ -> nil
+      end
 
     if is_integer(target) and target >= 0 and target < length(ids) do
       reordered =
         ids |> List.replace_at(index, Enum.at(ids, target)) |> List.replace_at(target, id)
 
-      case Popular.reorder(socket.assigns.current_staff, socket.assigns.branch_id, reordered) do
-        {:ok, _} -> {:noreply, load(socket)}
-        _ -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
-      end
+      handle_event("reorder_popular", %{"ids" => reordered}, socket)
     else
       {:noreply, socket}
     end
   end
+
+  def handle_event("reorder_popular", %{"ids" => ids}, socket) when is_list(ids) do
+    branch_id = socket.assigns.branch_id
+    staff = Identity.fresh_staff(socket.assigns.current_staff)
+
+    case Popular.reorder(staff, branch_id, ids) do
+      {:ok, _} ->
+        {:noreply, load(socket)}
+
+      {:error, :forbidden} ->
+        {:noreply, socket |> load() |> put_flash(:error, gettext("Permission denied"))}
+
+      _ ->
+        {:noreply, socket |> load() |> put_flash(:error, gettext("Failed to save"))}
+    end
+  end
+
+  def handle_event("reorder_popular", _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_info({:product_picker_cancelled, "popular-picker"}, socket),
@@ -203,15 +225,23 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
           phx-click={JS.push_focus() |> JS.push("open_picker")}
         >{gettext("Add products")}</.button>
       </:primary_action>
-      <:more_actions :if={@can_edit and @mode == :auto}>
+      <:more_actions :if={@mode == :auto}>
         <.button
-          :if={@mode == :auto}
+          :if={@can_edit}
           variant="outline"
           id="popular-recalculate"
           type="button"
           phx-click="recalculate"
           class="staff-button-sm justify-start"
         >{gettext("Recalculate")}</.button>
+        <.table_columns_menu
+          id="popular-positions"
+          staff_id={to_string(@current_staff.id)}
+          columns={[
+            %{key: "column-0", label: gettext("Position")},
+            %{key: "column-1", label: gettext("Product")}
+          ]}
+        />
       </:more_actions>
     </.page_toolbar>
     """
@@ -330,14 +360,20 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
                 |> Calendar.strftime("%d.%m.%Y %H:%M %Z")
             )}</span>
           </p>
-          <p :if={@mode == :manual} class="text-sm text-base-content/60">
-            {gettext("Set the order with the arrow buttons.")}
+          <p
+            :if={@mode == :manual and @can_edit and length(@picked) > 1}
+            class="text-sm text-base-content/60"
+          >
+            {gettext("Drag a row by the handle on the left to change its order.")}
           </p>
 
           <section id={if(@mode == :auto, do: "popular-preview-auto", else: "popular-picked")}>
             <.table
               id="popular-positions"
               rows={Enum.with_index(@picked, 1)}
+              body_hook="SortablePopular"
+              row_attrs={fn {product, _position} -> %{"data-id" => product.id} end}
+              show_column_chooser={false}
               row_id={
                 fn {product, _position} ->
                   if @mode == :auto,
@@ -351,34 +387,30 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
                   else: gettext("No products picked yet.")
               }
             >
-              <:col :let={{_product, position}} label={gettext("Position")} numeric>
+              <:col
+                :let={{product, _position}}
+                :if={@mode == :manual and @can_edit and length(@picked) > 1}
+                key="reorder"
+                label=""
+              >
+                <.drag_handle id={"drag-popular-#{product.id}"} event="move" name={product.name} />
+              </:col>
+              <:col
+                :let={{_product, position}}
+                :if={@mode == :auto}
+                key="column-0"
+                label={gettext("Position")}
+                numeric
+              >
                 {position}
               </:col>
-              <:col :let={{product, _position}} label={gettext("Product")}>
+              <:col :let={{product, _position}} key="column-1" label={gettext("Product")}>
                 <.link navigate={~p"/staff/b/#{@current_branch}/products/#{product.id}"}>
                   {product.name}
                 </.link>
               </:col>
-              <:action :let={{product, position}} :if={@mode == :manual and @can_edit}>
+              <:action :let={{product, _position}} :if={@mode == :manual and @can_edit}>
                 <div class="flex flex-wrap justify-end gap-1">
-                  <.button
-                    variant="icon"
-                    type="button"
-                    phx-click="move"
-                    phx-value-id={product.id}
-                    phx-value-direction="up"
-                    aria-label={gettext("Move up")}
-                    disabled={position == 1}
-                  ><.icon name="hero-chevron-up" /></.button>
-                  <.button
-                    variant="icon"
-                    type="button"
-                    phx-click="move"
-                    phx-value-id={product.id}
-                    phx-value-direction="down"
-                    aria-label={gettext("Move down")}
-                    disabled={position == length(@picked)}
-                  ><.icon name="hero-chevron-down" /></.button>
                   <.button
                     variant="icon"
                     type="button"

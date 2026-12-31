@@ -244,6 +244,17 @@ defmodule DelivestWeb.Staff.PromotionLive.Promotions do
             <.icon name="hero-plus" class="size-5" /> {gettext("Create")}
           </.button>
         </:actions>
+        <:more_actions :if={@promotions != []}>
+          <.table_columns_menu
+            id="promotions"
+            staff_id={to_string(@current_staff.id)}
+            columns={[
+              %{key: "column-0", label: gettext("Name")},
+              %{key: "column-1", label: gettext("Status")},
+              %{key: "column-2", label: gettext("Used")}
+            ]}
+          />
+        </:more_actions>
       </.page_header>
     </div>
     """
@@ -347,10 +358,11 @@ defmodule DelivestWeb.Staff.PromotionLive.Promotions do
       <.table
         :if={@promotions != []}
         id="promotions"
+        show_column_chooser={false}
         rows={@promotions}
         row_id={&"promotion-#{&1.id}"}
       >
-        <:col :let={promotion} label={gettext("Name")}>
+        <:col :let={promotion} key="column-0" label={gettext("Name")}>
           <div class="flex flex-wrap items-center gap-2">
             <.icon
               name={PromotionHelpers.kind_icon(promotion.kind)}
@@ -373,7 +385,7 @@ defmodule DelivestWeb.Staff.PromotionLive.Promotions do
             class="mt-1 text-xs text-base-content/60 font-mono whitespace-pre-wrap line-clamp-2"
           >{promotion.rules}</pre>
         </:col>
-        <:col :let={promotion} label={gettext("Status")}>
+        <:col :let={promotion} key="column-1" label={gettext("Status")}>
           <% state = PromotionHelpers.state(promotion, @now) %>
           <span class={["staff-badge staff-badge-sm", PromotionHelpers.state_class(state)]}>
             {PromotionHelpers.state_label(state)}
@@ -382,7 +394,7 @@ defmodule DelivestWeb.Staff.PromotionLive.Promotions do
             promotion.kind
           )}</span>
         </:col>
-        <:col :let={promotion} label={gettext("Used")}>
+        <:col :let={promotion} key="column-2" label={gettext("Used")}>
           <span :if={promotion.code} class="staff-badge staff-badge-outline staff-badge-sm font-mono">{promotion.code}</span>
           <div class="text-sm">
             {gettext("Used")}: {PromotionHelpers.usage_label(
