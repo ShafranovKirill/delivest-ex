@@ -11770,6 +11770,11 @@ msgstr ""
 msgid "Visible columns"
 msgstr ""
 
+#: lib/delivest_web/components/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Keep at least one column visible"
+msgstr ""
+
 #: lib/delivest_web/components/staff/foundation_components.ex:508
 #, elixir-autogen, elixir-format
 msgid "Yes"

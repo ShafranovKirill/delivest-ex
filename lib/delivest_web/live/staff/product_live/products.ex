@@ -837,6 +837,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
             staff_id={to_string(@current_staff.id)}
             list_id="products"
             compact
+            min_one
           />
         </details>
       </:more_actions>

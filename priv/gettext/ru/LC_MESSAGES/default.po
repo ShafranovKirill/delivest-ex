@@ -11958,6 +11958,11 @@ msgstr "Только просмотр"
 msgid "Visible columns"
 msgstr "Видимые столбцы"
 
+#: lib/delivest_web/components/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Keep at least one column visible"
+msgstr "Оставьте хотя бы один столбец"
+
 #: lib/delivest_web/components/staff/foundation_components.ex:397
 #, elixir-autogen, elixir-format
 msgid "Yes"
