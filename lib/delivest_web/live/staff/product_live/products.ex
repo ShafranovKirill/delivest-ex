@@ -766,41 +766,49 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           compact
         >
           <:filter>
-            <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-              <.select_control id="product-products-category-id">
-                <select
-                  id="product-products-category-id"
-                  name="category_id"
-                  aria-label={gettext("Category")}
-                  class="staff-select staff-select-sm w-full sm:w-36 shrink-0"
-                >
-                  <option value="">{gettext("All categories")}</option>
-                  <%= for cat <- @categories do %>
-                    <option value={cat.id} selected={@selected_category_id == cat.id}>
-                      {cat.name}
+            <div class="flex w-full min-w-0 items-center gap-2 flex-wrap sm:w-auto sm:flex-nowrap">
+              <div class="product-filter-select">
+                <.select_control id="product-products-category-id">
+                  <select
+                    id="product-products-category-id"
+                    name="category_id"
+                    aria-label={gettext("Category")}
+                    class="staff-select staff-select-sm"
+                  >
+                    <option value="" selected={is_nil(@selected_category_id)}>
+                      {gettext("All categories")}
                     </option>
-                  <% end %>
-                </select>
-              </.select_control>
-              <.select_control id="product-products-is-active">
-                <select
-                  id="product-products-is-active"
-                  name="is_active"
-                  aria-label={gettext("Status")}
-                  class="staff-select staff-select-sm w-full sm:w-36 shrink-0"
-                >
-                  <option value="">{gettext("All statuses")}</option>
-                  <option value="true" selected={@selected_status == true}>
-                    {gettext("Active")}
-                  </option>
-                  <option value="false" selected={@selected_status == false}>
-                    {gettext("Inactive")}
-                  </option>
-                  <option value="stopped" selected={@stopped_filter}>
-                    {gettext("In stop list")}
-                  </option>
-                </select>
-              </.select_control>
+                    <%= for cat <- @categories do %>
+                      <option value={cat.id} selected={@selected_category_id == cat.id}>
+                        {cat.name}
+                      </option>
+                    <% end %>
+                  </select>
+                </.select_control>
+              </div>
+              <div class="product-filter-select">
+                <.select_control id="product-products-is-active">
+                  <select
+                    id="product-products-is-active"
+                    name="is_active"
+                    aria-label={gettext("Status")}
+                    class="staff-select staff-select-sm"
+                  >
+                    <option value="" selected={is_nil(@selected_status) && !@stopped_filter}>
+                      {gettext("All statuses")}
+                    </option>
+                    <option value="true" selected={@selected_status == true}>
+                      {gettext("Active")}
+                    </option>
+                    <option value="false" selected={@selected_status == false}>
+                      {gettext("Inactive")}
+                    </option>
+                    <option value="stopped" selected={@stopped_filter}>
+                      {gettext("In stop list")}
+                    </option>
+                  </select>
+                </.select_control>
+              </div>
             </div>
           </:filter>
         </.filter_bar>
