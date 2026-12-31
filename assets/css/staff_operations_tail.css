@@ -36,14 +36,36 @@
 }
 
 #products-table .product-status {
-  border: 1px solid color-mix(in srgb, var(--color-success) 30%, var(--color-base-300));
-  background: color-mix(in srgb, var(--color-success) 13%, var(--color-base-100));
-  color: var(--color-base-content);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
-#products-table .product-status[data-active="false"] {
-  border-color: color-mix(in srgb, var(--color-error) 30%, var(--color-base-300));
-  background: color-mix(in srgb, var(--color-error) 10%, var(--color-base-100));
+#products-table .product-status-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+#products-table .product-status[data-active="false"] .product-status-dot {
+  background: var(--color-base-content);
+  opacity: 0.4;
+}
+
+#products-table .product-stop-action {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-primary);
+}
+
+#products-table .product-stop-action:hover {
+  background: transparent;
+  text-decoration: underline;
 }
 
 .statistics-metric-card {

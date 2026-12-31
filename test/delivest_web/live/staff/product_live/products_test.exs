@@ -1094,7 +1094,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       |> element("#product-stop-#{soup.id} button[phx-value-period=today]")
       |> render_click()
 
-      assert render(lv) =~ "Stop until"
+      assert has_element?(lv, "#product-stop-#{soup.id} span.text-error")
+      assert render(lv) =~ ~r/Until \d{2}:\d{2}/
       assert Delivest.Net.Stops.stopped?(branch.id, soup.id)
 
       lv |> element("#product-stop-#{soup.id} button[phx-click=resume]") |> render_click()

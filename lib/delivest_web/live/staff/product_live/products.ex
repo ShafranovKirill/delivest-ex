@@ -1035,7 +1035,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Category")}>
-            <span class="staff-badge staff-badge-ghost">{(prod.category && prod.category.name) || "—"}</span>
+            <span>{(prod.category && prod.category.name) || "—"}</span>
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Price")} sort="price" numeric>
@@ -1063,17 +1063,10 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Status")}>
-            <%= if prod.is_active do %>
-              <span
-                class="product-status staff-badge staff-badge-sm whitespace-nowrap"
-                data-active="true"
-              >{gettext("Active")}</span>
-            <% else %>
-              <span
-                class="product-status staff-badge staff-badge-sm whitespace-nowrap"
-                data-active="false"
-              >{gettext("Inactive")}</span>
-            <% end %>
+            <span class="product-status whitespace-nowrap" data-active={to_string(prod.is_active)}>
+              <span class="product-status-dot" aria-hidden="true"></span>
+              {if prod.is_active, do: gettext("Active"), else: gettext("Inactive")}
+            </span>
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Stop list")}>
@@ -1081,12 +1074,13 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
               product={prod}
               stops={Map.get(@stops, prod.id, [])}
               can_edit={Identity.can?(@current_staff, "stops.update")}
+              compact={true}
             />
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Description")} secondary>
             <%= if prod.description && prod.description != "" do %>
-              <span class="text-xs staff-badge staff-badge-outline">{gettext("Specified")}</span>
+              <span class="text-xs">{gettext("Specified")}</span>
             <% else %>
               <span class="text-xs opacity-40">—</span>
             <% end %>
@@ -1094,9 +1088,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
 
           <:col :let={{_id, prod}} label={gettext("Media")} secondary>
             <%= if prod.media_id do %>
-              <span class="text-xs staff-badge staff-badge-outline whitespace-nowrap">{gettext(
-                "Has photo"
-              )}</span>
+              <span class="text-xs whitespace-nowrap">{gettext("Has photo")}</span>
             <% else %>
               <span class="text-xs opacity-40">—</span>
             <% end %>
@@ -1104,7 +1096,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
 
           <:col :let={{_id, prod}} label={gettext("External ID")} secondary>
             <%= if Enum.any?(prod.external_ids, &(&1.branch_id == @branch_id)) do %>
-              <span class="text-xs staff-badge staff-badge-outline">{gettext("Specified")}</span>
+              <span class="text-xs">{gettext("Specified")}</span>
             <% else %>
               <span class="text-xs opacity-40">—</span>
             <% end %>

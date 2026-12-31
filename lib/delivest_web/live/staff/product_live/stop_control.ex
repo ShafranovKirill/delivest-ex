@@ -9,6 +9,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopControl do
   attr :stops, :list, required: true
   attr :can_edit, :boolean, required: true
   attr :show_actions, :boolean, default: true
+  attr :compact, :boolean, default: false
   attr :id, :string, default: nil
 
   def stop_control(assigns) do
@@ -19,10 +20,23 @@ defmodule DelivestWeb.Staff.ProductLive.StopControl do
       )
 
     ~H"""
-    <div id={@id || "product-stop-#{@product.id}"} class="flex flex-wrap items-center gap-1">
+    <div
+      id={@id || "product-stop-#{@product.id}"}
+      class={
+        if(@compact,
+          do: "flex flex-wrap items-center gap-x-2 gap-y-1",
+          else: "flex flex-wrap items-center gap-1"
+        )
+      }
+    >
       <span
         :for={stop <- @external}
-        class="staff-badge staff-badge-warning staff-badge-sm whitespace-nowrap"
+        class={
+          if(@compact,
+            do: "text-sm whitespace-nowrap text-base-content/65",
+            else: "staff-badge staff-badge-warning staff-badge-sm whitespace-nowrap"
+          )
+        }
         title={gettext("Lifted in %{crm}", crm: crm_name(stop.source))}
       >
         {gettext("Stop in %{crm}", crm: crm_name(stop.source))}
@@ -30,20 +44,35 @@ defmodule DelivestWeb.Staff.ProductLive.StopControl do
 
       <span
         :if={@manual}
-        class="staff-badge staff-badge-error staff-badge-sm whitespace-nowrap"
+        class={
+          if(@compact,
+            do: "text-sm font-medium whitespace-nowrap text-error",
+            else: "staff-badge staff-badge-error staff-badge-sm whitespace-nowrap"
+          )
+        }
         title={author(@manual)}
       >
-        {until_label(@manual)}
+        {until_label(@manual, @compact)}
       </span>
 
       <.button
         :if={@manual && @can_edit && @show_actions}
         variant="outline"
         type="button"
-        class="staff-button-sm"
+        class={
+          if(@compact,
+            do: "product-stop-action staff-button-sm",
+            else: "staff-button-sm"
+          )
+        }
         phx-click="resume"
         phx-value-id={@product.id}
-        aria-label={gettext("Lift") <> ": " <> @product.name}
+        aria-label={
+          if(@compact,
+            do: gettext("Lift %{name} from the stop list", name: @product.name),
+            else: gettext("Lift") <> ": " <> @product.name
+          )
+        }
       >
         {gettext("Lift")}
       </.button>
@@ -57,12 +86,24 @@ defmodule DelivestWeb.Staff.ProductLive.StopControl do
           aria-expanded="false"
           phx-mounted={JS.ignore_attributes(["aria-expanded"])}
           type="button"
-          class="staff-button-sm"
+          class={
+            if(@compact,
+              do: "product-stop-action staff-button-sm",
+              else: "staff-button-sm"
+            )
+          }
           popovertarget={"product-stop-periods-#{@product.id}"}
-          aria-label={gettext("Stop") <> ": " <> @product.name}
+          aria-label={
+            if(@compact,
+              do: gettext("Add %{name} to the stop list", name: @product.name),
+              else: gettext("Stop") <> ": " <> @product.name
+            )
+          }
           style={"anchor-name: --stop-periods-#{@product.id}"}
         >
-          <.icon name="hero-no-symbol" class="size-4" /> {gettext("Stop")}
+          <.icon name={if(@compact, do: "hero-plus", else: "hero-no-symbol")} class="size-4" />
+          {if @compact, do: gettext("Add"), else: gettext("Stop")}
+          <.icon :if={@compact} name="hero-chevron-down" class="size-3" />
         </.button>
         <.action_menu_content
           id={"product-stop-periods-#{@product.id}"}
@@ -96,9 +137,13 @@ defmodule DelivestWeb.Staff.ProductLive.StopControl do
     """
   end
 
-  defp until_label(%ProductStop{until: nil}), do: gettext("In stop")
+  defp until_label(%ProductStop{until: nil}, true), do: gettext("Until lifted")
+  defp until_label(%ProductStop{until: nil}, false), do: gettext("In stop")
 
-  defp until_label(%ProductStop{until: until}),
+  defp until_label(%ProductStop{until: until}, true),
+    do: gettext("Until %{time}", time: OrderHelpers.local_time(until))
+
+  defp until_label(%ProductStop{until: until}, false),
     do: gettext("Stop until %{time}", time: OrderHelpers.local_time(until))
 
   defp author(%ProductStop{staff: %{name: name}, inserted_at: at}) when is_binary(name),

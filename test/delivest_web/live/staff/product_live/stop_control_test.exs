@@ -10,7 +10,8 @@ defmodule DelivestWeb.Staff.ProductLive.StopControlTest do
       render_component(&StopControl.stop_control/1,
         product: %{id: "product-1", name: "Soup"},
         stops: [],
-        can_edit: true
+        can_edit: true,
+        compact: true
       )
       |> LazyHTML.from_fragment()
 
@@ -25,5 +26,8 @@ defmodule DelivestWeb.Staff.ProductLive.StopControlTest do
              "button[popovertarget='product-stop-periods-product-1'][popovertargetaction='hide']"
            )
            |> Enum.count() == 2
+
+    assert LazyHTML.query(html, "button[aria-label='Add Soup to the stop list']")
+           |> Enum.count() == 1
   end
 end
