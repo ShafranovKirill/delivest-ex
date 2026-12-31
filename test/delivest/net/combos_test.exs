@@ -7,6 +7,23 @@ defmodule Delivest.Net.CombosTest do
   alias Delivest.Oms.{Carts, Orders}
   alias Delivest.{Relations, Repo}
 
+  test "combo and group commands reject foreign branches and revoked owner access" do
+    branch = insert(:branch)
+    other = insert(:branch)
+    combo = insert_branch_product(branch.id, is_combo: true)
+    editor = insert(:staff, role: insert(:role, permissions: ["products.update"]))
+    insert(:staff_branch, staff: editor, branch: branch)
+    grant = insert(:staff_branch, staff: editor, branch: other)
+    stale = Repo.preload(editor, :branches, force: true)
+    assert {:error, :forbidden} = Combos.clear(editor, combo, other.id)
+
+    {:ok, _} = Relations.create_relation(Repo, "Branch", other.id, "Product", combo.id)
+    Repo.delete!(grant)
+    assert {:error, :forbidden} = Combos.clear(stale, combo, branch.id)
+    assert {:error, :forbidden} = Combos.replace(stale, combo, branch.id, [])
+    assert {:error, :forbidden} = Modifiers.attach(stale, combo.id, [])
+  end
+
   test "editing a combo keeps the placed order's component snapshot" do
     branch = insert(:branch)
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))

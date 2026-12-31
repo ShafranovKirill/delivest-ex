@@ -4,7 +4,7 @@ defmodule Delivest.Net.Combos do
   import Ecto.Query
 
   alias Delivest.{Identity, Money, Relations, Repo}
-  alias Delivest.Net.{Modifier, ModifierGroup, Product, ProductModifierGroup, Products}
+  alias Delivest.Net.{Catalogs, Modifier, ModifierGroup, Product, ProductModifierGroup, Products}
   alias Delivest.Net.SharedOwnership
 
   def load(nil), do: []
@@ -59,15 +59,15 @@ defmodule Delivest.Net.Combos do
 
   @doc "Replaces the private groups of a combo inside the product save transaction."
   def replace(staff, %Product{is_combo: true} = product, branch_id, groups) do
-    with :ok <- Identity.authorize(staff, "products.update", branch_id),
-         :ok <- SharedOwnership.authorize(staff, "products.update", "Product", product.id),
-         {:ok, normalized} <- validate(groups, branch_id, product.id) do
-      if same_groups?(product.id, normalized) do
-        {:ok, product}
-      else
-        write_groups(product, normalized)
+    edit(staff, product, branch_id, fn current ->
+      with {:ok, normalized} <- validate(groups, branch_id, current.id) do
+        if same_groups?(current.id, normalized) do
+          {:ok, :unchanged}
+        else
+          write_groups(current, normalized)
+        end
       end
-    end
+    end)
   end
 
   def replace(_staff, %Product{}, _branch_id, []), do: {:ok, :unchanged}
@@ -84,26 +84,42 @@ defmodule Delivest.Net.Combos do
   def changed?(%Product{is_combo: false}, _branch_id, _groups), do: {:error, :combo_not_enabled}
 
   def clear(staff, %Product{is_combo: true} = product, branch_id) do
-    with :ok <- Identity.authorize(staff, "products.update", branch_id),
-         :ok <- SharedOwnership.authorize(staff, "products.update", "Product", product.id) do
-      old_ids =
-        Repo.all(
-          from(link in ProductModifierGroup,
-            where: link.product_id == ^product.id,
-            select: link.group_id
-          )
-        )
+    edit(staff, product, branch_id, fn current -> write_groups(current, []) end)
+  end
 
-      Repo.delete_all(from(link in ProductModifierGroup, where: link.product_id == ^product.id))
-
-      Enum.each(old_ids, fn group_id ->
-        unless Repo.exists?(from(link in ProductModifierGroup, where: link.group_id == ^group_id)) do
-          Repo.delete_all(from(m in Modifier, where: m.group_id == ^group_id))
-          Repo.delete_all(from(g in ModifierGroup, where: g.id == ^group_id))
+  # ProductEditor owns version bumps and publication for its outer transaction.
+  defp edit(staff, product, branch_id, fun) do
+    if Repo.in_transaction?() do
+      with {:ok, {saved, _ids}} <- edit_locked(staff, product, branch_id, fun), do: {:ok, saved}
+    else
+      Repo.transact(fn ->
+        with {:ok, {_saved, ids}} = result <- edit_locked(staff, product, branch_id, fun) do
+          Catalogs.bump_versions(ids)
+          result
         end
       end)
+      |> case do
+        {:ok, {saved, ids}} ->
+          Catalogs.invalidate_menu_caches(ids)
+          {:ok, saved}
 
-      {:ok, product}
+        error ->
+          error
+      end
+    end
+  end
+
+  defp edit_locked(staff, product, branch_id, fun) do
+    {current, ids} = SharedOwnership.current!(product)
+    SharedOwnership.lock_branches!(ids)
+
+    with true <- branch_id in ids,
+         :ok <- SharedOwnership.authorize(Identity.fresh_staff(staff), "products.update", ids),
+         {:ok, saved} <- fun.(current) do
+      if saved == :unchanged, do: {:ok, {current, []}}, else: {:ok, {saved, ids}}
+    else
+      false -> {:error, :forbidden}
+      error -> error
     end
   end
 

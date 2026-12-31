@@ -40,8 +40,8 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
     |> element("#category-products-#{category.id}")
     |> render_hook("reorder_product", %{
       "id" => c.id,
-      "above_order" => nil,
-      "below_order" => a.order
+      "above_id" => nil,
+      "below_id" => a.id
     })
 
     assert Enum.map(Net.list_category_products(branch.id, category.id), & &1.id) ==
@@ -124,8 +124,8 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
     |> element("#category-products-#{category.id}")
     |> render_hook("reorder_product", %{
       "id" => foreign.id,
-      "above_order" => 5.0,
-      "below_order" => nil
+      "above_id" => Ecto.UUID.generate(),
+      "below_id" => nil
     })
 
     assert Repo.reload!(foreign).order == 1.0

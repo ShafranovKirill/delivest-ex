@@ -42,6 +42,7 @@ defmodule Delivest.Net.Product do
     field :stars_price, :integer
     field :stars_reward, :integer
     field :order, :float
+    field :owner_snapshot, {:array, :binary_id}, virtual: true
     belongs_to :media, Delivest.Media.File, foreign_key: :media_id, type: :binary_id
     field :crm_ids, :map, virtual: true, default: %{}
 

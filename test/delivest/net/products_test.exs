@@ -148,6 +148,28 @@ defmodule Delivest.Net.ProductsTest do
     end
   end
 
+  test "CSV import still matches a live category after another category was deleted" do
+    staff = staff_with_permissions(["products.create", "categories.delete"])
+    branch = insert(:branch)
+    insert(:staff_branch, staff: staff, branch: branch)
+
+    {:ok, _} =
+      Delivest.Features.configure("product_import", {:branch, branch.id}, true, actor: "test")
+
+    removed = insert(:category)
+    kept = insert(:category, name: "Soups")
+
+    for category <- [removed, kept] do
+      assert {:ok, _} =
+               Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+    end
+
+    assert {:ok, _} = Net.delete_category(staff, removed)
+    rows = [%{"name" => "Broth", "price" => 100, "category" => " SOUPS "}]
+    assert {:ok, [product]} = Net.import_products(staff, branch.id, rows)
+    assert product.category_id == kept.id
+  end
+
   describe "create_product/3" do
     test "creates a product and links it to the branch" do
       staff = staff_with_permissions(["products.create"])
@@ -261,6 +283,64 @@ defmodule Delivest.Net.ProductsTest do
     end
   end
 
+  test "an owner added after the form was opened invalidates even an admin snapshot" do
+    staff = staff_with_permissions(["admin"])
+    product = insert_product()
+    branch = grant_product_branch(staff, product).branch
+    assert {:ok, before} = Net.staff_product(staff, branch.id, product.id)
+    grant_product_branch(staff, product)
+    assert {:error, :conflict} = Net.soft_delete_product(staff, before)
+    assert {:error, :conflict} = Net.update_product(staff, before, %{name: "Stale"})
+    assert is_nil(Repo.reload!(product).deleted_at)
+  end
+
+  test "nested rollback preserves product, branch revision and cached stocks without broadcasts" do
+    staff = staff_with_permissions(["products.update"])
+    product = insert_product()
+    branch = grant_product_branch(staff, product).branch |> Repo.reload!()
+    Delivest.Net.Products.subscribe_branch(branch.id)
+    Cachex.put(:stock_cache, branch.id, :keep)
+    on_exit(fn -> Cachex.del(:stock_cache, branch.id) end)
+
+    assert {:error, :abort} =
+             Repo.transaction(fn ->
+               assert {:ok, _} = Net.update_product(staff, product, %{is_active: false})
+               Repo.rollback(:abort)
+             end)
+
+    assert Repo.reload!(product).is_active
+    assert Repo.reload!(branch).catalog_version == branch.catalog_version
+    assert {:ok, :keep} = Cachex.get(:stock_cache, branch.id)
+    refute_receive {:product_updated, _}
+  end
+
+  test "cannot change a shared product to a category owned by just one branch" do
+    staff = staff_with_permissions(["products.update"])
+    product = insert_product()
+    a = grant_product_branch(staff, product).branch
+    grant_product_branch(staff, product)
+    category = insert(:category)
+    Relations.create_relation(Repo, "Branch", a.id, "Category", category.id)
+    assert {:error, :forbidden} = Net.update_product(staff, product, %{category_id: category.id})
+    assert is_nil(Repo.reload!(product).category_id)
+  end
+
+  test "a suggestion batch cannot change a shared product without access to every owner" do
+    staff = staff_with_permissions(["products.update"])
+    shared = insert_product()
+    local = insert_product()
+    branch = grant_product_branch(staff, shared).branch
+    grant_product_branch(staff_with_permissions([]), shared)
+    Relations.create_relation(Repo, "Branch", branch.id, "Product", local.id)
+
+    assert {:error, :forbidden} =
+             Delivest.Net.Suggestions.replace(staff, branch.id, [], [local.id, shared.id])
+
+    refute Repo.reload!(local).suggested
+    refute Repo.reload!(shared).suggested
+    assert {:ok, [_]} = Delivest.Net.Suggestions.replace(staff, branch.id, [], [local.id])
+  end
+
   describe "soft_delete_product/2" do
     test "sets deleted_at when permitted" do
       staff = staff_with_permissions(["products.delete"])
@@ -341,6 +421,7 @@ defmodule Delivest.Net.ProductsTest do
       branch = insert(:branch)
       insert(:staff_branch, staff: staff, branch: branch)
       category = insert(:category)
+      Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
 
       assert {:ok, first} =
                Net.create_product(staff, branch.id, %{
@@ -368,6 +449,7 @@ defmodule Delivest.Net.ProductsTest do
       insert(:staff_branch, staff: staff, branch: branch)
       from = insert(:category)
       to = insert(:category)
+      Relations.create_relation(Repo, "Branch", branch.id, "Category", to.id)
       product = branch_product(branch, %{name: "Moved", category_id: from.id, order: 1.0})
       branch_product(branch, %{name: "There", category_id: to.id, order: 5.0})
 
@@ -380,11 +462,20 @@ defmodule Delivest.Net.ProductsTest do
       branch = insert(:branch)
       insert(:staff_branch, staff: staff, branch: branch)
       category = insert(:category)
+      Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
       a = branch_product(branch, %{name: "A", category_id: category.id, order: 1.0})
       b = branch_product(branch, %{name: "B", category_id: category.id, order: 2.0})
       c = branch_product(branch, %{name: "C", category_id: category.id, order: 3.0})
 
-      assert {:ok, _} = Net.update_product_order(staff, c, a.order, b.order)
+      foreign = branch_product(insert(:branch), %{category_id: category.id, order: 2.0})
+      assert {:error, :stale} = Net.update_product_order(staff, c, branch.id, {foreign.id, b.id})
+      assert {:error, :forbidden} = Net.update_product_order(staff, c, branch.id, {"bad", b.id})
+
+      assert {:error, :forbidden} =
+               Net.update_product_order(staff, c, insert(:branch).id, {a.id, b.id})
+
+      assert Repo.reload!(c).order == 3.0
+      assert {:ok, _} = Net.update_product_order(staff, c, branch.id, {a.id, b.id})
 
       assert Enum.map(Net.list_category_products(branch.id, category.id), & &1.id) ==
                [a.id, c.id, b.id]
@@ -394,7 +485,8 @@ defmodule Delivest.Net.ProductsTest do
       staff = staff_with_permissions([])
       product = insert_product()
 
-      assert {:error, :forbidden} = Net.update_product_order(staff, product, nil, nil)
+      assert {:error, :forbidden} =
+               Net.update_product_order(staff, product, insert(:branch).id, {nil, nil})
     end
   end
 

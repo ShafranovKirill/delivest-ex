@@ -2,7 +2,7 @@ defmodule Delivest.Net.Suggestions do
   @moduledoc "Staff writes to the branch's recommended product selection."
 
   alias Delivest.{Audit, Identity, Repo}
-  alias Delivest.Net.{BranchScope, Product, Products}
+  alias Delivest.Net.{BranchScope, Product, Products, SharedOwnership}
 
   def selected_ids(products), do: for(%Product{suggested: true, id: id} <- products, do: id)
 
@@ -30,16 +30,22 @@ defmodule Delivest.Net.Suggestions do
       when is_list(original_ids) and is_list(desired_ids) do
     Repo.transaction(fn ->
       products = Products.lock_active_branch_products(branch_id)
-      staff = Identity.fresh_staff(staff)
       desired = MapSet.new(desired_ids)
+      changed = Enum.filter(products, &(&1.suggested != MapSet.member?(desired, &1.id)))
+      owners = Enum.flat_map(changed, &SharedOwnership.branches("Product", &1.id))
+      SharedOwnership.lock_branches!([branch_id | owners])
+      staff = Identity.fresh_staff(staff)
 
-      with :ok <- Identity.authorize(staff, "products.update", branch_id),
+      if Enum.map(products, & &1.id) != Products.active_branch_product_ids(branch_id),
+        do: Repo.rollback(:conflict)
+
+      with :ok <- SharedOwnership.authorize(staff, "products.update", [branch_id | owners]),
            :ok <- compare_selection(products, original_ids),
            :ok <- validate_selection(products, desired) do
         updates =
-          for product <- products,
-              suggested <- [MapSet.member?(desired, product.id)],
-              product.suggested != suggested do
+          for product <- changed do
+            suggested = MapSet.member?(desired, product.id)
+
             case Products.persist_update(staff, product, %{suggested: suggested}) do
               {:ok, updated} -> updated
               {:error, reason} -> Repo.rollback(reason)
@@ -70,7 +76,7 @@ defmodule Delivest.Net.Suggestions do
     Products.publish_updates(updates)
 
     Enum.each(updates, fn {product, _branch_ids} ->
-      Audit.record(staff, "product.updated", product)
+      Audit.record(staff, "product.updated", product, publish: not Repo.in_transaction?())
     end)
 
     {:ok, Enum.map(updates, &elem(&1, 0))}

@@ -6,6 +6,7 @@ defmodule Delivest.Relations do
 
   alias Delivest.Relations.{EntityRelation, EntityRelations, Registry}
 
+  defdelegate owners_query(target_type), to: EntityRelations
   defdelegate uuid(id), to: EntityRelation
   defdelegate target_type(table), to: Registry
 

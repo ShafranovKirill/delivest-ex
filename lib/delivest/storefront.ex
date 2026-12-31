@@ -84,21 +84,19 @@ defmodule Delivest.Storefront do
            cached({:branches, branches_revision}, &load_branches/0),
          :active <-
            if(Enum.any?(branches.full, &(&1.id == branch_id)), do: :active, else: :missing),
-         {:ok, revision} <- Revisions.current(name, branch_id),
-         public_revision =
-           if(name == "menu", do: menu_revision(revision, branches_revision), else: revision),
-         {:ok, data, boundary} <- section_data(name, branch_id, locale, public_revision),
+         {:ok, revision} <- section_revision(name, branch_id, branches_revision),
+         {:ok, data, boundary} <- section_data(name, branch_id, locale, revision),
          :fresh <-
            if(crossed_boundary?(branch_boundary) or crossed_boundary?(boundary),
              do: :stale,
              else: :fresh
            ),
          true <- Revisions.current("branches") == {:ok, branches_revision},
-         true <- Revisions.current(name, branch_id) == {:ok, revision} do
+         true <- section_revision(name, branch_id, branches_revision) == {:ok, revision} do
       {:ok,
        %{
          data: data,
-         revision: public_revision,
+         revision: revision,
          valid_until: valid_until([branch_boundary, boundary])
        }}
     else
@@ -273,14 +271,14 @@ defmodule Delivest.Storefront do
   defp section_revisions(branch_id, branches_revision, franchise_revision) do
     with {:ok, franchise} <- current_or_value("franchise", franchise_revision),
          {:ok, branches} <- current_or_value("branches", branches_revision),
-         {:ok, menu} <- Revisions.current("menu", branch_id),
-         {:ok, stories} <- Revisions.current("stories", branch_id),
+         {:ok, menu} <- section_revision("menu", branch_id, branches),
+         {:ok, stories} <- stories_revision(branch_id, menu),
          {:ok, advertising} <- Revisions.current("advertising", branch_id) do
       {:ok,
        %{
          franchise: franchise,
          branches: branches,
-         menu: menu_revision(menu, branches),
+         menu: menu,
          stories: stories,
          advertising: advertising
        }}
@@ -290,7 +288,23 @@ defmodule Delivest.Storefront do
   defp current_or_value(section, nil), do: Revisions.current(section)
   defp current_or_value(_section, value), do: {:ok, value}
 
-  defp menu_revision(menu, branches), do: menu <> "|" <> branches
+  defp section_revision("menu", branch_id, branches) do
+    with {:ok, menu} <- Revisions.current("menu", branch_id), do: {:ok, menu <> "|" <> branches}
+  end
+
+  defp section_revision("stories", branch_id, branches) do
+    with {:ok, menu} <- section_revision("menu", branch_id, branches),
+         do: stories_revision(branch_id, menu)
+  end
+
+  defp section_revision(name, branch_id, _branches), do: Revisions.current(name, branch_id)
+
+  # Category visibility and CRM routing can change the product link even when
+  # no stock or product row changes. Keep section, manifest and bootstrap aligned.
+  defp stories_revision(branch_id, menu) do
+    with {:ok, stories} <- Revisions.current("stories", branch_id),
+         do: {:ok, stories <> "|" <> menu}
+  end
 
   defp revisions_current?(branch_id, expected) do
     current =
@@ -359,8 +373,16 @@ defmodule Delivest.Storefront do
     end
   end
 
-  defp fresh_key?({:stories, branch_id, revision}),
-    do: Revisions.db_matches?("stories", branch_id, revision)
+  defp fresh_key?({:stories, branch_id, revision}) do
+    case String.split(revision, "|", parts: 2) do
+      [stories, menu] ->
+        Revisions.db_matches?("stories", branch_id, stories) and
+          fresh_key?({:menu, branch_id, nil, menu})
+
+      _ ->
+        false
+    end
+  end
 
   defp fresh_key?({:advertising, branch_id, revision}),
     do: Revisions.db_matches?("advertising", branch_id, revision)

@@ -40,6 +40,10 @@ defmodule Delivest.Net do
     to: Delivest.Net.MenuImport,
     as: :apply
 
+  defdelegate snapshot_lock_catalog!(product_ids, group_ids, category_ids),
+    to: Delivest.Net.SnapshotCatalog,
+    as: :lock_catalog!
+
   defdelegate snapshot_put_category(staff, item, fields, branch_ids),
     to: Delivest.Net.SnapshotCatalog,
     as: :put_category
@@ -56,7 +60,7 @@ defmodule Delivest.Net do
 
   defdelegate update_category(staff, updateble_category, attrs), to: Categories
   defdelegate delete_category(staff, category), to: Categories
-  defdelegate update_category_order(staff, category, above_order, below_order), to: Categories
+  defdelegate update_category_order(staff, category, branch_id, neighbors), to: Categories
 
   defdelegate list_staff_products_for_branch(staff, branch_id, params \\ %{}, opts \\ []),
     to: Products
@@ -73,7 +77,7 @@ defmodule Delivest.Net do
   defdelegate list_branch_products(branch_id, opts \\ []), to: Products
   defdelegate list_category_products(branch_id, category_id), to: Products
 
-  defdelegate update_product_order(staff, product, above_order, below_order),
+  defdelegate update_product_order(staff, product, branch_id, neighbors),
     to: Products
 
   defdelegate copy_products(staff, selection, from_branch_id, to_branch_id),
@@ -87,8 +91,11 @@ defmodule Delivest.Net do
   defdelegate list_staff_stocks_for_branch(staff, branch_id), to: Stocks
   defdelegate list_stocks_for_branch(branch_id), to: Stocks
   defdelegate create_stock(staff, branch_id, attrs), to: Stocks
+
+  defdelegate stock_product_options(branch_id), to: Stocks
+  defdelegate stock_products_query(branch_id), to: Delivest.Net.StockProducts, as: :query
   defdelegate update_stock(staff, stock, attrs), to: Stocks
-  defdelegate update_stock_order(staff, stock, above_order, below_order), to: Stocks
+  defdelegate update_stock_order(staff, stock, branch_id, neighbors), to: Stocks
   defdelegate delete_stock(staff, stock), to: Stocks
 
   defdelegate list_product_tags, to: ProductTags, as: :list_tags

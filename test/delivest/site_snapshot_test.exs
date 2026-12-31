@@ -92,6 +92,21 @@ defmodule Delivest.SiteSnapshotTest do
     refute Relations.related?("Branch", target.id, "Category", category.id)
   end
 
+  test "restoring a snapshot cannot write through a retained deleted product link" do
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    branch = insert(:branch)
+    product = insert_branch_product(branch.id)
+    assert {:ok, archive} = SiteSnapshot.export(staff, branch.id)
+    deleted = DateTime.utc_now(:second)
+    product |> Ecto.Changeset.change(deleted_at: deleted, name: "Archived") |> Repo.update!()
+    version = Repo.reload!(branch).catalog_version
+
+    assert {:error, :forbidden} = SiteSnapshot.import(staff, branch.id, archive)
+    assert %{deleted_at: ^deleted, name: "Archived"} = Repo.reload!(product)
+    assert Repo.reload!(branch).catalog_version == version
+    assert Relations.related?("Branch", branch.id, "Product", product.id)
+  end
+
   test "round-trips printing settings and rejects unknown preset fields" do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     source = insert(:branch)

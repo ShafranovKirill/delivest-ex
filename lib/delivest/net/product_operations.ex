@@ -106,18 +106,17 @@ defmodule Delivest.Net.ProductOperations do
           "product-operations:" <> branch_id
         ])
 
-        if is_nil(source_id) and import_enabled(branch_id) != :ok,
-          do: Repo.rollback(:disabled)
+        lock_preview!(fresh)
+        staff = Identity.fresh_staff(staff)
 
-        lock_ids =
-          (Enum.map(rows, & &1.target_id) ++
-             if(source_id, do: Enum.map(rows, & &1.values["source_key"]), else: []))
-          |> Enum.reject(&is_nil/1)
-          |> Enum.filter(&match?({:ok, _}, Ecto.UUID.cast(&1)))
-          |> Enum.uniq()
-          |> Enum.sort()
-
-        Repo.all(from p in Product, where: p.id in ^lock_ids, order_by: p.id, lock: "FOR UPDATE")
+        with :ok <- Identity.authorize(staff, "products.create", branch_id),
+             :ok <- source_access(staff, source_id),
+             :ok <- target_menu_guard(branch_id),
+             :ok <- operation_enabled(staff, fresh) do
+          :ok
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
 
         case preview(
                staff,
@@ -167,7 +166,7 @@ defmodule Delivest.Net.ProductOperations do
       end)
       |> case do
         {:ok, {summary, event}} ->
-          if event, do: notify_after_commit(event, branch_id)
+          if event && not Repo.in_transaction?(), do: notify_after_commit(event, branch_id)
           {:ok, summary}
 
         {:error, reason} ->
@@ -176,9 +175,32 @@ defmodule Delivest.Net.ProductOperations do
     end
   end
 
+  defp lock_preview!(%{rows: rows, branch_id: branch_id, source_branch_id: source_id}) do
+    targets = Enum.flat_map(rows, &List.wrap(&1.target_id))
+    sources = if source_id, do: Enum.map(rows, & &1.values["source_key"]), else: []
+    SharedOwnership.lock!(Product, targets ++ sources)
+    group_ids = Enum.flat_map(rows, &Map.get(&1, :group_ids, []))
+
+    case Modifiers.lock_groups(group_ids) do
+      {:ok, _} -> :ok
+      {:error, _} -> Repo.rollback(:stale_preview)
+    end
+
+    categories =
+      rows
+      |> Enum.flat_map(fn row ->
+        [get_in(row, [:attrs, :category_id]), row[:resolved_category]]
+      end)
+      |> Enum.filter(&is_binary/1)
+
+    SharedOwnership.lock!(Category, categories)
+    SharedOwnership.lock_branches!([branch_id | List.wrap(source_id)])
+  end
+
   defp notify_after_commit(event, branch_id) do
     safe_notify(fn -> Audit.publish(event) end)
     safe_notify(fn -> Catalogs.invalidate_menu_cache(branch_id) end)
+    safe_notify(fn -> Cachex.del(:stock_cache, branch_id) end)
   end
 
   defp safe_notify(fun) do
@@ -213,8 +235,9 @@ defmodule Delivest.Net.ProductOperations do
         evaluated =
           Enum.map(rows, fn row ->
             case validate_row(staff, branch_id, source_id, row) do
-              {:ok, attrs, group_ids, target} ->
+              {:ok, attrs, group_ids, target, resolved_category} ->
                 Map.merge(row, %{
+                  resolved_category: resolved_category,
                   source_branch_id: source_id,
                   attrs: attrs,
                   group_ids: group_ids,
@@ -249,10 +272,10 @@ defmodule Delivest.Net.ProductOperations do
     with :ok <- validate_source(source_id, values["source_key"], Map.get(row, :source_version)),
          {:ok, attrs} <- parse_values(values),
          {:ok, target} <- target_for(values["source_key"], branch_id),
-         {:ok, _category} <- category_ref(staff, branch_id, source_id, attrs[:category_id], false),
+         {:ok, category} <- category_ref(staff, branch_id, source_id, attrs[:category_id], false),
          {:ok, groups} <- group_refs(staff, branch_id, values["modifier_group_ids"]),
          :ok <- media_ref(staff, source_id, attrs[:media_id]) do
-      {:ok, attrs, groups, target}
+      {:ok, attrs, groups, target, category}
     end
   end
 
@@ -566,7 +589,8 @@ defmodule Delivest.Net.ProductOperations do
     identity = fn preview ->
       Enum.map(
         preview.rows,
-        &{&1.values["source_key"], &1.status, &1.target_id, &1.target_version, &1.errors}
+        &{&1.values["source_key"], &1.status, &1.target_id, &1.target_version,
+         &1[:resolved_category], &1.errors}
       )
     end
 

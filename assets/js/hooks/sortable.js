@@ -44,6 +44,8 @@ export function sortableHooks(SortableClass) {
             if (Number.isInteger(oldIndex) && oldIndex === newIndex) return;
             const payload = {
               id: item.dataset.id,
+              above_id: item.previousElementSibling?.dataset.id ?? null,
+              below_id: item.nextElementSibling?.dataset.id ?? null,
               above_order: item.previousElementSibling ? parseFloat(item.previousElementSibling.dataset.order) : null,
               below_order: item.nextElementSibling ? parseFloat(item.nextElementSibling.dataset.order) : null,
             };

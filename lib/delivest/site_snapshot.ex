@@ -63,7 +63,7 @@ defmodule Delivest.SiteSnapshot do
 
       case result do
         {:ok, plan} ->
-          Apply.post_commit(plan)
+          unless Repo.in_transaction?(), do: Apply.post_commit(plan)
 
           counts =
             Map.merge(plan.counts, %{
@@ -73,6 +73,7 @@ defmodule Delivest.SiteSnapshot do
             })
 
           Audit.record(staff, "site_snapshot.imported", Repo.get!(Branch, branch_id),
+            publish: not Repo.in_transaction?(),
             metadata: counts
           )
 
@@ -140,11 +141,14 @@ defmodule Delivest.SiteSnapshot do
 
       case result do
         {:ok, plan} ->
-          Apply.post_commit(plan)
+          unless Repo.in_transaction?(), do: Apply.post_commit(plan)
 
           counts = Map.put(plan.counts, :scope, "franchise")
 
-          Audit.record(staff, "site_snapshot.imported", :franchise, metadata: counts)
+          Audit.record(staff, "site_snapshot.imported", :franchise,
+            publish: not Repo.in_transaction?(),
+            metadata: counts
+          )
 
           {:ok, plan.counts}
 
@@ -172,10 +176,11 @@ defmodule Delivest.SiteSnapshot do
     case MediaTransfer.upload_blobs(blobs) do
       {:ok, uploaded, keys} ->
         try do
+          locked_plan = Apply.lock_targets!(plan)
           staff = Identity.fresh_staff(staff)
           authorize_plan!(staff, plan)
           ImportPlan.preflight!(plan)
-          Apply.apply(plan, uploaded, staff)
+          Apply.apply(locked_plan, uploaded, staff)
           plan
         rescue
           error ->
@@ -217,6 +222,7 @@ defmodule Delivest.SiteSnapshot do
     case Repo.get(Branch, branch_id) do
       %Branch{} = branch ->
         Audit.record(staff, "site_snapshot.import_failed", branch,
+          publish: not Repo.in_transaction?(),
           metadata: %{reason: audit_reason(reason)}
         )
 
@@ -227,6 +233,7 @@ defmodule Delivest.SiteSnapshot do
 
   defp audit_franchise_import_failure(staff, reason) do
     Audit.record(staff, "site_snapshot.import_failed", :franchise,
+      publish: not Repo.in_transaction?(),
       metadata: %{reason: audit_reason(reason), scope: "franchise"}
     )
   end

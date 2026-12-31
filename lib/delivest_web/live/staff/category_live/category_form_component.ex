@@ -53,6 +53,14 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoryFormComponent do
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(changeset))}
 
+      {:error, :conflict} ->
+        changeset = Category.changeset(category, category_params) |> Map.put(:action, :update)
+
+        {:noreply,
+         socket
+         |> assign(form: to_form(changeset))
+         |> put_flash(:error, gettext("Settings changed. Review and confirm again."))}
+
       {:error, _reason} ->
         {:noreply,
          socket

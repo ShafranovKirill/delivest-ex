@@ -26,9 +26,38 @@ defmodule Delivest.SiteSnapshot.Apply do
 
   alias Delivest.SiteSnapshot.{Branches, Fields, MediaTransfer}
 
-  def apply(plan, uploaded, staff) do
-    if :catalog in plan.sections, do: Catalogs.lock_tag_membership(:edit)
+  def lock_targets!(plan) do
+    locked_catalog =
+      if :catalog in plan.sections do
+        Catalogs.lock_tag_membership(:edit)
 
+        Delivest.Net.snapshot_lock_catalog!(
+          Map.values(Map.get(plan.catalog, "products", %{})),
+          Map.values(Map.get(plan.catalog, "groups", %{})),
+          Map.values(Map.get(plan.catalog, "categories", %{}))
+        )
+      end
+
+    # Franchise restoration can explicitly reactivate an archived branch.
+    ids =
+      if :catalog in plan.sections,
+        do: affected_catalog_branches(plan),
+        else: plan.branches |> Map.values() |> Enum.uniq()
+
+    locked =
+      Repo.all(
+        from b in Branch,
+          where: b.id in ^ids,
+          order_by: b.id,
+          select: b.id,
+          lock: "FOR NO KEY UPDATE"
+      )
+
+    if length(locked) != length(ids), do: abort!(:forbidden)
+    Map.put(plan, :locked_catalog, locked_catalog)
+  end
+
+  def apply(plan, uploaded, staff) do
     apply_branches(plan)
     if :storefront in plan.sections, do: apply_storefront(plan)
     if :catalog in plan.sections, do: apply_catalog(plan, uploaded, staff)
@@ -114,7 +143,7 @@ defmodule Delivest.SiteSnapshot.Apply do
     Enum.each(unique_items(entries, "categories"), fn item ->
       Delivest.Net.snapshot_put_category(
         staff,
-        item,
+        {item, plan.locked_catalog},
         Fields.catalog_fields("categories"),
         Map.get(category_branches, item["id"], [])
       )
@@ -148,7 +177,7 @@ defmodule Delivest.SiteSnapshot.Apply do
 
       Delivest.Net.snapshot_put_product(
         staff,
-        Map.put(attrs, "id", item["id"]),
+        {Map.put(attrs, "id", item["id"]), plan.locked_catalog},
         Fields.catalog_fields("products") ++ ~w(category_id media_id)a,
         Map.get(product_branches, item["id"], [])
       )

@@ -63,7 +63,12 @@ defmodule DelivestWeb.Staff.StockLive.StockPickerTest do
   test "linked product picker preserves banner draft on cancel and save", %{conn: conn} do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     branch = insert(:branch)
-    product = insert_branch_product(branch.id, name: "Cola")
+    category = insert(:category)
+
+    {:ok, _} =
+      Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+
+    product = insert_branch_product(branch.id, name: "Cola", category_id: category.id)
 
     media =
       %File{}

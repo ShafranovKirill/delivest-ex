@@ -147,8 +147,13 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
 
           {branch, created?} =
             case Branches.find_target(source, source_id, attrs["slug"]) do
-              nil -> {Branches.put!(%Branch{}, attrs), true}
-              %Branch{} = branch -> {Branches.put!(branch, attrs), false}
+              nil ->
+                {Branches.put!(%Branch{}, attrs), true}
+
+              %Branch{} = branch ->
+                # Validate before upload, defer the write until the catalog is locked.
+                Branches.changeset!(branch, attrs)
+                {branch, false}
             end
 
           if MapSet.member?(used, branch.id) do

@@ -8,6 +8,7 @@ defmodule Delivest.Net.ProductEditor do
   alias Delivest.Integrations.Crm
   alias Delivest.Net.{BranchScope, Catalogs, Combos, Modifiers, Product, ProductCrmIds, Products}
   alias Delivest.Net.ProductEditor.Snapshot
+  alias Delivest.Net.SharedOwnership
 
   @editable_fields ~w(name old_price price description quantity weight measure_unit calories proteins fats carbohydrates excise is_active is_combo category_id media_id slug tags stars_price stars_reward suggested)a
   @form_fields @editable_fields ++ [:crm_ids]
@@ -17,7 +18,7 @@ defmodule Delivest.Net.ProductEditor do
     product = product |> Repo.preload(:external_ids) |> ProductCrmIds.load(branch_id)
 
     %Snapshot{
-      product: product,
+      product: SharedOwnership.snapshot(product),
       branch_id: branch_id,
       modifier_group_ids: Modifiers.group_ids(product.id),
       combo_groups: if(product.is_combo, do: Combos.load(product.id), else: [])
@@ -128,7 +129,8 @@ defmodule Delivest.Net.ProductEditor do
   end
 
   defp compare_snapshot(snapshot, current) do
-    if same_product?(snapshot, current) and
+    if snapshot.product.owner_snapshot == SharedOwnership.branches("Product", current.id) and
+         same_product?(snapshot, current) and
          snapshot.modifier_group_ids == Modifiers.group_ids(current.id) and
          (not current.is_combo or snapshot.combo_groups == Combos.load(current.id)),
        do: :ok,
@@ -193,13 +195,13 @@ defmodule Delivest.Net.ProductEditor do
 
   defp publish({:ok, {product, _branch_ids, event}}, :insert, branch_id) do
     Products.publish_created(branch_id, product)
-    Audit.publish(event)
+    unless Repo.in_transaction?(), do: Audit.publish(event)
     {:ok, product}
   end
 
   defp publish({:ok, {product, branch_ids, event}}, :update, _branch_id) do
     Products.publish_updated(branch_ids, product)
-    Audit.publish(event)
+    unless Repo.in_transaction?(), do: Audit.publish(event)
     {:ok, product}
   end
 

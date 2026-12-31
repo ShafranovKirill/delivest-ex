@@ -74,58 +74,57 @@ defmodule Delivest.Loyalty do
   end
 
   def set_product(staff, branch_id, product_id, attrs) do
-    set_product(staff, branch_id, product_id, attrs, true)
+    with {:ok, [saved]} <- update_rewards(staff, branch_id, %{product_id => attrs}),
+         do: {:ok, saved}
   end
 
-  defp set_product(staff, branch_id, product_id, attrs, invalidate?) do
-    with :ok <- Identity.authorize(staff, "promotions.update", branch_id),
-         :ok <-
-           Delivest.Net.SharedOwnership.authorize(
-             staff,
-             "promotions.update",
-             "Product",
-             product_id
-           ),
-         true <- enabled?(branch_id) || {:error, :points_unavailable},
-         {:ok, product} <- Delivest.Net.get_branch_product(branch_id, product_id) do
-      branch_ids = Delivest.Net.SharedOwnership.branches("Product", product_id)
-
-      product
-      |> Delivest.Net.Product.changeset(Map.take(attrs, ["stars_price", "stars_reward"]))
-      |> then(&Delivest.Net.SharedOwnership.write(branch_ids, fn -> Repo.update(&1) end))
-      |> Audit.track(staff, "product.updated")
-      |> tap(fn
-        {:ok, _} when invalidate? ->
-          Enum.each(branch_ids, &Delivest.Net.Catalogs.invalidate_menu_cache/1)
-
-        _ ->
-          :ok
-      end)
-    end
-  end
-
-  @doc "Top-level bulk update; do not nest in another transaction because invalidation follows this commit."
   def set_products(staff, branch_id, products) when is_map(products) do
-    with :ok <- Identity.authorize(staff, "promotions.update", branch_id) do
-      result =
-        Repo.transaction(fn ->
-          Enum.each(products, fn {product_id, attrs} ->
-            case set_product(staff, branch_id, product_id, attrs, false) do
-              {:ok, _} -> :ok
-              {:error, reason} -> Repo.rollback(reason)
-            end
-          end)
+    with {:ok, _} <- update_rewards(staff, branch_id, products), do: {:ok, :ok}
+  end
+
+  defp update_rewards(staff, branch_id, products) do
+    Repo.transaction(fn ->
+      rows = Delivest.Net.SharedOwnership.lock!(Delivest.Net.Product, Map.keys(products))
+      owners = Enum.map(rows, &Delivest.Net.SharedOwnership.branches("Product", &1.id))
+      ids = Enum.uniq([branch_id | List.flatten(owners)])
+      Delivest.Net.SharedOwnership.lock_branches!(ids)
+      actor = Identity.fresh_staff(staff)
+
+      unless Enum.all?(owners, &(branch_id in &1)) and
+               Delivest.Net.SharedOwnership.authorize(actor, "promotions.update", ids) == :ok,
+             do: Repo.rollback(:forbidden)
+
+      if rows != [] and not enabled?(branch_id), do: Repo.rollback(:points_unavailable)
+
+      changes =
+        Enum.map(rows, fn row ->
+          attrs = products |> Map.fetch!(row.id) |> Map.take(["stars_price", "stars_reward"])
+
+          with {:ok, saved} <- Repo.update(Delivest.Net.Product.changeset(row, attrs)),
+               {:ok, event} <- Audit.record(actor, "product.updated", saved, publish: false) do
+            {saved, event}
+          else
+            {:error, reason} -> Repo.rollback(reason)
+          end
         end)
 
-      if match?({:ok, _}, result) do
-        products
-        |> Map.keys()
-        |> Enum.flat_map(&Delivest.Net.SharedOwnership.branches("Product", &1))
-        |> Enum.uniq()
-        |> Enum.each(&Delivest.Net.Catalogs.invalidate_menu_cache/1)
-      end
+      affected = if changes == [], do: [], else: ids
+      Delivest.Net.Catalogs.bump_versions(affected)
+      {changes, affected}
+    end)
+    |> case do
+      {:ok, {changes, ids}} ->
+        {saved, events} = Enum.unzip(changes)
 
-      result
+        unless Repo.in_transaction?() do
+          Delivest.Net.Catalogs.invalidate_menu_caches(ids)
+          Enum.each(events, &Audit.publish/1)
+        end
+
+        {:ok, saved}
+
+      error ->
+        error
     end
   end
 

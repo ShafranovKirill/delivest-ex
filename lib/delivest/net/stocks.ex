@@ -1,30 +1,32 @@
 defmodule Delivest.Net.Stocks do
   import Ecto.Query
-  require Logger
-  alias Delivest.Net.Stock
-  alias Ecto.Multi
-  alias Delivest.{Features, Repo, Identity, Relations}
-  alias Delivest.Audit
+  alias Delivest.Net.{Neighbors, Product, SharedOwnership, Stock, StockProducts}
+  alias Delivest.{Audit, Features, Identity, Repo, Relations}
 
   def list_staff_stocks_for_branch(staff, branch_id) when not is_nil(branch_id) do
-    if Identity.authorize(staff, "stocks.read", branch_id) == :ok do
-      stock_ids = Relations.list_target_ids("Branch", branch_id, "Stock")
-
-      if stock_ids != [] do
-        Stock
-        |> where([s], s.id in ^stock_ids)
-        |> order_by([s], asc: s.order)
-        |> preload([:media, :product])
-        |> Repo.all()
-      else
-        []
-      end
+    with {:ok, id} <- Relations.uuid(branch_id),
+         :ok <- Identity.authorize(Identity.fresh_staff(staff), "stocks.read", id) do
+      from(s in Stock,
+        join: owners in subquery(Relations.owners_query("Stock")),
+        on: owners.id == s.id,
+        where: type(^id, :binary_id) in owners.owner_ids,
+        order_by: [asc: s.order, asc: s.id],
+        select_merge: %{owner_snapshot: owners.owner_ids},
+        preload: [:media]
+      )
+      |> Repo.all()
+      |> StockProducts.preload(id, :staff)
     else
-      {:error, :forbidden}
+      _ -> {:error, :forbidden}
     end
   end
 
   def list_staff_stocks_for_branch(_staff, _branch_id), do: []
+
+  def stock_product_options(branch_id) do
+    from(p in StockProducts.query(branch_id), order_by: [p.name, p.id], preload: [:category])
+    |> Repo.all()
+  end
 
   def list_stocks_for_branch(branch_id) when not is_nil(branch_id) do
     if Features.enabled?("stocks", {:branch, branch_id}),
@@ -39,8 +41,8 @@ defmodule Delivest.Net.Stocks do
            stocks = fetch_stocks_for_branch(branch_id)
            {:commit, stocks, expire: :timer.hours(1)}
          end) do
-      {:ok, stocks} -> stocks
-      {:commit, stocks} -> stocks
+      {:ok, stocks} -> StockProducts.preload(stocks, branch_id)
+      {:commit, stocks} -> StockProducts.preload(stocks, branch_id)
       _ -> []
     end
   end
@@ -48,7 +50,7 @@ defmodule Delivest.Net.Stocks do
   def list_stocks_uncached_for_branch(branch_id) when not is_nil(branch_id),
     do:
       if(Features.enabled?("stocks", {:branch, branch_id}),
-        do: fetch_stocks_for_branch(branch_id),
+        do: fetch_stocks_for_branch(branch_id) |> StockProducts.preload(branch_id),
         else: []
       )
 
@@ -57,101 +59,107 @@ defmodule Delivest.Net.Stocks do
   def create_stock(staff, branch_id, attrs) do
     staff
     |> do_create_stock(branch_id, attrs)
-    |> Audit.track(staff, "stock.created", branch_id: branch_id)
+    |> Audit.track(staff, "stock.created",
+      publish: not Repo.in_transaction?(),
+      branch_id: branch_id
+    )
   end
 
   defp do_create_stock(staff, branch_id, attrs) do
-    if Identity.authorize(staff, "stocks.create", branch_id) == :ok do
-      next_order = calculate_next_order(branch_id)
+    write(fn ->
+      changeset = changeset(%Stock{}, attrs)
+      lock_product(changeset)
+      SharedOwnership.lock_branches!([branch_id])
 
-      attrs_with_order = Map.put(attrs, "order", next_order)
-
-      Multi.new()
-      |> Multi.insert(:stock, Stock.changeset(%Stock{}, attrs_with_order))
-      |> Multi.run(:relation_branch, fn repo, %{stock: stock} ->
-        Relations.create_relation(repo, "Branch", branch_id, "Stock", stock.id)
-      end)
-      |> Repo.transaction()
-      |> case do
-        {:ok, %{stock: created_stock}} ->
-          invalidate_stock_cache(branch_id)
-          {:ok, created_stock}
-
-        {:error, _failed_operation, error, _changes_so_far} ->
-          {:error, error}
+      with :ok <- Identity.authorize(Identity.fresh_staff(staff), "stocks.create", branch_id),
+           :ok <- validate_product(changeset, [branch_id]),
+           ordered = Ecto.Changeset.put_change(changeset, :order, calculate_next_order(branch_id)),
+           {:ok, stock} <- Repo.insert(ordered),
+           {:ok, _} <- Relations.create_relation(Repo, "Branch", branch_id, "Stock", stock.id) do
+        {:ok, {stock, [branch_id]}}
       end
-    else
-      {:error, :forbidden}
-    end
+    end)
   end
 
-  def update_stock(staff, %Stock{} = updatable_stock, attrs) do
-    staff
-    |> do_update_stock(updatable_stock, attrs)
-    |> Audit.track(staff, "stock.updated")
+  def update_stock(staff, %Stock{} = stock, attrs) do
+    mutate(staff, stock, "stocks.update", [], attrs, fn current, owners ->
+      changeset = changeset(current, attrs)
+      with :ok <- validate_product(changeset, owners), do: Repo.update(changeset)
+    end)
+    |> Audit.track(staff, "stock.updated", publish: not Repo.in_transaction?())
   end
 
-  defp do_update_stock(staff, %Stock{} = updatable_stock, attrs) do
-    if Identity.authorize(staff, "stocks.update", get_stock_branch_id(updatable_stock.id)) == :ok do
-      updatable_stock
-      |> Stock.changeset(attrs)
-      |> Repo.update()
-      |> case do
-        {:ok, updated_stock} ->
-          branch_id = get_stock_branch_id(updated_stock.id)
-          invalidate_stock_cache(branch_id)
-          {:ok, updated_stock}
-
-        {:error, changeset} ->
-          {:error, changeset}
+  def update_stock_order(staff, %Stock{} = stock, branch_id, {above, below}) do
+    mutate(staff, stock, "stocks.update", [above, below], nil, fn current, owners ->
+      with true <- branch_id in owners,
+           ids = Relations.list_target_ids("Branch", branch_id, "Stock"),
+           rows =
+             Repo.all(
+               from s in Stock,
+                 where: s.id in ^ids,
+                 order_by: [s.order, s.id],
+                 select: %{id: s.id, order: s.order}
+             ),
+           {:ok, top, bottom} <- Neighbors.orders(rows, current.id, above, below) do
+        current
+        |> Ecto.Changeset.change(order: calculate_new_order(top, bottom))
+        |> Repo.update()
+      else
+        false -> {:error, :forbidden}
+        error -> error
       end
-    else
-      {:error, :forbidden}
-    end
+    end)
   end
 
-  def update_stock_order(staff, %Stock{} = stock, above_order, below_order) do
-    if Identity.authorize(staff, "stocks.update", get_stock_branch_id(stock.id)) == :ok do
-      new_order = calculate_new_order(above_order, below_order)
-
-      stock
-      |> Stock.changeset(%{"order" => new_order})
-      |> Repo.update()
-      |> case do
-        {:ok, updated_stock} ->
-          branch_id = get_stock_branch_id(updated_stock.id)
-          invalidate_stock_cache(branch_id)
-
-          {:ok, updated_stock}
-
-        {:error, changeset} ->
-          {:error, changeset}
-      end
-    else
-      {:error, :forbidden}
-    end
-  end
+  def update_stock_order(_, _, _, _), do: {:error, :forbidden}
 
   def delete_stock(staff, %Stock{} = stock) do
-    staff
-    |> do_delete_stock(stock)
-    |> Audit.track(staff, "stock.deleted")
+    mutate(staff, stock, "stocks.delete", [], nil, fn current, _owners -> Repo.delete(current) end)
+    |> Audit.track(staff, "stock.deleted", publish: not Repo.in_transaction?())
   end
 
-  defp do_delete_stock(staff, %Stock{} = stock) do
-    if Identity.authorize(staff, "stocks.delete", get_stock_branch_id(stock.id)) == :ok do
-      branch_id = get_stock_branch_id(stock.id)
+  defp mutate(staff, stock, permission, neighbors, attrs, operation) do
+    write(fn ->
+      {current, owners} = SharedOwnership.current!(stock, neighbors)
+      if attrs, do: lock_product(changeset(current, attrs))
+      SharedOwnership.lock_branches!(owners)
 
-      case Repo.delete(stock) do
-        {:ok, deleted_stock} ->
-          invalidate_stock_cache(branch_id)
-          {:ok, deleted_stock}
-
-        {:error, changeset} ->
-          {:error, changeset}
+      with :ok <- SharedOwnership.authorize(Identity.fresh_staff(staff), permission, owners),
+           {:ok, result} <- operation.(%{current | owner_snapshot: owners}, owners) do
+        {:ok, {result, owners}}
       end
+    end)
+  end
+
+  defp changeset(stock, attrs), do: Stock.changeset(stock, Map.drop(attrs, [:order, "order"]))
+
+  defp lock_product(changeset) do
+    if id = Ecto.Changeset.get_change(changeset, :product_id) do
+      Repo.one(from p in Product, where: p.id == ^id, select: p.id, lock: "FOR UPDATE")
+    end
+  end
+
+  defp validate_product(changeset, owners) do
+    id = Ecto.Changeset.get_change(changeset, :product_id)
+
+    if StockProducts.available?(Repo, id, owners) do
+      :ok
     else
-      {:error, :forbidden}
+      {:error,
+       changeset
+       |> Ecto.Changeset.add_error(:product_id, "is unavailable")
+       |> Map.put(:action, :validate)}
+    end
+  end
+
+  defp write(fun) do
+    case Repo.transact(fun) do
+      {:ok, {stock, owners}} ->
+        unless Repo.in_transaction?(), do: Enum.each(owners, &Cachex.del(:stock_cache, &1))
+        {:ok, %{stock | owner_snapshot: owners}}
+
+      error ->
+        error
     end
   end
 
@@ -161,17 +169,12 @@ defmodule Delivest.Net.Stocks do
     if stock_ids != [] do
       Stock
       |> where([s], s.id in ^stock_ids and s.is_active == true)
-      |> order_by([s], asc: s.order)
-      |> preload([:media, :product])
+      |> order_by([s], asc: s.order, asc: s.id)
+      |> preload([:media])
       |> Repo.all()
     else
       []
     end
-  end
-
-  defp get_stock_branch_id(stock_id) do
-    Relations.list_source_ids("Stock", stock_id, "Branch")
-    |> List.first()
   end
 
   defp calculate_new_order(above_order, below_order)
@@ -209,10 +212,4 @@ defmodule Delivest.Net.Stocks do
   end
 
   defp calculate_next_order(_), do: 1.0
-
-  defp invalidate_stock_cache(branch_id) when not is_nil(branch_id) do
-    Cachex.del(:stock_cache, branch_id)
-  end
-
-  defp invalidate_stock_cache(_), do: :ok
 end

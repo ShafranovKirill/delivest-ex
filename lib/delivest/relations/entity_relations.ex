@@ -159,6 +159,19 @@ defmodule Delivest.Relations.EntityRelations do
     end
   end
 
+  @doc "Ordered branch IDs for joining a staff record and its ownership snapshot in one read."
+  def owners_query(target_type) do
+    {:ok, _} = Registry.fetch("Branch", target_type)
+
+    from er in pair("Branch", target_type),
+      group_by: er.to_id,
+      select: %{
+        id: er.to_id,
+        owner_ids:
+          type(fragment("array_agg(? ORDER BY ?)", er.from_id, er.from_id), {:array, :binary_id})
+      }
+  end
+
   def list_target_ids(repo \\ Repo, from_type, from_id, target_type) do
     with {:ok, _} <- Registry.fetch(from_type, target_type),
          {:ok, source} <- EntityRelation.uuid(from_id) do

@@ -481,6 +481,34 @@ defmodule Delivest.Net.ProductOperationsTest do
              ProductOperations.apply_changes(ctx.staff, preview, %{source.id => "update"})
   end
 
+  test "a category becoming shared after preview cannot silently change the copy target", ctx do
+    category = insert(:category)
+    {:ok, _} = Relations.create_relation(Repo, "Branch", ctx.source.id, "Category", category.id)
+    insert_branch_product(ctx.source.id, category_id: category.id)
+
+    assert {:ok, preview} =
+             ProductOperations.copy_preview(ctx.staff, :all, ctx.source.id, ctx.target.id)
+
+    assert [%{resolved_category: :new_category}] = preview.rows
+    {:ok, _} = Relations.create_relation(Repo, "Branch", ctx.target.id, "Category", category.id)
+    assert {:error, :stale_preview} = ProductOperations.apply_changes(ctx.staff, preview)
+    assert Relations.list_target_ids("Branch", ctx.target.id, "Product") == []
+  end
+
+  test "losing the source branch after preview prevents copying", ctx do
+    insert_branch_product(ctx.source.id, name: "Revoked")
+    staff = insert(:staff, role: insert(:role, permissions: ["products.read", "products.create"]))
+    grant = insert(:staff_branch, staff: staff, branch: ctx.source)
+    insert(:staff_branch, staff: staff, branch: ctx.target)
+
+    assert {:ok, preview} =
+             ProductOperations.copy_preview(staff, :all, ctx.source.id, ctx.target.id)
+
+    Repo.delete!(grant)
+    assert {:error, :forbidden} = ProductOperations.apply_changes(staff, preview)
+    assert Relations.list_target_ids("Branch", ctx.target.id, "Product") == []
+  end
+
   test "create-only staff can skip matched rows", ctx do
     insert_branch_product(ctx.source.id, name: "Tea")
     assert {:ok, 1} = ProductOperations.copy(ctx.staff, :all, ctx.source.id, ctx.target.id)
