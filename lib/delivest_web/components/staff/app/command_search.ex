@@ -49,9 +49,11 @@ defmodule DelivestWeb.CommandSearch do
   defp group(id, label, items), do: %{id: id, label: label, items: items}
 
   defp pages(staff, navigation_branch, branch, query) do
+    features = DelivestWeb.StaffNav.feature_snapshots(navigation_branch)
+
     section_labels =
       staff
-      |> DelivestWeb.StaffNav.entries(navigation_branch)
+      |> DelivestWeb.StaffNav.entries(navigation_branch, navigation_branch, features)
       |> Enum.flat_map(& &1.entries)
       |> Enum.flat_map(fn
         %{kind: :group, label: label, items: items} ->
@@ -63,7 +65,7 @@ defmodule DelivestWeb.CommandSearch do
       |> Map.new()
 
     staff
-    |> DelivestWeb.StaffNav.pages(navigation_branch)
+    |> DelivestWeb.StaffNav.catalog(navigation_branch, features)
     |> Enum.filter(fn page -> Enum.any?([page.label | page.aliases], &matches?(&1, query)) end)
     |> Enum.map(fn page ->
       section =

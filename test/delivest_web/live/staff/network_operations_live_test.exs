@@ -228,6 +228,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLiveTest do
     {:ok, view, _} =
       live(conn, "/staff/network/receipts?period=custom&from=2026-11-22&to=2026-11-22")
 
+    render_async(view)
     assert has_element?(view, "#network-operations-rows td", "provider failure")
     assert has_element?(view, "#network-operations-rows td", "provider-x")
     refute has_element?(view, "#network-operations button[phx-click='retry_receipt']")

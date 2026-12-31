@@ -24,11 +24,28 @@ defmodule DelivestWeb.Staff.AnalyticsLive.PlaceholderTest do
 
   test "network report destinations render existing reports", %{conn: conn} do
     {conn, branch} = login(conn, ["franchise.read"])
+    second = insert(:branch)
     enable_reports(branch)
+    enable_reports(second)
 
     for section <- ~w(channels sources funnel customers comparison) do
-      {:ok, view, _} = live(conn, "/staff/network/#{section}")
-      assert has_element?(view, "#statistics-report-state")
+      view =
+        case live(conn, "/staff/network/#{section}") do
+          {:ok, view, _} ->
+            view
+
+          {:error, {:redirect, %{to: "/staff/network?branches=compare" = target}}}
+          when section == "comparison" ->
+            {:ok, view, _} = live(conn, target)
+            view
+        end
+
+      if section == "comparison" do
+        assert has_element?(view, "#network-comparison-panel")
+      else
+        assert has_element?(view, "#statistics-report-state")
+      end
+
       refute has_element?(view, "#analytics-placeholder")
       refute has_element?(view, "#statistics-scope")
       assert has_element?(view, "#sidebar-overview-network[data-active='true']")
@@ -71,9 +88,9 @@ defmodule DelivestWeb.Staff.AnalyticsLive.PlaceholderTest do
     assert URI.parse(network).path == "/staff/network/sources"
   end
 
-  test "invalid report section redirects to statistics", %{conn: conn} do
+  test "invalid report section redirects to branch dashboard", %{conn: conn} do
     {conn, branch} = login(conn, ["franchise.read"])
-    expected = "/staff/b/#{branch.slug}/analytics/unknown"
+    expected = "/staff/b/#{branch.slug}/dashboard"
 
     assert {:error, {:redirect, %{to: ^expected}}} =
              live(conn, "/staff/analytics/unknown")

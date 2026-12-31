@@ -324,9 +324,13 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexAdsTest do
     branch: branch
   } do
     assert {:ok, _} = Features.configure("analytics_links", :franchise, true, actor: "test")
+    assert {:ok, _} = Features.configure("analytics_extended", :franchise, true, actor: "test")
 
     assert {:ok, _} =
              Features.configure("analytics_links", {:branch, branch.id}, true, actor: "test")
+
+    assert {:ok, _} =
+             Features.configure("analytics_extended", {:branch, branch.id}, true, actor: "test")
 
     {:ok, view, _} = live(conn, ~p"/staff/network/advertising")
     query = %{period: "custom", from: "2026-10-01", to: "2026-10-08"}

@@ -522,10 +522,10 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     assert {:error, {:redirect, %{to: target}}} =
              live(conn, "/staff/analytics/channels?#{period}")
 
-    assert URI.parse(target).path == "/staff/network/channels"
+    assert URI.parse(target).path == "/staff/b/#{branch.slug}/analytics/channels"
     {:ok, channels, _} = live(conn, target)
 
-    assert has_element?(channels, "#sidebar-overview-network[data-active='true']")
+    assert has_element?(channels, "#sidebar-section-nav-analytics_channels[aria-current='page']")
   end
 
   defp assert_sidebar_period(view, selector) do
@@ -779,6 +779,8 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
   test "marketing branch selection hides CRM-owned loyalty", %{conn: conn} do
     branch = insert(:branch)
+    assert {:ok, _} = Features.configure("promotions", :franchise, true, actor: "test")
+    assert {:ok, _} = Features.configure("promotions", {:branch, branch.id}, true, actor: "test")
 
     Repo.insert!(%BranchInfo{
       branch_id: branch.id,
@@ -944,12 +946,13 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
     assert has_element?(new, "#staff-page-header #branch-save[form='branch-form']")
   end
 
-  test "branch list without create permission has no empty toolbar", %{conn: conn} do
+  test "branch list without create permission keeps columns but hides creation", %{conn: conn} do
     branch = insert(:branch)
     {:ok, list, _html} = live(login(conn, ["branches.read"], [branch]), ~p"/staff/branches")
 
     assert has_element?(list, "#staff-header h1 .staff-title-page", "Branches")
-    refute has_element?(list, "#branches-toolbar")
+    assert has_element?(list, "#branches-toolbar")
+    refute has_element?(list, "#branches-toolbar #create-branch")
   end
 
   test "employees follow finance and respect staff and roles permissions", %{conn: conn} do
@@ -1053,7 +1056,7 @@ defmodule DelivestWeb.Staff.CommonNavigationTest do
 
     assert has_element?(
              franchise_snapshot,
-             "#settings-nav-system[href='/staff/settings/system'][aria-current='page']"
+             "#settings-nav-system[href='/staff/settings/system?branch=#{branch.slug}'][aria-current='page']"
            )
 
     {:ok, network_transfer, _} = live(admin_conn, "/staff/settings/data-transfer")

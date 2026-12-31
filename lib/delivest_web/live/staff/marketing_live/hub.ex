@@ -24,6 +24,18 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
   defp recheck_access(socket) do
     branch = socket.assigns.current_branch
     section = socket.assigns.section
+
+    requested_slug =
+      socket.assigns[:current_uri]
+      |> then(&URI.parse(&1 || ""))
+      |> Map.get(:query)
+      |> then(&URI.decode_query(&1 || ""))
+      |> Map.get("branch")
+
+    requested_branch_available? =
+      is_nil(requested_slug) or
+        Enum.any?(socket.assigns.staff_branches, &(&1.slug == requested_slug))
+
     assigned? = is_nil(branch) or Enum.any?(socket.assigns.staff_branches, &(&1.id == branch.id))
     available? = Navigation.available_section?(socket.assigns, branch, section)
     hub_available? = Navigation.available_section?(socket.assigns, nil, :hub)
@@ -33,7 +45,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
         {:halt,
          socket |> assign(current_branch: nil, areas: []) |> redirect(to: ~p"/staff/dashboard")}
 
-      not assigned? or not available? ->
+      not requested_branch_available? or not assigned? or not available? ->
         {:halt,
          socket |> assign(current_branch: nil, areas: []) |> redirect(to: ~p"/staff/marketing")}
 
@@ -66,6 +78,10 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
       {:noreply, redirect(socket, to: ~p"/staff/dashboard")}
     end
   end
+
+  @impl true
+  def handle_info(event, socket) when event in [:role_updated, :staff_updated],
+    do: {:noreply, socket}
 
   @impl true
   def handle_info(:features_changed, socket) do

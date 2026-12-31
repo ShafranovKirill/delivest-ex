@@ -230,7 +230,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
     refute has_element?(
              own_view,
-             "td[data-label='External ID'] .staff-badge"
+             "td[data-label='External ID']",
+             "Specified"
            )
 
     other_conn =
@@ -241,7 +242,8 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
 
     assert has_element?(
              other_view,
-             "td[data-label='External ID'] .staff-badge"
+             "td[data-label='External ID']",
+             "Specified"
            )
   end
 
