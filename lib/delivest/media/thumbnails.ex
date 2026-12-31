@@ -155,7 +155,7 @@ defmodule Delivest.Media.Thumbnails do
   defp invalidate_products(file_id) do
     ids = Repo.all(from(p in Product, where: p.media_id == ^file_id, select: p.id))
 
-    SharedOwnership.branches_by_id("Product", ids)
+    owner_branches(ids)
     |> Map.values()
     |> List.flatten()
     |> Enum.uniq()
@@ -166,6 +166,9 @@ defmodule Delivest.Media.Thumbnails do
       end
     end)
   end
+
+  @doc false
+  def owner_branches(ids), do: SharedOwnership.branches_by_id("Product", ids)
 
   def delete(%File{} = file) do
     keys = [

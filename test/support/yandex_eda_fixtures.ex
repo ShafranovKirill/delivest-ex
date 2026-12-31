@@ -28,7 +28,7 @@ defmodule Delivest.YandexEdaFixtures do
     category = insert(:category, attrs)
 
     {:ok, _relation} =
-      Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+      Delivest.Relations.attach(Repo, branch.id, :category, category.id)
 
     category
   end

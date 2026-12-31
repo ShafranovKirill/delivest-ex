@@ -43,6 +43,24 @@ defmodule Delivest.Relations.Command do
     end)
   end
 
+  def command(
+        %Context{repo: repo, purpose: :catalog, actor: :catalog, scope: :installation},
+        input
+      )
+      when is_atom(repo) and is_map(input) do
+    case input do
+      %{action: {:attach, :preserve}} ->
+        transact(repo, fn ->
+          with {:ok, pair, intent} <- prepare(input, :installation) do
+            execute(repo, :catalog, pair, intent, false)
+          end
+        end)
+
+      _ ->
+        {:error, :forbidden}
+    end
+  end
+
   def command(_, _), do: {:error, :forbidden}
 
   defp command(%Context{repo: repo, actor: staff, scope: scope}, input, creator) do
@@ -135,7 +153,7 @@ defmodule Delivest.Relations.Command do
     with :ok <- product_lock,
          :ok <- target_state(repo, pair, target, target_id, intent.action, creator, staff),
          owners <- owners(repo, type, target_id),
-         true <- staff == :service or owners == before_lock,
+         true <- staff in [:service, :catalog] or owners == before_lock,
          true <- pair.type != :stock or product_id == stock_product(repo, pair, target_id),
          true <- not creator or owners == [],
          :ok <-
@@ -232,6 +250,7 @@ defmodule Delivest.Relations.Command do
   end
 
   defp authorize(_repo, :service, _pair, _owners, _branch_id, _creator), do: :ok
+  defp authorize(_repo, :catalog, _pair, _owners, _branch_id, _creator), do: :ok
 
   defp authorize(repo, staff, pair, owners, branch_id, creator) do
     staff_id = if is_map(staff), do: Map.get(staff, :id), else: staff

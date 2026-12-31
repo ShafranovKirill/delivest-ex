@@ -5,6 +5,7 @@ defmodule Delivest.Net.ProductEditorTest do
 
   alias Delivest.Identity.Branch
   alias Delivest.Net.{Combos, ModifierGroup, Modifiers, ProductEditor, Products}
+  alias Delivest.Relations
 
   setup do
     branch = insert(:branch)
@@ -29,6 +30,18 @@ defmodule Delivest.Net.ProductEditorTest do
              )
 
     assert Repo.reload!(ctx.product).name == "First draft"
+  end
+
+  test "a draft conflicts when another branch becomes an owner", ctx do
+    snapshot = ProductEditor.snapshot(ctx.product, ctx.branch.id)
+    other = insert(:branch)
+    assert {:ok, _} = Relations.attach(Repo, other.id, :product, ctx.product.id)
+
+    assert {:error, :conflict} =
+             ProductEditor.save(ctx.staff, ctx.branch.id, snapshot, input(%{name: "Stale draft"}))
+
+    assert Repo.reload!(ctx.product).name == ctx.product.name
+    assert Relations.member?(other.id, :product, ctx.product.id)
   end
 
   test "failure writing the last combo group rolls back fields, existing links and earlier groups",

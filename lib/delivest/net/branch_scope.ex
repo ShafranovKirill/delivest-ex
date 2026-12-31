@@ -35,10 +35,8 @@ defmodule Delivest.Net.BranchScope do
   def belongs?(_schema, nil, _id), do: false
 
   def belongs?(schema, branch_id, id) when schema in [Product, Category, Stock] do
-    case Relations.target_type(schema.__schema__(:source)) do
-      {:ok, type} -> Relations.related?("Branch", branch_id, type, id)
-      :error -> false
-    end
+    type = %{Product => :product, Category => :category, Stock => :stock}[schema]
+    Relations.member?(branch_id, type, id)
   end
 
   def belongs?(_schema, _branch_id, _id), do: false

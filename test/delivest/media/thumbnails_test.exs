@@ -2,9 +2,41 @@ defmodule Delivest.Media.ThumbnailsTest do
   use Delivest.DataCase, async: true
   use Oban.Testing, repo: Delivest.Repo
 
+  import Delivest.Factory
+
   alias Delivest.{Media, S3Stub}
   alias Delivest.Media.{File, Thumbnail, Thumbnails}
   alias Delivest.Media.Workers.ThumbnailWorker
+
+  @doc false
+  def count_select(_event, _measurements, %{query: query}, owner) do
+    if self() == owner and Regex.match?(~r/^\s*SELECT\b/i, query),
+      do: Process.put(:owner_selects, Process.get(:owner_selects, 0) + 1)
+  end
+
+  test "thumbnail invalidation reads owners of several products in one SELECT" do
+    a = insert(:branch)
+    b = insert(:branch)
+    first = insert_branch_product(a.id)
+    second = insert_branch_product(b.id)
+    {:ok, _} = Delivest.Relations.attach(Delivest.Repo, b.id, :product, first.id)
+    handler = {__MODULE__, make_ref()}
+    Process.put(:owner_selects, 0)
+
+    :ok =
+      :telemetry.attach(handler, [:delivest, :repo, :query], &__MODULE__.count_select/4, self())
+
+    try do
+      owners = Thumbnails.owner_branches([first.id, second.id])
+      assert MapSet.new(owners[first.id]) == MapSet.new([a.id, b.id])
+      assert owners[second.id] == [b.id]
+
+      assert Process.get(:owner_selects) == 1
+    after
+      :telemetry.detach(handler)
+      Process.delete(:owner_selects)
+    end
+  end
 
   defp create_file(attrs \\ %{}) do
     {:ok, file} =

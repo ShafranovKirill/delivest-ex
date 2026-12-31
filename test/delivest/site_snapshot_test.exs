@@ -62,8 +62,15 @@ defmodule Delivest.SiteSnapshotTest do
     assert Repo.one!(FranchiseSettings).maintenance_enabled
     assert Repo.get!(Product, product.id).price == 50_000
     assert Relations.related?("Branch", target.id, "Category", category.id)
+
+    {:ok, link} =
+      Relations.create_relation(Repo, "Branch", target.id, "Product", product.id, %{
+        "source" => "retained"
+      })
+
     assert {:ok, %{products: 1}} = SiteSnapshot.import(staff, target.id, archive)
     assert Repo.aggregate(Product, :count) == 1
+    assert Repo.reload!(link).payload == %{"source" => "retained"}
   end
 
   test "local catalog restore does not change an unrelated branch version" do

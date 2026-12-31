@@ -65,6 +65,14 @@ defmodule Delivest.Net.MenuImportTest do
     assert pizza.weight == 450
     assert pizza.category_id
 
+    {:ok, link} =
+      Relations.create_relation(Repo, "Branch", branch.id, "Product", pizza.id, %{
+        "source" => "retained"
+      })
+
+    assert {:ok, _} = MenuImport.apply(staff, branch.id, :iiko, menu)
+    assert Repo.reload!(link).payload == %{"source" => "retained"}
+
     [size, mods] =
       Modifiers.for_products([pizza.id])[pizza.id] |> Enum.sort_by(& &1.is_size, :desc)
 
@@ -125,6 +133,22 @@ defmodule Delivest.Net.MenuImportTest do
     assert {:error, :forbidden} = MenuImport.apply(actor, branch.id, :iiko, changed)
     assert Repo.reload!(pizza).price == 50_000
     assert Repo.get_by!(Product, name: "Чай").is_active
+  end
+
+  test "a previously authorized importer cannot repeat after revocation" do
+    branch = insert(:branch)
+    role = insert(:role, permissions: ["admin"])
+    staff = insert(:staff, role: role)
+    initial = Menu.parse(nomenclature(500))
+
+    assert {:ok, _} = MenuImport.apply(staff, branch.id, :iiko, initial)
+    pizza = Repo.get_by!(Product, name: "Маргарита")
+    role |> Ecto.Changeset.change(permissions: []) |> Repo.update!()
+
+    assert {:error, :forbidden} =
+             MenuImport.apply(staff, branch.id, :iiko, Menu.parse(nomenclature(550)))
+
+    assert Repo.reload!(pizza).price == 50_000
   end
 
   test "shared import requires every owner and invalidates both branches" do
@@ -228,5 +252,18 @@ defmodule Delivest.Net.MenuImportTest do
 
     assert Repo.reload!(linked).catalog_version == before + 1
     assert Repo.reload!(unrelated).catalog_version == unrelated_version
+  end
+
+  test "modifier attachment on a shared product requires access to every owner" do
+    a = insert(:branch)
+    b = insert(:branch)
+    product = insert_branch_product(a.id)
+    {:ok, _} = Relations.attach(Repo, b.id, :product, product.id)
+    group = Repo.insert!(%Delivest.Net.ModifierGroup{name: "Shared group"})
+    editor = insert(:staff, role: insert(:role, permissions: ["products.update"]))
+    insert(:staff_branch, staff: editor, branch: a)
+
+    assert {:error, :forbidden} = Modifiers.attach(editor, product.id, [group.id])
+    assert Modifiers.for_products([product.id]) == %{}
   end
 end

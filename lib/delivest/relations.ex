@@ -7,6 +7,7 @@ defmodule Delivest.Relations do
   alias Delivest.Relations.{
     EntityRelation,
     EntityRelations,
+    Context,
     Ownership,
     Query,
     Reads,
@@ -22,6 +23,37 @@ defmodule Delivest.Relations do
   defdelegate owners_by_id(target_type, ids), to: Query
   defdelegate uuid(id), to: EntityRelation
   defdelegate target_type(table), to: Registry
+
+  @doc "Attach a catalog entity to a branch without replacing existing payload."
+  def attach(repo, branch_id, type, id) do
+    pair = Ownership.pair(catalog_type!(type))
+
+    Ownership.command(Context.catalog(repo), %{
+      key: pair.forward,
+      from: branch_id,
+      to: id,
+      action: {:attach, :preserve}
+    })
+  end
+
+  @doc "Return the branch's target IDs for a catalog type."
+  def targets(branch_id, type), do: targets(Repo, branch_id, type)
+
+  def targets(repo, branch_id, type),
+    do: list_target_ids(repo, "Branch", branch_id, catalog_type!(type))
+
+  def targets_query(branch_id, type),
+    do: Query.branch_membership_query(catalog_type!(type), branch_id)
+
+  @doc "Test branch membership of a catalog entity."
+  def member?(branch_id, type, id), do: member?(Repo, branch_id, type, id)
+
+  def member?(repo, branch_id, type, id),
+    do: related?(repo, "Branch", branch_id, catalog_type!(type), id)
+
+  defp catalog_type!(:product), do: "Product"
+  defp catalog_type!(:category), do: "Category"
+  defp catalog_type!(:stock), do: "Stock"
 
   @doc "Execute a protected catalog ownership command in the caller's repository."
   defdelegate command(context, intent), to: Ownership

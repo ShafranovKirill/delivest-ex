@@ -6,6 +6,7 @@ defmodule Delivest.Oms.CartLockOrderTest do
 
   alias Delivest.Oms.{Cart, CartItem, Carts, Order, OrderItem}
   alias Delivest.Repo
+  alias Delivest.Relations
   alias Ecto.Adapters.SQL.Sandbox
 
   test "clear and add complete on separate database connections with cart-first locks" do
@@ -72,6 +73,25 @@ defmodule Delivest.Oms.CartLockOrderTest do
 
       Cachex.del(:cart_cache, cart.id)
     end
+  end
+
+  test "cart marks a shared product unavailable after its branch loses ownership" do
+    :ok = Sandbox.checkout(Repo)
+    branch = insert(:branch)
+    other = insert(:branch)
+    product = insert_branch_product(branch.id, price: 100)
+    {:ok, _} = Relations.attach(Repo, other.id, :product, product.id)
+    {:ok, cart} = Carts.create_cart(%{branch_id: branch.id})
+    on_exit(fn -> Cachex.del(:cart_cache, cart.id) end)
+    {:ok, _, _} = Carts.add_item(cart.id, product.id)
+
+    assert {1, nil} =
+             Relations.delete_relation(Repo, "Branch", branch.id, "Product", product.id)
+
+    assert Relations.member?(other.id, :product, product.id)
+
+    assert [%{unavailable: true, unavailable_reason: :product_missing}] =
+             Carts.get_cart_by_id(cart.id, force: true).items
   end
 
   test "clear races with replace, remove, and context on separate connections" do

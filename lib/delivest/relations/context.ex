@@ -16,6 +16,9 @@ defmodule Delivest.Relations.Context do
   def maintenance(repo),
     do: %__MODULE__{repo: repo, purpose: :maintenance, actor: :service, scope: :installation}
 
+  def catalog(repo),
+    do: %__MODULE__{repo: repo, purpose: :catalog, actor: :catalog, scope: :installation}
+
   def authorize(
         %__MODULE__{repo: repo, purpose: :service, actor: :service, scope: :installation},
         :service
