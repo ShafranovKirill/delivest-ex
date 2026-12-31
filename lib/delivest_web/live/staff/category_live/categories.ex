@@ -329,16 +329,11 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
           row_id={fn product -> "ordered-product-#{product.id}" end}
           row_attrs={fn product -> %{"data-id" => product.id, "data-order" => product.order} end}
         >
+          <:col :let={product} :if={@can_reorder_products} key="reorder" label="">
+            <.drag_handle id={"drag-product-#{product.id}"} event="move_product" name={product.name} />
+          </:col>
           <:col :let={product} label={gettext("Product")}>
-            <div class="flex items-center gap-2">
-              <.drag_handle
-                :if={@can_reorder_products}
-                id={"drag-product-#{product.id}"}
-                event="move_product"
-                name={product.name}
-              />
-              {product.name}
-            </div>
+            {product.name}
           </:col>
         </.table>
         <.empty_state
@@ -360,18 +355,17 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
           row_id={fn category -> "category-row-#{category.id}" end}
           row_attrs={fn category -> %{"data-id" => category.id, "data-order" => category.order} end}
         >
+          <:col :let={category} :if={@can_reorder_categories} key="reorder" label="">
+            <.drag_handle
+              id={"drag-category-#{category.id}"}
+              event="move_category"
+              name={category.name}
+            />
+          </:col>
           <:col :let={category} key="name" label={gettext("Name")}>
-            <div class="flex items-center gap-2">
-              <.drag_handle
-                :if={@can_reorder_categories}
-                id={"drag-category-#{category.id}"}
-                event="move_category"
-                name={category.name}
-              />
-              <.link navigate={
-                ~p"/staff/b/#{@current_branch}/products?#{%{filters: %{"0" => %{field: "category_id", op: "==", value: category.id}}}}"
-              }>{category.name}</.link>
-            </div>
+            <.link navigate={
+              ~p"/staff/b/#{@current_branch}/products?#{%{filters: %{"0" => %{field: "category_id", op: "==", value: category.id}}}}"
+            }>{category.name}</.link>
           </:col>
           <:col :let={category} key="status" label={gettext("Status")}>
             <.status_badge
@@ -486,7 +480,7 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
       id={@id}
       variant="icon"
       type="button"
-      class="drag-handle staff-button-sm shrink-0 cursor-grab touch-none border border-base-300 bg-base-200/60 text-base-content/70 active:cursor-grabbing"
+      class="drag-handle staff-button-sm shrink-0 cursor-grab touch-none active:cursor-grabbing"
       data-move-event={@event}
       title={gettext("Drag to reorder. Press Up or Down to move one place.")}
       aria-label={gettext("Reorder %{name}. Press Up or Down to move one place.", name: @name)}

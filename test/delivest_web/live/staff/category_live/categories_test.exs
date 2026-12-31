@@ -62,7 +62,7 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
 
     assert has_element?(
              lv,
-             "#drag-category-#{category.id}.drag-handle[data-move-event=move_category]"
+             "#category-row-#{category.id} > td:first-child[data-column=reorder] #drag-category-#{category.id}.drag-handle[data-move-event=move_category]"
            )
 
     lv
@@ -75,7 +75,7 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
 
     assert has_element?(
              products,
-             "#drag-product-#{first.id}.drag-handle[data-move-event=move_product]"
+             "#ordered-product-#{first.id} > td:first-child[data-column=reorder] #drag-product-#{first.id}.drag-handle[data-move-event=move_product]"
            )
 
     products
@@ -86,6 +86,27 @@ defmodule DelivestWeb.Staff.CategoryLive.CategoriesTest do
              second.id,
              first.id
            ]
+  end
+
+  test "single rows do not show a reorder column", %{
+    conn: conn,
+    branch: branch,
+    category: category
+  } do
+    product = branch_product(branch, %{name: "Margherita", category_id: category.id})
+
+    {:ok, categories, _} = live(conn, ~p"/staff/b/#{branch}/categories")
+    refute has_element?(categories, "#categories-list-table th[data-column=reorder]")
+    refute has_element?(categories, "#category-row-#{category.id} td[data-column=reorder]")
+
+    {:ok, products, _} = live(conn, ~p"/staff/b/#{branch}/categories/#{category.id}/products")
+
+    refute has_element?(
+             products,
+             "#category-products-#{category.id}-table th[data-column=reorder]"
+           )
+
+    refute has_element?(products, "#ordered-product-#{product.id} td[data-column=reorder]")
   end
 
   test "products of another category cannot be reordered from the panel", %{
