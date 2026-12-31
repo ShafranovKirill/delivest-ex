@@ -65,6 +65,7 @@ defmodule DelivestWeb.Staff.NetworkOperationsLiveTest do
     |> render_change()
 
     assert String.starts_with?(assert_patch(view), "/staff/network/payments?period=yesterday")
+    render_async(view)
     assert has_element?(view, "#network-operations-rows")
   end
 
