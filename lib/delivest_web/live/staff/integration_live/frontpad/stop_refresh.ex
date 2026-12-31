@@ -45,17 +45,18 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.StopRefresh do
               Не удалось обновить стоп-лист Frontpad. Показан последний успешный результат.
             </p>
           </div>
-          <button
+          <.button
             :if={@can_edit}
+            variant="outline"
             id="frontpad-sync-stops"
             type="button"
-            class="staff-button staff-button-sm"
+            class="staff-button-sm"
             phx-click="sync_stops"
             disabled={@state && @state.status in ~w(queued running retrying)}
             phx-disable-with={gettext("Loading...")}
           >
             <.icon name="hero-arrow-path" class="size-4" /> {gettext("Update now")}
-          </button>
+          </.button>
         </div>
 
         <div :if={@result && @result.unlinked != []} id="frontpad-stops-unlinked" class="text-sm">

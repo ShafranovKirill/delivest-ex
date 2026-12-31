@@ -6,9 +6,9 @@ defmodule Delivest.Analytics.Reports.FunnelPresentation do
 
   @keys ~w(session_started menu_view cart_add checkout_start order_created)
 
-  def apply(data, ids, from, to, visibility) do
+  def apply(data, ids, from, to, visibility, feature \\ "analytics_funnel") do
     %{legacy_days: legacy_days, rows: counts} =
-      Query.funnel_aggregate(ids, from, to, visibility)
+      Query.funnel_aggregate(ids, from, to, visibility, feature)
 
     stages =
       Map.new(counts, fn [dimension, key, sessions | _] -> {{dimension, key}, sessions} end)

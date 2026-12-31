@@ -162,6 +162,33 @@ defmodule Delivest.Promo.CertificateRewardTest do
     refute_received {:checking, _}
   end
 
+  test "a stop during the Frontpad check rejects checkout without writing an order",
+       %{cart: cart, product: product} do
+    stub(%{"result" => "success", "sale" => "10"})
+    assert {:ok, _} = Oms.apply_promo_code(cart.id, "SITE")
+    parent = self()
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      send(parent, {:checking_stopped_cart, self()})
+
+      receive do
+        :resume_stopped_cart -> Req.Test.json(conn, %{"result" => "success", "sale" => "10"})
+      after
+        4000 -> flunk("Frontpad check did not resume")
+      end
+    end)
+
+    task = Task.async(fn -> Oms.create_order(attrs(cart)) end)
+    assert_receive {:checking_stopped_cart, pid}, 3500
+    product |> Ecto.Changeset.change(is_active: false) |> Repo.update!()
+    send(pid, :resume_stopped_cart)
+
+    assert {:error, :cart, :product_unavailable} = Task.await(task)
+    refute_received {:checking_stopped_cart, _}
+    refute Repo.exists?(Oms.Order)
+    refute Repo.exists?(Delivest.Payments.Payment)
+  end
+
   test "a changed snapshot before submission needs review and does not disable a valid code",
        %{cart: cart, promo: promo} do
     alias Delivest.Integrations.Crm
@@ -289,11 +316,11 @@ defmodule Delivest.Promo.CertificateRewardTest do
             })
 
           {_, "/v3/payments/pay-1"} ->
-            Req.Test.json(conn, %{"status" => "waiting_for_capture"})
+            Req.Test.json(conn, %{"id" => "pay-1", "status" => "waiting_for_capture"})
 
           {_, "/v3/payments/pay-1/cancel"} ->
             send(pid, :released)
-            Req.Test.json(conn, %{"status" => "canceled"})
+            Req.Test.json(conn, %{"id" => "pay-1", "status" => "canceled"})
         end
       end)
 

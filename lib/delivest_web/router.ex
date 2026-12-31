@@ -489,6 +489,25 @@ defmodule DelivestWeb.Router do
       live "/statistics", StatisticsLive.Index, :index
       live "/analytics/advertising", AnalyticsLive.Advertising, :index
       live "/analytics/:section", StatisticsLive.Index, :index
+      live "/network", StatisticsLive.Index, :network_summary
+      live "/network/comparison", StatisticsLive.Index, :network_comparison
+      live "/network/sales", StatisticsLive.Index, :network_sales
+      live "/network/products", StatisticsLive.Index, :network_products
+      live "/network/categories", StatisticsLive.Index, :network_categories
+      live "/network/orders", StatisticsLive.Index, :network_orders
+      live "/network/cancellations", StatisticsLive.Index, :network_cancellations
+      live "/network/channels", StatisticsLive.Index, :network_channels
+      live "/network/sources", StatisticsLive.Index, :network_sources
+      live "/network/funnel", StatisticsLive.Index, :network_funnel
+      live "/network/customers", StatisticsLive.Index, :network_customers
+      live "/network/advertising", AnalyticsLive.Advertising, :network_advertising
+      live "/network/money", NetworkOperationsLive, :money
+      live "/network/payments", NetworkOperationsLive, :payments
+      live "/network/refunds", NetworkOperationsLive, :refunds
+      live "/network/receipts", NetworkOperationsLive, :receipts
+      live "/network/delivery", NetworkOperationsLive, :delivery
+      live "/network/promotions", NetworkOperationsLive, :promotions
+      live "/network/loyalty", NetworkOperationsLive, :loyalty
       live "/diagnostics", DiagnosticsLive.Index, :index
 
       scope "/integrations", IntegrationLive do

@@ -30,6 +30,30 @@ defmodule Delivest.Oms.Orders do
   defdelegate acknowledge_cancel(order, staff), to: StatusChange
   defdelegate courier_changed(order_id), to: Notifier
 
+  def payment_confirmed(%Order{id: id}, change) when change in [:authorized, :paid] do
+    order = Repo.get!(Order, id)
+    Notifier.publish({:ok, order}, [:order, :created])
+
+    if change == :authorized and Delivest.Payments.skip_confirmation_call?(order.branch_id) do
+      advance_order(order, :accepted, :system)
+    else
+      :ok
+    end
+  end
+
+  def open_after_payment(repo, %Order{awaiting_payment: true} = order) do
+    with {:ok, order} <- order |> Ecto.Changeset.change(awaiting_payment: false) |> repo.update(),
+         {:ok, _event} <- OrderEvents.created(repo, order, :system) do
+      {:ok, order}
+    end
+  end
+
+  def open_after_payment(_repo, order), do: {:ok, order}
+
+  def record_payment_event(repo, order, payment, change, by) do
+    OrderEvents.payment_changed(repo, order, payment, change, OrderEvents.actor(by, order))
+  end
+
   def paginate_orders(params, page_params) do
     with {:ok, {orders, meta}} <-
            params
@@ -133,7 +157,7 @@ defmodule Delivest.Oms.Orders do
   end
 
   def paginate_client_orders(client_id, branch_scope, page, page_size)
-      when is_integer(page) and page > 0 and page_size in [25, 50, 100] do
+      when is_integer(page) and page > 0 and page_size in [20, 50, 100] do
     query = client_orders_query(client_id, branch_scope)
     total = Repo.aggregate(query, :count)
     pages = max(1, div(total + page_size - 1, page_size))
@@ -352,10 +376,10 @@ defmodule Delivest.Oms.Orders do
            |> where(^owner_filter(session_id, client_id))
            |> Repo.one() || {:error, :not_found} do
       case fallback? do
-        :retry when is_binary(client_id) -> Delivest.Payments.Online.retry(order)
+        :retry when is_binary(client_id) -> Delivest.Payments.retry_online(order)
         :retry -> {:error, :not_found}
-        true -> Delivest.Payments.Online.fallback(order)
-        false -> Delivest.Payments.Online.start(order)
+        true -> Delivest.Payments.fallback_online(order)
+        false -> Delivest.Payments.start_online(order)
       end
     else
       %Order{} -> {:error, :not_awaiting}

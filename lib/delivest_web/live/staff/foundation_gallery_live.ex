@@ -60,6 +60,27 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
   ]
   @saved %{"name" => "Demo branch", "code" => "DEMO", "slug" => "demo"}
   @latest %{"name" => "Latest branch", "code" => "DEMO", "slug" => "demo"}
+  @compact_baseline %{
+    "fulfillment" => %{
+      "preorder_enabled" => "true",
+      "preorder_when_closed" => "false",
+      "preorder_days" => "2"
+    },
+    "kitchen" => %{"enabled" => "true", "lead_minutes" => "15"}
+  }
+  @frontpad_baseline %{
+    "frontpad" => %{
+      "api_key" => "",
+      "affiliate" => "42",
+      "price_override" => "false",
+      "sync_stops" => "true",
+      "status_reconciliation" => "false",
+      "delivery_article" => "",
+      "statuses" => %{"accepted" => "10", "ready" => "20"},
+      "payments" => %{"cash" => "1", "card_offline" => "2"},
+      "tags" => %{"app" => "7", "paid_online" => "8"}
+    }
+  }
 
   @impl true
   def mount(_params, _session, socket) do
@@ -71,6 +92,12 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
        gallery_view: "list",
        selected_id: nil,
        form_state: FormState.new(@saved),
+       compact_draft: @compact_baseline,
+       compact_saved: nil,
+       compact_error: nil,
+       frontpad_draft: @frontpad_baseline,
+       frontpad_saved: nil,
+       frontpad_error: nil,
        panel: false,
        panel_draft: "Fixture note",
        panel_saved: "Fixture note",
@@ -85,10 +112,16 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
        bulk_pending: false,
        bulk_result: nil,
        shadcn_selection: nil,
+       component_saves: 0,
+       demo_tabs_mode: 3,
+       demo_tabs_saves: 0,
+       demo_tabs_draft: %{"required" => "", "second" => ""},
+       demo_tabs_error: nil,
        columns: @columns,
        integrations: integration_fixtures()
      )
-     |> assign_form()}
+     |> assign_form()
+     |> assign_baseline_forms()}
   end
 
   @impl true
@@ -159,6 +192,39 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
   end
 
   @impl true
+  def handle_event("demo_tabs_change", params, socket) do
+    {:noreply,
+     assign(socket,
+       demo_tabs_draft:
+         Map.merge(socket.assigns.demo_tabs_draft, Map.take(params, ["required", "second"]))
+     )}
+  end
+
+  def handle_event("demo_tabs_save", params, socket) do
+    draft = Map.merge(socket.assigns.demo_tabs_draft, Map.take(params, ["required", "second"]))
+
+    cond do
+      String.trim(draft["required"]) == "" ->
+        {:noreply,
+         assign(socket, demo_tabs_draft: draft, demo_tabs_error: gettext("Required value"))}
+
+      socket.assigns.demo_tabs_mode == 4 ->
+        {:noreply,
+         assign(socket, demo_tabs_draft: draft, demo_tabs_error: gettext("Second value"))}
+
+      true ->
+        {:noreply,
+         socket
+         |> assign(demo_tabs_draft: draft, demo_tabs_error: nil)
+         |> update(:demo_tabs_saves, &(&1 + 1))}
+    end
+  end
+
+  def handle_event("demo_tabs_mode", %{"mode" => mode}, socket) do
+    {:noreply, assign(socket, demo_tabs_mode: String.to_integer(mode))}
+  end
+
+  @impl true
   def handle_event("shadcn_combobox_select", %{"value" => value}, socket)
       when value in ["Classic pizza", "Mushroom soup", "Orange juice"] do
     {:noreply, assign(socket, :shadcn_selection, value)}
@@ -169,6 +235,9 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
   end
 
   def handle_event("shadcn_combobox_select", _params, socket), do: {:noreply, socket}
+
+  def handle_event("component_demo_save", _params, socket),
+    do: {:noreply, update(socket, :component_saves, &(&1 + 1))}
 
   def handle_event("filter", %{"q" => q}, socket) do
     list = ListState.change(socket.assigns.list, %{query: q})
@@ -210,6 +279,64 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
              socket |> assign(form_state: FormState.failed(pending, errors)) |> assign_form()}
         end
     end
+  end
+
+  def handle_event("baseline_compact_validate", %{"branch_form" => params}, socket) do
+    draft = merge_baseline(socket.assigns.compact_draft, params)
+
+    {:noreply,
+     socket
+     |> assign(compact_draft: draft, compact_error: compact_error(draft))
+     |> assign_baseline_forms()}
+  end
+
+  def handle_event("baseline_compact_save", %{"branch_form" => params}, socket) do
+    draft = merge_baseline(socket.assigns.compact_draft, params)
+    error = compact_error(draft)
+
+    saved =
+      if is_nil(error) do
+        fulfillment = draft["fulfillment"]
+
+        fulfillment =
+          if fulfillment["preorder_enabled"] == "false",
+            do: Map.take(fulfillment, ["preorder_enabled"]),
+            else: fulfillment
+
+        %{"fulfillment" => fulfillment, "kitchen" => draft["kitchen"]}
+      end
+
+    {:noreply,
+     socket
+     |> assign(
+       compact_draft: draft,
+       compact_error: error,
+       compact_saved: saved || socket.assigns.compact_saved
+     )
+     |> assign_baseline_forms()}
+  end
+
+  def handle_event("baseline_frontpad_validate", %{"crm" => params}, socket) do
+    draft = merge_baseline(socket.assigns.frontpad_draft, params)
+
+    {:noreply,
+     socket
+     |> assign(frontpad_draft: draft, frontpad_error: frontpad_error(draft))
+     |> assign_baseline_forms()}
+  end
+
+  def handle_event("baseline_frontpad_save", %{"crm" => params}, socket) do
+    draft = merge_baseline(socket.assigns.frontpad_draft, params)
+    error = frontpad_error(draft)
+
+    {:noreply,
+     socket
+     |> assign(
+       frontpad_draft: draft,
+       frontpad_error: error,
+       frontpad_saved: if(is_nil(error), do: draft, else: socket.assigns.frontpad_saved)
+     )
+     |> assign_baseline_forms()}
   end
 
   def handle_event("cancel", _params, socket),
@@ -421,6 +548,47 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
     assign(socket, form: to_form(changeset, as: :branch))
   end
 
+  defp assign_baseline_forms(socket) do
+    assign(socket,
+      compact_form: to_form(socket.assigns.compact_draft, as: :branch_form),
+      frontpad_form: to_form(socket.assigns.frontpad_draft, as: :crm)
+    )
+  end
+
+  defp merge_baseline(draft, params) do
+    Map.merge(draft, params, fn _key, old, new ->
+      if is_map(old) and is_map(new), do: merge_baseline(old, new), else: new
+    end)
+  end
+
+  defp compact_error(%{"fulfillment" => fulfillment, "kitchen" => kitchen}) do
+    days_valid? =
+      if fulfillment["preorder_enabled"] == "false" do
+        true
+      else
+        case Integer.parse(fulfillment["preorder_days"] || "") do
+          {days, ""} -> days in 0..30
+          _ -> false
+        end
+      end
+
+    with true <- days_valid?,
+         {minutes, ""} <- Integer.parse(kitchen["lead_minutes"] || ""),
+         true <- minutes in 0..1440 do
+      nil
+    else
+      _ -> "Enter 0–30 preorder days and 0–1440 kitchen minutes."
+    end
+  end
+
+  defp frontpad_error(%{"frontpad" => frontpad}) do
+    article = frontpad["delivery_article"] || ""
+
+    if article != "" and not String.match?(article, ~r/^\d+$/),
+      do: "Delivery article must contain digits only.",
+      else: nil
+  end
+
   defp validate_branch(params) do
     changeset = Delivest.Identity.Branch.changeset(%Delivest.Identity.Branch{}, params)
 
@@ -556,6 +724,110 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
   def render(assigns) do
     ~H"""
     <div id="foundation-gallery" class="foundation-workspace space-y-6" data-density={@density}>
+      <DelivestWeb.Staff.SubsectionNavigation.content_layout
+        id="gallery-anchor-navigation"
+        label={gettext("Sequential sections")}
+        entries={[
+          %{
+            id: "gallery-anchor-first-link",
+            label: gettext("First"),
+            path: "#gallery-anchor-first",
+            active: false
+          },
+          %{
+            id: "gallery-anchor-second-link",
+            label: gettext("Second"),
+            path: "#gallery-anchor-second",
+            active: false
+          }
+        ]}
+      >
+        <section id="gallery-anchor-first" tabindex="-1">
+          <h2 id="gallery-anchor-first-heading" tabindex="-1">{gettext("First")}</h2>
+        </section>
+        <section id="gallery-anchor-second" tabindex="-1">
+          <h2 id="gallery-anchor-second-heading" tabindex="-1">{gettext("Second")}</h2>
+        </section>
+      </DelivestWeb.Staff.SubsectionNavigation.content_layout>
+      <section id="gallery-section-tabs-demo" class="staff-card bg-base-100 p-4">
+        <h2 class="font-semibold">{gettext("Section tabs contract")}</h2>
+        <div class="flex gap-2">
+          <.button
+            :for={mode <- 0..5}
+            id={"gallery-tabs-mode-#{mode}"}
+            type="button"
+            phx-click="demo_tabs_mode"
+            phx-value-mode={mode}
+            variant="outline"
+          >{mode}</.button>
+        </div>
+        <form id="gallery-tabs-form" phx-change="demo_tabs_change" phx-submit="demo_tabs_save">
+          <DelivestWeb.Staff.SectionTabs.section_tabs
+            id="gallery-demo-tabs-a"
+            label={gettext("Demo sections")}
+          >
+            <:panel :if={@demo_tabs_mode == 5} key="third" label={gettext("Third")}>
+              Third panel
+            </:panel>
+            <:panel :if={@demo_tabs_mode > 0} key="first" label={gettext("First")}>
+              <.input
+                id="gallery-tabs-required"
+                name="required"
+                value={@demo_tabs_draft["required"]}
+                label={gettext("Required value")}
+                required
+              />
+            </:panel>
+            <:panel
+              :if={@demo_tabs_mode > 1}
+              key="second"
+              label={gettext("Second")}
+              errors={@demo_tabs_mode == 4}
+            >
+              <.input
+                id="gallery-tabs-invalid"
+                name="second"
+                value={@demo_tabs_draft["second"]}
+                label={gettext("Second value")}
+                aria-invalid={to_string(@demo_tabs_mode == 4)}
+              />
+            </:panel>
+            <:panel
+              :if={@demo_tabs_mode > 2 and @demo_tabs_mode != 5}
+              key="third"
+              label={gettext("Third")}
+            >
+              Third panel
+            </:panel>
+          </DelivestWeb.Staff.SectionTabs.section_tabs>
+          <.button id="gallery-tabs-submit" type="submit" variant="primary">{gettext("Submit")}</.button>
+          <output id="gallery-tabs-saves">{@demo_tabs_saves}</output>
+          <p :if={@demo_tabs_error} id="gallery-tabs-error" role="alert">{@demo_tabs_error}</p>
+        </form>
+        <DelivestWeb.Staff.SectionTabs.section_tabs
+          id="gallery-demo-tabs-b"
+          label={gettext("Independent sections")}
+        >
+          <:panel key="one" label={gettext("One")}>One panel</:panel>
+          <:panel key="two" label={gettext("Two")}>Two panel</:panel>
+        </DelivestWeb.Staff.SectionTabs.section_tabs>
+      </section>
+      <section id="gallery-report-period-demo" class="staff-card bg-base-100 p-4">
+        <h2 class="font-semibold">{gettext("Report period contract")}</h2>
+        <form id="gallery-report-period-form" class="flex flex-wrap items-center gap-2">
+          <DelivestWeb.Staff.ReportPeriodFields.preset_period_fields
+            id="gallery-report-period-select"
+            name="period[period]"
+            value="custom"
+            options={[{gettext("Today"), "today"}, {gettext("Custom dates"), "custom"}]}
+            from_name="period[from]"
+            to_name="period[to]"
+            from_value="2026-12-01"
+            to_value="2026-12-29"
+            calendar_id="gallery-report-period-calendar"
+          />
+        </form>
+      </section>
       <.workspace_header
         id="gallery-header"
         title={page_title(@gallery_view)}
@@ -563,12 +835,12 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
         description="Reusable staff page patterns"
       >
         <:primary>
-          <button
+          <.button
+            variant="primary"
             id="gallery-primary"
             type="button"
-            class="staff-button staff-button-primary"
             phx-click="open_panel"
-          >New item</button>
+          >New item</.button>
         </:primary>
       </.workspace_header>
       <.section_nav
@@ -600,11 +872,11 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
               id="queue-status"
               label="Preparing"
               tone={:warning}
-            /><p>Pickup · 12:30</p><button
-              class="staff-button staff-button-ghost"
+            /><p>Pickup · 12:30</p><.button
+              variant="outline"
               type="button"
               phx-click="open_panel"
-            >View order</button>
+            >View order</.button>
           </article>
         </div>
         <.state_notice
@@ -615,6 +887,76 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
       </section>
 
       <section :if={@gallery_view == "list"} id="gallery-list" class="space-y-4">
+        <section
+          id="gallery-component-variants"
+          class="rounded-box border border-base-300 bg-base-100 p-4"
+        >
+          <h2 class="font-semibold">{gettext("Shared controls")}</h2>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <.button id="gallery-button-primary" type="button" variant="primary">{gettext("Primary")}</.button>
+            <.button id="gallery-button-outline" type="button" variant="outline">{gettext("Outline")}</.button>
+            <.button id="gallery-button-danger" type="button" variant="danger">{gettext("Danger")}</.button>
+            <.button
+              id="gallery-button-icon"
+              type="button"
+              variant="icon"
+              label={gettext("Open details")}
+            >
+              <.icon name="hero-information-circle" class="size-4" />
+            </.button>
+            <.button id="gallery-button-busy" type="button" variant="primary" busy>{gettext("Saving")}</.button>
+            <.button id="gallery-button-disabled" type="button" disabled>{gettext("Unavailable")}</.button>
+            <.button
+              id="gallery-button-patch"
+              type="button"
+              variant="outline"
+              patch={gallery_path("list", @list)}
+            >{gettext("Keep list URL")}</.button>
+          </div>
+          <nav aria-label="Example modes" class="mt-3 flex gap-2">
+            <.mode_choice id="gallery-mode-selected" patch={gallery_path("list", @list)} selected>
+              {gettext("Current mode")}
+            </.mode_choice>
+            <.mode_choice id="gallery-mode-other" patch={gallery_path("list", @list)}>
+              {gettext("Other mode with a longer label")}
+            </.mode_choice>
+          </nav>
+          <form id="gallery-component-form" phx-submit="component_demo_save" class="mt-3 max-w-sm">
+            <.input
+              id="gallery-input-unit"
+              name="quantity"
+              type="number"
+              label={gettext("Quantity")}
+              hint={gettext("A whole number")}
+              unit={gettext("pcs")}
+              value="2"
+            />
+            <.input
+              id="gallery-input-invalid"
+              name="invalid"
+              label={gettext("Invalid example")}
+              hint={gettext("Check the value")}
+              value=""
+              errors={[gettext("Required")]}
+            />
+            <.input
+              id="gallery-input-readonly"
+              name="readonly"
+              label={gettext("Read only")}
+              value="Fixed"
+              readonly
+            />
+            <.button
+              id="gallery-component-save"
+              type="submit"
+              variant="primary"
+              phx-disable-with={gettext("Saving...")}
+            >
+              {gettext("Save example")}
+            </.button>
+            <output id="gallery-component-saves">{@component_saves}</output>
+          </form>
+        </section>
         <div id="gallery-shadcn-combobox" class="rounded-box border border-base-300 bg-base-100 p-4">
           <h2 class="mb-2 text-sm font-medium">React Combobox pilot</h2>
           <div
@@ -632,27 +974,20 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           </p>
         </div>
         <div id="gallery-density" class="flex gap-2">
-          <button
+          <.button
+            variant="outline"
             type="button"
             phx-click="density"
             phx-value-value="normal"
             aria-pressed={@density == "normal"}
-            class="staff-button staff-button-ghost"
-          >Normal</button><button
+          >Normal</.button><.button
+            variant="outline"
             type="button"
             phx-click="density"
             phx-value-value="compact"
             aria-pressed={@density == "compact"}
-            class="staff-button staff-button-ghost"
-          >Compact</button>
+          >Compact</.button>
         </div>
-        <.column_chooser
-          id="gallery-columns"
-          staff_id={to_string(@current_staff.id)}
-          list_id="products"
-          table_id="gallery-products-table"
-          columns={@columns}
-        />
         <.filter_bar
           id="product-filters"
           query={@list.query}
@@ -660,6 +995,8 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
         />
         <.data_table
           id="gallery-products"
+          staff_id={to_string(@current_staff.id)}
+          list_id="gallery-products"
           rows={@products}
           columns={@columns}
           selected={@list.selected}
@@ -667,6 +1004,7 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           empty_kind={ListState.empty_kind(length(@products), @list)}
           page={@list.page}
           per_page={@list.per_page}
+          total={@total}
           pages={max(1, ceil(@total / @list.per_page))}
           page_path={fn page -> gallery_path("list", %{@list | page: page}) end}
           per_page_path={
@@ -692,13 +1030,13 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
             />
           </:cell>
           <:action :let={row}>
-            <button
+            <.button
+              variant="outline"
               id={"product-action-#{row.id}"}
               type="button"
               phx-click="open_panel"
               aria-label={"Preview #{row.name}"}
-              class="staff-button staff-button-ghost"
-            >Preview</button>
+            >Preview</.button>
           </:action>
         </.data_table>
         <.bulk_action_bar
@@ -706,12 +1044,12 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           count={ListState.selected_count(@list)}
           clear_event="clear_bulk_selection"
         >
-          <button
+          <.button
+            variant="outline"
             id="gallery-bulk-request"
             type="button"
             phx-click="request_bulk"
-            class="staff-button staff-button-ghost"
-          >Archive selected on this page</button>
+          >Archive selected on this page</.button>
         </.bulk_action_bar>
         <p :if={@bulk_result} id="gallery-bulk-result" role="status">
           {length(@bulk_result)} fixture records accepted
@@ -733,21 +1071,110 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           kind={:error}
           title="Product not found"
         />
-        <.link patch={@return_path} class="staff-button staff-button-ghost">Back to list</.link>
         <.form_section id="entity-details" title="Details" description="Key data and related records">
           <p>SKU: DEMO-001</p><p>Related categories: Pizza</p>
         </.form_section>
         <.state_notice id="entity-history" kind={:empty} title="No history yet" />
-        <button
-          id="open-product-picker"
-          type="button"
-          phx-click="open_picker"
-          class="staff-button staff-button-ghost"
-        >Select related products</button>
+        <.editor_actions
+          id="gallery-entity-actions"
+          patch={@return_path}
+          cancel_label="Back to list"
+          readonly
+        >
+          <:leading>
+            <.button id="open-product-picker" type="button" variant="outline" phx-click="open_picker">
+              Select related products
+            </.button>
+          </:leading>
+        </.editor_actions>
         <p id="picker-result" role="status">{length(@picker_ids)} related products selected</p>
       </section>
 
       <section :if={@gallery_view == "settings"} id="gallery-settings" class="space-y-6">
+        <.form_section
+          id="gallery-setting-variants"
+          title={gettext("Settings row variants")}
+          description={gettext("Fixture controls and display states")}
+          layout="settings"
+        >
+          <.setting_row
+            id="gallery-setting-field"
+            control_id="gallery-setting-field-input"
+            label={gettext("Quantity")}
+            description={gettext("Whole units for the example")}
+          >
+            <:control :let={described_by}>
+              <.input
+                id="gallery-setting-field-input"
+                name="gallery_quantity"
+                type="number"
+                value="2"
+                hint={gettext("Enter a whole number")}
+                unit={gettext("pcs")}
+                errors={[gettext("Example validation error")]}
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="gallery-setting-select"
+            variant="select"
+            control_id="gallery-setting-select-input"
+            label={gettext("Fulfillment mode")}
+          >
+            <:control :let={described_by}>
+              <.input
+                id="gallery-setting-select-input"
+                name="gallery_mode"
+                type="select"
+                options={[{gettext("Delivery"), "Delivery"}, {gettext("Pickup"), "Pickup"}]}
+                value="Delivery"
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="gallery-setting-composite"
+            variant="composite"
+            control_id="gallery-setting-composite-input"
+            label={gettext("Opening window")}
+            description={gettext("Set the beginning and the end")}
+          >
+            <:control :let={described_by}>
+              <div
+                role="group"
+                aria-labelledby="gallery-setting-composite-label"
+                class="flex flex-wrap gap-2"
+              >
+                <.input
+                  id="gallery-setting-composite-input"
+                  name="gallery_start"
+                  type="time"
+                  value="09:00"
+                  aria-describedby={described_by}
+                />
+                <.input
+                  id="gallery-setting-composite-end"
+                  name="gallery_end"
+                  type="time"
+                  value="21:00"
+                  aria-label={gettext("Closing time")}
+                  aria-describedby={described_by}
+                />
+              </div>
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="gallery-setting-readonly"
+            variant="readonly"
+            label={gettext("Branch code")}
+            description={gettext("Assigned when the branch is created")}
+          >
+            <:control :let={described_by}>
+              <output aria-labelledby="gallery-setting-readonly-label" aria-describedby={described_by}>MSK1</output>
+            </:control>
+          </.setting_row>
+        </.form_section>
         <.form
           for={@form}
           id="gallery-branch-form"
@@ -784,37 +1211,236 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           </.form_section>
           <.form_actions id="branch-actions" state={@form_state}>
             <:recovery>
-              <button
+              <.button
+                variant="outline"
                 id="conflict-retry"
                 type="button"
                 phx-click="conflict_retry"
-                class="staff-button staff-button-ghost"
-              >Review latest and retry</button><button
+              >Review latest and retry</.button><.button
+                variant="outline"
                 id="conflict-reload"
                 type="button"
                 phx-click="conflict_reload"
-                class="staff-button staff-button-ghost"
-              >Reload latest</button>
+              >Reload latest</.button>
             </:recovery>
           </.form_actions>
         </.form>
+        <div id="gallery-baseline-forms" class="grid gap-6 xl:grid-cols-2">
+          <.form
+            for={@compact_form}
+            id="gallery-baseline-compact-form"
+            phx-change="baseline_compact_validate"
+            phx-submit="baseline_compact_save"
+            class="foundation-form space-y-4"
+          >
+            <.form_section
+              id="gallery-baseline-compact-section"
+              title="Baseline: Preorders and kitchen"
+              description="Independent fixture form; one save never writes branch settings"
+              layout="settings"
+            >
+              <.inputs_for :let={fulfillment} field={@compact_form[:fulfillment]}>
+                <.setting_row
+                  id="gallery-preorder-enabled-row"
+                  variant="switch"
+                  control_id={fulfillment[:preorder_enabled].id}
+                  label="Allow preorders"
+                  description="Customers can schedule a later order."
+                >
+                  <:control :let={described_by}>
+                    <.input
+                      field={fulfillment[:preorder_enabled]}
+                      type="checkbox"
+                      role="switch"
+                      class="staff-switch"
+                      aria-describedby={described_by}
+                    />
+                  </:control>
+                </.setting_row>
+                <div
+                  :if={fulfillment[:preorder_enabled].value in [true, "true"]}
+                  class="foundation-settings-rows"
+                >
+                  <.setting_row
+                    id="gallery-preorder-closed-row"
+                    variant="switch"
+                    control_id={fulfillment[:preorder_when_closed].id}
+                    label="Allow preorders outside order intake hours"
+                  >
+                    <:control :let={described_by}>
+                      <.input
+                        field={fulfillment[:preorder_when_closed]}
+                        type="checkbox"
+                        role="switch"
+                        class="staff-switch"
+                        aria-describedby={described_by}
+                      />
+                    </:control>
+                  </.setting_row>
+                  <.setting_row
+                    id="gallery-preorder-days-row"
+                    control_id={fulfillment[:preorder_days].id}
+                    label="Maximum days in advance"
+                    description="A value from 0 to 30 days."
+                  >
+                    <:control :let={described_by}>
+                      <.input
+                        field={fulfillment[:preorder_days]}
+                        type="number"
+                        min="0"
+                        max="30"
+                        unit="days"
+                        aria-describedby={described_by}
+                      />
+                    </:control>
+                  </.setting_row>
+                </div>
+                <input
+                  :if={fulfillment[:preorder_enabled].value in [false, "false"]}
+                  type="hidden"
+                  name="preorder_draft[preorder_days]"
+                  value={fulfillment[:preorder_days].value}
+                />
+                <input
+                  :if={fulfillment[:preorder_enabled].value in [false, "false"]}
+                  type="hidden"
+                  name="preorder_draft[preorder_when_closed]"
+                  value={fulfillment[:preorder_when_closed].value}
+                />
+              </.inputs_for>
+              <.inputs_for :let={kitchen} field={@compact_form[:kitchen]}>
+                <.setting_row
+                  id="gallery-kitchen-enabled-row"
+                  variant="switch"
+                  control_id={kitchen[:enabled].id}
+                  label="Kitchen works"
+                >
+                  <:control :let={described_by}>
+                    <.input
+                      field={kitchen[:enabled]}
+                      type="checkbox"
+                      role="switch"
+                      class="staff-switch"
+                      aria-describedby={described_by}
+                    />
+                  </:control>
+                </.setting_row>
+                <.setting_row
+                  id="gallery-kitchen-lead-row"
+                  control_id={kitchen[:lead_minutes].id}
+                  label="Send to the kitchen, minutes before the time"
+                >
+                  <:control :let={described_by}>
+                    <.input
+                      field={kitchen[:lead_minutes]}
+                      type="number"
+                      min="0"
+                      unit="minutes"
+                      aria-describedby={described_by}
+                    />
+                  </:control>
+                </.setting_row>
+              </.inputs_for>
+            </.form_section>
+            <p :if={@compact_error} id="gallery-baseline-compact-error" role="alert">
+              {@compact_error}
+            </p>
+            <.button variant="primary" type="submit">Save compact baseline</.button>
+            <p
+              id="gallery-baseline-compact-saved"
+              role="status"
+              data-preorder-enabled={
+                @compact_saved && @compact_saved["fulfillment"]["preorder_enabled"]
+              }
+              data-preorder-days={@compact_saved && @compact_saved["fulfillment"]["preorder_days"]}
+              data-kitchen-minutes={@compact_saved && @compact_saved["kitchen"]["lead_minutes"]}
+            >
+              {if @compact_saved, do: "Fixture saved", else: "Fixture not saved"}
+            </p>
+          </.form>
+
+          <.form
+            for={@frontpad_form}
+            id="gallery-baseline-frontpad-form"
+            phx-change="baseline_frontpad_validate"
+            phx-submit="baseline_frontpad_save"
+            class="foundation-form space-y-4"
+          >
+            <.form_section
+              id="gallery-baseline-frontpad-section"
+              title="Baseline: Frontpad long form"
+              description="Independent fixture form; provider calls are never made"
+            >
+              <.inputs_for :let={frontpad} field={@frontpad_form[:frontpad]}>
+                <.input
+                  field={frontpad[:api_key]}
+                  type="password"
+                  value=""
+                  autocomplete="new-password"
+                  label="Frontpad API Key"
+                />
+                <.input field={frontpad[:affiliate]} type="text" label="Frontpad Branch ID" />
+                <.input
+                  field={frontpad[:price_override]}
+                  type="checkbox"
+                  label="Send discounted prices to Frontpad"
+                />
+                <.input field={frontpad[:delivery_article]} type="text" label="Delivery article" />
+                <.input
+                  field={frontpad[:sync_stops]}
+                  type="checkbox"
+                  label="Take the stop list from Frontpad"
+                />
+                <.input
+                  field={frontpad[:status_reconciliation]}
+                  type="checkbox"
+                  label="Check Frontpad order status before closing"
+                />
+                <.inputs_for :let={statuses} field={frontpad[:statuses]}>
+                  <.input field={statuses[:accepted]} type="text" label="Accepted status code" />
+                  <.input field={statuses[:ready]} type="text" label="Ready status code" />
+                </.inputs_for>
+                <.inputs_for :let={payments} field={frontpad[:payments]}>
+                  <.input field={payments[:cash]} type="text" label="Cash payment code" />
+                  <.input field={payments[:card_offline]} type="text" label="Card payment code" />
+                </.inputs_for>
+                <.inputs_for :let={tags} field={frontpad[:tags]}>
+                  <.input field={tags[:app]} type="text" label="App order mark" />
+                  <.input field={tags[:paid_online]} type="text" label="Paid order mark" />
+                </.inputs_for>
+              </.inputs_for>
+            </.form_section>
+            <p :if={@frontpad_error} id="gallery-baseline-frontpad-error" role="alert">
+              {@frontpad_error}
+            </p>
+            <.button variant="primary" type="submit">Save Frontpad baseline</.button>
+            <p
+              id="gallery-baseline-frontpad-saved"
+              role="status"
+              data-affiliate={@frontpad_saved && @frontpad_saved["frontpad"]["affiliate"]}
+              data-ready-status={@frontpad_saved && @frontpad_saved["frontpad"]["statuses"]["ready"]}
+            >
+              {if @frontpad_saved, do: "Fixture saved", else: "Fixture not saved"}
+            </p>
+          </.form>
+        </div>
         <div class="flex flex-wrap gap-2">
-          <button
+          <.button
+            variant="outline"
             id="simulate-conflict"
             type="button"
             phx-click="simulate_conflict"
-            class="staff-button staff-button-ghost"
-          >Simulate conflict</button><button
+          >Simulate conflict</.button><.button
+            variant="outline"
             id="simulate-read-only"
             type="button"
             phx-click="simulate_read_only"
-            class="staff-button staff-button-ghost"
-          >Simulate view only</button><button
+          >Simulate view only</.button><.button
+            variant="outline"
             id="simulate-server-error"
             type="button"
             phx-click="simulate_server_error"
-            class="staff-button staff-button-ghost"
-          >Simulate server error</button>
+          >Simulate server error</.button>
         </div>
         <h2 class="text-xl font-semibold">Integration states</h2>
         <.feature_card
@@ -825,16 +1451,16 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
           reason="Payment provider unavailable"
         >
           <:action>
-            <button
+            <.button
+              variant="outline"
               id="feature-toggle"
               type="button"
               phx-click="toggle_feature"
-              class="staff-button staff-button-ghost"
             >{if(
               @feature_desired,
               do: "Request disable",
               else: "Request enable"
-            )}</button>
+            )}</.button>
           </:action>
         </.feature_card>
         <div id="integration-states" class="grid gap-4 md:grid-cols-2">
@@ -854,22 +1480,22 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
             obligations={integration.obligations}
           >
             <:action>
-              <button
+              <.button
                 :if={integration.connection_status != :checking}
+                variant="outline"
                 id={"check-connection-#{integration.id}"}
                 type="button"
                 phx-click="check_connection"
                 phx-value-id={integration.id}
-                class="staff-button staff-button-ghost"
-              >Check fixture connection</button>
-              <button
+              >Check fixture connection</.button>
+              <.button
                 :if={integration.connection_status == :checking}
+                variant="outline"
                 id={"finish-connection-#{integration.id}"}
                 type="button"
                 phx-click="finish_connection_check"
                 phx-value-id={integration.id}
-                class="staff-button staff-button-ghost"
-              >Show fixture result</button>
+              >Show fixture result</.button>
             </:action>
           </.integration_card>
         </div>
@@ -889,13 +1515,13 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
             class="staff-input w-full"
           />
         </form><:actions>
-          <button
+          <.button
+            variant="primary"
             type="button"
             phx-click="panel_save"
             disabled={@panel_draft == @panel_saved}
-            class="staff-button staff-button-primary"
-          >Save note</button>
-          <button type="button" phx-click="close_panel" class="staff-button staff-button-ghost">Close</button>
+          >Save note</.button>
+          <.button variant="outline" type="button" phx-click="close_panel">Close</.button>
         </:actions>
       </.side_panel>
       <.live_component
@@ -950,6 +1576,26 @@ defmodule DelivestWeb.Staff.FoundationGalleryLive do
         action_event="confirm_bulk"
       />
     </div>
+    """
+  end
+
+  def staff_header_compact_actions(assigns) do
+    ~H"""
+    <.button
+      variant="outline"
+      id="gallery-header-compact-action"
+      type="button"
+      class="staff-icon-button"
+      aria-label="Open gallery panel"
+      phx-click="open_panel"
+    ><.icon name="hero-plus" class="size-4" /></.button>
+    """
+  end
+
+  def staff_header_title_content(assigns) do
+    ~H"""
+    <span>{@page_title}</span>
+    <span class="ml-2 text-xs font-normal" aria-hidden="true">Fixture</span>
     """
   end
 

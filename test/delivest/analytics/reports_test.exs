@@ -53,6 +53,181 @@ defmodule Delivest.Analytics.ReportsTest do
     assert success >= 1
   end
 
+  test "network reports require franchise read and include branches outside staff assignments",
+       ctx do
+    other = insert(:branch, is_active: true)
+    enable("analytics_extended", ctx.branch)
+
+    assert {:ok, _} =
+             Features.configure("analytics_extended", {:branch, other.id}, true, actor: "host")
+
+    day = today(ctx.branch)
+    reader = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
+
+    assert {:ok, report} = Reports.read(reader, :network, {day, day}, "channels")
+    assert report.expected_days == 2
+
+    assert {:ok, unfiltered} =
+             Reports.read(reader, :network, {day, day}, "channels", %{
+               "branch_id" => ctx.branch.id
+             })
+
+    assert unfiltered.expected_days == report.expected_days
+
+    assert {:error, :forbidden} =
+             Reports.read(ctx.analyst, :network, {day, day}, "channels")
+  end
+
+  test "network published day follows franchise zone and order updates dirty that bucket", ctx do
+    enable("analytics_extended", ctx.branch)
+    Repo.insert!(%BranchInfo{branch_id: ctx.branch.id, timezone: "Europe/Samara"})
+    Cachex.del(:branch_cache, {:timezone, ctx.branch.id})
+
+    day = Date.add(LocalTime.today("Europe/Moscow"), -1)
+    collected_before("analytics_extended", ctx.branch, day)
+
+    at =
+      LocalTime.start_of_day_utc(Date.add(day, 1), "Europe/Samara")
+      |> DateTime.add(30 * 60)
+
+    order = order_fixture(ctx.branch.id, price: 2_000)
+    order = Repo.update!(Ecto.Changeset.change(order, status: :completed, inserted_at: at))
+    assert DateTime.to_date(DateTime.shift_zone!(at, "Europe/Moscow")) == day
+    assert DateTime.to_date(DateTime.shift_zone!(at, "Europe/Samara")) == Date.add(day, 1)
+
+    reader = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
+    assert {:ok, first} = Reports.read(reader, :network, {day, day}, "channels")
+    assert first.totals["revenue"] == 2_000
+    assert first.covered_days == 1
+
+    feature = Refresh.network_feature("analytics_extended")
+
+    assert [[revision, snapshot_revision]] =
+             Repo.query!(
+               "SELECT s.revision,p.revision FROM analytics_report_states s JOIN analytics_report_snapshots p ON p.id=s.snapshot_id WHERE s.feature=$1 AND s.branch_id=$2::uuid AND s.day=$3",
+               [feature, Ecto.UUID.dump!(ctx.branch.id), day]
+             ).rows
+
+    assert revision == snapshot_revision
+
+    Repo.update!(Ecto.Changeset.change(order, total_amount: 3_000))
+
+    assert [[dirty_revision]] =
+             Repo.query!(
+               "SELECT revision FROM analytics_report_states WHERE feature=$1 AND branch_id=$2::uuid AND day=$3",
+               [feature, Ecto.UUID.dump!(ctx.branch.id), day]
+             ).rows
+
+    assert dirty_revision > revision
+    assert {:ok, revised} = Reports.read(reader, :network, {day, day}, "channels")
+    assert revised.totals["revenue"] == 3_000
+    assert revised.covered_days == 1
+  end
+
+  test "comparison includes inactive zero branch and marks feature-disabled branch unavailable",
+       ctx do
+    enable("analytics_franchise", ctx.branch)
+    enable("analytics_extended", ctx.branch)
+
+    zero = insert(:branch, is_active: false)
+    unavailable = insert(:branch, is_active: true)
+
+    for feature <- ["analytics_franchise", "analytics_extended"] do
+      assert {:ok, _} =
+               Features.configure(feature, {:branch, zero.id}, true, actor: "host")
+    end
+
+    day = LocalTime.today("Europe/Moscow")
+    assert {:ok, comparison} = Reports.read(ctx.admin, :franchise, {day, day}, "franchise")
+
+    assert MapSet.new(comparison.branch_rows, & &1.branch_id) ==
+             MapSet.new([ctx.branch.id, zero.id, unavailable.id])
+
+    assert %{available?: true, counts: %{"completed" => 0, "revenue" => 0}} =
+             Enum.find(comparison.branch_rows, &(&1.branch_id == zero.id))
+
+    assert %{available?: false, counts: nil} =
+             Enum.find(comparison.branch_rows, &(&1.branch_id == unavailable.id))
+
+    assert comparison.state == :partial
+  end
+
+  test "orders without an identity receipt remain in channel revenue and completed counts", ctx do
+    enable("analytics_extended", ctx.branch)
+    order = order_fixture(ctx.branch.id, price: 4_200)
+    Repo.update!(Ecto.Changeset.change(order, status: :completed))
+
+    Repo.query!("DELETE FROM analytics_order_identities WHERE order_id=$1::uuid", [
+      Ecto.UUID.dump!(order.id)
+    ])
+
+    day = today(ctx.branch)
+    assert {:ok, network} = Reports.read(ctx.admin, :network, {day, day}, "channels")
+    assert network.totals["completed"] == 1
+    assert network.totals["revenue"] == 4_200
+    assert Enum.sum(Enum.map(network.rows, & &1.counts["unknown_identity_orders"])) == 1
+
+    assert {:ok, branch} =
+             Reports.read(ctx.analyst, {:branch, ctx.branch.id}, {day, day}, "channels")
+
+    assert branch.totals["completed"] == 1
+    assert branch.totals["revenue"] == 4_200
+  end
+
+  test "network period before a feature audit remains partial, never published zero", ctx do
+    enable("analytics_franchise", ctx.branch)
+    enable("analytics_extended", ctx.branch)
+    today = today(ctx.branch)
+    from = Date.add(today, -29)
+
+    assert {:ok, report} = Reports.read(ctx.admin, :franchise, {from, today}, "franchise")
+    assert report.expected_days == 30
+    assert report.covered_days < report.expected_days
+    assert report.state in [:partial, :not_collected]
+  end
+
+  test "comparison counts legacy orders without identity receipts and published zero branch",
+       ctx do
+    enable("analytics_franchise", ctx.branch)
+    enable("analytics_extended", ctx.branch)
+    zero = insert(:branch, is_active: false)
+
+    for feature <- ["analytics_franchise", "analytics_extended"] do
+      assert {:ok, _} =
+               Features.configure(feature, {:branch, zero.id}, true, actor: "host")
+    end
+
+    day = today(ctx.branch)
+    at = LocalTime.start_of_day_utc(day, "Europe/Moscow") |> DateTime.add(12 * 3600)
+
+    Repo.query!(
+      """
+      INSERT INTO orders(id,number,branch_id,cart_id,status,fulfillment_type,payment_method,
+        total_amount,inserted_at,updated_at,source,business_date,daily_number)
+      SELECT md5($1||':legacy:'||n)::uuid,$1||'-legacy-'||n,$1::uuid,
+        md5($1||':cart:'||n)::uuid,'completed','pickup','cash',100,$2,$2,'app',$3,n
+      FROM generate_series(1,54) n
+      """,
+      [ctx.branch.id, DateTime.to_naive(at), day]
+    )
+
+    raw = Delivest.Analytics.raw_summary([ctx.branch.id, zero.id], {day, day})
+    assert raw.orders_count == 54
+    assert raw.revenue == 5_400
+
+    assert {:ok, report} = Reports.read(ctx.admin, :franchise, {day, day}, "franchise")
+    assert report.totals["completed"] == raw.orders_count
+    assert report.totals["revenue"] == raw.revenue
+    assert report.totals["unknown_identity_orders"] == 54
+    assert report.verified_buyers == 0
+
+    assert %{available?: true, counts: %{"completed" => 54, "revenue" => 5_400}} =
+             Enum.find(report.branch_rows, &(&1.branch_id == ctx.branch.id))
+
+    assert %{available?: true, counts: %{"completed" => 0, "revenue" => 0}} =
+             Enum.find(report.branch_rows, &(&1.branch_id == zero.id))
+  end
+
   test "funnel report authorizes branch scope and does not treat channel as cohort filter", ctx do
     enable("analytics_funnel", ctx.branch)
     collected_before("analytics_funnel", ctx.branch, today(ctx.branch))
@@ -135,7 +310,7 @@ defmodule Delivest.Analytics.ReportsTest do
               state: :partial,
               partial_days: 1,
               covered_days: 0,
-              totals: %{"revenue" => 400, "completed" => 2}
+              totals: %{"revenue" => 600, "completed" => 3}
             }} =
              Reports.read(ctx.analyst, {:branch, ctx.branch.id}, {day, day}, "channels")
 
@@ -167,7 +342,7 @@ defmodule Delivest.Analytics.ReportsTest do
     Repo.update!(Ecto.Changeset.change(after_gap, status: :completed))
     run_report("analytics.extended", ctx.branch)
 
-    assert {:ok, %{state: :partial, partial_days: 1, totals: %{"revenue" => 300}}} =
+    assert {:ok, %{state: :partial, partial_days: 1, totals: %{"revenue" => 500}}} =
              Reports.read(ctx.analyst, {:branch, ctx.branch.id}, {day, day}, "channels")
   end
 
@@ -462,17 +637,20 @@ defmodule Delivest.Analytics.ReportsTest do
 
     # Model the already-published remainder, then verify warm network reads keep
     # their original constant SQL bound rather than visiting each branch.
-    Repo.query!("""
-    WITH published AS (
-      INSERT INTO analytics_report_snapshots
-        (id,feature,branch_id,day,revision,franchise_generation,branch_generation,source_asof,inserted_at)
-      SELECT gen_random_uuid(),feature,branch_id,day,revision,1,1,timezone('UTC',now()),timezone('UTC',now())
-      FROM analytics_report_states WHERE feature='analytics_extended' AND snapshot_id IS NULL
-      RETURNING id,feature,branch_id,day
+    Repo.query!(
+      """
+      WITH published AS (
+        INSERT INTO analytics_report_snapshots
+          (id,feature,branch_id,day,revision,franchise_generation,branch_generation,source_asof,inserted_at)
+        SELECT gen_random_uuid(),feature,branch_id,day,revision,1,1,timezone('UTC',now()),timezone('UTC',now())
+        FROM analytics_report_states WHERE feature=$1 AND snapshot_id IS NULL
+        RETURNING id,feature,branch_id,day
+      )
+      UPDATE analytics_report_states s SET snapshot_id=p.id,source_asof=timezone('UTC',now())
+      FROM published p WHERE s.feature=p.feature AND s.branch_id=p.branch_id AND s.day=p.day
+      """,
+      [Delivest.Analytics.Reports.Refresh.network_feature("analytics_extended")]
     )
-    UPDATE analytics_report_states s SET snapshot_id=p.id,source_asof=timezone('UTC',now())
-    FROM published p WHERE s.feature=p.feature AND s.branch_id=p.branch_id AND s.day=p.day
-    """)
 
     Agent.update(counter, fn _ -> 0 end)
 
@@ -910,7 +1088,8 @@ defmodule Delivest.Analytics.ReportsTest do
     run_report("analytics.extended", ctx.branch)
     elapsed = System.monotonic_time(:millisecond) - started
     assert elapsed < 120_000
-    assert Agent.get(queries, & &1) < 120
+    # One branch refresh now publishes both local and franchise-calendar buckets.
+    assert Agent.get(queries, & &1) < 180
 
     assert {:ok, %{verified_buyers: 510, totals: %{"revenue" => 51_000}}} =
              Reports.read(ctx.analyst, {:branch, ctx.branch.id}, {day, day}, "customers")

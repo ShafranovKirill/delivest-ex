@@ -104,10 +104,11 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.CatalogComponents do
               >
                 {gettext("Shared product: price affects other branches")}
               </span>
-              <button
+              <.button
+                variant="primary"
                 id={"frontpad-accept-price-#{issue.product_id}"}
                 type="button"
-                class="staff-button staff-button-sm staff-button-primary"
+                class="staff-button-sm"
                 phx-click="accept_price"
                 phx-value-product_id={issue.product_id}
                 disabled={
@@ -117,7 +118,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.CatalogComponents do
                 {if @accepting_price == issue.product_id,
                   do: gettext("Loading..."),
                   else: gettext("Accept price from CRM")}
-              </button>
+              </.button>
             </div>
           </:action>
         </.table>

@@ -82,22 +82,26 @@ defmodule DelivestWeb.Staff.FinanceLive.Payments do
       else: ~p"/staff/settings/features?#{%{feature: "integration_yookassa"}}"
   end
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/branches/#{assigns.current_branch.slug}/edit"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_toolbar
       compact={assigns[:compact_settings_header] || false}
       id="payment-methods-toolbar"
-      title={gettext("Payment methods")}
-      back={~p"/staff/branches/#{@current_branch.slug}/edit"}
     >
       <:primary_action :if={@can_edit}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="payments-form"
           data-staff-save="edit"
-          class="staff-button staff-button-primary staff-button-sm"
+          class="staff-button-sm"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:primary_action>
     </.page_toolbar>
     """

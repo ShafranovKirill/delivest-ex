@@ -78,26 +78,29 @@ defmodule DelivestWeb.Staff.DeliveryLive.Couriers do
     ]
   end
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/delivery"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      title={gettext("Branch couriers")}
       subtitle={
         gettext(
           "Who delivers the orders and when the courier search starts. With Frontpad the delivery stays in Frontpad."
         )
       }
-      back={~p"/staff/b/#{@current_branch}/delivery"}
     >
       <:actions :if={@can_edit}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="couriers-form"
           data-staff-save="edit"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """

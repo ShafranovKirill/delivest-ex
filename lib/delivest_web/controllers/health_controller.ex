@@ -1,4 +1,5 @@
 defmodule DelivestWeb.HealthController do
+  use Boundary, top_level?: true, deps: [Delivest.Health]
   use DelivestWeb, :controller
 
   def open_api_operation(action), do: DelivestWeb.ApiContracts.operation(__MODULE__, action)

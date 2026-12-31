@@ -48,6 +48,27 @@ defmodule Delivest.Oms.Orders.DeliveryThresholdTest do
     assert Loyalty.balance(ctx.client.id) == 0
   end
 
+  test "preview and final snapshot agree after stars and delivery", ctx do
+    product = insert_branch_product(ctx.branch.id, price: 20_000)
+    {:ok, _, cart} = Carts.add_item(ctx.cart.id, product.id)
+
+    assert cart.total_amount == 20_000
+    assert {:ok, order} = place(ctx, cart, 100, 10_000)
+    assert %{total_amount: 10_000, delivery_amount: 0, points_spent: 100} = Repo.reload!(order)
+  end
+
+  test "stale delivery amount rolls back without consuming cart or number", ctx do
+    product = insert_branch_product(ctx.branch.id, price: 10_000)
+    {:ok, _, cart} = Carts.add_item(ctx.cart.id, product.id)
+
+    assert {:error, :confirmed_payment_total, :payment_amount_changed} =
+             place(ctx, cart, 0, 10_000)
+
+    refute Repo.get_by(Delivest.Oms.Order, cart_id: cart.id)
+    assert {:ok, order} = place(ctx, cart, 0, 11_500)
+    assert order.daily_number == 1
+  end
+
   test "free delivery applies at the threshold before spending stars", ctx do
     product = insert_branch_product(ctx.branch.id, price: 15_000)
     {:ok, _, cart} = Carts.add_item(ctx.cart.id, product.id)
@@ -73,7 +94,7 @@ defmodule Delivest.Oms.Orders.DeliveryThresholdTest do
     assert Loyalty.balance(ctx.client.id) == 0
   end
 
-  defp place(ctx, cart, stars) do
+  defp place(ctx, cart, stars, confirmed_total \\ nil) do
     attrs = %{
       "cart_id" => cart.id,
       "branch_id" => ctx.branch.id,
@@ -81,6 +102,7 @@ defmodule Delivest.Oms.Orders.DeliveryThresholdTest do
       "payment_method" => "cash",
       "expected_total" => cart.total_amount,
       "spend_points" => stars,
+      "confirmed_payment_total" => confirmed_total,
       "fulfillment_type" => "delivery",
       "address" => %{
         "street" => "Тестовая",
@@ -90,6 +112,10 @@ defmodule Delivest.Oms.Orders.DeliveryThresholdTest do
       }
     }
 
-    Orders.create_order(attrs, authenticated_client_id: ctx.client.id, source: "app")
+    Orders.create_order(attrs,
+      authenticated_client_id: ctx.client.id,
+      source: "app",
+      confirmed_payment_total: confirmed_total
+    )
   end
 end

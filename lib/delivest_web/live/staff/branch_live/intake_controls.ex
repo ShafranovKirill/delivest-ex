@@ -38,15 +38,16 @@ defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
         <p class="font-semibold">{gettext("Order intake")}</p>
         <p>{mode_label(@intake, @branch_id)}</p>
         <p :if={@intake.reason} class="break-words text-base-content/70">{@intake.reason}</p>
-        <button
+        <.button
           :if={@manageable}
+          variant="outline"
           type="button"
-          class="staff-button staff-button-sm staff-button-outline"
+          class="staff-button-sm"
           phx-click={
             JS.remove_attribute("open", to: "#intake-popover")
             |> JS.dispatch("delivest:show-intake", to: "#intake-dialog")
           }
-        >{gettext("Change")}</button>
+        >{gettext("Change")}</.button>
       </div>
     </details>
     """
@@ -77,16 +78,17 @@ defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
       <div class="staff-dialog-content max-h-[calc(100dvh-2rem)] w-11/12 max-w-2xl overflow-y-auto rounded-box border border-base-300 p-4 sm:p-6">
         <header class="mb-4 flex items-center justify-between gap-3">
           <h2 id="intake-dialog-title" class="text-lg font-semibold">{gettext("Order intake")}</h2>
-          <button
+          <.button
+            variant="icon"
             id="intake-close"
             type="button"
-            class="staff-button staff-button-ghost staff-icon-button staff-button-sm"
+            class="staff-button-sm"
             aria-label={gettext("Close")}
             autofocus
             phx-click={close_intake()}
           >
             <.icon name="hero-x-mark" class="size-5" />
-          </button>
+          </.button>
         </header>
         <p class="mb-2 text-sm text-base-content/75">
           {gettext("Branch")} · <strong>{@branch.name}</strong>
@@ -117,15 +119,16 @@ defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
               {@intake.reason}
             </p>
           </div>
-          <button
+          <.button
+            variant="outline"
             id="intake-resume"
             type="button"
             phx-click="intake_resume"
-            class="staff-button staff-button-sm"
+            class="staff-button-sm"
             phx-disable-with={gettext("Saving…")}
           >
             {gettext("Back to normal")}
-          </button>
+          </.button>
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
@@ -164,13 +167,14 @@ defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
               multiple
               size={Enum.count_until(@branch_options, 3) |> max(2)}
             />
-            <button
+            <.button
+              variant="danger"
               type="submit"
-              class="staff-button staff-button-sm staff-button-danger mt-auto w-full"
+              class="staff-button-sm mt-auto w-full"
               phx-disable-with={gettext("Saving…")}
             >
               {gettext("Stop taking orders")}
-            </button>
+            </.button>
           </.form>
 
           <.form
@@ -210,13 +214,14 @@ defmodule DelivestWeb.Staff.BranchLive.IntakeControls do
               multiple
               size={Enum.count_until(@branch_options, 3) |> max(2)}
             />
-            <button
+            <.button
+              variant="outline"
               type="submit"
-              class="staff-button staff-button-sm staff-button-warning mt-auto w-full"
+              class="staff-button-sm staff-button-warning mt-auto w-full"
               phx-disable-with={gettext("Saving…")}
             >
               {gettext("Increase the time")}
-            </button>
+            </.button>
           </.form>
         </div>
       </div>

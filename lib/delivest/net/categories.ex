@@ -43,6 +43,8 @@ defmodule Delivest.Net.Categories do
   @spec list_staff_categories_for_branch(Staff.t(), binary(), keyword()) ::
           [Category.t()] | {:error, :forbidden}
   def list_staff_categories_for_branch(staff, branch_id, opts \\ []) do
+    staff = Identity.fresh_staff(staff)
+
     if Identity.authorize(staff, "categories.read", branch_id) == :ok do
       category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
 
@@ -77,6 +79,8 @@ defmodule Delivest.Net.Categories do
   end
 
   defp do_create_category(staff, branch_id, attrs) do
+    staff = Identity.fresh_staff(staff)
+
     if Identity.authorize(staff, "categories.create", branch_id) == :ok do
       next_order = calculate_next_order(branch_id)
 
@@ -144,6 +148,8 @@ defmodule Delivest.Net.Categories do
   end
 
   defp do_update_category(staff, %Category{} = updateble_category, attrs) do
+    staff = Identity.fresh_staff(staff)
+
     if SharedOwnership.authorize(staff, "categories.update", "Category", updateble_category.id) ==
          :ok do
       branch_ids = SharedOwnership.branches("Category", updateble_category.id)
@@ -173,6 +179,7 @@ defmodule Delivest.Net.Categories do
   end
 
   defp do_delete_category(staff, %Category{} = category) do
+    staff = Identity.fresh_staff(staff)
     branch_ids = SharedOwnership.branches("Category", category.id)
 
     if SharedOwnership.authorize(staff, "categories.delete", "Category", category.id) == :ok do
@@ -192,6 +199,8 @@ defmodule Delivest.Net.Categories do
   @spec update_category_order(Staff.t(), Category.t(), float() | nil, float() | nil) ::
           {:ok, Category.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
   def update_category_order(staff, %Category{} = category, above_order, below_order) do
+    staff = Identity.fresh_staff(staff)
+
     if SharedOwnership.authorize(staff, "categories.update", "Category", category.id) == :ok do
       branch_ids = SharedOwnership.branches("Category", category.id)
       new_order = calculate_new_order(above_order, below_order)

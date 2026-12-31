@@ -61,23 +61,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
         phx-change="heatmap_filter"
         class="flex flex-wrap gap-2"
       >
-        <.input
-          name="heatmap_from"
-          type="date"
-          calendar={false}
-          value={@from}
-          aria-label={gettext("From Monday")}
-          class="staff-input staff-input-sm"
+        <DelivestWeb.Staff.ReportPeriodFields.date_range_fields
+          from_name="heatmap_from"
+          to_name="heatmap_to"
+          from_value={@from}
+          to_value={@to}
+          from_label={gettext("From Monday")}
+          to_label={gettext("Through Sunday")}
+          calendar_id="statistics-heatmap-calendar"
+          input_class="staff-input staff-input-sm"
         />
-        <.input
-          name="heatmap_to"
-          type="date"
-          calendar={false}
-          value={@to}
-          aria-label={gettext("Through Sunday")}
-          class="staff-input staff-input-sm"
-        />
-        <.calendar_control id="statistics-heatmap-calendar" fields={["heatmap_from", "heatmap_to"]} />
         <.input
           id="statistics-fulfillment-select"
           name="fulfillment"
@@ -90,16 +83,6 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             {gettext("Dine in"), "dine_in"}
           ]}
           aria-label={gettext("Fulfillment")}
-          class="staff-select staff-select-sm"
-        />
-        <.input
-          :if={@network?}
-          id="statistics-heatmap-branch-select"
-          name="heatmap_branch"
-          type="select"
-          value={@branch_id}
-          options={[{gettext("All branches"), ""} | Enum.map(@heatmap.branches, &{&1.name, &1.id})]}
-          aria-label={gettext("Detail branch")}
           class="staff-select staff-select-sm"
         />
       </.form>
@@ -133,15 +116,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
                   <td>{weekday_label(cell.day)}</td><td>{cell.hour}:00</td>
                   <td>{format_average(cell.average)}</td><td>{cell.total}</td><td>{cell.dates}</td>
                   <td>
-                    <button
+                    <.button
                       type="button"
-                      class="staff-link staff-link-primary"
+                      variant="outline"
+                      class="staff-button-xs"
                       phx-click="heatmap_detail"
                       phx-value-day={cell.day}
                       phx-value-hour={cell.hour}
                     >
                       {gettext("Dates")}
-                    </button>
+                    </.button>
                   </td>
                 </tr>
               </tbody>
@@ -201,7 +185,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
               name: &1.name,
               value: &1.value,
               days: &1.calendar_days,
-              completed: &1.counts["completed"]
+              completed: if(&1.counts, do: Map.get(&1.counts, "completed"))
             }
           )
       })
@@ -212,6 +196,12 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
       class="rounded-box border border-base-300 bg-base-100 p-4 space-y-4"
     >
       <h3 class="font-semibold">{gettext("Branch ranking")}</h3>
+      <p
+        :if={Enum.any?(@rows, &(Map.get(&1, :available?) == false))}
+        class="text-xs text-base-content/60"
+      >
+        {gettext("Dash marks a branch where this report is unavailable.")}
+      </p>
       <p class="text-xs text-base-content/60">
         {gettext("Net revenue after successful refunds by order creation date.")} · {Date.to_iso8601(
           elem(@period, 0)
@@ -339,12 +329,13 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
                     {quality_percent(day.coverage)}
                   </td>
                   <td>
-                    <button
+                    <.button
                       type="button"
+                      variant="outline"
+                      class="staff-button-xs"
                       phx-click="delivery_day_detail"
                       phx-value-day={day.date}
-                      class="staff-link staff-link-primary"
-                    >{gettext("Details")}</button>
+                    >{gettext("Details")}</.button>
                   </td>
                 </tr>
               </tbody>
@@ -419,13 +410,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             <h2 :if={@show_title} class="text-lg font-semibold">{@title}</h2>
             <p class="text-sm text-base-content/60">{report_explanation(@tab)}</p>
           </div>
-          <.link
+          <.button
             :if={@tab == "sources" and not is_nil(@current_branch)}
+            variant="outline"
             navigate={~p"/staff/b/#{@current_branch}/advertising-links"}
-            class="staff-button staff-button-sm staff-button-outline"
+            class="staff-button-sm"
           >
             {gettext("Manage advertising links")}
-          </.link>
+          </.button>
         </div>
         <p id="statistics-report-state" class="text-sm" role="status">
           {report_state_label(@report.state)}
@@ -441,13 +433,14 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
         <p :if={@refresh_retry?} id="statistics-report-refresh-delayed" class="text-sm text-warning">
           {gettext("The report is taking longer to update. Try again shortly.")}
         </p>
-        <button
+        <.button
           :if={@refresh_retry? or report_job_state(@report) == :error}
+          variant="outline"
           id="statistics-report-retry"
           type="button"
           phx-click="refresh_report"
-          class="staff-button staff-button-sm staff-button-outline"
-        >{gettext("Try again")}</button>
+          class="staff-button-sm"
+        >{gettext("Try again")}</.button>
         <p :if={report_job_state(@report) == :error} class="text-sm text-error">
           {gettext("The report could not be updated. Previously collected data remains visible.")}
         </p>
@@ -466,6 +459,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
         <p :if={@report.excluded_branches > 0} class="text-sm text-warning">
           {gettext("%{count} branches are excluded by feature settings",
             count: @report.excluded_branches
+          )}
+        </p>
+        <p
+          :if={Map.get(@report.totals, "unknown_identity_orders", 0) > 0}
+          id="statistics-unknown-identity-coverage"
+          class="text-sm text-warning"
+        >
+          {gettext(
+            "The buyer is unverified for %{count} orders. Orders and revenue are included; unique buyer figures are incomplete.",
+            count: @report.totals["unknown_identity_orders"]
           )}
         </p>
       </div>
@@ -497,21 +500,26 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
           row_id={fn branch -> "statistics-branch-#{branch.branch_id}" end}
         >
           <:col :let={branch} key="branch" label={gettext("Branch")}>
-            <.link navigate={@branch_path.(branch.branch_id)} class="staff-link staff-link-primary">
+            <.link
+              :if={@branch_path.(branch.branch_id)}
+              navigate={@branch_path.(branch.branch_id)}
+              class="staff-link staff-link-primary"
+            >
               {branch.name}
             </.link>
+            <span :if={is_nil(@branch_path.(branch.branch_id))}>{branch.name}</span>
           </:col>
           <:col :let={branch} key="completed" label={gettext("Completed")} numeric>
-            {Map.get(branch.counts, "completed", 0)}
+            {if branch.counts, do: Map.get(branch.counts, "completed", 0), else: "—"}
           </:col>
           <:col :let={branch} key="cancelled" label={gettext("Cancelled")} numeric secondary>
-            {Map.get(branch.counts, "cancelled", 0)}
+            {if branch.counts, do: Map.get(branch.counts, "cancelled", 0), else: "—"}
           </:col>
           <:col :let={branch} key="revenue" label={gettext("Revenue")} numeric>
-            {OrderHelpers.money(Map.get(branch.counts, "revenue", 0))}
+            {if branch.counts, do: OrderHelpers.money(Map.get(branch.counts, "revenue", 0)), else: "—"}
           </:col>
           <:col :let={branch} key="average" label={gettext("Average check")} numeric secondary>
-            {average_check(branch.counts)}
+            {if branch.counts, do: average_check(branch.counts), else: "—"}
           </:col>
           <:col
             :let={branch}
@@ -520,7 +528,9 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
             numeric
             secondary
           >
-            {format_average(branch.counts["completed"] / branch.calendar_days)}
+            {if branch.counts,
+              do: format_average(branch.counts["completed"] / branch.calendar_days),
+              else: "—"}
           </:col>
         </.table>
       </div>
@@ -680,26 +690,40 @@ defmodule DelivestWeb.Staff.StatisticsLive.ReportComponents do
       <.table
         :if={@report.rows != [] and @tab != "funnel"}
         id="statistics-report-rows"
+        list_id={"statistics-report-rows-#{@tab}"}
         rows={@report.rows}
-        show_column_chooser={false}
       >
-        <:col :let={row} label={gettext("Source / channel")}>{row_label(row, @tab)}</:col>
-        <:col :let={row} :if={@tab == "sources"} label={gettext("Clicks")} numeric>
+        <:col :let={row} label={gettext("Source / channel")} key="source_channel">
+          {row_label(row, @tab)}
+        </:col>
+        <:col :let={row} :if={@tab == "sources"} label={gettext("Clicks")} key="clicks" numeric>
           {Map.get(row.counts, "clicks", 0)}
         </:col>
-        <:col :let={row} :if={@tab == "sources"} label={gettext("First source clients")} numeric>
+        <:col
+          :let={row}
+          :if={@tab == "sources"}
+          label={gettext("First source clients")}
+          key="first_source_clients"
+          numeric
+        >
           {Map.get(row.counts, "first_source_clients", 0)}
         </:col>
-        <:col :let={row} :if={@tab != "sources"} label={gettext("Authorized orders")} numeric>
+        <:col
+          :let={row}
+          :if={@tab != "sources"}
+          label={gettext("Authorized orders")}
+          key="authorized_orders"
+          numeric
+        >
           {Map.get(row.counts, "authorized_orders", "—")}
         </:col>
-        <:col :let={row} label={gettext("Created")} numeric>
+        <:col :let={row} label={gettext("Created")} key="created" numeric>
           {Map.get(row.counts, "created", Map.get(row.counts, "sessions", "—"))}
         </:col>
-        <:col :let={row} label={gettext("Completed")} numeric>
+        <:col :let={row} label={gettext("Completed")} key="completed" numeric>
           {Map.get(row.counts, "completed", "—")}
         </:col>
-        <:col :let={row} label={gettext("Revenue")} numeric>
+        <:col :let={row} label={gettext("Revenue")} key="revenue" numeric>
           {if Map.has_key?(row.counts, "revenue"),
             do: OrderHelpers.money(row.counts["revenue"]),
             else: "—"}

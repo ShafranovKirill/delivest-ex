@@ -106,7 +106,7 @@ defmodule Delivest.Pos do
     with :ok <- Identity.authorize(staff, "pos.use", branch_id) do
       case Orders.get_order(order_id) do
         %Order{branch_id: ^branch_id, status: :ready} = order ->
-          Orders.advance_order(order, :completed, {:staff, staff})
+          Oms.advance_order(order, :completed, {:staff, staff})
 
         _other ->
           {:error, :not_found}

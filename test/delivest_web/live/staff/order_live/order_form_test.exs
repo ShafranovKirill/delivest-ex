@@ -5,6 +5,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrderFormTest do
   import Phoenix.LiveViewTest
   import Delivest.Factory
   import Delivest.OrderFixtures
+  import Delivest.YandexEdaFixtures, only: [menu_category: 1, menu_product: 3]
 
   alias Delivest.Events.Event
   alias Delivest.Identity.Branch.BranchInfo
@@ -22,6 +23,27 @@ defmodule DelivestWeb.Staff.OrderLive.OrderFormTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
     %{conn: conn, branch: branch, staff: staff, product: insert_branch_product(branch.id)}
+  end
+
+  test "popular and category catalog tiles have unique IDs and share cart quantity", ctx do
+    alias Delivest.Popular.{Entry, Settings}
+
+    category = menu_category(ctx.branch)
+    product = menu_product(ctx.branch, category, price: 25_000)
+    Repo.insert!(%Settings{branch_id: ctx.branch.id, mode: :manual, show_in_menu: true})
+    Repo.insert!(%Entry{branch_id: ctx.branch.id, product_id: product.id})
+    Delivest.Net.Catalogs.clear_menu_cache(ctx.branch.id)
+
+    {:ok, view, _} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/orders/new")
+    popular = "#catalog-product-00000000-0000-4000-8000-000000000001-#{product.id}"
+    regular = "#catalog-product-#{category.id}-#{product.id}"
+
+    assert has_element?(view, popular <> "[phx-value-product-id='#{product.id}']")
+    assert has_element?(view, regular <> "[phx-value-product-id='#{product.id}']")
+    view |> element(popular) |> render_click()
+    view |> element(regular) |> render_click()
+    assert has_element?(view, popular <> " .staff-badge", "2")
+    assert has_element?(view, regular <> " .staff-badge", "2")
   end
 
   test "new order shows only user field errors during validation", %{conn: conn, branch: branch} do
@@ -267,6 +289,14 @@ defmodule DelivestWeb.Staff.OrderLive.OrderFormTest do
 
     assert has_element?(lv, "#order-workspace")
     refute has_element?(lv, "#staff-page-header")
+    assert has_element?(lv, "#staff-header-page-title", "New Order")
+
+    assert has_element?(
+             lv,
+             "#staff-header a.staff-header-back[href*='period=all'][href*='page=2']"
+           )
+
+    refute has_element?(lv, "#order-workspace h2", "New Order")
 
     render_click(lv, "add_item", %{"product-id" => product.id})
 

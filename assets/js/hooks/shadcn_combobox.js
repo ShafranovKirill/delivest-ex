@@ -17,54 +17,6 @@ export const ShadcnCombobox = {
   },
 };
 
-export const StaffBranchCombobox = {
-  mounted() {
-    this.details = this.el.closest("details");
-    this.onToggle = () => {
-      if (this.details.open) this.renderPicker();
-      else this.unmountPicker();
-    };
-    this.details.addEventListener("toggle", this.onToggle);
-    this.onToggle();
-  },
-
-  updated() {
-    if (this.details.open) this.renderPicker();
-  },
-
-  async renderPicker() {
-    const { mountStaffCombobox } = await import(this.el.dataset.module).catch(() => ({}));
-    if (!mountStaffCombobox || !this.el.isConnected || !this.details.open) return;
-
-    const props = {
-      items: JSON.parse(this.el.dataset.options),
-      showTrigger: false,
-      label: this.el.dataset.label,
-      empty: this.el.dataset.empty,
-      onSelect: (item) => {
-        const link = document.getElementById(item.id);
-        if (link && this.details.contains(link) && link.hasAttribute("data-branch-option")) {
-          link.click();
-        }
-      },
-    };
-
-    if (this.react) this.react.render(props);
-    else this.react = mountStaffCombobox(this.el, props);
-  },
-
-  unmountPicker() {
-    this.react?.unmount();
-    this.react = null;
-  },
-
-  destroyed() {
-    this.details.removeEventListener("toggle", this.onToggle);
-    this.unmountPicker();
-  },
-};
-
-
 export const StaffSelectCombobox = {
   async mounted() {
     const { mountStaffCombobox } = await import(this.el.dataset.module).catch(() => ({}));

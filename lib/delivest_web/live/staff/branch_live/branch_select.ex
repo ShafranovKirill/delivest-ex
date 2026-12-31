@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Couriers, Features, Identity}
+  alias Delivest.{Features, Identity}
   alias Delivest.Analytics.Reports
   alias Delivest.Oms.Kitchen
 
@@ -9,6 +9,36 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
 
   @impl true
   def mount(params, _session, socket) do
+    socket = load_choices(socket, params)
+    working = socket.assigns[:working_branch]
+
+    entry =
+      Enum.find(socket.assigns.entries, fn %{branch: branch, kitchen?: available?} ->
+        (available? and working) && branch.id == working.id
+      end)
+
+    destination =
+      cond do
+        is_nil(entry) ->
+          nil
+
+        socket.assigns.from ->
+          case StaffBranchPath.selection_destination(socket.assigns.from, entry.branch.slug) do
+            {:ok, path} -> path
+            _ -> nil
+          end
+
+        socket.assigns.to ->
+          "/staff/b/#{entry.branch.slug}" <> socket.assigns.to
+
+        true ->
+          nil
+      end
+
+    {:ok, if(destination, do: redirect(socket, to: destination), else: socket)}
+  end
+
+  defp load_choices(socket, params) do
     staff = socket.assigns[:current_staff]
     to = if StaffBranchPath.valid_section?(params["to"]), do: params["to"]
     kitchen_only? = Kitchen.account?(staff)
@@ -42,29 +72,40 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
     navigation_branch = chooser_navigation_branch(entries, from)
     navigation_path = chooser_navigation_path(from, to, navigation_branch)
 
-    {:ok,
-     assign(socket,
-       entries: entries,
-       page_title: gettext("Select a branch"),
-       kitchen_only?: kitchen_only?,
-       available?: Enum.any?(entries, & &1.kitchen?),
-       to: to,
-       from: from,
-       return_to: return_to,
-       chooser_navigation_path: navigation_path,
-       chooser_navigation_branch: navigation_branch,
-       network_path: if(entries == [], do: nil, else: network_choice_path(staff, from, to))
-     )}
+    chooser_navigation_entries =
+      if navigation_path,
+        do: DelivestWeb.StaffNav.entries(staff, navigation_branch),
+        else: []
+
+    assign(socket,
+      entries: entries,
+      page_title: gettext("Select a branch"),
+      kitchen_only?: kitchen_only?,
+      available?: Enum.any?(entries, & &1.kitchen?),
+      to: to,
+      from: from,
+      return_to: return_to,
+      chooser_navigation_path: navigation_path,
+      chooser_navigation_branch: navigation_branch,
+      chooser_navigation_entries: chooser_navigation_entries,
+      chooser_settings_items: DelivestWeb.StaffNav.settings_entries(staff, navigation_branch)
+    )
   end
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_header
-      compact={assigns[:compact_settings_header] || false}
-      title={gettext("Select a branch")}
-      back={@return_to}
-    />
-    """
+  @impl true
+  def handle_info(event, socket) when event in [:role_updated, :staff_updated] do
+    params = %{
+      "to" => socket.assigns.to,
+      "from" => socket.assigns.from,
+      "return_to" => socket.assigns.return_to
+    }
+
+    {:noreply, load_choices(socket, params)}
+  end
+
+  def staff_back_item(assigns) do
+    path = assigns.return_to
+    if path, do: %{path: path, label: gettext("Back")}, else: false
   end
 
   @impl true
@@ -76,7 +117,6 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
       available?={@available?}
       to={@to}
       from={@from}
-      network_path={@network_path}
     />
     """
   end
@@ -86,7 +126,6 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
   attr :available?, :boolean, required: true
   attr :to, :string, default: nil
   attr :from, :string, default: nil
-  attr :network_path, :string, default: nil
 
   defp branch_choices(assigns) do
     ~H"""
@@ -102,17 +141,6 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
             "You work in the kitchen. A branch opens only when its kitchen is on and works in the app."
           )}
         </p>
-      </div>
-
-      <div :if={@network_path} id="branch-select-all" class="flex justify-end">
-        <.link
-          id="branch-select-all-go"
-          href={@network_path}
-          class="staff-button staff-button-primary"
-        >
-          <.icon name="hero-building-office-2" class="size-4" />
-          {gettext("All branches")}
-        </.link>
       </div>
 
       <div :if={@entries != []} data-slot="table-container" class="staff-card overflow-x-auto">
@@ -147,16 +175,16 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
                 {(branch.info && branch.info.address) || "—"}
               </td>
               <td class="text-right">
-                <.link
+                <.button
                   :if={available?}
+                  variant="outline"
                   id={"branch-select-go-#{branch.id}"}
                   href={select_path(branch, @to, @from)}
                   aria-describedby={"branch-select-title-#{branch.id}"}
-                  class="staff-button"
                 >
                   {gettext("Go")}
                   <.icon name="hero-arrow-right" class="size-4" />
-                </.link>
+                </.button>
               </td>
             </tr>
           </tbody>
@@ -183,9 +211,9 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
             "None of your branches has a kitchen available in the app. Please contact your system administrator or log out."
           )}
         </p>
-        <.link href={~p"/staff/auth/log_out"} method="delete" class="staff-button">
+        <.button variant="outline" href={~p"/staff/auth/log_out"} method="delete">
           {gettext("Log out")}
-        </.link>
+        </.button>
       </div>
     </div>
     """
@@ -235,34 +263,4 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelect do
   end
 
   defp chooser_navigation_path(_, _, _), do: nil
-
-  defp network_choice_path(staff, source, to) do
-    cond do
-      Kitchen.account?(staff) or Couriers.account?(staff) or is_binary(to) ->
-        nil
-
-      is_nil(source) ->
-        ~p"/staff/branches/all"
-
-      true ->
-        case StaffBranchPath.transition(source, :network) do
-          {:ok, %{path: destination}} ->
-            if network_allowed?(staff, destination),
-              do: ~p"/staff/branches/all?#{%{from: source}}"
-
-          _ ->
-            nil
-        end
-    end
-  end
-
-  defp network_allowed?(staff, destination) do
-    path = URI.parse(destination).path
-
-    if path == "/staff/statistics" or String.starts_with?(path, "/staff/analytics/") do
-      Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network")
-    else
-      true
-    end
-  end
 end

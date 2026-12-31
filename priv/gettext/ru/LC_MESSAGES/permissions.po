@@ -87,6 +87,9 @@ msgstr "Интеграции"
 msgid "franchise"
 msgstr "Франшиза"
 
+msgid "franchise.read"
+msgstr "Просмотр информации по франшизе"
+
 msgid "pos"
 msgstr "Касса"
 

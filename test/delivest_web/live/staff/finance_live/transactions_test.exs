@@ -28,6 +28,13 @@ defmodule DelivestWeb.Staff.FinanceLive.TransactionsTest do
     })
   end
 
+  test "legacy register size is canonical before rows load", %{conn: conn, branch: branch} do
+    path = ~p"/staff/b/#{branch}/finance/transactions?page_size=25"
+
+    assert {:error, {:live_redirect, %{to: canonical}}} = live(conn, path)
+    assert canonical == "/staff/b/#{branch.slug}/finance/transactions?page=1&page_size=20"
+  end
+
   test "register links payment to its order and keeps payment settings reachable", %{
     conn: conn,
     branch: branch,
@@ -46,7 +53,7 @@ defmodule DelivestWeb.Staff.FinanceLive.TransactionsTest do
              "#transactions-toolbar a[href='/staff/b/#{branch.slug}/finance/payments']"
            )
 
-    assert has_element?(lv, "#transactions-page-size option[value='25'][selected]")
+    refute has_element?(lv, "#transactions-page-size")
   end
 
   test "status, order search and local day filter the register without crossing branches", %{
@@ -100,7 +107,27 @@ defmodule DelivestWeb.Staff.FinanceLive.TransactionsTest do
     assert Enum.any?(rows, fn {row, _} -> row.id == inserted.id end)
     assert meta.total == length(rows)
     assert meta.page == 1
-    assert meta.page_size == 25
+    assert meta.page_size == 20
+  end
+
+  test "page sizes normalize and oversized page lands on the last page", %{
+    branch: branch,
+    order: order
+  } do
+    for _ <- 1..26, do: payment(order, :pending)
+
+    sizes =
+      for {size, expected} <- [{10, 20}, {25, 20}, {20, 20}, {50, 50}, {100, 100}],
+          value <- [size, to_string(size)],
+          do: {value, expected}
+
+    for {size, expected} <- sizes ++ [{"junk", 20}] do
+      {rows, meta} = Payments.list_branch_page(branch.id, %{"page_size" => size, "page" => "999"})
+      assert meta.page_size == expected
+      assert meta.total == 27
+      assert meta.page == max(1, ceil(27 / expected))
+      assert length(rows) == if(expected == 20, do: 7, else: 27)
+    end
   end
 
   test "finance reader without order access sees the operation but no order link", %{

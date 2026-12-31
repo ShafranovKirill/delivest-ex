@@ -315,6 +315,8 @@ defmodule DelivestWeb.Staff.FranchiseLive.IndexTest do
 
   test "edits and restores a document", %{conn: conn} do
     {:ok, lv, _html} = live(conn, ~p"/staff/franchise/documents/terms")
+    assert has_element?(lv, "#franchise-document-actions a[href='/staff/franchise/documents']")
+    assert has_element?(lv, "#franchise-document-actions button[type=submit]")
 
     lv |> form("#document-form", document: %{body: "Новые правила"}) |> render_submit()
 
@@ -322,6 +324,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.IndexTest do
     assert render(lv) =~ "Edited"
 
     {:ok, lv, _html} = live(conn, ~p"/staff/franchise/documents/terms")
+    assert has_element?(lv, "button[phx-click=reset][data-confirm]")
     lv |> element("button[phx-click=reset]") |> render_click()
 
     assert %{custom: false} = Franchise.get_document(:terms)

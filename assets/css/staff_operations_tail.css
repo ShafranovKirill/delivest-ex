@@ -1,20 +1,142 @@
-#products-table tbody tr {
-  background: var(--color-base-100);
+.staff-page-toolbar .staff-compact-filter .staff-filter-select {
+  position: relative;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
 }
 
-#products-table tbody tr + tr {
-  border-top: 1px solid var(--color-base-300);
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1.5px solid var(--staff-muted-fg);
+  border-bottom: 1.5px solid var(--staff-muted-fg);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
 }
 
-#products-table tbody tr:hover {
-  background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100));
+.staff-page-toolbar .staff-compact-filter :is(select.staff-select, [data-slot="select-trigger"]) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  height: var(--staff-control-height);
+  min-height: var(--staff-control-height);
+  padding: 0.5rem 1.75rem 0.5rem 0.625rem;
+  border: 1px solid var(--staff-input);
+  border-radius: calc(var(--staff-radius) - 2px);
+  background: var(--staff-surface);
+  color: var(--staff-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-#products-table tbody tr:has(input[form="product-selection"]:checked) {
-  background: color-mix(in srgb, var(--color-primary) 9%, var(--color-base-100));
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"] :is(select, [data-slot="select-trigger"]) { width: 100%; }
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"] { display: block; position: relative; width: 100%; min-width: 0; }
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"]:has(> select.w-32) { width: 8rem; }
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"] > select { display: block; appearance: none; }
+.staff-page-toolbar .staff-compact-filter [data-slot="select-trigger"] { display: flex; }
+.staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"] [data-slot="select-trigger"] > svg { display: none; }
+.staff-page-toolbar .staff-compact-filter [data-slot="select-value"] { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+.staff-page-toolbar .staff-compact-filter select.staff-select:has(+ [data-select-root] [data-slot="select-trigger"]) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+html[data-staff-ui] .foundation-shell:has(#staff-main:not(.staff-stage-five) .staff-page-toolbar) {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+
+  > #staff-header {
+    position: sticky;
+    top: 0;
+    inset-inline: auto;
+    width: auto;
+    margin-left: 0;
+    flex-shrink: 0;
+    align-self: stretch;
+  }
+
+  > .staff-shell-content {
+    min-height: 0;
+    padding-top: 0;
+    flex: 1 0 auto;
+  }
 }
 
 @media (min-width: 640px) {
+  #products-filter .staff-filter-select { flex: 0 0 9rem; width: 9rem; }
+  .staff-page-toolbar .staff-compact-filter span[phx-hook="StaffSelect"]:has(> select.sm\:w-40) { width: 10rem; }
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  .staff-page-toolbar .staff-compact-filter :is(select.staff-select, [data-slot="select-trigger"]) {
+    height: var(--staff-control-touch-height);
+    min-height: var(--staff-control-touch-height);
+  }
+}
+
+@media (min-width: 720px) {
+  html[data-staff-ui] .foundation-shell:has(#staff-main:not(.staff-stage-five) .staff-page-toolbar) > #staff-header {
+    margin-left: var(--staff-sidebar-width);
+  }
+
+  html[data-staff-ui][data-sidebar-collapsed] .foundation-shell:has(#staff-main:not(.staff-stage-five) .staff-page-toolbar) > #staff-header {
+    margin-left: var(--staff-sidebar-rail-width);
+  }
+}
+
+/* Shared list tables; compact operational tables keep their own geometry. */
+#staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(.staff-table-xs):not(.table-fixed):not(form table):not(.dashboard-latest-card table)) {
+  > tbody > tr {
+    background: var(--color-base-100);
+
+    + tr { border-top: 1px solid var(--color-base-300); }
+    &:hover { background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100)); }
+    &:has(> td:first-child > input[type="checkbox"]:checked) {
+      background: color-mix(in srgb, var(--color-primary) 9%, var(--color-base-100));
+    }
+  }
+}
+
+@media (min-width: 640px) {
+  #staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(.staff-table-xs):not(.table-fixed):not(form table):not(.dashboard-latest-card table)) {
+    > thead > tr > th,
+    > tbody > tr > td { text-align: center; }
+
+    > thead > tr > th > :is(a.flex, a.inline-flex) { justify-content: center; }
+    > thead > tr > th > :is(a.flex, a.inline-flex):has(> :is(svg, span[aria-hidden="true"]))::before {
+      content: "";
+      flex: 0 0 1rem;
+    }
+    > tbody > tr > td > div.flex { justify-content: center; }
+  }
+
+  #products-table .product-status::after {
+    content: "";
+    width: 0.4rem;
+    flex: 0 0 0.4rem;
+  }
+
+  #products-table .product-stop-trigger::before {
+    content: "";
+    width: 0.75rem;
+    flex: 0 0 0.75rem;
+  }
+
   #products-table thead th:last-child,
   #products-table tbody tr td:last-child {
     position: sticky;
@@ -35,15 +157,123 @@
   }
 }
 
+#staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(form table)) td > span.staff-badge[data-slot="badge"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--staff-foreground);
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+#staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(form table)) td > span.staff-badge[data-slot="badge"]::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: 0 0 0.4rem;
+  border-radius: 50%;
+  background: var(--staff-badge-tone, var(--staff-muted-fg));
+}
+
+@media (min-width: 640px) {
+  #staff-main :is(.staff-table-area > [data-slot="table-container"] > table, table.staff-table:not(form table)) td > span.staff-badge[data-slot="badge"]::after {
+    content: "";
+    width: 0.4rem;
+    flex: 0 0 0.4rem;
+  }
+}
+
 #products-table .product-status {
-  border: 1px solid color-mix(in srgb, var(--color-success) 30%, var(--color-base-300));
-  background: color-mix(in srgb, var(--color-success) 13%, var(--color-base-100));
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+#products-table .product-status-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+#products-table .product-status[data-active="false"] .product-status-dot {
+  background: var(--color-base-content);
+  opacity: 0.4;
+}
+
+#products-table .product-stop-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--color-base-content);
 }
 
-#products-table .product-status[data-active="false"] {
-  border-color: color-mix(in srgb, var(--color-error) 30%, var(--color-base-300));
-  background: color-mix(in srgb, var(--color-error) 10%, var(--color-base-100));
+#products-table .product-stop-trigger[data-stopped="true"] {
+  color: var(--color-error);
+}
+
+#products-table .product-stop-trigger:hover,
+#products-table .product-stop-trigger:focus-visible,
+#products-table .product-stop-trigger:has(+ .product-stop-menu:popover-open) {
+  background: transparent;
+  text-decoration: underline;
+}
+
+#products-table .product-stop-chevron {
+  opacity: 0;
+}
+
+#products-table .product-stop-trigger:hover .product-stop-chevron,
+#products-table .product-stop-trigger:focus-visible .product-stop-chevron,
+#products-table .product-stop-trigger:has(+ .product-stop-menu:popover-open) .product-stop-chevron {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  #products-table .product-stop-chevron { opacity: 1; }
+}
+
+#products-table .product-stop-menu .product-stop-menu-item {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 2rem;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  text-align: left;
+}
+
+#products-table .product-stop-menu .product-stop-menu-item:hover,
+#products-table .product-stop-menu .product-stop-menu-item:focus-visible {
+  background: color-mix(in srgb, var(--color-base-content) 7%, var(--color-base-100));
+}
+
+#product-more-actions .staff-toolbar-dropdown-content > .staff-button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#product-more-actions .staff-toolbar-dropdown-content > .staff-button:is(:hover, :focus-visible),
+#product-more-actions .product-columns-disclosure[open] > summary {
+  background: var(--staff-accent);
+}
+
+#product-more-actions #products-columns .staff-checkbox-row:has(:focus-visible) {
+  background: var(--staff-accent);
 }
 
 .statistics-metric-card {
@@ -55,7 +285,7 @@
 .statistics-metric-label,
 .statistics-metric-icon,
 .statistics-metric-detail {
-  color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+  color: var(--staff-help);
 }
 
 .statistics-metric-value {

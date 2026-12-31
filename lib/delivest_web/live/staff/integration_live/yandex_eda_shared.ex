@@ -96,12 +96,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaShared do
 
   defp assign_context(socket), do: assign(socket, context: Presentation.context(nil))
 
+  def staff_back_item(_assigns) do
+    path = ~p"/staff/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={~p"/staff/integrations"}
-      title={gettext("Yandex Eda")}
       subtitle={gettext("Access settings shared by every branch.")}
     />
     """
@@ -133,13 +136,14 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaShared do
           {gettext("Choose a branch to manage its Yandex Eda settings.")}
         </p>
         <div class="flex flex-wrap gap-2">
-          <.link
+          <.button
             :for={branch <- @selectable_branches}
+            variant="outline"
             navigate={~p"/staff/b/#{branch}/integrations/yandex-eda"}
-            class="staff-button staff-button-sm staff-button-outline"
+            class="staff-button-sm"
           >
             {branch.name}
-          </.link>
+          </.button>
         </div>
       </section>
     </div>

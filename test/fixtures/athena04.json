@@ -1,0 +1,83 @@
+{
+  "time_cases": [
+    {
+      "id": "different_local_dates",
+      "now_utc": "2026-12-14T21:30:00Z",
+      "organization_timezone": "Europe/Moscow",
+      "branch_timezone": "Europe/Berlin",
+      "client_timezone": "Asia/Tokyo",
+      "organization_date": "2026-12-15",
+      "branch_date": "2026-12-14",
+      "client_date": "2026-12-15",
+      "cook_by_local": "2026-12-15T00:15",
+      "lead_minutes": 25,
+      "expected": "ok"
+    },
+    {
+      "id": "continuous_midnight",
+      "now_utc": "2026-12-14T20:50:00Z",
+      "organization_timezone": "Europe/Moscow",
+      "branch_timezone": "Europe/Moscow",
+      "client_timezone": "Asia/Yekaterinburg",
+      "cook_by_local": "2026-12-15T00:15",
+      "lead_minutes": 25,
+      "working_hours": "all_day",
+      "expected": "ok"
+    },
+    {
+      "id": "spring_missing_hour",
+      "now_utc": "2027-03-28T00:55:00Z",
+      "organization_timezone": "Europe/Moscow",
+      "branch_timezone": "Europe/Berlin",
+      "client_timezone": "Asia/Tokyo",
+      "cook_by_local": "2027-03-28T02:30",
+      "lead_minutes": 25,
+      "expected": "cook_by_outside_hours"
+    },
+    {
+      "id": "autumn_first_occurrence",
+      "now_utc": "2027-10-31T00:10:00Z",
+      "organization_timezone": "Europe/Moscow",
+      "branch_timezone": "Europe/Berlin",
+      "client_timezone": "Asia/Tokyo",
+      "cook_by_local": "2027-10-31T02:30",
+      "lead_minutes": 0,
+      "expected": "ok"
+    },
+    {
+      "id": "autumn_second_occurrence_unselectable",
+      "now_utc": "2027-10-31T01:10:00Z",
+      "organization_timezone": "Europe/Moscow",
+      "branch_timezone": "Europe/Berlin",
+      "client_timezone": "Asia/Tokyo",
+      "cook_by_local": "2027-10-31T02:30",
+      "lead_minutes": 0,
+      "expected": "cook_by_in_past"
+    },
+    {
+      "id": "removed_slot",
+      "now_utc": "2026-12-14T06:00:00Z",
+      "organization_timezone": "Europe/Moscow",
+      "branch_timezone": "Europe/Moscow",
+      "client_timezone": "Asia/Yekaterinburg",
+      "cook_by_local": "2026-12-15T12:00",
+      "lead_minutes": 25,
+      "special_hours": {
+        "2026-12-15": {
+          "enabled": false
+        }
+      },
+      "expected": "cook_by_outside_hours"
+    }
+  ],
+  "price_change": {
+    "item_key": "athena04-menu-item",
+    "branch_key": "athena04-branch",
+    "quantity": 2,
+    "unit_price_before": 12000,
+    "unit_price_after": 13500,
+    "line_total_before": 24000,
+    "line_total_after": 27000,
+    "currency": "RUB"
+  }
+}

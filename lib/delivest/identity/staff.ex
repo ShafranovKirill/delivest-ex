@@ -27,6 +27,7 @@ defmodule Delivest.Identity.Staff do
     field :name, :string
     field :phone, :string
     field :password_hash, :string
+    belongs_to :last_selected_branch, Branch
 
     field :password, :string, virtual: true
     field :password_confirmation, :string, virtual: true

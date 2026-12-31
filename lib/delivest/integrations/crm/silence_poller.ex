@@ -3,7 +3,8 @@ defmodule Delivest.Integrations.Crm.SilencePoller do
 
   import Ecto.Query
 
-  alias Delivest.Oms.{Order, Orders}
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
   alias Delivest.Repo
 
   @impl true
@@ -55,7 +56,7 @@ defmodule Delivest.Integrations.Crm.SilencePoller do
   def legacy_alert?(_order), do: false
 
   defp clear_legacy_alert(order) do
-    Orders.advance_order(order, order.status, :system,
+    Oms.advance_order(order, order.status, :system,
       with: &Order.crm_changeset(&1, %{alert: nil}),
       precondition: fn _repo, locked ->
         if locked.status == order.status and legacy_alert?(locked),

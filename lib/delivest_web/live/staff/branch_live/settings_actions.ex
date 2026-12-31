@@ -17,21 +17,21 @@ defmodule DelivestWeb.Staff.BranchLive.SettingsActions do
           >0</span>
         </p>
         <div class="flex flex-wrap items-center gap-2">
-          <button
+          <.button
+            variant="outline"
             id={"#{@form_id}-discard"}
             type="button"
             phx-click="discard"
             phx-target={@target}
             phx-disable-with={gettext("Discard edits")}
             data-staff-settings-discard
-            class="staff-button staff-button-ghost"
-          >{gettext("Discard edits")}</button>
-          <button
+          >{gettext("Discard edits")}</.button>
+          <.button
+            variant="primary"
             id={@save_id}
             type="submit"
-            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
-          >{gettext("Save")}</button>
+          >{gettext("Save")}</.button>
         </div>
       </div>
       <p hidden data-staff-settings-offline role="status" class="mt-2 text-sm text-warning">

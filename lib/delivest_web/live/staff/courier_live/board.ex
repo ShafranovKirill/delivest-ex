@@ -116,7 +116,7 @@ defmodule DelivestWeb.Staff.CourierLive.Board do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header title={gettext("Couriers")} subtitle={@current_branch.name} />
+    <.page_header subtitle={@current_branch.name} />
     """
   end
 
@@ -178,16 +178,17 @@ defmodule DelivestWeb.Staff.CourierLive.Board do
           </:col>
           <:action :let={courier}>
             <% balance = Map.get(@balances, courier.id, Couriers.empty_balance()) %>
-            <button
+            <.button
               :if={balance.orders > 0}
+              variant="primary"
               id={"settle-#{courier.id}"}
               type="button"
               phx-click="request_settlement"
               phx-value-id={courier.id}
-              class="staff-button staff-button-sm staff-button-primary whitespace-nowrap"
+              class="staff-button-sm whitespace-nowrap"
             >
               {gettext("Accept cash")}
-            </button>
+            </.button>
           </:action>
         </.table>
       </div>

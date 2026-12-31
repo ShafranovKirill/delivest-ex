@@ -1,5 +1,6 @@
 defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
   alias Delivest.LocalTime
+  alias DelivestWeb.Staff.PaginationPolicy
 
   @keys [
     "search",
@@ -18,7 +19,6 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
     "page_size",
     "cursor"
   ]
-  @page_size 25
 
   def parse(params, branch_id) do
     selected = %{
@@ -60,11 +60,24 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersQuery do
       },
       page: %{
         page: page_param(params["page"], 1),
-        page_size: min(page_param(params["page_size"], @page_size), 100),
+        page_size: PaginationPolicy.size(params["page_size"]),
         cursor: scalar(params, "cursor", "")
       },
-      query: clean(params)
+      query: canonical_query(params)
     }
+  end
+
+  def canonical_query(params) do
+    query = clean(params)
+
+    query =
+      if Map.has_key?(query, "page_size"),
+        do: Map.put(query, "page_size", PaginationPolicy.size(query["page_size"])),
+        else: query
+
+    if Map.has_key?(query, "page"),
+      do: Map.put(query, "page", page_param(query["page"], 1)),
+      else: query
   end
 
   def clean(params) do

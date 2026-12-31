@@ -5047,6 +5047,41 @@ msgstr ""
 msgid "Stop until %{time}"
 msgstr ""
 
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Until %{time}"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Available"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "In stop list until end of day"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "In stop list without an end time"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Remove from stop list"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Lift manual stop"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Without an end time"
+msgstr ""
+
 #: lib/delivest_web/live/staff/integration_live/frontpad.ex:765
 #, elixir-autogen, elixir-format
 msgid "Take the stop list from Frontpad"
@@ -11842,6 +11877,11 @@ msgstr ""
 msgid "Visible columns"
 msgstr ""
 
+#: lib/delivest_web/components/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Keep at least one column visible"
+msgstr ""
+
 #: lib/delivest_web/components/staff/foundation_components.ex:397
 #, elixir-autogen, elixir-format
 msgid "Yes"
@@ -13292,3 +13332,132 @@ msgstr "Gift"
 
 msgid "Choose a promo code"
 msgstr "Choose a promo code"
+
+msgid "Frontpad settings"
+msgstr "Frontpad settings"
+
+msgid "Sending orders"
+msgstr "Sending orders"
+
+msgid "Statuses"
+msgstr "Statuses"
+
+msgid "Order marks"
+msgstr "Order marks"
+
+msgid "No sections available"
+msgstr "No sections available"
+
+msgid "Branch sections"
+msgstr "Branch sections"
+
+msgid "Accrual"
+msgstr "Accrual"
+
+msgid "Accrual reversal"
+msgstr "Accrual reversal"
+
+msgid "Across all recorded history, %{payments} payments and %{refunds} refunds lack a verified event time and cannot be assigned to this period."
+msgstr "Across all recorded history, %{payments} payments and %{refunds} refunds lack a verified event time and cannot be assigned to this period."
+
+msgid "Adjustment"
+msgstr "Adjustment"
+
+msgid "Completed order uses"
+msgstr "Completed order uses"
+
+msgid "Confirmed payments"
+msgstr "Confirmed payments"
+
+msgid "Coverage"
+msgstr "Coverage"
+
+msgid "Credit"
+msgstr "Credit"
+
+msgid "Daily totals"
+msgstr "Daily totals"
+
+msgid "Debit"
+msgstr "Debit"
+
+msgid "Declined"
+msgstr "Declined"
+
+msgid "Difference"
+msgstr "Difference"
+
+msgid "Difference is confirmed payments less successful refunds in this period. It is not profit or a bank balance."
+msgstr "Difference is confirmed payments less successful refunds in this period. It is not profit or a bank balance."
+
+msgid "External CRM balances are not included."
+msgstr "External CRM balances are not included."
+
+msgid "External CRM loyalty is used in %{count} branches; its transactions and balances are unavailable here."
+msgstr "External CRM loyalty is used in %{count} branches; its transactions and balances are unavailable here."
+
+msgid "Historical event coverage has not been verified. A missing event is not counted as zero."
+msgstr "Historical event coverage has not been verified. A missing event is not counted as zero."
+
+msgid "ID"
+msgstr "ID"
+
+msgid "Internal bonus ledger balance"
+msgstr "Internal bonus ledger balance"
+
+msgid "Kind"
+msgstr "Kind"
+
+msgid "Loading report"
+msgstr "Loading report"
+
+msgid "Measured"
+msgstr "Measured"
+
+msgid "Missing source events"
+msgstr "Missing source events"
+
+msgid "Module unavailable in %{count} branches"
+msgstr "Module unavailable in %{count} branches"
+
+msgid "Money"
+msgstr "Money"
+
+msgid "No recorded events in this period"
+msgstr "No recorded events in this period"
+
+msgid "Only promotions applied to completed orders are counted."
+msgstr "Only promotions applied to completed orders are counted."
+
+msgid "Recorded at"
+msgstr "Recorded at"
+
+msgid "Recorded time; event time unavailable"
+msgstr "Recorded time; event time unavailable"
+
+msgid "Redemption"
+msgstr "Redemption"
+
+msgid "Refund"
+msgstr "Refund"
+
+msgid "Shared operation"
+msgstr "Shared operation"
+
+msgid "Some source events are missing; these figures are incomplete."
+msgstr "Some source events are missing; these figures are incomplete."
+
+msgid "Spend"
+msgstr "Spend"
+
+msgid "Succeeded"
+msgstr "Succeeded"
+
+msgid "Successful refunds"
+msgstr "Successful refunds"
+
+msgid "The report is temporarily unavailable"
+msgstr "The report is temporarily unavailable"
+
+msgid "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."
+msgstr "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."

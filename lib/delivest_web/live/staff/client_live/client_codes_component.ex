@@ -93,13 +93,13 @@ defmodule DelivestWeb.Staff.ClientLive.ClientCodesComponent do
               label={gettext("Uses")}
             />
           </div>
-          <button
+          <.button
+            variant="primary"
             type="submit"
-            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             <.icon name="hero-ticket" class="size-4" /> {gettext("Issue code")}
-          </button>
+          </.button>
         </div>
       </.form>
 
@@ -118,17 +118,18 @@ defmodule DelivestWeb.Staff.ClientLive.ClientCodesComponent do
           </p>
         </:col>
         <:action :let={code}>
-          <button
+          <.button
+            variant="icon"
             type="button"
             phx-click="revoke"
             phx-value-id={code.id}
             phx-target={@myself}
             data-confirm={gettext("Revoke this code?")}
-            class="staff-button staff-button-ghost staff-icon-button text-error"
+            class="text-error"
             aria-label={gettext("Revoke this code?")}
           >
             <.icon name="hero-x-mark" class="size-4" />
-          </button>
+          </.button>
         </:action>
       </.table>
     </section>

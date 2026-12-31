@@ -29,8 +29,14 @@ defmodule DelivestWeb.Staff.PromotionLive.Promotions do
   end
 
   @impl true
-  def handle_params(params, _url, socket) do
-    {:noreply, apply_action(socket, socket.assigns.live_action, params)}
+  def handle_params(params, url, socket) do
+    if params["branch_slug"] != socket.assigns.current_branch.slug do
+      target = URI.parse(url)
+      path = target.path <> if(target.query, do: "?" <> target.query, else: "")
+      {:noreply, push_navigate(socket, to: path)}
+    else
+      {:noreply, apply_action(socket, socket.assigns.live_action, params)}
+    end
   end
 
   defp apply_action(socket, :index, _params),
@@ -189,53 +195,54 @@ defmodule DelivestWeb.Staff.PromotionLive.Promotions do
 
   defp can?(socket, permission), do: Identity.can?(socket.assigns.current_staff, permission)
 
+  def staff_back_item(%{live_action: action} = assigns)
+      when action in [:new, :full, :first_order, :edit],
+      do: %{path: ~p"/staff/b/#{assigns.current_branch}/promotions", label: gettext("Promotions")}
+
+  def staff_back_item(_assigns), do: false
+
   def staff_page_header(assigns) do
     ~H"""
     <div :if={@promotion && @live_action in [:full, :edit]}>
       <.page_header
         navigation_label={gettext("Marketing areas")}
-        title={@page_title}
         subtitle={gettext("Discounts & promo codes")}
-        back={~p"/staff/b/#{@current_branch}/promotions"}
       >
         <:actions>
-          <button
+          <.button
+            variant="primary"
             id="promotion-save"
             type="submit"
             form="promotion-form"
             data-staff-save={if @live_action == :edit, do: "edit", else: "create"}
-            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
-          </button>
+          </.button>
         </:actions>
       </.page_header>
     </div>
     <div :if={@live_action == :new}>
       <.page_header
         navigation_label={gettext("Marketing areas")}
-        title={@page_title}
         subtitle={gettext("Discounts & promo codes")}
-        back={~p"/staff/b/#{@current_branch}/promotions"}
       >
       </.page_header>
     </div>
     <div :if={@live_action not in [:new, :full, :first_order, :edit]}>
       <.page_header
         navigation_label={gettext("Marketing areas")}
-        title={gettext("Discounts & promo codes")}
         subtitle={gettext("Automatic promotions, sale prices, public and personal promo codes.")}
       >
         <:actions>
-          <.link
+          <.button
             :if={Identity.can?(@current_staff, "promotions.create")}
+            variant="outline"
             patch={~p"/staff/b/#{@current_branch}/promotions/new"}
-            class="staff-button staff-button-outline"
             id="new-promotion"
           >
             <.icon name="hero-plus" class="size-5" /> {gettext("Create")}
-          </.link>
+          </.button>
         </:actions>
       </.page_header>
     </div>
@@ -400,39 +407,42 @@ defmodule DelivestWeb.Staff.PromotionLive.Promotions do
               phx-value-id={promotion.id}
               aria-label={gettext("Enabled")}
             />
-            <.link
+            <.button
               :if={
                 promotion.kind == :personal_code and
                   Identity.can?(@current_staff, "promotions.update")
               }
+              variant="icon"
               id={"promotion-codes-#{promotion.id}"}
               patch={~p"/staff/b/#{@current_branch}/promotions/#{promotion.id}/codes"}
-              class="staff-button staff-button-sm staff-button-ghost staff-icon-button text-primary"
+              class="staff-button-sm text-primary"
               aria-label={gettext("Personal codes")}
               title={gettext("Personal codes")}
             >
               <.icon name="hero-ticket" class="size-5" />
-            </.link>
-            <.link
+            </.button>
+            <.button
               :if={Identity.can?(@current_staff, "promotions.update")}
+              variant="icon"
               patch={~p"/staff/b/#{@current_branch}/promotions/#{promotion.id}/edit"}
-              class="staff-button staff-button-sm staff-button-ghost staff-icon-button text-info"
+              class="staff-button-sm text-info"
               aria-label={gettext("Edit")}
               title={gettext("Edit")}
             >
               <.icon name="hero-pencil-square" class="size-5" />
-            </.link>
-            <button
+            </.button>
+            <.button
               :if={Identity.can?(@current_staff, "promotions.delete")}
+              variant="icon"
               type="button"
               phx-click="delete_click"
               phx-value-id={promotion.id}
-              class="staff-button staff-button-sm staff-button-ghost staff-icon-button text-error"
+              class="staff-button-sm text-error"
               aria-label={gettext("Delete")}
               title={gettext("Delete")}
             >
               <.icon name="hero-trash" class="size-5" />
-            </button>
+            </.button>
           </div>
         </:action>
       </.table>

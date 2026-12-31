@@ -295,17 +295,18 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="modifiers-toolbar" title={gettext("Modifiers")}>
+    <.page_toolbar id="modifiers-toolbar">
       <:primary_action>
-        <button
+        <.button
           :if={@can_edit}
           type="button"
           phx-click="new_group"
-          class="staff-button staff-button-primary staff-button-sm"
+          variant="primary"
+          class="staff-button-sm"
         >
           <.icon name="hero-plus" class="size-4" />
           {gettext("Add group")}
-        </button>
+        </.button>
       </:primary_action>
     </.page_toolbar>
     """
@@ -384,9 +385,10 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
               <% expanded = MapSet.member?(@expanded_groups, group.id) %>
               <tr id={"group-#{group.id}"}>
                 <td>
-                  <button
+                  <.button
                     type="button"
-                    class="staff-button staff-button-sm staff-button-ghost"
+                    variant="outline"
+                    class="staff-button-sm"
                     aria-expanded={to_string(expanded)}
                     aria-controls={"group-modifiers-#{group.id}"}
                     phx-click="toggle_group"
@@ -397,39 +399,42 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
                       class="size-4"
                     />
                     {group.name}
-                  </button>
+                  </.button>
                 </td>
                 <td>{rule_text(group)}</td>
                 <td>{if group.is_active, do: gettext("Active"), else: gettext("Inactive")}</td>
                 <td :if={@can_edit}>
                   <div class="flex flex-wrap items-center gap-1">
-                    <button
+                    <.button
                       type="button"
                       phx-click="new_modifier"
                       phx-value-group_id={group.id}
-                      class="staff-button staff-button-sm staff-button-outline"
+                      variant="outline"
+                      class="staff-button-sm"
                     >
                       <.icon name="hero-plus" class="size-4" />
                       {gettext("Add modifier")}
-                    </button>
-                    <button
+                    </.button>
+                    <.button
                       type="button"
                       phx-click="edit_group"
                       phx-value-id={group.id}
-                      class="staff-button staff-button-sm staff-button-ghost"
+                      variant="outline"
+                      class="staff-button-sm"
                     >
                       <.icon name="hero-pencil-square" class="size-4" />
                       {gettext("Edit group")}
-                    </button>
-                    <button
+                    </.button>
+                    <.button
                       type="button"
                       phx-click="delete_group"
                       phx-value-id={group.id}
                       data-confirm={gettext("Delete the group with its modifiers?")}
-                      class="staff-button staff-button-sm staff-button-ghost text-error"
+                      variant="danger"
+                      class="staff-button-sm"
                     >
                       <.icon name="hero-trash" class="size-4" />
-                    </button>
+                    </.button>
                   </div>
                 </td>
               </tr>
@@ -447,7 +452,7 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
                   >
                     <:col :let={modifier} label={gettext("Photo")}>
                       <div class="flex items-center gap-1">
-                        <button
+                        <.button
                           :if={@can_edit}
                           type="button"
                           phx-click={
@@ -455,7 +460,8 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
                             |> JS.dispatch("click", to: "##{@uploads.photo.ref}")
                           }
                           aria-label={gettext("Photo") <> ": " <> modifier.name}
-                          class="staff-button staff-button-outline staff-icon-button staff-button-sm overflow-hidden p-0"
+                          variant="outline"
+                          class="staff-icon-button staff-button-sm overflow-hidden p-0"
                         >
                           <img
                             :if={modifier.photo_key}
@@ -464,24 +470,25 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
                             alt=""
                           />
                           <.icon :if={!modifier.photo_key} name="hero-photo" class="size-5" />
-                        </button>
+                        </.button>
                         <img
                           :if={!@can_edit && modifier.photo_key}
                           src={Modifiers.photo_url(modifier)}
                           class="size-10 rounded object-cover"
                           alt={modifier.name}
                         />
-                        <button
+                        <.button
                           :if={@can_edit && modifier.photo_key}
                           type="button"
                           phx-click="remove_photo"
                           phx-value-id={modifier.id}
                           title={gettext("Remove photo")}
                           aria-label={gettext("Remove photo")}
-                          class="staff-button staff-button-ghost staff-button-xs"
+                          variant="outline"
+                          class="staff-button-xs"
                         >
                           <.icon name="hero-x-mark" class="size-4" />
-                        </button>
+                        </.button>
                       </div>
                     </:col>
                     <:col :let={modifier} label={gettext("Name")}>
@@ -507,55 +514,58 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
                     </:col>
                     <:action :let={modifier}>
                       <div class="flex flex-wrap gap-1">
-                        <button
+                        <.button
                           :if={@can_stop}
                           type="button"
                           phx-click={
                             if MapSet.member?(@stopped, modifier.id), do: "resume", else: "stop"
                           }
                           phx-value-id={modifier.id}
-                          class={[
-                            "staff-button staff-button-sm",
-                            MapSet.member?(@stopped, modifier.id) && "staff-button-danger"
-                          ]}
+                          variant={
+                            if(MapSet.member?(@stopped, modifier.id), do: "danger", else: "outline")
+                          }
+                          class="staff-button-sm"
                         >
                           {if MapSet.member?(@stopped, modifier.id),
                             do: gettext("Resume"),
                             else: gettext("Stop")}
-                        </button>
-                        <button
+                        </.button>
+                        <.button
                           :if={@can_edit}
                           id={"modifier-edit-#{modifier.id}"}
                           type="button"
                           phx-click="edit_modifier"
                           phx-value-id={modifier.id}
-                          class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+                          variant="icon"
+                          class="staff-button-sm"
                           title={gettext("Edit")}
                           aria-label={gettext("Edit %{name}", name: modifier.name)}
                         >
                           <.icon name="hero-pencil-square" class="size-4" />
-                        </button>
-                        <button
+                        </.button>
+                        <.button
                           :if={@can_article}
                           id={"modifier-article-#{modifier.id}"}
                           type="button"
                           phx-click="edit_article"
                           phx-value-id={modifier.id}
-                          class="staff-button staff-button-ghost staff-button-sm"
+                          variant="outline"
+                          class="staff-button-sm"
                         >
                           {gettext("Frontpad article")}
-                        </button>
-                        <button
+                        </.button>
+                        <.button
                           :if={@can_edit}
                           type="button"
                           phx-click="delete_modifier"
                           phx-value-id={modifier.id}
                           data-confirm={gettext("Delete the modifier?")}
                           aria-label={gettext("Delete %{name}", name: modifier.name)}
-                          class="staff-button staff-button-ghost staff-button-sm staff-icon-button text-error"
+                          variant="danger"
+                          class="staff-icon-button staff-button-sm"
                         >
                           <.icon name="hero-trash" class="size-4" />
-                        </button>
+                        </.button>
                       </div>
                     </:action>
                   </.table>
@@ -614,16 +624,20 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
           />
           <input :if={!@group_form.id} type="hidden" name="group[is_active]" value="true" />
           <div class="flex justify-end gap-2">
-            <button
+            <.button
               type="button"
-              class="staff-button staff-button-outline staff-button-sm"
+              variant="outline"
+              class="staff-button-sm"
               phx-click={JS.dispatch("click", to: "#group-modal-sheet [data-sheet-close]")}
             >
               {gettext("Cancel")}
-            </button>
-            <button type="submit" class="staff-button staff-button-primary staff-button-sm">{gettext(
-              "Save"
-            )}</button>
+            </.button>
+            <.button
+              type="submit"
+              variant="primary"
+              class="staff-button-sm"
+              phx-disable-with={gettext("Saving...")}
+            >{gettext("Save")}</.button>
           </div>
         </form>
       </.slide_over>
@@ -664,16 +678,20 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
             value={@modifier_form.group_id}
           />
           <div class="flex justify-end gap-2">
-            <button
+            <.button
               type="button"
-              class="staff-button staff-button-outline staff-button-sm"
+              variant="outline"
+              class="staff-button-sm"
               phx-click={JS.dispatch("click", to: "#modifier-modal-sheet [data-sheet-close]")}
             >
               {gettext("Cancel")}
-            </button>
-            <button type="submit" class="staff-button staff-button-primary staff-button-sm">{gettext(
-              "Save"
-            )}</button>
+            </.button>
+            <.button
+              type="submit"
+              variant="primary"
+              class="staff-button-sm"
+              phx-disable-with={gettext("Saving...")}
+            >{gettext("Save")}</.button>
           </div>
         </form>
       </.slide_over>
@@ -694,16 +712,16 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
         >
           <.input field={@article_form[:value]} label={gettext("Frontpad article")} />
           <div class="flex justify-end gap-2">
-            <button
+            <.button
               type="button"
-              class="staff-button staff-button-ghost"
+              variant="outline"
               phx-click={JS.dispatch("click", to: "#article-modal-sheet [data-sheet-close]")}
             >
               {gettext("Cancel")}
-            </button>
-            <button type="submit" class="staff-button staff-button-primary">
+            </.button>
+            <.button type="submit" variant="primary" phx-disable-with={gettext("Saving...")}>
               {gettext("Save")}
-            </button>
+            </.button>
           </div>
         </.form>
       </.slide_over>

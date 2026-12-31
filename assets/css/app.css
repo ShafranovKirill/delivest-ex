@@ -4,7 +4,6 @@
 @import "./staff_operations.css";
 @import "./staff_workspaces.css";
 @import "./staff_operations_tail.css";
-@import "./staff_theme.css";
 @import "./dashboard_grid.css";
 @import "./dashboard_loading.css";
 @import "./staff_components.css";
@@ -15,6 +14,7 @@
 @import "./staff_shadcn.css";
 @import "./app_base.css";
 @import "./staff_foundation.css";
+@import "./staff_theme.css";
 @source "../css";
 @source "../js";
 @source "../../lib/delivest_web/";

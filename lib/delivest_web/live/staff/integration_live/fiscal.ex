@@ -95,12 +95,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
       {gettext("The courier terminal issues it"), :terminal}
     ]
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-      title={gettext("Receipts")}
       subtitle={
         gettext(
           "Receipts are issued when the order is handed over: for cash and card payments to the operator or our courier. Yandex Eda, Yandex Delivery and CRM orders are receipted on their side."
@@ -108,14 +111,14 @@ defmodule DelivestWeb.Staff.IntegrationLive.Fiscal do
       }
     >
       <:actions :if={@can_edit}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="fiscal-settings"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save")}
-        </button>
+        </.button>
       </:actions>
     </.page_header>
     """

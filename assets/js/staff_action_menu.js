@@ -22,8 +22,13 @@ function setOpen(menu, open) {
 }
 
 function decorate(menu) {
+  const root = document.documentElement;
+  const theme = root.dataset.themeSource === "system" ? "system" : root.dataset.theme;
   menuItems(menu).forEach((item) => {
-    if (item.matches("#orders-sound-toggle, #header-push-toggle")) {
+    if (item.matches("[data-phx-theme]")) {
+      item.setAttribute("role", "menuitemradio");
+      item.setAttribute("aria-checked", String(item.dataset.phxTheme === theme));
+    } else if (item.matches("#orders-sound-toggle, #header-push-toggle")) {
       item.setAttribute("role", "menuitemcheckbox");
       item.setAttribute("aria-checked", String(item.getAttribute("aria-pressed") === "true" || item.dataset.state === "on"));
     } else {
@@ -195,6 +200,7 @@ export const StaffProfileDropdown = {
     };
     this.observer = new MutationObserver(() => decorate(this.el));
     this.observer.observe(this.el, { attributes: true, subtree: true, attributeFilter: ["aria-pressed", "data-state"] });
+    this.observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-theme-source"] });
     this.el.addEventListener("toggle", this.onToggle);
   },
   updated() { decorate(this.el); },

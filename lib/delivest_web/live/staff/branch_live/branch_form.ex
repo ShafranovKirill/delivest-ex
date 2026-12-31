@@ -3,7 +3,6 @@ defmodule DelivestWeb.Staff.BranchLive.BranchForm do
   import Ecto.Changeset
   alias Delivest.Identity.Branch.{BranchInfo, FulfillmentSettings, KitchenSettings}
   alias Delivest.Identity
-  alias Delivest.Repo
 
   use Gettext, backend: DelivestWeb.Gettext
 
@@ -79,7 +78,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchForm do
   end
 
   def from_branch(branch) do
-    branch = Repo.preload(branch, :info)
+    branch = Identity.prepare_branch_form(branch)
     info = branch.info
 
     %__MODULE__{

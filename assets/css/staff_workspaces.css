@@ -52,6 +52,10 @@ html:has(#pos) {
   height: 100dvh;
 }
 
+#pos:not(:fullscreen) .pos-workspace-title {
+  display: none;
+}
+
 #pos .pos-fullscreen-exit,
 #pos:fullscreen .pos-fullscreen-enter {
   display: none;

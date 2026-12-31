@@ -11,7 +11,7 @@ defmodule Delivest.Analytics.Reports.Query do
           "COALESCE(sum((r.counts->>'#{metric}')::bigint),0)::bigint AS #{metric}"
         end)
 
-  @total_metrics ~w(created completed cancelled revenue refunded sessions clicks first_source_clients)
+  @total_metrics ~w(created completed cancelled revenue refunded sessions clicks first_source_clients unknown_identity_orders)
   @total_sums Enum.map_join(@total_metrics, ",\n", fn
                 "sessions" ->
                   "COALESCE(sum(sessions) FILTER (WHERE dimension='stage' AND key='session_started'),0)::bigint"
@@ -23,11 +23,11 @@ defmodule Delivest.Analytics.Reports.Query do
 
   def page_size, do: @page_size
 
-  def current_period?(ids, to, now \\ DateTime.utc_now())
+  def current_period?(ids, to, now \\ DateTime.utc_now(), zone \\ nil)
 
-  def current_period?([], _to, _now), do: false
+  def current_period?([], _to, _now, _zone), do: false
 
-  def current_period?(ids, to, now) do
+  def current_period?(ids, to, now, zone) do
     ids = Enum.map(ids, &Ecto.UUID.dump!/1)
 
     [[current?]] =
@@ -37,10 +37,10 @@ defmodule Delivest.Analytics.Reports.Query do
           SELECT 1 FROM unnest($1::uuid[]) b(id)
           LEFT JOIN branch_info bi ON bi.branch_id=b.id
           WHERE $2::date >= ($3::timestamptz AT TIME ZONE
-            COALESCE(bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow'))::date
+            COALESCE($4::text,bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow'))::date
         )
         """,
-        [ids, to, now]
+        [ids, to, now, zone]
       ).rows
 
     current?
@@ -156,17 +156,20 @@ defmodule Delivest.Analytics.Reports.Query do
   Source visibility remains the shared projection's responsibility; channel
   filters do not apply to the funnel's session-source classification.
   """
-  def funnel_aggregate([], _from, _to, _visibility), do: %{legacy_days: 0, rows: []}
+  def funnel_aggregate(ids, from, to, visibility, feature \\ "analytics_funnel")
 
-  def funnel_aggregate(ids, from, to, visibility) do
+  def funnel_aggregate([], _from, _to, _visibility, _feature), do: %{legacy_days: 0, rows: []}
+
+  def funnel_aggregate(ids, from, to, visibility, feature) do
     args = [
-      "analytics_funnel",
+      feature,
       Enum.map(ids, &Ecto.UUID.dump!/1),
       from,
       to,
       nil,
       nil,
-      if(visibility, do: Jason.encode!(visibility), else: nil)
+      if(visibility, do: Jason.encode!(visibility), else: nil),
+      base_feature(feature)
     ]
 
     scoped = """
@@ -176,8 +179,8 @@ defmodule Delivest.Analytics.Reports.Query do
           p.branch_generation=child.generation AND parent.enabled AND child.enabled AS current_generation
       FROM visible_rows r
       JOIN analytics_report_snapshots p ON p.id=r.snapshot_id
-      LEFT JOIN feature_gates parent ON parent.feature=$1 AND parent.scope_key='franchise'
-      LEFT JOIN feature_gates child ON child.feature=$1
+      LEFT JOIN feature_gates parent ON parent.feature=$8 AND parent.scope_key='franchise'
+      LEFT JOIN feature_gates child ON child.feature=$8
         AND child.scope_key='branch:'||r.branch_id::text
       WHERE $5::text IS NULL AND $6::text IS NULL
     ), versioned AS (
@@ -281,10 +284,10 @@ defmodule Delivest.Analytics.Reports.Query do
         WITH buckets AS (
           SELECT s.revision,s.source_asof,p.revision published_revision,s.branch_id,s.day,
             ((s.day::timestamp AT TIME ZONE
-              COALESCE(bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow'))
+              COALESCE($5::text,bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow'))
               AT TIME ZONE 'UTC') start_at,
             (((s.day+1)::timestamp AT TIME ZONE
-              COALESCE(bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow'))
+              COALESCE($5::text,bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow'))
               AT TIME ZONE 'UTC') end_at
           FROM analytics_report_states s
           JOIN analytics_report_snapshots p ON p.id=s.snapshot_id
@@ -294,7 +297,7 @@ defmodule Delivest.Analytics.Reports.Query do
         SELECT count(*)::bigint,
           count(*) FILTER (WHERE
             parent.enabled IS DISTINCT FROM true OR branch.enabled IS DISTINCT FROM true OR
-            EXISTS (SELECT 1 FROM feature_audits a WHERE a.feature=$1
+            EXISTS (SELECT 1 FROM feature_audits a WHERE a.feature=$6
               AND a.scope_key IN ('franchise','branch:'||b.branch_id::text)
               AND a.inserted_at > b.start_at AND a.inserted_at < b.end_at)
           )::bigint,
@@ -302,17 +305,17 @@ defmodule Delivest.Analytics.Reports.Query do
         FROM buckets b
         LEFT JOIN LATERAL (
           SELECT a.enabled FROM feature_audits a
-          WHERE a.feature=$1 AND a.scope_key='franchise' AND a.inserted_at < b.end_at
+          WHERE a.feature=$6 AND a.scope_key='franchise' AND a.inserted_at < b.end_at
           ORDER BY a.inserted_at DESC,a.id DESC LIMIT 1
         ) parent ON true
         LEFT JOIN LATERAL (
           SELECT a.enabled FROM feature_audits a
-          WHERE a.feature=$1 AND a.scope_key='branch:'||b.branch_id::text
+          WHERE a.feature=$6 AND a.scope_key='branch:'||b.branch_id::text
             AND a.inserted_at < b.end_at
           ORDER BY a.inserted_at DESC,a.id DESC LIMIT 1
         ) branch ON true
         """,
-        [feature, ids, from, to]
+        [feature, ids, from, to, network_zone(feature), base_feature(feature)]
       ).rows
 
     %{
@@ -338,10 +341,18 @@ defmodule Delivest.Analytics.Reports.Query do
           COALESCE(sum((r.counts->>'created')::bigint),0)::bigint,
           COALESCE(sum((r.counts->>'completed')::bigint),0)::bigint,
           COALESCE(sum((r.counts->>'cancelled')::bigint),0)::bigint,
-          COALESCE(sum((r.counts->>'revenue')::bigint),0)::bigint
+          COALESCE(sum((r.counts->>'revenue')::bigint),0)::bigint,
+          COALESCE(sum((r.counts->>'unknown_identity_orders')::bigint),0)::bigint,
+          COALESCE(max(c.published_days),0)::bigint
         FROM unnest($2::uuid[]) AS b(id)
         LEFT JOIN visible_rows r ON r.branch_id=b.id AND r.dimension=$5
           AND ($6::text IS NULL OR r.key=$6)
+        LEFT JOIN (
+          SELECT s.branch_id,count(*)::bigint published_days FROM analytics_report_states s
+          WHERE s.feature=$1 AND s.branch_id=ANY($2::uuid[]) AND s.day BETWEEN $3 AND $4
+            AND s.snapshot_id IS NOT NULL
+          GROUP BY s.branch_id
+        ) c ON c.branch_id=b.id
         GROUP BY b.id ORDER BY b.id
         """,
       [
@@ -354,15 +365,30 @@ defmodule Delivest.Analytics.Reports.Query do
         if(visibility, do: Jason.encode!(visibility), else: nil)
       ]
     ).rows
-    |> Enum.map(fn [id, created, completed, cancelled, revenue] ->
+    |> Enum.map(fn [
+                     id,
+                     created,
+                     completed,
+                     cancelled,
+                     revenue,
+                     unknown_identity_orders,
+                     published_days
+                   ] ->
       %{
         branch_id: id,
-        counts: %{
-          "created" => created,
-          "completed" => completed,
-          "cancelled" => cancelled,
-          "revenue" => revenue
-        }
+        available?: published_days > 0,
+        published_days: published_days,
+        counts:
+          if(published_days > 0,
+            do: %{
+              "created" => created,
+              "completed" => completed,
+              "cancelled" => cancelled,
+              "revenue" => revenue,
+              "unknown_identity_orders" => unknown_identity_orders
+            },
+            else: nil
+          )
       }
     end)
   end
@@ -395,11 +421,11 @@ defmodule Delivest.Analytics.Reports.Query do
     count
   end
 
-  defp customer_stats(feature, _ids, _from, _to, tab, _filters, _visibility)
-       when feature != "analytics_extended" or tab not in ["customers", "franchise"],
+  defp customer_stats(_feature, _ids, _from, _to, tab, _filters, _visibility)
+       when tab not in ["customers", "franchise"],
        do: %{verified_buyers: nil, repeat_buyers: nil, retention: nil}
 
-  defp customer_stats(_feature, ids, from, to, _tab, filters, visibility) do
+  defp customer_stats(feature, ids, from, to, _tab, filters, visibility) do
     channel = Map.get(filters, "channel")
     dimension = if is_binary(channel) and channel != "", do: "customer:" <> channel, else: nil
     days = Date.diff(to, from) + 1
@@ -414,7 +440,7 @@ defmodule Delivest.Analytics.Reports.Query do
             sum((r.counts->>'orders')::bigint) FILTER (WHERE s.day BETWEEN $2 AND $3) current_orders,
             sum((r.counts->>'orders')::bigint) FILTER (WHERE s.day BETWEEN $4 AND $5) prior_orders
           FROM analytics_report_states s JOIN analytics_report_rows r ON r.snapshot_id=s.snapshot_id
-          WHERE s.feature='analytics_extended' AND s.branch_id=ANY($1::uuid[])
+          WHERE s.feature=$8 AND s.branch_id=ANY($1::uuid[])
             AND s.day BETWEEN $4 AND $3 AND r.dimension LIKE 'customer:%'
             AND ($6::text IS NULL OR (r.dimension=$6 AND
               ($7::text::jsonb IS NULL OR COALESCE(($7::text::jsonb -> s.branch_id::text) ? split_part(r.dimension,':',2),false))))
@@ -433,12 +459,13 @@ defmodule Delivest.Analytics.Reports.Query do
           previous_from,
           previous_to,
           dimension,
-          if(visibility, do: Jason.encode!(visibility), else: nil)
+          if(visibility, do: Jason.encode!(visibility), else: nil),
+          feature
         ]
       ).rows
 
-    current_coverage = coverage("analytics_extended", ids, from, to).complete_days
-    prior_coverage = coverage("analytics_extended", ids, previous_from, previous_to).complete_days
+    current_coverage = coverage(feature, ids, from, to).complete_days
+    prior_coverage = coverage(feature, ids, previous_from, previous_to).complete_days
     expected = length(ids) * days
 
     retention =
@@ -451,4 +478,13 @@ defmodule Delivest.Analytics.Reports.Query do
 
   defp utc(%NaiveDateTime{} = value), do: DateTime.from_naive!(value, "Etc/UTC")
   defp utc(value), do: value
+
+  defp base_feature(feature), do: feature |> String.split("@network:", parts: 2) |> hd()
+
+  defp network_zone(feature) do
+    case String.split(feature, "@network:", parts: 2) do
+      [_base, zone] -> zone
+      _ -> nil
+    end
+  end
 end

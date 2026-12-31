@@ -2,19 +2,201 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
   use ExUnit.Case, async: true
   import Phoenix.LiveViewTest
   alias DelivestWeb.Staff.FoundationComponents
+  alias DelivestWeb.Staff.ReportPeriodFields
+  alias DelivestWeb.CoreComponents
+
+  test "shared table chooser includes named columns and keeps service actions outside its controls" do
+    html =
+      render_component(&CoreComponents.table/1,
+        id: "sample",
+        rows: [%{id: "one", name: "One", status: "Ready"}],
+        variant: :foundation,
+        col: [
+          %{key: "name", label: "Name", inner_block: fn _, row -> row.name end},
+          %{key: "status", label: "Status", inner_block: fn _, row -> row.status end},
+          %{key: "actions", label: "Actions", inner_block: fn _, _ -> "Details" end}
+        ],
+        action: [%{inner_block: fn _, _ -> "Edit" end}]
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(html, ".staff-column-chooser #sample-columns input[data-column='name']")
+           |> Enum.count() == 1
+
+    assert LazyHTML.query(
+             html,
+             ".staff-column-chooser #sample-columns input[data-column='status']"
+           )
+           |> Enum.count() == 1
+
+    refute LazyHTML.query(html, ".staff-column-chooser input[data-column='actions']")
+           |> Enum.any?()
+
+    assert LazyHTML.query(html, "#sample-table th[data-column='actions']") |> Enum.any?()
+    assert LazyHTML.query(html, "#sample-table td:last-child") |> Enum.any?()
+
+    opted_out =
+      render_component(&CoreComponents.table/1,
+        id: "opted-out",
+        rows: [],
+        show_column_chooser: false,
+        col: [
+          %{key: "name", label: "Name", inner_block: fn _, _ -> "" end},
+          %{key: "status", label: "Status", inner_block: fn _, _ -> "" end}
+        ]
+      )
+      |> LazyHTML.from_fragment()
+
+    refute LazyHTML.query(opted_out, ".staff-column-chooser") |> Enum.any?()
+  end
+
+  test "table with only secondary columns starts with one visible" do
+    html =
+      render_component(&CoreComponents.table/1,
+        id: "secondary",
+        rows: [],
+        col: [
+          %{key: "first", label: "First", secondary: true, inner_block: fn _, _ -> "" end},
+          %{key: "second", label: "Second", secondary: true, inner_block: fn _, _ -> "" end}
+        ]
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(html, "#secondary-columns input[data-column='first'][checked]")
+           |> Enum.count() == 1
+
+    assert LazyHTML.query(html, "#secondary-columns input[data-column='second']:not([checked])")
+           |> Enum.count() == 1
+  end
+
+  test "explicit button variant removes conflicting legacy class tokens" do
+    document =
+      render_component(&CoreComponents.button/1,
+        variant: "danger",
+        class: ["staff-button-sm", "staff-button-ghost"],
+        inner_block: [%{inner_block: fn _, _ -> "Remove" end}]
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(document, "button.staff-button-danger.staff-button-sm") |> Enum.any?()
+    refute LazyHTML.query(document, "button.staff-button-ghost") |> Enum.any?()
+  end
+
+  test "report period controls keep separate flat and nested names with stable IDs" do
+    flat =
+      render_component(&ReportPeriodFields.preset_period_fields/1,
+        id: "flat-period",
+        name: "period",
+        value: "custom",
+        options: [{"Custom", "custom"}],
+        from_name: "from",
+        to_name: "to",
+        from_value: "2026-12-01",
+        to_value: "2026-12-29",
+        calendar_id: "flat-calendar"
+      )
+      |> LazyHTML.from_fragment()
+
+    nested =
+      render_component(&ReportPeriodFields.preset_period_fields/1,
+        id: "nested-period",
+        name: "period[period]",
+        value: "custom",
+        options: [{"Custom", "custom"}],
+        from_name: "period[from]",
+        to_name: "period[to]",
+        from_value: "2026-12-02",
+        to_value: "2026-12-30",
+        calendar_id: "nested-calendar"
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(flat, "#flat-calendar-from[name='from'][value='2026-12-01']")
+           |> Enum.any?()
+
+    assert LazyHTML.query(flat, "#flat-calendar-to[name='to'][value='2026-12-29']")
+           |> Enum.any?()
+
+    assert LazyHTML.query(nested, "#nested-calendar-from[name='period[from]']") |> Enum.any?()
+    assert LazyHTML.query(nested, "#nested-calendar-to[name='period[to]']") |> Enum.any?()
+    refute LazyHTML.query(flat, "#nested-calendar-from") |> Enum.any?()
+    refute LazyHTML.query(nested, "#flat-calendar-from") |> Enum.any?()
+  end
+
+  test "settings row exposes one linked label and a description without a save live region" do
+    document =
+      render_component(&FoundationComponents.setting_row/1,
+        id: "sample-row",
+        label: "Sample value",
+        description: "Only an example",
+        control_id: "sample-input",
+        status: [%{inner_block: fn _, _ -> "Available" end}],
+        control: [
+          %{
+            inner_block: fn _, described_by ->
+              Phoenix.HTML.raw(~s(<input id="sample-input" aria-describedby="#{described_by}">))
+            end
+          }
+        ]
+      )
+      |> LazyHTML.from_fragment()
+
+    assert LazyHTML.query(document, "#sample-row label[for='sample-input']") |> Enum.any?()
+
+    assert LazyHTML.query(
+             document,
+             "#sample-input[aria-describedby='sample-row-description sample-row-status']"
+           )
+           |> Enum.any?()
+
+    assert LazyHTML.query(document, "#sample-row-status") |> Enum.any?()
+
+    refute LazyHTML.query(document, "#sample-row [role='status']") |> Enum.any?()
+  end
 
   test "pagination displays a valid legacy page size alongside the new choices" do
     html =
       render_component(&DelivestWeb.CoreComponents.pagination/1,
-        meta: %Flop.Meta{page_size: 10, current_page: 1, total_pages: 1, total_count: 10},
-        page_sizes: [25, 50, 100],
+        meta: %Flop.Meta{page_size: 10, current_page: 1, total_pages: 2, total_count: 15},
         path_fn: fn _ -> "/staff/products" end
       )
 
     assert html =~ ~s(<option value="10" selected>10</option>)
-    assert html =~ ~s(<option value="25">25</option>)
+    assert html =~ ~s(<option value="20">20</option>)
     assert html =~ ~s(<option value="50">50</option>)
     assert html =~ ~s(<option value="100">100</option>)
+  end
+
+  test "short complete results omit footer while unknown totals keep next navigation" do
+    short =
+      render_component(&DelivestWeb.CoreComponents.pagination/1,
+        meta: %Flop.Meta{page_size: 20, current_page: 1, total_pages: 1, total_count: 15},
+        path_fn: fn _ -> "/staff/items" end
+      )
+
+    refute short =~ ~s(data-slot="pagination")
+
+    cursor =
+      render_component(&DelivestWeb.CoreComponents.pagination/1,
+        meta: %Flop.Meta{page_size: 20, current_page: 1, total_pages: nil, total_count: nil},
+        has_next: true,
+        path_fn: fn %{"page" => page} -> "/staff/items?page=#{page}" end
+      )
+
+    assert cursor =~ ~s(data-slot="pagination")
+    assert cursor =~ ~s(href="/staff/items?page=2")
+  end
+
+  test "thirty results at size fifty retain selector without arrows" do
+    html =
+      render_component(&DelivestWeb.CoreComponents.pagination/1,
+        meta: %Flop.Meta{page_size: 50, current_page: 1, total_pages: 1, total_count: 30},
+        path_fn: fn _ -> "/staff/items" end
+      )
+
+    assert html =~ ~s(data-slot="pagination")
+    assert html =~ ~s(<option value="50" selected>50</option>)
+    refute html =~ ~s(data-slot="pagination-nav")
   end
 
   test "shared footer keeps page links and the page size form ID" do
@@ -23,13 +205,13 @@ defmodule DelivestWeb.Staff.FoundationComponentsTest do
         id: "payments-footer",
         page_size_id: "payments-page-size",
         count_label: "42 payments",
-        page: %{page_size: 25, page: 2, pages: 3, total: 42},
+        page: %{page_size: 20, page: 2, pages: 3, total: 42},
         path_fn: fn %{"page" => page} -> "/payments?status=paid&page=#{page}" end
       )
       |> LazyHTML.from_fragment()
 
     assert document
-           |> LazyHTML.query("#payments-page-size option[value='25'][selected]")
+           |> LazyHTML.query("#payments-page-size option[value='20'][selected]")
            |> LazyHTML.to_tree()
            |> Enum.any?()
 

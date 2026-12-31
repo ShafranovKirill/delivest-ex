@@ -5,6 +5,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
     only: [filter_bar: 1, pagination_footer: 1, status_badge: 1]
 
   alias Delivest.{Identity, Payments}
+  alias DelivestWeb.Staff.PaginationPolicy
 
   on_mount {DelivestWeb.Hooks.Permission, "finance.read"}
 
@@ -14,14 +15,24 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
   def mount(_params, _session, socket), do: {:ok, assign(socket, page_title: gettext("Payments"))}
 
   @impl true
-  def handle_params(params, _url, socket) do
+  def handle_params(params, url, socket) do
     query =
       params
       |> Map.take(~w(status search from to page page_size))
       |> Map.filter(fn {_key, value} -> is_binary(value) end)
 
     {rows, pagination} = Payments.list_branch_page(socket.assigns.current_branch.id, query)
-    {:noreply, assign(socket, query: query, rows: rows, pagination: pagination)}
+
+    if (is_binary(params["page"]) and to_string(pagination.page) != params["page"]) or
+         (is_binary(params["page_size"]) and
+            to_string(pagination.page_size) != params["page_size"]) do
+      {:noreply,
+       push_patch(socket,
+         to: PaginationPolicy.canonical_url(url, pagination.page, pagination.page_size)
+       )}
+    else
+      {:noreply, assign(socket, query: query, rows: rows, pagination: pagination)}
+    end
   end
 
   @impl true
@@ -43,7 +54,7 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
     assigns = assign(assigns, statuses: @statuses)
 
     ~H"""
-    <.page_toolbar id="transactions-toolbar" title={gettext("Payments")}>
+    <.page_toolbar id="transactions-toolbar">
       <:filters>
         <.filter_bar
           id="transactions-filter"
@@ -77,37 +88,25 @@ defmodule DelivestWeb.Staff.FinanceLive.Transactions do
                 </select>
               </.select_control>
             </div>
-            <div>
-              <label for="transactions-from" class="sr-only">{gettext("From")}</label>
-              <input
-                id="transactions-from"
-                name="from"
-                type="date"
-                data-range-date
-                value={@query["from"]}
-                class="staff-input staff-input-sm w-32"
-              />
-            </div>
-            <div>
-              <label for="transactions-to" class="sr-only">{gettext("To")}</label>
-              <input
-                id="transactions-to"
-                name="to"
-                type="date"
-                data-range-date
-                value={@query["to"]}
-                class="staff-input staff-input-sm w-32"
-              />
-            </div>
-            <.calendar_control id="transactions-calendar" fields={["from", "to"]} />
+            <DelivestWeb.Staff.ReportPeriodFields.date_range_fields
+              from_name="from"
+              to_name="to"
+              from_value={@query["from"]}
+              to_value={@query["to"]}
+              from_id="transactions-from"
+              to_id="transactions-to"
+              calendar_id="transactions-calendar"
+              input_class="staff-input staff-input-sm w-32"
+            />
           </:filter>
         </.filter_bar>
       </:filters>
       <:more_actions>
-        <.link
+        <.button
+          variant="outline"
           navigate={~p"/staff/b/#{@current_branch}/finance/payments"}
-          class="staff-button staff-button-ghost staff-button-sm justify-start"
-        >{gettext("Payment methods")}</.link>
+          class="staff-button-sm justify-start"
+        >{gettext("Payment methods")}</.button>
       </:more_actions>
     </.page_toolbar>
     """

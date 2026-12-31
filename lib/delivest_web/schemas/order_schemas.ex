@@ -136,7 +136,7 @@ defmodule DelivestWeb.Schemas.OrderSchemas do
           type: :integer,
           nullable: true,
           description:
-            "Подтверждённая итоговая сумма с доставкой, в копейках. Проверяется при заказе из Android и при оплате сохранённым способом"
+            "Подтверждённая итоговая сумма после списания баллов и с доставкой, в копейках. При передаче сверяется для всех способов оплаты"
         },
         expected_total: %Schema{
           type: :integer,

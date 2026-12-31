@@ -145,7 +145,32 @@ defmodule Delivest.Integrations.Health do
     Status
     |> where([s], s.branch_id == ^branch_id or is_nil(s.branch_id))
     |> Repo.all()
-    |> Map.new(&{&1.provider, &1})
+    |> Enum.reduce(%{}, fn status, acc ->
+      if is_nil(status.branch_id) and Map.has_key?(acc, status.provider) do
+        acc
+      else
+        Map.put(acc, status.provider, project(status))
+      end
+    end)
+  end
+
+  def for_network do
+    Status
+    |> where([s], is_nil(s.branch_id))
+    |> Repo.all()
+    |> Map.new(&{&1.provider, project(&1)})
+  end
+
+  defp project(status) do
+    Map.take(status, [
+      :provider,
+      :branch_id,
+      :status,
+      :message,
+      :checked_at,
+      :warning,
+      :warning_at
+    ])
   end
 
   @doc """

@@ -1,9 +1,9 @@
 defmodule DelivestWeb.Staff.ProductLive.BranchProducts do
   use DelivestWeb, :html
 
-  alias Delivest.{Net, Repo}
+  alias Delivest.Net
 
-  def load(branch_id), do: branch_id |> Net.list_branch_products() |> Repo.preload(:category)
+  def load(branch_id), do: Net.list_branch_products(branch_id, preload: :category)
 
   def filter(products, search, keep?) do
     query = search |> to_string() |> String.trim() |> String.downcase()

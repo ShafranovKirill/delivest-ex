@@ -24,7 +24,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
   attr :order, :map, required: true
   attr :current_staff, :map, required: true
   attr :current_branch, :map, required: true
-  attr :printing, :map, default: nil
+  attr :printing, :map, required: true
   attr :return_query, :map, default: %{}
   attr :delivery_minutes, :integer, required: true
   attr :couriers, :list, default: []
@@ -32,7 +32,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
   attr :own_couriers_enabled, :boolean, default: false
   attr :positions, :list, default: nil
   attr :pickup, :map, default: nil
-  attr :crm_retry_at, :any, default: :lookup
+  attr :crm_retry_at, :any, default: nil
   attr :expanded, :boolean, default: false
   attr :capability_revision, :integer, default: 0
 
@@ -99,7 +99,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
       address: address,
       show_customer: customer?,
       show_fulfillment: fulfillment?,
-      printing: assigns.printing || Delivest.Printing.settings(assigns.current_branch.id),
+      printing: assigns.printing,
       status: assigns.order.status,
       delivery: delivery,
       yandex_claim: yandex_claim(assigns.order, delivery),
@@ -108,17 +108,13 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
         to_form(
           %{
             "at" =>
-              LocalTime.input(assigns.order.promised_delivery_at, assigns.order.branch_id) || "",
+              LocalTime.input(assigns.order.promised_delivery_at, assigns.current_branch) || "",
             "reason" => ""
           },
           as: :promise
         ),
       last: last_transition(assigns.order),
-      crm_retry_at:
-        if(crm_managed and assigns.crm_retry_at == :lookup,
-          do: Crm.next_retry_at(assigns.order),
-          else: assigns.crm_retry_at
-        )
+      crm_retry_at: assigns.crm_retry_at
     )
   end
 
@@ -249,387 +245,419 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
         </div>
       </header>
 
+      <.card_overview {assigns} />
+      <.card_delivery {assigns} />
+      <.card_alerts {assigns} />
+      <.card_actions {assigns} />
+      <.card_audit {assigns} />
+    </article>
+    """
+  end
+
+  defp card_overview(assigns) do
+    ~H"""
+    <div
+      :if={(@expanded and @show_customer) or @show_fulfillment or @order.items != []}
+      class={[
+        "order-card-overview grid gap-3 text-sm",
+        if(@expanded,
+          do: "p-4 sm:p-5 @3xl:grid-cols-2",
+          else: "px-3 py-2.5 sm:px-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)]"
+        )
+      ]}
+    >
       <div
-        :if={(@expanded and @show_customer) or @show_fulfillment or @order.items != []}
-        class={[
-          "order-card-overview grid gap-3 text-sm",
-          if(@expanded,
-            do: "p-4 sm:p-5 @3xl:grid-cols-2",
-            else: "px-3 py-2.5 sm:px-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)]"
-          )
-        ]}
+        :if={@expanded and @show_customer}
+        class="order-card-overview-section"
       >
-        <div
-          :if={@expanded and @show_customer}
-          class="order-card-overview-section"
-        >
-          <h3 :if={@expanded} class="order-card-section-title">{gettext("Client")}</h3>
-          <.customer order={@order} />
-        </div>
-        <div :if={@show_fulfillment} class="order-card-overview-section">
-          <h3 :if={@expanded} class="order-card-section-title">{gettext("Fulfillment")}</h3>
-          <.fulfillment
-            order={@order}
-            address={@address}
-            can_check_code={
-              @status not in [:completed, :cancelled] and
-                Identity.can?(@current_staff, "orders.update")
-            }
-          />
-        </div>
-        <div
-          :if={@order.items != []}
-          class={["order-card-overview-section", @expanded && "@3xl:col-span-2"]}
-        >
-          <h3 :if={@expanded} class="order-card-section-title">{gettext("Products")}</h3>
-          <.items order={@order} expanded={@expanded} />
-        </div>
+        <h3 :if={@expanded} class="order-card-section-title">{gettext("Client")}</h3>
+        <.customer order={@order} />
       </div>
-
+      <div :if={@show_fulfillment} class="order-card-overview-section">
+        <h3 :if={@expanded} class="order-card-section-title">{gettext("Fulfillment")}</h3>
+        <.fulfillment
+          order={@order}
+          current_branch={@current_branch}
+          address={@address}
+          can_check_code={
+            @status not in [:completed, :cancelled] and
+              Identity.can?(@current_staff, "orders.update")
+          }
+        />
+      </div>
       <div
-        :if={@order.fulfillment_type == :delivery and @status in [:accepted, :preparing, :ready]}
-        id={"delivery-promise-#{@order.id}"}
-        class="mx-3 sm:mx-4 mb-3 rounded-box border border-primary/20 bg-primary/5 p-3 text-sm"
+        :if={@order.items != []}
+        class={["order-card-overview-section", @expanded && "@3xl:col-span-2"]}
       >
-        <p :if={@order.promised_delivery_at} class="font-semibold">
-          Подтверждённое вручение до {Calendar.strftime(
-            LocalTime.local(@order.promised_delivery_at, @order.branch_id),
-            "%d.%m %H:%M"
-          )}
-        </p>
-        <p :if={is_nil(@order.promised_delivery_at)} class="text-base-content/70">
-          Время вручения покупателю пока не подтверждено
-        </p>
-        <.form
-          :if={Identity.can?(@current_staff, "orders.update")}
-          for={@promise_form}
-          id={"delivery-promise-form-#{@order.id}"}
-          phx-submit="confirm_delivery_promise"
-          class="mt-2 flex flex-wrap items-end gap-2"
-        >
-          <input type="hidden" name="order_id" value={@order.id} />
-          <.input
-            field={@promise_form[:at]}
-            type="datetime-local"
-            label="Вручим до (местное время)"
-            required
-          />
-          <.input
-            :if={@order.initial_promised_delivery_at}
-            field={@promise_form[:reason]}
-            type="text"
-            label="Причина изменения"
-            required
-          />
-          <button type="submit" class="staff-button staff-button-sm staff-button-primary">
-            {if(@order.initial_promised_delivery_at,
-              do: "Изменить обещание",
-              else: "Подтвердить обещание"
-            )}
-          </button>
-        </.form>
+        <h3 :if={@expanded} class="order-card-section-title">{gettext("Products")}</h3>
+        <.items order={@order} expanded={@expanded} />
       </div>
+    </div>
+    """
+  end
 
-      <OrderDelivery.panel
-        :if={
-          @delivery != nil or @yandex_claim != nil or
-            (Couriers.assignable?(@order) and (@own_couriers_enabled or @estimable))
-        }
-        order={@order}
-        delivery={@delivery}
-        yandex_claim={@yandex_claim}
-        couriers={@couriers}
-        estimable={@estimable}
-        own_couriers_enabled={@own_couriers_enabled}
-        searchable={@expanded}
-        can_manage={Identity.can?(@current_staff, "orders.update")}
-      />
-
-      <OrderDelivery.location
-        :if={@positions && OrderDelivery.tracked?(@delivery)}
-        order={@order}
-        delivery={@delivery}
-        positions={@positions}
-        pickup={@pickup}
-      />
-
-      <p
-        :if={@status == :cancelled and CancelReasons.description(@order)}
-        id={"order-cancel-reason-#{@order.id}"}
-        class="mx-3 sm:mx-4 mb-3 rounded-box bg-error/10 px-3 py-2 text-sm text-error"
-      >
-        <.icon name="hero-x-circle" class="size-4" />
-        {CancelReasons.description(@order)}
-      </p>
-
-      <div
-        :if={channel_cancel_unseen?(@order, @last)}
-        id={"order-channel-cancel-#{@order.id}"}
-        class="mx-3 sm:mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-box border border-error/40 bg-error/10 px-3 py-2 text-sm text-error"
-      >
-        <.icon name="hero-bell-alert" class="size-4" />
-        <span class="font-semibold">
-          {gettext("Cancelled by %{channel}", channel: Channels.name(@order.source))}
-        </span>
-        <button
-          id={"order-acknowledge-cancel-#{@order.id}"}
-          type="button"
-          class="staff-button staff-button-danger staff-button-xs ml-auto"
-          phx-click="acknowledge_cancel"
-          phx-value-id={@order.id}
-        >
-          {gettext("Got it")}
-        </button>
-      </div>
-
-      <p
-        :if={@crm_managed and Crm.manual_cancel_required?(@order)}
-        id={"order-crm-cancel-#{@order.id}"}
-        class="mx-3 sm:mx-4 mb-3 rounded-box bg-error/10 px-3 py-2 text-sm font-semibold text-error"
-      >
-        <.icon name="hero-exclamation-triangle" class="size-4" />
-        {gettext("Cancelled in %{channel}. Cancel order %{number} in %{crm} manually",
-          channel: Channels.name(@order.source),
-          number: @order.crm.external_number || @order.crm.external_id,
-          crm: crm_name(@order)
+  defp card_delivery(assigns) do
+    ~H"""
+    <div
+      :if={@order.fulfillment_type == :delivery and @status in [:accepted, :preparing, :ready]}
+      id={"delivery-promise-#{@order.id}"}
+      class="mx-3 sm:mx-4 mb-3 rounded-box border border-primary/20 bg-primary/5 p-3 text-sm"
+    >
+      <p :if={@order.promised_delivery_at} class="font-semibold">
+        Подтверждённое вручение до {Calendar.strftime(
+          LocalTime.local(@order.promised_delivery_at, @current_branch),
+          "%d.%m %H:%M"
         )}
       </p>
-
-      <div
-        :if={@crm_managed and (visible_crm_alert?(@order) or Crm.cash_closed?(@order))}
-        id={"order-crm-alert-#{@order.id}"}
-        class="mx-3 sm:mx-4 mb-3 space-y-2 rounded-box bg-error/10 px-3 py-2 text-sm text-error"
-      >
-        <p class="font-semibold">
-          <.icon name="hero-exclamation-triangle" class="size-4" />
-          {if Crm.cash_closed?(@order),
-            do: SyncState.cash_closed_alert(@current_branch.name, @order.crm.status == "failed"),
-            else: @order.crm.alert}
-        </p>
-        <p :if={Crm.cash_closed?(@order) and @crm_retry_at} id={"order-crm-retry-at-#{@order.id}"}>
-          {gettext("Next Frontpad attempt: %{time} (%{zone})",
-            time:
-              @crm_retry_at |> LocalTime.local(@order.branch_id) |> Calendar.strftime("%d.%m %H:%M"),
-            zone: LocalTime.timezone(@order.branch_id)
-          )}
-        </p>
-        <p :if={Crm.cash_closed?(@order) and @order.crm.status == "pending" and !@crm_retry_at}>
-          {gettext("Automatic Frontpad retry is not scheduled")}
-        </p>
-        <form
-          :if={@order.crm.status == "unknown" and @order.status not in [:cancelled, :completed]}
-          id={"order-crm-exists-#{@order.id}"}
-          phx-submit="crm_alert"
-          class="flex flex-wrap items-center gap-2"
-        >
-          <input type="hidden" name="order_id" value={@order.id} />
-          <input type="hidden" name="action" value="exists" />
-          <input
-            type="text"
-            name="number"
-            class="staff-input staff-input-xs w-32 text-base-content"
-            placeholder={gettext("Order number in the CRM")}
-          />
-          <button
-            type="submit"
-            class="staff-button staff-button-danger staff-button-xs staff-button-outline"
-          >
-            {gettext("The order is in the CRM")}
-          </button>
-        </form>
-        <form
-          :if={
-            @order.crm.status == "unknown" and is_nil(@order.crm.external_number) and
-              is_nil(@order.crm.external_id) and @order.status not in [:cancelled, :completed]
-          }
-          id={"order-crm-resend-form-#{@order.id}"}
-          phx-submit="crm_alert"
-          class="space-y-2"
-        >
-          <input type="hidden" name="order_id" value={@order.id} />
-          <input type="hidden" name="action" value="resend" />
-          <label class="flex items-start gap-2 text-xs">
-            <input
-              type="checkbox"
-              name="confirmed"
-              value="true"
-              required
-              class="staff-checkbox staff-checkbox-xs"
-            />
-            <span>{gettext("I checked the CRM and confirmed this order does not exist there.")}</span>
-          </label>
-          <button
-            id={"order-crm-resend-#{@order.id}"}
-            type="submit"
-            class="staff-button staff-button-danger staff-button-xs"
-          >
-            {gettext("Send again")}
-          </button>
-        </form>
-        <button
-          :if={@order.crm.status != "unknown" and !Crm.cash_closed?(@order)}
-          id={"order-crm-acknowledge-#{@order.id}"}
-          type="button"
-          class="staff-button staff-button-danger staff-button-xs"
-          phx-click="crm_alert"
-          phx-value-id={@order.id}
-          phx-value-action="acknowledge"
-        >
-          {gettext("Got it")}
-        </button>
-      </div>
-
-      <form
-        :if={
-          @crm_managed and
-            (@order.crm.status == "failed" or
-               (@order.crm.status == "pending" and Crm.alert?(@order) and
-                  !Crm.cash_closed?(@order))) and
-            Identity.can?(@current_staff, "orders.update")
-        }
-        id={"order-crm-retry-unsent-#{@order.id}"}
-        phx-submit="crm_alert"
-        class="mx-3 sm:mx-4 mb-3 rounded-box bg-warning/10 px-3 py-2"
+      <p :if={is_nil(@order.promised_delivery_at)} class="text-base-content/70">
+        Время вручения покупателю пока не подтверждено
+      </p>
+      <.form
+        :if={Identity.can?(@current_staff, "orders.update")}
+        for={@promise_form}
+        id={"delivery-promise-form-#{@order.id}"}
+        phx-submit="confirm_delivery_promise"
+        class="mt-2 flex flex-wrap items-end gap-2"
       >
         <input type="hidden" name="order_id" value={@order.id} />
-        <input type="hidden" name="action" value="retry_unsent" />
-        <button type="submit" class="staff-button staff-button-warning staff-button-xs">
-          {gettext("Send this order after checking the route")}
-        </button>
-      </form>
-
-      <footer class="order-card-footer px-3 sm:px-4 py-2.5 border-t border-base-200 flex flex-wrap items-center gap-2">
-        <span
-          :if={@expanded and (@order.checkout_platform || @order.source != "app")}
-          id={"order-source-#{@order.id}"}
-          class="order-card-chip staff-badge staff-badge-sm staff-badge-outline"
-        >
-          {source_label(@order)}
-        </span>
-        <.status_control
-          order={@order}
-          delivery={@delivery}
-          current_staff={@current_staff}
-          last={@last}
-          crm_managed={@crm_managed}
-          part={:secondary}
+        <.input
+          field={@promise_form[:at]}
+          type="datetime-local"
+          label="Вручим до (местное время)"
+          required
         />
-        <form
-          :if={@editable_payment}
-          id={"order-payment-#{@order.id}"}
-          phx-change="update_payment"
-          phx-value-order-id={@order.id}
-        >
-          <.input
-            id={"order-payment-method-#{@order.id}"}
-            name="payment_method"
-            type="select"
-            class="staff-select-sm font-medium"
-            aria-label={gettext("Payment")}
-            value={@order.payment_method}
-            options={[{gettext("Cash"), :cash}, {gettext("Card Offline"), :card_offline}]}
-          />
-        </form>
-        <span
-          :if={not @editable_payment}
-          class="order-card-chip staff-badge staff-badge-sm staff-badge-outline"
-        >
-          {if @order.payment_method == :online,
-            do: gettext("Online"),
-            else: OrderHelpers.payment_label(@order.payment_method)}
-        </span>
-        <.payment_badge :if={@expanded} order={@order} />
-        <span
-          :for={promotion <- @order.promotions}
-          class="order-card-chip staff-badge staff-badge-success staff-badge-sm whitespace-nowrap"
-          title={promotion.name}
-        >
-          <.icon name="hero-receipt-percent" class="size-3.5" />
-          {promotion.code || promotion.name}
-          <span :if={promotion.discount > 0}>−{promotion.discount}</span>
-        </span>
-        <div class="ml-auto flex items-center gap-1">
-          <.link
-            :if={
-              not @crm_managed and Identity.can?(@current_staff, "orders.create") and
-                Identity.can?(@current_staff, "orders.update")
-            }
-            navigate={~p"/staff/b/#{@current_branch}/orders/#{@order.id}/edit?#{@return_query}"}
-            class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
-            title={gettext("Edit Order")}
-          >
-            <.icon name="hero-pencil-square" class="size-5" />
-          </.link>
-          <button
-            :if={Identity.can?(@current_staff, "orders.delete")}
-            type="button"
-            phx-click="delete_click"
-            phx-value-id={@order.id}
-            class="staff-button staff-button-ghost staff-button-sm staff-icon-button text-error hover:bg-error/10"
-            title={gettext("Delete Order")}
-          >
-            <.icon name="hero-trash" class="size-5" />
-          </button>
-        </div>
-      </footer>
+        <.input
+          :if={@order.initial_promised_delivery_at}
+          field={@promise_form[:reason]}
+          type="text"
+          label="Причина изменения"
+          required
+        />
+        <.button variant="primary" type="submit" class="staff-button-sm">
+          {if(@order.initial_promised_delivery_at,
+            do: "Изменить обещание",
+            else: "Подтвердить обещание"
+          )}
+        </.button>
+      </.form>
+    </div>
 
-      <div
-        :if={@expanded && @order.idempotency_key}
-        id={"order-operation-#{@order.id}"}
-        class="order-card-detail-section px-3 sm:px-4 py-2 text-sm"
+    <OrderDelivery.panel
+      :if={
+        @delivery != nil or @yandex_claim != nil or
+          (Couriers.assignable?(@order) and (@own_couriers_enabled or @estimable))
+      }
+      order={@order}
+      delivery={@delivery}
+      yandex_claim={@yandex_claim}
+      couriers={@couriers}
+      estimable={@estimable}
+      own_couriers_enabled={@own_couriers_enabled}
+      searchable={@expanded}
+      can_manage={Identity.can?(@current_staff, "orders.update")}
+    />
+
+    <OrderDelivery.location
+      :if={@positions && OrderDelivery.tracked?(@delivery)}
+      order={@order}
+      delivery={@delivery}
+      positions={@positions}
+      pickup={@pickup}
+    />
+    """
+  end
+
+  defp card_alerts(assigns) do
+    ~H"""
+    <p
+      :if={@status == :cancelled and CancelReasons.description(@order)}
+      id={"order-cancel-reason-#{@order.id}"}
+      class="mx-3 sm:mx-4 mb-3 rounded-box bg-error/10 px-3 py-2 text-sm text-error"
+    >
+      <.icon name="hero-x-circle" class="size-4" />
+      {CancelReasons.description(@order)}
+    </p>
+
+    <div
+      :if={channel_cancel_unseen?(@order, @last)}
+      id={"order-channel-cancel-#{@order.id}"}
+      class="mx-3 sm:mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-box border border-error/40 bg-error/10 px-3 py-2 text-sm text-error"
+    >
+      <.icon name="hero-bell-alert" class="size-4" />
+      <span class="font-semibold">
+        {gettext("Cancelled by %{channel}", channel: Channels.name(@order.source))}
+      </span>
+      <.button
+        variant="danger"
+        id={"order-acknowledge-cancel-#{@order.id}"}
+        type="button"
+        class="staff-button-xs ml-auto"
+        phx-click="acknowledge_cancel"
+        phx-value-id={@order.id}
       >
-        <span class="font-medium">Идентификатор операции</span>
-        <code class="break-all font-mono">{@order.idempotency_key}</code>
-      </div>
-      <OrderPayments.payments
-        :if={@expanded}
-        order_id={@order.id}
-        branch_id={@order.branch_id}
-        payments={@order.payments}
-      />
-      <OrderReceipts.receipts
-        order_id={@order.id}
-        receipts={@order.receipts}
-        current_staff={@current_staff}
-        expanded={@expanded}
-      />
+        {gettext("Got it")}
+      </.button>
+    </div>
 
-      <section :if={@history != []} class={@expanded && "order-card-detail-section"}>
-        <h3 :if={@expanded} class="order-card-section-title">{gettext("Order history")}</h3>
-        <.history_table
-          :if={@expanded}
-          order={@order}
-          history={@history}
-          timezone={@timezone}
-          branch={@current_branch}
+    <p
+      :if={@crm_managed and Crm.manual_cancel_required?(@order)}
+      id={"order-crm-cancel-#{@order.id}"}
+      class="mx-3 sm:mx-4 mb-3 rounded-box bg-error/10 px-3 py-2 text-sm font-semibold text-error"
+    >
+      <.icon name="hero-exclamation-triangle" class="size-4" />
+      {gettext("Cancelled in %{channel}. Cancel order %{number} in %{crm} manually",
+        channel: Channels.name(@order.source),
+        number: @order.crm.external_number || @order.crm.external_id,
+        crm: crm_name(@order)
+      )}
+    </p>
+
+    <div
+      :if={@crm_managed and (visible_crm_alert?(@order) or Crm.cash_closed?(@order))}
+      id={"order-crm-alert-#{@order.id}"}
+      class="mx-3 sm:mx-4 mb-3 space-y-2 rounded-box bg-error/10 px-3 py-2 text-sm text-error"
+    >
+      <p class="font-semibold">
+        <.icon name="hero-exclamation-triangle" class="size-4" />
+        {if Crm.cash_closed?(@order),
+          do: SyncState.cash_closed_alert(@current_branch.name, @order.crm.status == "failed"),
+          else: @order.crm.alert}
+      </p>
+      <p :if={Crm.cash_closed?(@order) and @crm_retry_at} id={"order-crm-retry-at-#{@order.id}"}>
+        {gettext("Next Frontpad attempt: %{time} (%{zone})",
+          time: @crm_retry_at |> LocalTime.local(@current_branch) |> Calendar.strftime("%d.%m %H:%M"),
+          zone: @timezone
+        )}
+      </p>
+      <p :if={Crm.cash_closed?(@order) and @order.crm.status == "pending" and !@crm_retry_at}>
+        {gettext("Automatic Frontpad retry is not scheduled")}
+      </p>
+      <form
+        :if={@order.crm.status == "unknown" and @order.status not in [:cancelled, :completed]}
+        id={"order-crm-exists-#{@order.id}"}
+        phx-submit="crm_alert"
+        class="flex flex-wrap items-center gap-2"
+      >
+        <input type="hidden" name="order_id" value={@order.id} />
+        <input type="hidden" name="action" value="exists" />
+        <input
+          type="text"
+          name="number"
+          class="staff-input staff-input-xs w-32 text-base-content"
+          placeholder={gettext("Order number in the CRM")}
         />
-        <ol
-          :if={!@expanded}
-          id={"order-history-#{@order.id}"}
-          class="px-3 sm:px-4 py-2 border-t border-base-200 flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/60"
-          aria-label={gettext("Order history")}
+        <.button
+          type="submit"
+          variant="danger"
+          class="staff-button-xs"
         >
-          <li
-            :for={transition <- @history}
-            id={"order-transition-#{transition.id}"}
-            class={[
-              "flex flex-wrap items-center gap-1",
-              transition.reverted_at && "line-through opacity-60"
-            ]}
-            title={
-              transition.revert_reason &&
-                gettext("Reverted: %{reason}", reason: transition.revert_reason)
-            }
-          >
-            <span class={["size-1.5 rounded-full", OrderHelpers.status_dot(transition.to)]} />
-            <span class="font-medium text-base-content/80">
-              {OrderHelpers.status_label(transition.to)}
-            </span>
-            <span class="tabular-nums">{OrderHelpers.local_time(transition.inserted_at, @timezone)}</span>
-          </li>
-        </ol>
-      </section>
-    </article>
+          {gettext("The order is in the CRM")}
+        </.button>
+      </form>
+      <form
+        :if={
+          @order.crm.status == "unknown" and is_nil(@order.crm.external_number) and
+            is_nil(@order.crm.external_id) and @order.status not in [:cancelled, :completed]
+        }
+        id={"order-crm-resend-form-#{@order.id}"}
+        phx-submit="crm_alert"
+        class="space-y-2"
+      >
+        <input type="hidden" name="order_id" value={@order.id} />
+        <input type="hidden" name="action" value="resend" />
+        <label class="flex items-start gap-2 text-xs">
+          <input
+            type="checkbox"
+            name="confirmed"
+            value="true"
+            required
+            class="staff-checkbox staff-checkbox-xs"
+          />
+          <span>{gettext("I checked the CRM and confirmed this order does not exist there.")}</span>
+        </label>
+        <.button
+          variant="danger"
+          id={"order-crm-resend-#{@order.id}"}
+          type="submit"
+          class="staff-button-xs"
+        >
+          {gettext("Send again")}
+        </.button>
+      </form>
+      <.button
+        :if={@order.crm.status != "unknown" and !Crm.cash_closed?(@order)}
+        variant="danger"
+        id={"order-crm-acknowledge-#{@order.id}"}
+        type="button"
+        class="staff-button-xs"
+        phx-click="crm_alert"
+        phx-value-id={@order.id}
+        phx-value-action="acknowledge"
+      >
+        {gettext("Got it")}
+      </.button>
+    </div>
+
+    <form
+      :if={
+        @crm_managed and
+          (@order.crm.status == "failed" or
+             (@order.crm.status == "pending" and Crm.alert?(@order) and
+                !Crm.cash_closed?(@order))) and
+          Identity.can?(@current_staff, "orders.update")
+      }
+      id={"order-crm-retry-unsent-#{@order.id}"}
+      phx-submit="crm_alert"
+      class="mx-3 sm:mx-4 mb-3 rounded-box bg-warning/10 px-3 py-2"
+    >
+      <input type="hidden" name="order_id" value={@order.id} />
+      <input type="hidden" name="action" value="retry_unsent" />
+      <.button variant="outline" type="submit" class="staff-button-warning staff-button-xs">
+        {gettext("Send this order after checking the route")}
+      </.button>
+    </form>
+    """
+  end
+
+  defp card_actions(assigns) do
+    ~H"""
+    <footer class="order-card-footer px-3 sm:px-4 py-2.5 border-t border-base-200 flex flex-wrap items-center gap-2">
+      <span
+        :if={@expanded and (@order.checkout_platform || @order.source != "app")}
+        id={"order-source-#{@order.id}"}
+        class="order-card-chip staff-badge staff-badge-sm staff-badge-outline"
+      >
+        {source_label(@order)}
+      </span>
+      <.status_control
+        order={@order}
+        delivery={@delivery}
+        current_staff={@current_staff}
+        last={@last}
+        crm_managed={@crm_managed}
+        part={:secondary}
+      />
+      <form
+        :if={@editable_payment}
+        id={"order-payment-#{@order.id}"}
+        phx-change="update_payment"
+        phx-value-order-id={@order.id}
+      >
+        <.input
+          id={"order-payment-method-#{@order.id}"}
+          name="payment_method"
+          type="select"
+          class="staff-select-sm font-medium"
+          aria-label={gettext("Payment")}
+          value={@order.payment_method}
+          options={[{gettext("Cash"), :cash}, {gettext("Card Offline"), :card_offline}]}
+        />
+      </form>
+      <span
+        :if={not @editable_payment}
+        class="order-card-chip staff-badge staff-badge-sm staff-badge-outline"
+      >
+        {if @order.payment_method == :online,
+          do: gettext("Online"),
+          else: OrderHelpers.payment_label(@order.payment_method)}
+      </span>
+      <.payment_badge :if={@expanded} order={@order} />
+      <span
+        :for={promotion <- @order.promotions}
+        class="order-card-chip staff-badge staff-badge-success staff-badge-sm whitespace-nowrap"
+        title={promotion.name}
+      >
+        <.icon name="hero-receipt-percent" class="size-3.5" />
+        {promotion.code || promotion.name}
+        <span :if={promotion.discount > 0}>−{promotion.discount}</span>
+      </span>
+      <div class="ml-auto flex items-center gap-1">
+        <.button
+          :if={
+            not @crm_managed and Identity.can?(@current_staff, "orders.create") and
+              Identity.can?(@current_staff, "orders.update")
+          }
+          variant="icon"
+          navigate={~p"/staff/b/#{@current_branch}/orders/#{@order.id}/edit?#{@return_query}"}
+          class="staff-button-sm"
+          title={gettext("Edit Order")}
+        >
+          <.icon name="hero-pencil-square" class="size-5" />
+        </.button>
+        <.button
+          :if={Identity.can?(@current_staff, "orders.delete")}
+          variant="icon"
+          type="button"
+          phx-click="delete_click"
+          phx-value-id={@order.id}
+          class="staff-button-sm text-error hover:bg-error/10"
+          title={gettext("Delete Order")}
+        >
+          <.icon name="hero-trash" class="size-5" />
+        </.button>
+      </div>
+    </footer>
+    """
+  end
+
+  defp card_audit(assigns) do
+    ~H"""
+    <div
+      :if={@expanded && @order.idempotency_key}
+      id={"order-operation-#{@order.id}"}
+      class="order-card-detail-section px-3 sm:px-4 py-2 text-sm"
+    >
+      <span class="font-medium">Идентификатор операции</span>
+      <code class="break-all font-mono">{@order.idempotency_key}</code>
+    </div>
+    <OrderPayments.payments
+      :if={@expanded}
+      order_id={@order.id}
+      branch_id={@order.branch_id}
+      payments={@order.payments}
+    />
+    <OrderReceipts.receipts
+      order_id={@order.id}
+      receipts={@order.receipts}
+      current_staff={@current_staff}
+      expanded={@expanded}
+    />
+
+    <section :if={@history != []} class={@expanded && "order-card-detail-section"}>
+      <h3 :if={@expanded} class="order-card-section-title">{gettext("Order history")}</h3>
+      <.history_table
+        :if={@expanded}
+        order={@order}
+        history={@history}
+        timezone={@timezone}
+        branch={@current_branch}
+      />
+      <ol
+        :if={!@expanded}
+        id={"order-history-#{@order.id}"}
+        class="px-3 sm:px-4 py-2 border-t border-base-200 flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/60"
+        aria-label={gettext("Order history")}
+      >
+        <li
+          :for={transition <- @history}
+          id={"order-transition-#{transition.id}"}
+          class={[
+            "flex flex-wrap items-center gap-1",
+            transition.reverted_at && "line-through opacity-60"
+          ]}
+          title={
+            transition.revert_reason &&
+              gettext("Reverted: %{reason}", reason: transition.revert_reason)
+          }
+        >
+          <span class={["size-1.5 rounded-full", OrderHelpers.status_dot(transition.to)]} />
+          <span class="font-medium text-base-content/80">
+            {OrderHelpers.status_label(transition.to)}
+          </span>
+          <span class="tabular-nums">{OrderHelpers.local_time(transition.inserted_at, @timezone)}</span>
+        </li>
+      </ol>
+    </section>
     """
   end
 
@@ -786,6 +814,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
   attr :order, :map, required: true
   attr :can_check_code, :boolean, default: false
   attr :address, :string, required: true
+  attr :current_branch, :map, required: true
 
   defp fulfillment(assigns) do
     courier = channel_detail(assigns.order, "courier")
@@ -849,9 +878,9 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
           aria-label={gettext("Courier code")}
           class="staff-input staff-input-xs w-32 font-mono"
         />
-        <button type="submit" class="staff-button staff-button-xs" phx-disable-with="…">
+        <.button variant="outline" type="submit" class="staff-button-xs" phx-disable-with="…">
           {gettext("Check the code")}
-        </button>
+        </.button>
       </form>
       <p
         :if={@feedback}
@@ -871,7 +900,7 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
       <p :if={@order.cook_by} class="flex gap-1.5 text-base-content/80">
         <.icon name="hero-clock" class="size-4 shrink-0 text-base-content/40" />
         {gettext("Prepare by:")} {@order.cook_by
-        |> LocalTime.local(@order.branch_id)
+        |> LocalTime.local(@current_branch)
         |> Calendar.strftime("%d.%m %H:%M")}
       </p>
       <p
@@ -994,18 +1023,19 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
       order={@order}
       name={crm_name(@order)}
     />
-    <button
+    <.button
       :if={@next && @part in [:next, :heading]}
+      variant="primary"
       type="button"
       id={"order-next-#{@order.id}"}
-      class="staff-button staff-button-sm staff-button-primary"
+      class="staff-button-sm"
       phx-click="advance"
       phx-value-order-id={@order.id}
       phx-value-to={elem(@next, 0)}
       phx-disable-with={gettext("Saving…")}
     >
       <.icon name="hero-arrow-right-circle" class="size-4" /> {elem(@next, 1)}
-    </button>
+    </.button>
     <details :if={@manual_step && @part in [:next, :heading]} class="w-full">
       <summary class="staff-button staff-button-sm staff-button-outline">
         {manual_delivery_label(@manual_step)}
@@ -1028,32 +1058,32 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCardComponent do
             maxlength="300"
           />
         </label>
-        <button type="submit" class="staff-button staff-button-sm staff-button-primary">{gettext(
-          "Confirm"
-        )}</button>
+        <.button variant="primary" type="submit" class="staff-button-sm">{gettext("Confirm")}</.button>
       </form>
     </details>
-    <button
+    <.button
       :if={@can_cancel and @part == :secondary}
+      variant="outline"
       type="button"
       id={"order-cancel-#{@order.id}"}
-      class="staff-button staff-button-sm staff-button-ghost text-error hover:bg-error/10"
+      class="staff-button-sm text-error hover:bg-error/10"
       phx-click="cancel_click"
       phx-value-order-id={@order.id}
     >
       <.icon name="hero-x-circle" class="size-4" /> {gettext("Cancel")}
-    </button>
-    <button
+    </.button>
+    <.button
       :if={@can_revert and @part == :secondary}
+      variant="icon"
       type="button"
       id={"order-revert-#{@order.id}"}
-      class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
+      class="staff-button-sm"
       phx-click="revert_click"
       phx-value-order-id={@order.id}
       title={gettext("Revert to «%{status}»", status: OrderHelpers.status_label(@last.from))}
     >
       <.icon name="hero-arrow-uturn-left" class="size-4" />
-    </button>
+    </.button>
     """
   end
 

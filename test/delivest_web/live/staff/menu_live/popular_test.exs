@@ -27,7 +27,9 @@ defmodule DelivestWeb.Staff.MenuLive.PopularTest do
              )
            ) == 1
 
-    assert Enum.empty?(LazyHTML.query(document, "#staff-header #staff-section-navigation"))
+    assert Enum.count(LazyHTML.query(document, "#staff-header #staff-section-navigation")) == 1
+    assert Enum.count(LazyHTML.query(document, "#staff-section-navigation")) == 1
+    assert Enum.count(LazyHTML.query(document, "#staff-header-page-title")) == 1
   end
 
   test "popular page uses one shared navigation and authorized header Save action", %{conn: conn} do
@@ -44,11 +46,11 @@ defmodule DelivestWeb.Staff.MenuLive.PopularTest do
              "#staff-context-navigation #staff-section-navigation #product-section-tab-collections[aria-current='page']"
            )
 
-    assert has_element?(lv, "main #popular-toolbar h1:not(.sr-only)", "Popular products")
+    assert has_element?(lv, "#staff-header-page-title", "Popular products")
 
     assert has_element?(
              lv,
-             "#popular-toolbar a[href='/staff/b/#{branch.slug}/products/collections'][aria-label='Back']"
+             "#staff-header .staff-header-back[href='/staff/b/#{branch.slug}/products/collections'][aria-label='Back']"
            )
 
     refute has_element?(lv, "#collections-tab-popular")

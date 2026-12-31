@@ -5,6 +5,7 @@ defmodule Delivest.Oms.Orders.IdempotencyConcurrencyTest do
   import Ecto.Query
 
   alias Delivest.Oms.{Cart, Carts, Order, Orders}
+  alias Delivest.Payments.Payment
   alias Delivest.Repo
   alias Ecto.Adapters.SQL.Sandbox
 
@@ -112,6 +113,20 @@ defmodule Delivest.Oms.Orders.IdempotencyConcurrencyTest do
 
     Sandbox.unboxed_run(Repo, fn ->
       assert Repo.aggregate(from(o in Order, where: o.cart_id == ^cart.id), :count) == 1
+
+      order = Repo.one!(from o in Order, where: o.cart_id == ^cart.id)
+      payment = Repo.one!(from p in Payment, where: p.order_id == ^order.id)
+      assert payment.amount == order.total_amount
+      assert Repo.aggregate(from(p in Payment, where: p.order_id == ^order.id), :count) == 1
+
+      changed_opts = put_in(opts, [:idempotency, :fingerprint], "different")
+
+      assert {:error, :idempotency, :idempotency_conflict} =
+               Orders.create_order(attrs, changed_opts)
+
+      assert Repo.get!(Order, order.id).total_amount == order.total_amount
+      assert Repo.get!(Payment, payment.id).amount == payment.amount
+      assert Repo.aggregate(from(p in Payment, where: p.order_id == ^order.id), :count) == 1
     end)
   end
 end

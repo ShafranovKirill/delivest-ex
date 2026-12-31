@@ -112,14 +112,14 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
     assign(socket, shown: BranchProducts.filter(products, search, & &1.suggested))
   end
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/products/collections"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar
-      id="suggested-toolbar"
-      title={gettext("Recommended")}
-      show_title
-      back={~p"/staff/b/#{@current_branch}/products/collections"}
-    >
+    <.page_toolbar id="suggested-toolbar">
       <:filters>
         <.filter_bar
           id="suggested-filter"
@@ -131,13 +131,14 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
         />
       </:filters>
       <:primary_action>
-        <button
+        <.button
           :if={@can_edit}
+          variant="primary"
           id="suggested-add-products"
           type="button"
-          class="staff-button staff-button-primary staff-button-sm"
+          class="staff-button-sm"
           phx-click={JS.push_focus() |> JS.push("open_picker")}
-        >{gettext("Add products")}</button>
+        >{gettext("Add products")}</.button>
       </:primary_action>
     </.page_toolbar>
     """
@@ -160,13 +161,13 @@ defmodule DelivestWeb.Staff.ProductLive.Suggested do
           <span :if={product.suggested} class="staff-badge staff-badge-ghost">{gettext("Recommended")}</span>
         </:col>
         <:action :let={product} :if={@can_edit}>
-          <button
+          <.button
+            variant="outline"
             type="button"
-            class="staff-button staff-button-ghost"
             phx-click="remove"
             phx-value-id={product.id}
             aria-label={gettext("Remove")}
-          >{gettext("Remove")}</button>
+          >{gettext("Remove")}</.button>
         </:action>
       </.table>
       <.live_component

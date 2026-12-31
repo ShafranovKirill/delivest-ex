@@ -44,6 +44,54 @@ defmodule Delivest.SiteSnapshotTest do
     assert Repo.aggregate(Product, :count) == 1
   end
 
+  test "local catalog restore does not change an unrelated branch version" do
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    source = insert(:branch)
+    target = insert(:branch)
+    unrelated = insert(:branch)
+    category = insert(:category)
+
+    assert {:ok, _} =
+             Relations.create_relation(Repo, "Branch", source.id, "Category", category.id)
+
+    assert {:ok, archive} = SiteSnapshot.export(staff, source.id)
+
+    source
+    |> Delivest.Identity.Branch.changeset(%{
+      name: "Source after #{String.slice(source.id, 0, 8)}"
+    })
+    |> Repo.update!()
+
+    before_target = Repo.reload!(target).catalog_version
+    before_unrelated = Repo.reload!(unrelated).catalog_version
+    assert {:ok, _} = SiteSnapshot.import(staff, target.id, archive)
+
+    assert Repo.reload!(target).catalog_version > before_target
+    assert Repo.reload!(unrelated).catalog_version == before_unrelated
+    assert Relations.related?("Branch", source.id, "Category", category.id)
+    refute Relations.related?("Branch", target.id, "Category", category.id)
+  end
+
+  test "restore rejects a revoked actor without changing the catalog" do
+    role = insert(:role, permissions: ["admin"])
+    staff = insert(:staff, role: role)
+    source = insert(:branch)
+    target = insert(:branch)
+    category = insert(:category)
+
+    assert {:ok, _} =
+             Relations.create_relation(Repo, "Branch", source.id, "Category", category.id)
+
+    assert {:ok, archive} = SiteSnapshot.export(staff, source.id)
+    before_version = Repo.reload!(target).catalog_version
+
+    role |> Ecto.Changeset.change(permissions: []) |> Repo.update!()
+
+    assert {:error, :forbidden} = SiteSnapshot.import(staff, target.id, archive)
+    assert Repo.reload!(target).catalog_version == before_version
+    refute Relations.related?("Branch", target.id, "Category", category.id)
+  end
+
   test "round-trips printing settings and rejects unknown preset fields" do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     source = insert(:branch)

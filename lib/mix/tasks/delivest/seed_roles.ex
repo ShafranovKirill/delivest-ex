@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Delivest.SeedRoles do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
 
   alias Delivest.Identity.RolePresets

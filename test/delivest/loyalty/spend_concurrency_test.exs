@@ -82,6 +82,78 @@ defmodule Delivest.Loyalty.SpendConcurrencyTest do
                  :count
                ) == 1
       end)
+
+      redeemed_order =
+        Sandbox.unboxed_run(Repo, fn ->
+          redeem = Repo.get_by!(Entry, client_id: client.id, kind: :redeem)
+          Enum.find(orders, &(&1.id == redeem.order_id))
+        end)
+
+      assert {:ok, %Entry{id: redeem_id}} =
+               Sandbox.unboxed_run(Repo, fn -> Loyalty.spend(redeemed_order) end)
+
+      parent = self()
+
+      holder =
+        Task.async(fn ->
+          Sandbox.unboxed_run(Repo, fn ->
+            Repo.transaction(fn ->
+              Ecto.Adapters.SQL.query!(
+                Repo,
+                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                ["loyalty_order:#{redeemed_order.id}"]
+              )
+
+              send(parent, :order_locked)
+
+              receive do
+                :release_order -> :ok
+              end
+            end)
+          end)
+        end)
+
+      assert_receive :order_locked, 5_000
+
+      refund_tasks =
+        for _ <- 1..2 do
+          Task.async(fn ->
+            send(parent, {:refund_ready, self()})
+
+            receive do
+              :refund ->
+                Sandbox.unboxed_run(Repo, fn ->
+                  Loyalty.refund(%{redeemed_order | points_spent: 40})
+                end)
+            end
+          end)
+        end
+
+      for _ <- refund_tasks, do: assert_receive({:refund_ready, _pid}, 5_000)
+      Enum.each(refund_tasks, &send(&1.pid, :refund))
+      send(holder.pid, :release_order)
+      assert {:ok, :ok} = Task.await(holder, 10_000)
+
+      refunds = Task.await_many(refund_tasks, 10_000)
+      assert Enum.count(refunds, &match?({:ok, %Entry{}}, &1)) == 1
+      assert Enum.count(refunds, &(&1 == {:ok, nil})) == 1
+
+      Sandbox.unboxed_run(Repo, fn ->
+        assert Loyalty.balance(client.id) == 100
+        assert Repo.get!(Entry, redeem_id).amount == -80
+        assert Repo.get_by!(Entry, client_id: client.id, kind: :adjust).remaining == 20
+
+        assert %Entry{amount: 80, remaining: 80} =
+                 Repo.get_by!(Entry, client_id: client.id, kind: :refund)
+
+        assert Repo.aggregate(
+                 from(e in Entry, where: e.client_id == ^client.id and e.kind == :refund),
+                 :count
+               ) == 1
+      end)
+
+      assert {:ok, %Entry{id: ^redeem_id}} =
+               Sandbox.unboxed_run(Repo, fn -> Loyalty.spend(redeemed_order) end)
     after
       Sandbox.unboxed_run(Repo, fn ->
         Repo.delete_all(from e in Entry, where: e.client_id == ^client.id)

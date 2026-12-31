@@ -19,15 +19,16 @@ defmodule DelivestWeb.Staff.MediaComponents do
           </div>
         </div>
         <div :if={!@readonly} class="flex-1">
-          <button
+          <.button
+            variant="outline"
             type="button"
             phx-click="open_upload_modal"
             phx-target={@target}
-            class="staff-button staff-button-outline staff-button-sm"
+            class="staff-button-sm"
           >
             <.icon name="hero-photo" class="size-4" />
             {if @media, do: gettext("Change Image"), else: gettext("Upload Image")}
-          </button>
+          </.button>
           <p class="mt-1 text-xs text-base-content/60">{gettext("PNG, JPG, WEBP up to 5MB")}</p>
         </div>
       </div>

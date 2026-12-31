@@ -4,6 +4,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.Setup do
   alias Delivest.Integrations.{Channels, Crm, Frontpad}
   alias Delivest.Integrations.Crm.BranchSettings
   alias DelivestWeb.Staff.OrderLive.OrderHelpers
+  alias DelivestWeb.Staff.SectionTabs
 
   attr :form, Phoenix.HTML.Form, required: true
   attr :crm, BranchSettings, required: true
@@ -20,7 +21,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.Setup do
       phx-submit="save"
       class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
     >
-      <fieldset disabled={!@can_edit} class="space-y-4">
+      <div class="space-y-4">
         <p
           :if={@active_provider && @active_provider != :frontpad}
           id="frontpad-provider-switch"
@@ -33,137 +34,159 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.Setup do
         </p>
 
         <.inputs_for :let={frontpad} field={@form[:frontpad]}>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <.input
-              field={frontpad[:api_key]}
-              type="password"
-              value=""
-              autocomplete="new-password"
-              placeholder={if(api_key?(@crm), do: gettext("Saved key ••••••••"), else: "")}
-              label={gettext("Frontpad API Key")}
-            />
-            <.input field={frontpad[:affiliate]} type="text" label={gettext("Frontpad Branch ID")} />
-          </div>
+          <SectionTabs.section_tabs id="frontpad-sections" label={gettext("Frontpad settings")}>
+            <:panel key="connection" label={gettext("Connection")}>
+              <fieldset disabled={!@can_edit}>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <.input
+                    field={frontpad[:api_key]}
+                    type="password"
+                    value=""
+                    autocomplete="new-password"
+                    placeholder={if(api_key?(@crm), do: gettext("Saved key ••••••••"), else: "")}
+                    label={gettext("Frontpad API Key")}
+                  />
+                  <.input
+                    field={frontpad[:affiliate]}
+                    type="text"
+                    label={gettext("Frontpad Branch ID")}
+                  />
+                </div>
+              </fieldset>
+            </:panel>
+            <:panel key="sending" label={gettext("Sending orders")}>
+              <fieldset disabled={!@can_edit}>
+                <div class="space-y-1">
+                  <.input
+                    field={frontpad[:price_override]}
+                    type="checkbox"
+                    label={gettext("Send discounted prices to Frontpad")}
+                  />
+                  <p class="text-xs text-base-content/60">
+                    {gettext(
+                      "Enable only when «price change on order» is turned on for products in Frontpad. Otherwise the order discount is sent as a single amount."
+                    )}
+                  </p>
+                </div>
 
-          <div class="space-y-1">
-            <.input
-              field={frontpad[:price_override]}
-              type="checkbox"
-              label={gettext("Send discounted prices to Frontpad")}
-            />
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Enable only when «price change on order» is turned on for products in Frontpad. Otherwise the order discount is sent as a single amount."
-              )}
-            </p>
-          </div>
+                <div class="space-y-1">
+                  <.input
+                    field={frontpad[:delivery_article]}
+                    type="text"
+                    inputmode="numeric"
+                    label={gettext("Delivery article")}
+                  />
+                  <p class="text-xs text-base-content/60">
+                    {gettext(
+                      "Article of the «Delivery» product in Frontpad with «price change on order» turned on. The delivery price goes as its line. Without it the price is written into the order note."
+                    )}
+                  </p>
+                </div>
 
-          <div class="space-y-1">
-            <.input
-              field={frontpad[:delivery_article]}
-              type="text"
-              inputmode="numeric"
-              label={gettext("Delivery article")}
-            />
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Article of the «Delivery» product in Frontpad with «price change on order» turned on. The delivery price goes as its line. Without it the price is written into the order note."
-              )}
-            </p>
-          </div>
+                <div class="space-y-1">
+                  <.input
+                    field={frontpad[:sync_stops]}
+                    type="checkbox"
+                    label={gettext("Take the stop list from Frontpad")}
+                  />
+                  <p class="text-xs text-base-content/60">
+                    {gettext(
+                      "Every 10 minutes products from the Frontpad stop list become unavailable in the app. They are lifted in Frontpad."
+                    )}
+                  </p>
+                </div>
+              </fieldset>
+            </:panel>
+            <:panel key="statuses" label={gettext("Statuses")}>
+              <fieldset disabled={!@can_edit}>
+                <div class="space-y-1">
+                  <.input
+                    field={frontpad[:status_reconciliation]}
+                    type="checkbox"
+                    label={gettext("Check Frontpad order status before closing")}
+                  />
+                  <p class="text-xs text-base-content/60">
+                    {gettext(
+                      "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. At closing, we cancel an order that has not reached Ready if Frontpad confirms it is still not ready or cannot find it. Paid orders and orders with a payment in progress require manual review."
+                    )}
+                  </p>
+                </div>
 
-          <div class="space-y-1">
-            <.input
-              field={frontpad[:sync_stops]}
-              type="checkbox"
-              label={gettext("Take the stop list from Frontpad")}
-            />
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Every 10 minutes products from the Frontpad stop list become unavailable in the app. They are lifted in Frontpad."
-              )}
-            </p>
-          </div>
-
-          <div class="space-y-1">
-            <.input
-              field={frontpad[:status_reconciliation]}
-              type="checkbox"
-              label={gettext("Check Frontpad order status before closing")}
-            />
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "With Frontpad approval, we check a confirmed order 30 minutes after its deadline and again at closing. At closing, we cancel an order that has not reached Ready if Frontpad confirms it is still not ready or cannot find it. Paid orders and orders with a payment in progress require manual review."
-              )}
-            </p>
-          </div>
-
-          <div class="space-y-2">
-            <p class="text-sm font-medium">{gettext("Frontpad status codes")}</p>
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Codes from the Frontpad status reference. Customers see the matching status of their order."
-              )}
-            </p>
-            <.inputs_for :let={codes} field={frontpad[:statuses]}>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-6">
-                <.input
-                  :for={status <- Frontpad.StatusCodes.statuses()}
-                  field={codes[status]}
-                  type="text"
-                  inputmode="numeric"
-                  label={OrderHelpers.status_label(status)}
-                />
-              </div>
-            </.inputs_for>
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Frontpad reports at most %{count} statuses per order. If all are filled, «Confirmed» is not reported: the app marks the order confirmed once Frontpad takes it.",
-                count: Frontpad.StatusCodes.hook_limit()
-              )}
-            </p>
-          </div>
-
-          <div id="frontpad-payments" class="space-y-2">
-            <p class="text-sm font-medium">{gettext("Frontpad payment codes")}</p>
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Codes from the Frontpad «Payment options» reference. Empty: cash is 1, card is 2, online payment goes as card."
-              )}
-            </p>
-            <.inputs_for :let={codes} field={frontpad[:payments]}>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-6">
-                <.input
-                  :for={method <- Frontpad.PaymentCodes.methods()}
-                  field={codes[method]}
-                  type="text"
-                  inputmode="numeric"
-                  placeholder={Frontpad.PaymentCodes.default(method)}
-                  label={OrderHelpers.payment_label(method)}
-                />
-              </div>
-            </.inputs_for>
-          </div>
-
-          <div id="frontpad-tags" class="space-y-2">
-            <p class="text-sm font-medium">{gettext("Frontpad order marks")}</p>
-            <p class="text-xs text-base-content/60">
-              {gettext(
-                "Codes from the Frontpad «Order marks» reference. The order gets the mark of its source and, if paid online, the paid mark. Leave empty to send no mark."
-              )}
-            </p>
-            <.inputs_for :let={codes} field={frontpad[:tags]}>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-6">
-                <.input
-                  :for={mark <- Frontpad.TagCodes.marks()}
-                  field={codes[mark]}
-                  type="text"
-                  inputmode="numeric"
-                  label={mark_label(mark)}
-                />
-              </div>
-            </.inputs_for>
-          </div>
+                <div class="space-y-2">
+                  <p class="text-sm font-medium">{gettext("Frontpad status codes")}</p>
+                  <p class="text-xs text-base-content/60">
+                    {gettext(
+                      "Codes from the Frontpad status reference. Customers see the matching status of their order."
+                    )}
+                  </p>
+                  <.inputs_for :let={codes} field={frontpad[:statuses]}>
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-6">
+                      <.input
+                        :for={status <- Frontpad.StatusCodes.statuses()}
+                        field={codes[status]}
+                        type="text"
+                        inputmode="numeric"
+                        label={OrderHelpers.status_label(status)}
+                      />
+                    </div>
+                  </.inputs_for>
+                  <p class="text-xs text-base-content/60">
+                    {gettext(
+                      "Frontpad reports at most %{count} statuses per order. If all are filled, «Confirmed» is not reported: the app marks the order confirmed once Frontpad takes it.",
+                      count: Frontpad.StatusCodes.hook_limit()
+                    )}
+                  </p>
+                </div>
+              </fieldset>
+            </:panel>
+            <:panel key="payments" label={gettext("Payment methods")}>
+              <fieldset disabled={!@can_edit}>
+                <div id="frontpad-payments" class="space-y-2">
+                  <p class="text-sm font-medium">{gettext("Frontpad payment codes")}</p>
+                  <p class="text-xs text-base-content/60">
+                    {gettext(
+                      "Codes from the Frontpad «Payment options» reference. Empty: cash is 1, card is 2, online payment goes as card."
+                    )}
+                  </p>
+                  <.inputs_for :let={codes} field={frontpad[:payments]}>
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-6">
+                      <.input
+                        :for={method <- Frontpad.PaymentCodes.methods()}
+                        field={codes[method]}
+                        type="text"
+                        inputmode="numeric"
+                        placeholder={Frontpad.PaymentCodes.default(method)}
+                        label={OrderHelpers.payment_label(method)}
+                      />
+                    </div>
+                  </.inputs_for>
+                </div>
+              </fieldset>
+            </:panel>
+            <:panel key="tags" label={gettext("Order marks")}>
+              <fieldset disabled={!@can_edit}>
+                <div id="frontpad-tags" class="space-y-2">
+                  <p class="text-sm font-medium">{gettext("Frontpad order marks")}</p>
+                  <p class="text-xs text-base-content/60">
+                    {gettext(
+                      "Codes from the Frontpad «Order marks» reference. The order gets the mark of its source and, if paid online, the paid mark. Leave empty to send no mark."
+                    )}
+                  </p>
+                  <.inputs_for :let={codes} field={frontpad[:tags]}>
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-6">
+                      <.input
+                        :for={mark <- Frontpad.TagCodes.marks()}
+                        field={codes[mark]}
+                        type="text"
+                        inputmode="numeric"
+                        label={mark_label(mark)}
+                      />
+                    </div>
+                  </.inputs_for>
+                </div>
+              </fieldset>
+            </:panel>
+          </SectionTabs.section_tabs>
         </.inputs_for>
 
         <div :if={@crm.frontpad.webhook_token} id="frontpad-webhook" class="space-y-1">
@@ -172,7 +195,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad.Setup do
             {Frontpad.webhook_url(@crm.frontpad.webhook_token)}
           </code>
         </div>
-      </fieldset>
+      </div>
     </.form>
     """
   end

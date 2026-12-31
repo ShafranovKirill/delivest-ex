@@ -28,27 +28,29 @@ defmodule DelivestWeb.Staff.OrderLive.Components.FooterComponent do
           </p>
         </div>
         <div class="flex items-center gap-1.5">
-          <button
+          <.button
+            variant="outline"
             type="button"
             phx-click="switch_tab"
             phx-value-tab="cart"
-            class="staff-button staff-button-outline staff-icon-button lg:hidden"
+            class="staff-icon-button lg:hidden"
             aria-label={gettext("Back")}
           >
             <.icon name="hero-arrow-left" class="size-4" />
-          </button>
-          <button
+          </.button>
+          <.button
+            variant="primary"
             type="submit"
             form="order-details-form"
             phx-disable-with={gettext("Saving…")}
             disabled={@cart.items == []}
-            class="staff-button staff-button-primary justify-center h-11 px-3 sm:px-4"
+            class="justify-center h-11 px-3 sm:px-4"
           >
             <span class="flex items-center gap-1.5">
               <.icon name="hero-check" class="size-5" />
               {if @is_edit, do: gettext("Save Changes"), else: gettext("Submit Order")}
             </span>
-          </button>
+          </.button>
         </div>
       </div>
     </div>

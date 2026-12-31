@@ -7,14 +7,15 @@ defmodule Delivest.Integrations.Crm.ConfirmWorker do
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.{Availability, Crm}
   alias Delivest.Integrations.Crm.SyncState
-  alias Delivest.Oms.{Order, Orders}
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
   alias Delivest.Repo
 
   @max_attempts 3
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"order_id" => order_id}}) do
-    case Orders.get_order(order_id) do
+    case Oms.get_order(order_id) do
       %Order{crm: %{status: "confirming"}} = order -> unconfirmed(order)
       _ -> :ok
     end

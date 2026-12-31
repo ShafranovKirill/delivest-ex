@@ -38,10 +38,11 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaAccess do
         </dd>
       </dl>
 
-      <button
+      <.button
+        variant="outline"
         id="yandex-eda-rotate"
         type="button"
-        class="staff-button staff-button-sm"
+        class="staff-button-sm"
         phx-click={if Settings.credentials?(@settings), do: "open_rotation", else: "rotate"}
         phx-disable-with={gettext("Saving...")}
       >
@@ -49,7 +50,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaAccess do
         {if Settings.credentials?(@settings),
           do: gettext("Generate a new secret"),
           else: gettext("Generate access")}
-      </button>
+      </.button>
 
       <dialog
         :if={@dialog_open}
@@ -73,21 +74,21 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaAccess do
             phx-submit="rotate"
             class="flex flex-wrap justify-end gap-2"
           >
-            <button
+            <.button
+              variant="outline"
               type="button"
               phx-click="close_rotation"
               data-staff-dialog-cancel
-              class="staff-button staff-button-outline"
             >
               {gettext("Cancel")}
-            </button>
-            <button
+            </.button>
+            <.button
+              variant="danger"
               type="submit"
-              class="staff-button staff-button-danger"
               phx-disable-with={gettext("Saving...")}
             >
               {gettext("Generate a new secret")}
-            </button>
+            </.button>
           </form>
         </div>
       </dialog>
@@ -126,13 +127,13 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaAccess do
           />
         </div>
         <div class="flex justify-end">
-          <button
+          <.button
+            variant="primary"
             type="submit"
-            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
-          </button>
+          </.button>
         </div>
       </.form>
     </section>

@@ -187,19 +187,18 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrdersToolbar do
                 />
                 <span class="text-sm">{gettext("Needs attention")}</span>
               </label>
-              <button type="submit" class="staff-button staff-button-sm staff-button-outline">{gettext(
-                "Apply"
-              )}</button>
-              <.link
+              <.button variant="outline" type="submit" class="staff-button-sm">{gettext("Apply")}</.button>
+              <.button
                 :if={
                   @selected.period != "today" or @selected.problem or @selected.receiving != "" or
                     @selected.payment != "" or @selected.source != "" or @selected.search != "" or
                     @selected.status != "" or @selected.sort != "urgency" or
                     @selected.hour != nil or @selected.sold
                 }
+                variant="outline"
                 patch={@reset_path}
-                class="staff-button staff-button-sm staff-button-ghost"
-              >{gettext("Reset")}</.link>
+                class="staff-button-sm"
+              >{gettext("Reset")}</.button>
             </div>
           </div>
         </details>

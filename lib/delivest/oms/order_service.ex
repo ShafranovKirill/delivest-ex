@@ -1,4 +1,4 @@
-defmodule Delivest.Oms.OrderService do
+defmodule Delivest.Checkout.Creation do
   alias Delivest.Identity
   alias Delivest.Integrations.Crm
   alias Delivest.Oms.Orders
@@ -8,8 +8,12 @@ defmodule Delivest.Oms.OrderService do
 
     with {:ok, branch} <- fetch_branch(attrs) do
       case Crm.provider_for(branch, opts[:source]) do
-        nil -> Orders.create_order(attrs, auto_accept_staff_order(opts))
-        provider -> Crm.create_order(attrs, provider, opts)
+        nil ->
+          Orders.create_order(attrs, auto_accept_staff_order(opts))
+
+        provider ->
+          {prepared_attrs, crm} = Crm.prepare_order(attrs, provider)
+          Orders.create_order(prepared_attrs, Keyword.put(opts, :crm, crm))
       end
     end
   end

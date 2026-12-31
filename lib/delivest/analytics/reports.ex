@@ -65,31 +65,51 @@ defmodule Delivest.Analytics.Reports do
 
   def read(staff, :franchise, {from, to}, "franchise", filters) do
     with true <-
-           Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network"),
+           Identity.can_view_franchise?(staff),
          true <- Features.enabled?("analytics_franchise", :franchise),
          :ok <- valid_period(from, to) do
-      all_ids =
-        staff
-        |> Identity.list_branch_for_staff()
-        |> Enum.map(& &1.id)
-        |> restrict_branches(filters)
+      branches = Identity.list_franchise_branches()
+      all_ids = Enum.map(branches, & &1.id)
 
       enabled = Features.enabled_branches("analytics_franchise", all_ids)
       ids = Enum.filter(all_ids, &MapSet.member?(enabled, &1))
 
       if validate_channel_filter(ids, "franchise", filters) == :ok do
         job = Query.schedule_health(ids, "analytics.extended")
-        current? = Query.current_period?(ids, to)
+        current? = Query.current_period?(ids, to, DateTime.utc_now(), LocalTime.timezone())
 
         report =
-          present("analytics_extended", ids, {from, to}, "franchise", filters, job, current?)
+          present(
+            "analytics_extended",
+            ids,
+            {from, to},
+            "franchise",
+            filters,
+            job,
+            current?,
+            Refresh.network_feature("analytics_extended")
+          )
 
         excluded = length(all_ids) - MapSet.size(enabled)
 
         state =
           if excluded > 0 and report.state != :not_collected, do: :partial, else: report.state
 
-        {:ok, %{report | excluded_branches: excluded, state: state} |> Map.put(:job, job)}
+        excluded_rows =
+          branches
+          |> Enum.reject(&MapSet.member?(enabled, &1.id))
+          |> Enum.map(fn branch ->
+            %{branch_id: branch.id, name: branch.name, counts: nil, available?: false}
+          end)
+
+        {:ok,
+         %{
+           report
+           | excluded_branches: excluded,
+             state: state,
+             branch_rows: report.branch_rows ++ excluded_rows
+         }
+         |> Map.put(:job, job)}
       else
         {:error, :hidden_filter}
       end
@@ -103,9 +123,9 @@ defmodule Delivest.Analytics.Reports do
     feature = feature_for_tab(tab)
 
     with true <-
-           Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network"),
+           Identity.can_view_franchise?(staff),
          :ok <- valid_period(from, to) do
-      all_ids = staff |> Identity.list_branch_for_staff() |> Enum.map(& &1.id)
+      all_ids = Identity.list_franchise_branches() |> Enum.map(& &1.id)
       enabled = Features.enabled_branches(feature, all_ids)
       ids = Enum.filter(all_ids, &MapSet.member?(enabled, &1))
 
@@ -113,7 +133,16 @@ defmodule Delivest.Analytics.Reports do
         job = Query.schedule_health(ids, @kind_by_feature[feature])
 
         report =
-          present(feature, ids, {from, to}, tab, filters, job, Query.current_period?(ids, to))
+          present(
+            feature,
+            ids,
+            {from, to},
+            tab,
+            filters,
+            job,
+            Query.current_period?(ids, to, DateTime.utc_now(), LocalTime.timezone()),
+            Refresh.network_feature(feature)
+          )
 
         excluded = length(all_ids) - length(ids)
 
@@ -134,20 +163,30 @@ defmodule Delivest.Analytics.Reports do
   @doc "Reads an authorized network scope of existing published link buckets."
   def read_link_scope(staff, ids, {from, to}) when is_list(ids) do
     with true <-
-           Identity.can?(staff, "statistics.read") and Identity.can?(staff, "statistics.network"),
+           Identity.can_view_franchise?(staff),
          :ok <- valid_period(from, to) do
       all_ids = Enum.uniq(ids)
-      staff = Repo.preload(staff, [:role, :branches])
-      allowed = staff |> Identity.list_branch_for_staff() |> Enum.map(& &1.id) |> MapSet.new()
+      allowed = Identity.list_franchise_branches() |> Enum.map(& &1.id) |> MapSet.new()
 
       if Enum.all?(all_ids, &MapSet.member?(allowed, &1)) do
         enabled = Features.enabled_branches("analytics_links", all_ids)
         enabled_ids = Enum.filter(all_ids, &MapSet.member?(enabled, &1))
         job = Query.schedule_health(enabled_ids, "analytics.links")
-        current? = Query.current_period?(enabled_ids, to)
+
+        current? =
+          Query.current_period?(enabled_ids, to, DateTime.utc_now(), LocalTime.timezone())
 
         report =
-          present("analytics_links", enabled_ids, {from, to}, "sources", %{}, job, current?)
+          present(
+            "analytics_links",
+            enabled_ids,
+            {from, to},
+            "sources",
+            %{},
+            job,
+            current?,
+            Refresh.network_feature("analytics_links")
+          )
 
         excluded = length(all_ids) - length(enabled_ids)
 
@@ -213,15 +252,6 @@ defmodule Delivest.Analytics.Reports do
 
   defp valid_period(_, _), do: {:error, :invalid_period}
 
-  defp restrict_branches(ids, %{"branch_ids" => selected}) when is_list(selected),
-    do: Enum.filter(ids, &(&1 in selected))
-
-  defp restrict_branches(ids, %{"branch_id" => selected})
-       when is_binary(selected) and selected != "",
-       do: Enum.filter(ids, &(&1 == selected))
-
-  defp restrict_branches(ids, _), do: ids
-
   defp validate_channel_filter(ids, tab, %{"channel" => key})
        when tab in ~w(channels customers franchise) and is_binary(key) and key != "" do
     allowed = Overview.allowed_sources(ids)
@@ -233,20 +263,22 @@ defmodule Delivest.Analytics.Reports do
 
   defp validate_channel_filter(_, _, _), do: :ok
 
-  defp present(feature, ids, {from, to}, tab, filters, job, current?) do
+  defp present(feature, ids, {from, to}, tab, filters, job, current?, bucket_feature \\ nil) do
+    bucket_feature = bucket_feature || feature
+
     refresh_from =
       if tab in ["customers", "franchise"],
         do: Date.add(from, -(Date.diff(to, from) + 1)),
         else: from
 
-    refresh_pending = Refresh.on_read(feature, ids, {refresh_from, to})
+    refresh_pending = Refresh.on_read(bucket_feature, ids, {refresh_from, to})
     page = page(filters)
     visibility = Overview.allowed_sources(ids)
-    data = Query.read(feature, ids, from, to, tab, filters, page, visibility)
+    data = Query.read(bucket_feature, ids, from, to, tab, filters, page, visibility)
 
     data =
       if tab == "funnel",
-        do: FunnelPresentation.apply(data, ids, from, to, visibility),
+        do: FunnelPresentation.apply(data, ids, from, to, visibility, bucket_feature),
         else: data
 
     coverage = data.coverage

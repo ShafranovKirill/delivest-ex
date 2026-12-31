@@ -12,7 +12,7 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     branch_id = socket.assigns.current_branch.id
 
     categories =
-      Net.list_staff_categories_for_branch(staff, branch_id)
+      staff_categories(staff, branch_id)
 
     {:ok,
      socket
@@ -31,16 +31,24 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     staff = socket.assigns.current_staff
     branch_id = socket.assigns.branch_id
 
-    categories =
-      if branch_id, do: Net.list_staff_categories_for_branch(staff, branch_id), else: []
+    case Net.list_staff_categories_for_branch(staff, branch_id) do
+      {:error, :forbidden} ->
+        {:noreply, clear_revoked_catalog(socket)}
 
-    socket = assign(socket, categories: categories, ordering_category: nil, ordering_products: [])
+      categories ->
+        socket =
+          assign(socket, categories: categories, ordering_category: nil, ordering_products: [])
 
-    {:noreply, apply_action(socket, socket.assigns.live_action, params)}
+        {:noreply, apply_action(socket, socket.assigns.live_action, params)}
+    end
   end
 
   defp apply_action(socket, :new, _params) do
-    if Identity.can?(socket.assigns.current_staff, "categories.create") do
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "categories.create"
+       ) do
       assign(socket, page_title: gettext("Create category"), category: %Category{})
     else
       socket
@@ -50,8 +58,12 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   end
 
   defp apply_action(socket, :edit, %{"id" => id}) do
-    if Identity.can?(socket.assigns.current_staff, "categories.update") do
-      case Net.get_branch_category(socket.assigns.branch_id, id) do
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "categories.update"
+       ) do
+      case Net.staff_category(socket.assigns.current_staff, socket.assigns.branch_id, id) do
         {:ok, category} ->
           assign(socket, page_title: gettext("Edit category"), category: category)
 
@@ -66,14 +78,23 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   end
 
   defp apply_action(socket, :products, %{"id" => id}) do
-    if Identity.can?(socket.assigns.current_staff, "products.update") do
-      case Net.get_branch_category(socket.assigns.branch_id, id) do
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.update"
+       ) do
+      case Net.staff_category(socket.assigns.current_staff, socket.assigns.branch_id, id) do
         {:ok, category} ->
           assign(socket,
             page_title: gettext("Products order"),
             category: nil,
             ordering_category: category,
-            ordering_products: Net.list_category_products(socket.assigns.branch_id, category.id)
+            ordering_products:
+              Net.staff_category_products(
+                socket.assigns.current_staff,
+                socket.assigns.branch_id,
+                category.id
+              )
           )
 
         _ ->
@@ -99,9 +120,9 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     staff = Identity.fresh_staff(socket.assigns.current_staff)
     branch_id = socket.assigns.branch_id
 
-    with {:ok, category} <- Net.get_branch_category(socket.assigns.branch_id, id),
+    with {:ok, category} <- Net.staff_category(staff, socket.assigns.branch_id, id),
          {:ok, _updated} <- Net.update_category_order(staff, category, above_order, below_order) do
-      categories = Net.list_staff_categories_for_branch(staff, branch_id)
+      categories = staff_categories(staff, branch_id)
       {:noreply, assign(socket, categories: categories)}
     else
       _ ->
@@ -122,7 +143,9 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
            Enum.find(socket.assigns.ordering_products, &(&1.id == id)),
          {:ok, _updated} <- Net.update_product_order(staff, product, above_order, below_order) do
       {:noreply,
-       assign(socket, ordering_products: Net.list_category_products(branch_id, category.id))}
+       assign(socket,
+         ordering_products: Net.staff_category_products(staff, branch_id, category.id)
+       )}
     else
       _ ->
         {:noreply, put_flash(socket, :error, gettext("Failed to reorder product"))}
@@ -141,10 +164,10 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
 
   @impl true
   def handle_event("delete_click", %{"id" => id}, socket) do
-    staff = socket.assigns.current_staff
+    staff = Identity.fresh_staff(socket.assigns.current_staff)
 
-    if Identity.can?(staff, "categories.delete") do
-      case Net.get_branch_category(socket.assigns.branch_id, id) do
+    if Net.staff_catalog_authorized?(staff, socket.assigns.branch_id, "categories.delete") do
+      case Net.staff_category(staff, socket.assigns.branch_id, id) do
         {:ok, category} -> {:noreply, assign(socket, category_to_delete: category)}
         _ -> {:noreply, socket}
       end
@@ -161,7 +184,7 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
       ) do
     case Net.delete_category(Identity.fresh_staff(assigns.current_staff), category) do
       {:ok, _} ->
-        categories = Net.list_category_for_branch(branch_id)
+        categories = staff_categories(assigns.current_staff, branch_id)
 
         {:noreply,
          socket
@@ -187,12 +210,31 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     branch_id = socket.assigns.branch_id
 
     # Перезагружаем актуальный отсортированный список категорий
-    categories = Net.list_staff_categories_for_branch(socket.assigns.current_staff, branch_id)
+    categories = staff_categories(socket.assigns.current_staff, branch_id)
 
     {:noreply,
      socket
      |> put_flash(:info, gettext("Category saved successfully"))
      |> assign(categories: categories)}
+  end
+
+  defp staff_categories(staff, branch_id) do
+    case Net.list_staff_categories_for_branch(staff, branch_id) do
+      categories when is_list(categories) -> categories
+      _ -> []
+    end
+  end
+
+  defp clear_revoked_catalog(socket) do
+    socket
+    |> assign(
+      categories: [],
+      category: nil,
+      category_to_delete: nil,
+      ordering_category: nil,
+      ordering_products: []
+    )
+    |> redirect(to: ~p"/staff")
   end
 
   defp move_row(socket, rows, event, id, direction) do
@@ -222,26 +264,27 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   def staff_page_header(assigns) do
     ~H"""
     <%= if @live_action == :products && @ordering_category do %>
-      <.page_header title={@ordering_category.name}>
+      <.page_header>
         <:actions>
-          <.link
+          <.button
+            variant="outline"
             patch={~p"/staff/b/#{@current_branch}/categories"}
-            class="staff-button staff-button-ghost"
           >
             {gettext("Back to categories")}
-          </.link>
+          </.button>
         </:actions>
       </.page_header>
     <% else %>
-      <.page_toolbar id="categories-toolbar" title={gettext("Categories Management")}>
+      <.page_toolbar id="categories-toolbar">
         <:primary_action>
-          <.link
+          <.button
             :if={Identity.can?(@current_staff, "categories.create")}
+            variant="primary"
             patch={~p"/staff/b/#{@current_branch}/categories/new"}
-            class="staff-button staff-button-primary staff-button-sm"
+            class="staff-button-sm"
           >
             {gettext("Create Category")}
-          </.link>
+          </.button>
         </:primary_action>
       </.page_toolbar>
     <% end %>
@@ -253,123 +296,108 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
     ~H"""
     <div class="space-y-6">
       <%= if @live_action == :products && @ordering_category do %>
-        <div class="staff-card overflow-x-auto" data-slot="table-container">
-          <table class="staff-table" data-slot="table">
-            <thead>
-              <tr>
-                <th scope="col">{gettext("Product")}</th>
-                <th scope="col">{gettext("Order")}</th>
-                <th scope="col"><span class="sr-only">{gettext("Actions")}</span></th>
-              </tr>
-            </thead>
-            <tbody id={"category-products-#{@ordering_category.id}"} phx-hook="SortableProducts">
-              <tr
-                :for={{product, index} <- Enum.with_index(@ordering_products)}
-                id={"ordered-product-#{product.id}"}
-                data-id={product.id}
-                data-order={product.order}
-              >
-                <td>
-                  <div class="flex items-center gap-2">
-                    <span class="drag-handle cursor-grab p-1" aria-hidden="true">
-                      <.icon name="hero-bars-3" class="size-4" />
-                    </span>
-                    {product.name}
-                  </div>
-                </td>
-                <td>{index + 1}</td>
-                <td>
-                  <.move_buttons
-                    row={product}
-                    index={index}
-                    count={length(@ordering_products)}
-                    event="move_product"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <.table
+          id={"category-products-#{@ordering_category.id}"}
+          rows={Enum.with_index(@ordering_products)}
+          body_hook="SortableProducts"
+          row_id={fn {product, _index} -> "ordered-product-#{product.id}" end}
+          row_attrs={
+            fn {product, _index} -> %{"data-id" => product.id, "data-order" => product.order} end
+          }
+        >
+          <:col :let={{product, _index}} label={gettext("Product")}>
+            <div class="flex items-center gap-2">
+              <span class="drag-handle cursor-grab p-1" aria-hidden="true">
+                <.icon name="hero-bars-3" class="size-4" />
+              </span>
+              {product.name}
+            </div>
+          </:col>
+          <:col :let={{_product, index}} label={gettext("Order")} numeric>{index + 1}</:col>
+          <:action :let={{product, index}}>
+            <div class="w-max max-sm:ml-auto">
+              <.move_buttons
+                row={product}
+                index={index}
+                count={length(@ordering_products)}
+                event="move_product"
+              />
+            </div>
+          </:action>
+        </.table>
         <.empty_state
           :if={@ordering_products == []}
           title={gettext("No products in this category yet.")}
         />
       <% else %>
-        <div class="staff-card overflow-x-auto" data-slot="table-container">
-          <table class="staff-table" data-slot="table">
-            <thead>
-              <tr>
-                <th scope="col">{gettext("Name")}</th>
-                <th scope="col">{gettext("Order")}</th>
-                <th scope="col"><span class="sr-only">{gettext("Actions")}</span></th>
-              </tr>
-            </thead>
-            <tbody id="categories-list" phx-hook="SortableCategories">
-              <tr
-                :for={{category, index} <- Enum.with_index(@categories)}
-                id={"category-row-#{category.id}"}
-                data-id={category.id}
-                data-order={category.order}
+        <.table
+          id="categories-list"
+          rows={Enum.with_index(@categories)}
+          body_hook="SortableCategories"
+          row_id={fn {category, _index} -> "category-row-#{category.id}" end}
+          row_attrs={
+            fn {category, _index} -> %{"data-id" => category.id, "data-order" => category.order} end
+          }
+        >
+          <:col :let={{category, _index}} label={gettext("Name")}>
+            <div class="flex items-center gap-2">
+              <span
+                :if={Identity.can?(@current_staff, "categories.update")}
+                class="drag-handle cursor-grab p-1"
+                aria-hidden="true"
               >
-                <td>
-                  <div class="flex items-center gap-2">
-                    <span
-                      :if={Identity.can?(@current_staff, "categories.update")}
-                      class="drag-handle cursor-grab p-1"
-                      aria-hidden="true"
-                    >
-                      <.icon name="hero-bars-3" class="size-4" />
-                    </span>
-                    <.link navigate={
-                      ~p"/staff/b/#{@current_branch}/products?#{%{filters: %{"0" => %{field: "category_id", op: "==", value: category.id}}}}"
-                    }>{category.name}</.link>
-                  </div>
-                </td>
-                <td>{index + 1}</td>
-                <td>
-                  <div class="flex flex-wrap items-center gap-1">
-                    <.move_buttons
-                      :if={Identity.can?(@current_staff, "categories.update")}
-                      row={category}
-                      index={index}
-                      count={length(@categories)}
-                      event="move_category"
-                    />
-                    <.link
-                      :if={Identity.can?(@current_staff, "products.update")}
-                      patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/products"}
-                      class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
-                      title={gettext("Products order")}
-                      aria-label={gettext("Products order") <> ": " <> category.name}
-                    >
-                      <.icon name="hero-queue-list" class="size-4" />
-                    </.link>
-                    <.link
-                      :if={Identity.can?(@current_staff, "categories.update")}
-                      patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/edit"}
-                      class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
-                      title={gettext("Edit")}
-                      aria-label={gettext("Edit %{name}", name: category.name)}
-                    >
-                      <.icon name="hero-pencil-square" class="size-4" />
-                    </.link>
-                    <button
-                      :if={Identity.can?(@current_staff, "categories.delete")}
-                      type="button"
-                      phx-click="delete_click"
-                      phx-value-id={category.id}
-                      class="staff-button staff-button-sm staff-button-ghost staff-icon-button text-error"
-                      title={gettext("Delete")}
-                      aria-label={gettext("Delete %{name}", name: category.name)}
-                    >
-                      <.icon name="hero-trash" class="size-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                <.icon name="hero-bars-3" class="size-4" />
+              </span>
+              <.link navigate={
+                ~p"/staff/b/#{@current_branch}/products?#{%{filters: %{"0" => %{field: "category_id", op: "==", value: category.id}}}}"
+              }>{category.name}</.link>
+            </div>
+          </:col>
+          <:col :let={{_category, index}} label={gettext("Order")} numeric>{index + 1}</:col>
+          <:action :let={{category, index}}>
+            <div class="flex w-max flex-wrap items-center gap-1 max-sm:ml-auto">
+              <.move_buttons
+                :if={Identity.can?(@current_staff, "categories.update")}
+                row={category}
+                index={index}
+                count={length(@categories)}
+                event="move_category"
+              />
+              <.button
+                :if={Identity.can?(@current_staff, "products.update")}
+                variant="icon"
+                patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/products"}
+                class="staff-button-sm"
+                title={gettext("Products order")}
+                aria-label={gettext("Products order") <> ": " <> category.name}
+              >
+                <.icon name="hero-queue-list" class="size-4" />
+              </.button>
+              <.button
+                :if={Identity.can?(@current_staff, "categories.update")}
+                variant="icon"
+                patch={~p"/staff/b/#{@current_branch}/categories/#{category.id}/edit"}
+                class="staff-button-sm"
+                title={gettext("Edit")}
+                aria-label={gettext("Edit %{name}", name: category.name)}
+              >
+                <.icon name="hero-pencil-square" class="size-4" />
+              </.button>
+              <.button
+                :if={Identity.can?(@current_staff, "categories.delete")}
+                variant="icon"
+                type="button"
+                phx-click="delete_click"
+                phx-value-id={category.id}
+                class="staff-button-sm text-error"
+                title={gettext("Delete")}
+                aria-label={gettext("Delete %{name}", name: category.name)}
+              >
+                <.icon name="hero-trash" class="size-4" />
+              </.button>
+            </div>
+          </:action>
+        </.table>
         <.empty_state :if={@categories == []} title={gettext("No categories")} />
       <% end %>
 
@@ -408,32 +436,34 @@ defmodule DelivestWeb.Staff.CategoryLive.Categories do
   defp move_buttons(assigns) do
     ~H"""
     <div class="inline-flex gap-1">
-      <button
+      <.button
+        variant="icon"
         id={"#{@event}-up-#{@row.id}"}
         type="button"
         phx-click={@event}
         phx-value-id={@row.id}
         phx-value-direction="up"
         disabled={@index == 0}
-        class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
+        class="staff-button-sm"
         title={gettext("Move up")}
         aria-label={gettext("Move up") <> ": " <> @row.name}
       >
         <.icon name="hero-arrow-up" class="size-4" />
-      </button>
-      <button
+      </.button>
+      <.button
+        variant="icon"
         id={"#{@event}-down-#{@row.id}"}
         type="button"
         phx-click={@event}
         phx-value-id={@row.id}
         phx-value-direction="down"
         disabled={@index == @count - 1}
-        class="staff-button staff-button-sm staff-button-ghost staff-icon-button"
+        class="staff-button-sm"
         title={gettext("Move down")}
         aria-label={gettext("Move down") <> ": " <> @row.name}
       >
         <.icon name="hero-arrow-down" class="size-4" />
-      </button>
+      </.button>
     </div>
     """
   end

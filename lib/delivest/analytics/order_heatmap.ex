@@ -1,7 +1,7 @@
 defmodule Delivest.Analytics.OrderHeatmap do
   @moduledoc """
-  Created orders by branch-local weekday and hour. Network totals sum local
-  buckets, while the denominator is the number of calendar dates, not branches.
+  Created orders by weekday and hour in the selected report calendar. The
+  network uses the franchise timezone; a branch uses its own timezone.
   """
   alias Delivest.{Analytics.Overview, LocalTime, Repo}
 
@@ -35,7 +35,7 @@ defmodule Delivest.Analytics.OrderHeatmap do
          {:ok, branches} <- Overview.authorized_branches(staff, scope),
          {:ok, selected} <- select_branches(scope, branches, branch_id) do
       dates = weekday_dates(period)
-      counts = query(Enum.map(selected, & &1.id), period, fulfillment)
+      counts = query(Enum.map(selected, & &1.id), period, fulfillment, :weekly, scope)
       totals = Map.new(counts, fn {day, hour, total} -> {{day, hour}, total} end)
 
       cells =
@@ -73,7 +73,7 @@ defmodule Delivest.Analytics.OrderHeatmap do
          {:ok, branches} <- Overview.authorized_branches(staff, scope),
          {:ok, selected} <- select_branches(scope, branches, branch_id) do
       dates = Map.fetch!(weekday_dates(period), day)
-      rows = query(Enum.map(selected, & &1.id), period, fulfillment, :daily)
+      rows = query(Enum.map(selected, & &1.id), period, fulfillment, :daily, scope)
       counts = Map.new(rows, fn {date, h, count} -> {{date, h}, count} end)
       {:ok, Enum.map(dates, &%{date: &1, total: Map.get(counts, {&1, hour}, 0)})}
     else
@@ -83,14 +83,7 @@ defmodule Delivest.Analytics.OrderHeatmap do
   end
 
   defp select_branches({:branch, _}, branches, nil), do: {:ok, branches}
-  defp select_branches(:network, branches, nil), do: {:ok, branches}
-
-  defp select_branches(:network, branches, id) when is_binary(id) do
-    case Enum.find(branches, &(&1.id == id)) do
-      nil -> {:error, :forbidden}
-      branch -> {:ok, [branch]}
-    end
-  end
+  defp select_branches(:network, branches, _branch_id), do: {:ok, branches}
 
   defp select_branches(_, _, _), do: {:error, :forbidden}
 
@@ -102,16 +95,16 @@ defmodule Delivest.Analytics.OrderHeatmap do
     Map.new(1..7, fn day -> {day, Enum.filter(dates, &(Date.day_of_week(&1) == day))} end)
   end
 
-  defp query(ids, period, fulfillment), do: query(ids, period, fulfillment, :weekly)
-  defp query([], _, _, _mode), do: []
+  defp query([], _, _, _mode, _scope), do: []
 
-  defp query(ids, {from, to}, fulfillment, mode) do
+  defp query(ids, {from, to}, fulfillment, mode, scope) do
     dimension = if mode == :daily, do: "local_day", else: "extract(isodow from local_day)::int"
+    zone = if scope == :network, do: LocalTime.timezone(), else: nil
 
     Repo.query!(
       """
       WITH local_orders AS (
-        SELECT timezone(COALESCE(bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow'),
+        SELECT timezone(COALESCE($5::text,bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow'),
                  timezone('UTC',o.inserted_at)) AS local_at
         FROM orders o
         LEFT JOIN branch_info bi ON bi.branch_id=o.branch_id
@@ -126,7 +119,7 @@ defmodule Delivest.Analytics.OrderHeatmap do
       SELECT #{dimension} bucket,local_hour,count(*)::bigint
       FROM buckets GROUP BY bucket,local_hour ORDER BY bucket,local_hour
       """,
-      [Enum.map(ids, &Ecto.UUID.dump!/1), from, to, fulfillment]
+      [Enum.map(ids, &Ecto.UUID.dump!/1), from, to, fulfillment, zone]
     ).rows
     |> Enum.map(fn [day, hour, total] -> {day, hour, total} end)
   end

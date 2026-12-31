@@ -83,17 +83,18 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderCustomerModal do
               {OrderHelpers.format_phone(@customer.phone, @customer.extension)}
             </p>
           </div>
-          <button
+          <.button
+            variant="icon"
             autofocus
             data-dialog-dismiss
             id="order-customer-close"
             type="button"
-            class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
+            class="staff-button-sm"
             aria-label={gettext("Close")}
             phx-click="hide_customer"
           >
             <.icon name="hero-x-mark" class="size-5" />
-          </button>
+          </.button>
         </div>
         <div :if={@customer.client} class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           <span

@@ -33,6 +33,7 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     assert has_element?(lv, "#client-summary")
     assert has_element?(lv, "#client-finance-stats")
     assert has_element?(lv, "#client-order-#{order.id}")
+    refute has_element?(lv, "#client-order-history-pagination")
 
     html = lv |> element("#client-order-#{order.id} button") |> render_click()
     assert html =~ "Edit Order"
@@ -58,7 +59,11 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     order = order_fixture(branch.id, attrs: %{"customer_phone" => "+79991112255"})
     {:ok, lv, _html} = live(conn, ~p"/staff/clients/#{order.client_id}?search=Anna&page=2")
 
-    assert has_element?(lv, "#staff-page-header a[href='/staff/clients?page=2&search=Anna']")
+    assert has_element?(
+             lv,
+             "#staff-header .staff-header-back[href='/staff/clients?page=2&search=Anna']"
+           )
+
     assert has_element?(lv, "a[href='/staff/clients/#{order.client_id}/edit?page=2&search=Anna']")
   end
 
@@ -100,12 +105,22 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     )
 
     refute has_element?(lv, "#client-order-#{latest.id}")
+    refute has_element?(lv, "#client-order-#{oldest.id}")
+    assert has_element?(lv, "#{pagination} a[rel='next']")
+
+    lv |> element(~s{#{pagination} a[rel="next"]}) |> render_click()
+
+    assert_patch(
+      lv,
+      ~p"/staff/clients/#{client.id}?orders_page=3&page=7&return_row=true&search=Anna"
+    )
+
     assert has_element?(lv, "#client-order-#{oldest.id}")
     refute has_element?(lv, "#{pagination} a[rel='next']")
 
     assert has_element?(
              lv,
-             "#staff-page-header a[href='/staff/clients?page=7&search=Anna#clients-#{client.id}']"
+             "#staff-header .staff-header-back[href='/staff/clients?page=7&search=Anna#clients-#{client.id}']"
            )
 
     lv |> element("#client-order-#{oldest.id} button") |> render_click()
@@ -135,7 +150,54 @@ defmodule DelivestWeb.Staff.ClientLive.ShowTest do
     refute has_element?(lv, "#client-summary")
     refute has_element?(lv, "#client-finance-stats")
     refute has_element?(lv, "#client-order-history-pagination")
-    assert has_element?(lv, "#staff-page-header")
+    client = Repo.get!(Delivest.Identity.Client, order.client_id)
+    assert has_element?(lv, "#staff-header-page-title", client.name || client.phone)
+    assert has_element?(lv, "#staff-header .staff-header-back[aria-label='Clients']")
+  end
+
+  test "open card refreshes branch history and financial visibility after access changes" do
+    first_branch = insert(:branch)
+    second_branch = insert(:branch)
+
+    role =
+      insert(:role, permissions: ["clients.read", "orders.read", "orders.update", "finance.read"])
+
+    staff = insert(:staff, role: role)
+    insert(:staff_branch, staff: staff, branch: first_branch)
+    second_assignment = insert(:staff_branch, staff: staff, branch: second_branch)
+    {:ok, _staff} = Delivest.Identity.save_last_selected_branch(staff, first_branch)
+    client = insert(:client)
+    first_order = insert_history_order(client, first_branch, 1, total_amount: 10_000)
+    second_order = insert_history_order(client, second_branch, 2, total_amount: 20_000)
+    conn = Phoenix.ConnTest.build_conn() |> init_test_session(%{"staff_id" => staff.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/clients/#{client.id}")
+    assert has_element?(view, "#client-order-#{first_order.id}")
+    refute has_element?(view, "#client-order-#{second_order.id}")
+    assert has_element?(view, "#client-finance-stats")
+
+    Repo.delete!(second_assignment)
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :staff_updated)
+    :sys.get_state(view.pid)
+    assert has_element?(view, "#client-order-#{first_order.id}")
+    refute has_element?(view, "#client-order-#{second_order.id}")
+
+    role |> Ecto.Changeset.change(permissions: ["clients.read", "orders.read"]) |> Repo.update!()
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :role_updated)
+    :sys.get_state(view.pid)
+    assert has_element?(view, "#client-summary")
+    refute has_element?(view, "#client-finance-stats")
+    assert has_element?(view, "#client-order-#{first_order.id}")
+    refute has_element?(view, "#client-order-#{second_order.id}")
+
+    role |> Ecto.Changeset.change(permissions: ["clients.read"]) |> Repo.update!()
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :role_updated)
+    :sys.get_state(view.pid)
+    refute has_element?(view, "#client-summary")
+    refute has_element?(view, "#client-order-#{first_order.id}")
   end
 
   defp insert_history_order(client, branch, number, attrs \\ []) do

@@ -92,7 +92,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       old = ~U[2026-10-19 10:00:00Z]
 
       orders =
-        for _ <- 1..2 do
+        for _ <- 1..21 do
           branch.id
           |> order_fixture()
           |> Ecto.Changeset.change(inserted_at: old)
@@ -101,7 +101,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
 
       newest = Enum.max_by(orders, & &1.id)
       oldest = Enum.min_by(orders, & &1.id)
-      {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/orders?period=active&page_size=1")
+      {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/orders?period=active&page_size=20")
 
       assert has_element?(view, "#orders-#{newest.id}")
       refute has_element?(view, "#orders-#{oldest.id}")
@@ -1227,18 +1227,40 @@ defmodule DelivestWeb.Staff.OrderLive.OrdersTest do
       |> Delivest.Repo.update!()
 
       second = create_order(branch.id)
+      for _ <- 1..19, do: create_order(branch.id)
       conn = login(conn, ["admin"], branch)
 
-      {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/orders?period=all&page_size=1")
-      assert has_element?(lv, "#orders-#{first.id}")
-      refute has_element?(lv, "#orders-#{second.id}")
+      assert {:error, {:live_redirect, %{to: canonical}}} =
+               live(conn, ~p"/staff/b/#{branch}/orders?period=all&page_size=25&sort=time")
 
-      {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/orders?period=all&page_size=1&page=2")
+      assert URI.decode_query(URI.parse(canonical).query) == %{
+               "period" => "all",
+               "page_size" => "20",
+               "sort" => "time"
+             }
+
+      {:ok, lv, _html} = live(conn, canonical)
       assert has_element?(lv, "#orders-#{second.id}")
       refute has_element?(lv, "#orders-#{first.id}")
 
       {:ok, lv, _html} =
-        live(conn, ~p"/staff/b/#{branch}/orders?period=all&page_size=1&sort=time")
+        live(conn, ~p"/staff/b/#{branch}/orders?period=all&page_size=20&page=2&sort=time")
+
+      assert has_element?(lv, "#orders-#{first.id}")
+      refute has_element?(lv, "#orders-#{second.id}")
+
+      assert {:error, {:live_redirect, %{to: last_page}}} =
+               live(conn, ~p"/staff/b/#{branch}/orders?period=all&page_size=20&page=99&sort=time")
+
+      assert URI.decode_query(URI.parse(last_page).query)["page"] == "2"
+
+      assert {:error, {:live_redirect, %{to: first_page}}} =
+               live(conn, ~p"/staff/b/#{branch}/orders?period=all&page_size=20&page=0&sort=time")
+
+      assert URI.decode_query(URI.parse(first_page).query)["page"] == "1"
+
+      {:ok, lv, _html} =
+        live(conn, ~p"/staff/b/#{branch}/orders?period=all&page_size=20&sort=time")
 
       assert has_element?(lv, "#orders-#{second.id}")
     end

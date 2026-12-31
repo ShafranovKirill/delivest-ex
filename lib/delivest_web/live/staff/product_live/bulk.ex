@@ -292,14 +292,14 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header title={gettext("Bulk add products")}>
+    <.page_header>
       <:actions>
-        <.link
+        <.button
+          variant="outline"
           navigate={~p"/staff/b/#{@current_branch}/products"}
-          class="staff-button staff-button-ghost"
         >
           <.icon name="hero-arrow-left" class="size-4" /> {gettext("Back to products")}
-        </.link>
+        </.button>
       </:actions>
     </.page_header>
     """
@@ -377,16 +377,16 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
                   />
                 </td>
                 <td class="p-1">
-                  <button
+                  <.button
+                    variant="icon"
                     type="button"
-                    class="staff-button staff-button-ghost staff-icon-button"
                     phx-click="remove_row"
                     phx-value-id={row.id}
                     title={gettext("Remove row")}
                     aria-label={"#{gettext("Remove row")} #{index}"}
                   >
                     <.icon name="hero-x-mark" class="size-4" />
-                  </button>
+                  </.button>
                 </td>
               </tr>
               <tr :if={@rows == []}>
@@ -399,24 +399,24 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button
+          <.button
+            variant="outline"
             type="button"
-            class="staff-button"
             phx-click="add_rows"
             phx-value-count="1"
             disabled={length(@rows) >= BulkRows.max_rows()}
           >
             <.icon name="hero-plus" class="size-4" /> {gettext("Add row")}
-          </button>
-          <button
+          </.button>
+          <.button
+            variant="outline"
             type="button"
-            class="staff-button staff-button-ghost"
             phx-click="add_rows"
             phx-value-count="10"
             disabled={length(@rows) >= BulkRows.max_rows()}
           >
             {gettext("+10 rows")}
-          </button>
+          </.button>
         </div>
 
         <div
@@ -432,13 +432,13 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
           <span id="bulk-products-count" class="text-sm staff-muted" role="status">
             {gettext("Products to add: %{count}", count: length(filled_rows(assigns)))}
           </span>
-          <button
+          <.button
+            variant="primary"
             type="submit"
-            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             <.icon name="hero-check" class="size-4" /> {gettext("Save all")}
-          </button>
+          </.button>
         </div>
       </.form>
     </div>
@@ -465,9 +465,9 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
             entry={@entry}
             class="size-10 rounded-md border border-base-300 object-cover"
           />
-          <button
+          <.button
+            variant="icon"
             type="button"
-            class="staff-button staff-button-ghost staff-icon-button"
             phx-click="cancel_photo"
             phx-value-id={@row_id}
             phx-value-ref={@entry.ref}
@@ -475,7 +475,7 @@ defmodule DelivestWeb.Staff.ProductLive.Bulk do
             aria-label={"#{gettext("Remove photo")} · #{gettext("Row %{index}", index: @index)}"}
           >
             <.icon name="hero-x-mark" class="size-4" />
-          </button>
+          </.button>
         </div>
         <label
           :if={!@entry}

@@ -90,20 +90,20 @@ defmodule DelivestWeb.Staff.AuthLive.Login do
     ~H"""
     <div class="staff-auth relative grid min-h-dvh place-items-center px-4 pb-8 pt-20">
       <div class="absolute right-4 top-4 flex items-center gap-2">
-        <.link
+        <.button
           :if={@current_locale == "ru"}
+          variant="outline"
           href={~p"/locale/en"}
           lang="en"
           aria-label="English"
-          class="staff-button"
-        >EN</.link>
-        <.link
+        >EN</.button>
+        <.button
           :if={@current_locale != "ru"}
+          variant="outline"
           href={~p"/locale/ru"}
           lang="ru"
           aria-label="Русский"
-          class="staff-button"
-        >RU</.link>
+        >RU</.button>
         <label class="staff-button staff-icon-button staff-theme-toggle">
           <input
             type="checkbox"
@@ -164,13 +164,15 @@ defmodule DelivestWeb.Staff.AuthLive.Login do
             class="staff-input"
             error_class="staff-input-error"
           />
-          <button
+          <.button
+            type="submit"
+            variant="primary"
             id="staff-login-submit"
-            class="staff-button staff-button-primary mt-1 w-full phx-submit-loading:opacity-70"
+            class="mt-1 w-full phx-submit-loading:opacity-70"
           >
             {gettext("Log in")}
             <.icon name="hero-arrow-right" class="size-4" />
-          </button>
+          </.button>
         </.form>
       </section>
     </div>

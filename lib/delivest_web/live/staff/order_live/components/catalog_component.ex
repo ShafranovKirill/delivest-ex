@@ -58,31 +58,31 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CatalogComponent do
           phx-hook=".WheelScroll"
           class="flex gap-2 overflow-x-auto overscroll-x-contain pb-1"
         >
-          <button
+          <.button
             type="button"
+            variant={if(is_nil(@selected_category_id), do: "primary", else: "outline")}
             phx-click="select_category"
             phx-value-id=""
             class={[
-              "staff-button staff-button-xs sm:staff-button-sm shrink-0",
-              is_nil(@selected_category_id) && "staff-button-primary",
-              !is_nil(@selected_category_id) && "staff-button-ghost bg-base-200"
+              "staff-button-xs sm:staff-button-sm shrink-0",
+              !is_nil(@selected_category_id) && "bg-base-200"
             ]}
           >
             {gettext("All Categories")}
-          </button>
+          </.button>
           <%= for cat <- @categories do %>
-            <button
+            <.button
               type="button"
+              variant={if(@selected_category_id == cat.id, do: "primary", else: "outline")}
               phx-click="select_category"
               phx-value-id={cat.id}
               class={[
-                "staff-button staff-button-xs sm:staff-button-sm shrink-0",
-                @selected_category_id == cat.id && "staff-button-primary",
-                @selected_category_id != cat.id && "staff-button-ghost bg-base-200"
+                "staff-button-xs sm:staff-button-sm shrink-0",
+                @selected_category_id != cat.id && "bg-base-200"
               ]}
             >
               {cat.name}
-            </button>
+            </.button>
           <% end %>
         </div>
       </div>
@@ -111,11 +111,11 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CatalogComponent do
           <.empty_state title={gettext("No products found")} class="h-64 lg:h-full" />
         <% else %>
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
-            <%= for prod <- products do %>
+            <%= for {category_id, prod} <- products do %>
               <% qty = get_cart_quantity(@cart, prod.id) %>
               <button
                 type="button"
-                id={"catalog-product-#{prod.id}"}
+                id={"catalog-product-#{category_id}-#{prod.id}"}
                 phx-click="add_item"
                 phx-value-product-id={prod.id}
                 class={[
@@ -184,16 +184,17 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CatalogComponent do
         </div>
 
         <div class="shrink-0 bg-base-100 px-3 py-1.5">
-          <button
+          <.button
+            variant="primary"
             type="button"
             phx-click="switch_tab"
             phx-value-tab="details"
             disabled={Enum.empty?(@cart.items)}
-            class="staff-button staff-button-primary w-full staff-button-sm"
+            class="w-full staff-button-sm"
           >
             {gettext("Proceed to Checkout")}
             <.icon name="hero-arrow-right" class="size-4 ml-1" />
-          </button>
+          </.button>
         </div>
       </div>
     </div>
@@ -203,8 +204,8 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CatalogComponent do
   defp filtered_products(categories, category_id, search_query) do
     categories
     |> Enum.filter(fn cat -> is_nil(category_id) or cat.id == category_id end)
-    |> Enum.flat_map(fn cat -> cat.products || [] end)
-    |> Enum.filter(fn prod ->
+    |> Enum.flat_map(fn cat -> Enum.map(cat.products || [], &{cat.id, &1}) end)
+    |> Enum.filter(fn {_category_id, prod} ->
       query = String.downcase(String.trim(search_query))
       query == "" or String.contains?(String.downcase(prod.name), query)
     end)

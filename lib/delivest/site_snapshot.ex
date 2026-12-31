@@ -10,13 +10,25 @@ defmodule Delivest.SiteSnapshot do
 
   alias Delivest.{Audit, Identity, Repo}
   alias Delivest.Identity.Branch
-  alias Delivest.SiteSnapshot.{Apply, Archive, Export, Fields, ImportPlan, MediaTransfer}
+
+  alias Delivest.SiteSnapshot.{
+    Apply,
+    Archive,
+    Export,
+    Fields,
+    ImportPlan,
+    LinkAudit,
+    MediaTransfer
+  }
 
   @max_archive 100 * 1024 * 1024
 
   def build_id, do: Archive.build_id()
   def max_archive, do: @max_archive
   def sections, do: Fields.sections()
+
+  @doc "Read-only counts by object type; contains no storage references or record data."
+  def audit_storage_links, do: LinkAudit.run()
 
   def export(staff, branch_id, destination \\ :memory) do
     with :ok <- authorize(staff, branch_id, :read),
@@ -29,6 +41,8 @@ defmodule Delivest.SiteSnapshot do
   end
 
   def import(staff, branch_id, archive) when is_binary(archive) do
+    staff = Identity.fresh_staff(staff)
+
     with :ok <- authorize(staff, branch_id, :write),
          {:ok, manifest, data, blobs} <- Archive.decode(archive, :branch),
          :ok <- authorize_global_catalog(staff, data) do
@@ -39,7 +53,7 @@ defmodule Delivest.SiteSnapshot do
 
             try do
               plan = ImportPlan.build_branch(manifest, branch_id, data)
-              upload_and_apply(plan, blobs)
+              upload_and_apply(plan, blobs, staff)
             catch
               :throw, {:snapshot_abort, reason} -> Repo.rollback(reason)
             end
@@ -72,6 +86,10 @@ defmodule Delivest.SiteSnapshot do
       {:error, :forbidden} = error ->
         error
 
+      {:error, reason} = error
+      when reason in [:invalid_archive, :different_build, :archive_too_large] ->
+        error
+
       {:error, reason} = error ->
         audit_import_failure(staff, branch_id, reason)
         error
@@ -95,6 +113,8 @@ defmodule Delivest.SiteSnapshot do
   end
 
   def import_franchise(staff, archive) when is_binary(archive) do
+    staff = Identity.fresh_staff(staff)
+
     with :ok <- authorize_franchise(staff, :write),
          {:ok, manifest, data, blobs} <- Archive.decode(archive, :franchise) do
       result =
@@ -110,7 +130,7 @@ defmodule Delivest.SiteSnapshot do
                   Archive.sections_from_data(data, :franchise)
                 )
 
-              upload_and_apply(plan, blobs)
+              upload_and_apply(plan, blobs, staff)
             catch
               :throw, {:snapshot_abort, reason} -> Repo.rollback(reason)
             end
@@ -136,6 +156,10 @@ defmodule Delivest.SiteSnapshot do
       {:error, :forbidden} = error ->
         error
 
+      {:error, reason} = error
+      when reason in [:invalid_archive, :different_build, :archive_too_large] ->
+        error
+
       {:error, reason} = error ->
         audit_franchise_import_failure(staff, reason)
         error
@@ -144,12 +168,14 @@ defmodule Delivest.SiteSnapshot do
 
   def import_franchise(_staff, _archive), do: {:error, :invalid_archive}
 
-  defp upload_and_apply(plan, blobs) do
+  defp upload_and_apply(plan, blobs, staff) do
     case MediaTransfer.upload_blobs(blobs) do
       {:ok, uploaded, keys} ->
         try do
+          staff = Identity.fresh_staff(staff)
+          authorize_plan!(staff, plan)
           ImportPlan.preflight!(plan)
-          Apply.apply(plan, uploaded)
+          Apply.apply(plan, uploaded, staff)
           plan
         rescue
           error ->
@@ -163,6 +189,23 @@ defmodule Delivest.SiteSnapshot do
 
       {:error, reason} ->
         Repo.rollback(reason)
+    end
+  end
+
+  defp authorize_plan!(staff, plan) do
+    result =
+      case plan.scope do
+        :branch -> authorize(staff, hd(plan.entries).target_id, :write)
+        :franchise -> authorize_franchise(staff, :write)
+      end
+
+    global_catalog? =
+      :catalog in plan.sections and
+        Enum.any?(~w(groups modifiers tags), &(Map.get(plan.catalog, &1, %{}) != %{}))
+
+    if result != :ok or
+         (global_catalog? and not Identity.can?(staff, "catalog.global.manage")) do
+      throw({:snapshot_abort, :forbidden})
     end
   end
 

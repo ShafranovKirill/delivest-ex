@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
   use DelivestWeb, :live_component
 
-  alias Delivest.{Identity, Net, Media, Repo}
+  alias Delivest.{Identity, Net, Media}
   alias Delivest.Net.Stock
   alias Phoenix.LiveView.JS
 
@@ -48,7 +48,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
         current_media = if stock && stock.media_id, do: Media.get_file(stock.media_id), else: nil
 
         picker_products =
-          assigns.branch_id |> Net.list_branch_products() |> Repo.preload(:category)
+          Net.list_branch_products(assigns.branch_id, preload: :category)
 
         socket =
           socket
@@ -219,7 +219,7 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
             <DelivestWeb.Staff.MediaComponents.image_field
               label={gettext("Banner Image")}
               media={@current_media}
-              url={Media.get_url(@current_media && @current_media.id)}
+              url={Media.get_url_from_file(@current_media)}
               target={@myself}
             />
 
@@ -239,20 +239,20 @@ defmodule DelivestWeb.Staff.StockLive.StockFormComponent do
                 end) || gettext("No product")}
               </p>
               <div class="flex gap-2">
-                <button
+                <.button
+                  variant="outline"
                   type="button"
-                  class="staff-button staff-button-outline"
                   id="stock-open-product-picker"
                   phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @myself)}
                   phx-target={@myself}
-                >{gettext("+ Add product")}</button>
-                <button
+                >{gettext("+ Add product")}</.button>
+                <.button
                   :if={@form[:product_id].value}
+                  variant="outline"
                   type="button"
-                  class="staff-button staff-button-ghost"
                   phx-click="clear_product"
                   phx-target={@myself}
-                >{gettext("Remove")}</button>
+                >{gettext("Remove")}</.button>
               </div>
               <p class="text-xs text-base-content/60 mt-1">
                 {gettext("On the website the banner opens this product card.")}

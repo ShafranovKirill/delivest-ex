@@ -17,10 +17,8 @@ defmodule Delivest.SiteSnapshot.Apply do
 
   alias Delivest.Net.{
     Catalogs,
-    Category,
     Modifier,
     ModifierGroup,
-    Product,
     ProductExternalId,
     ProductModifierGroup,
     ProductTag
@@ -28,12 +26,12 @@ defmodule Delivest.SiteSnapshot.Apply do
 
   alias Delivest.SiteSnapshot.{Branches, Fields, MediaTransfer}
 
-  def apply(plan, uploaded) do
+  def apply(plan, uploaded, staff) do
     if :catalog in plan.sections, do: Catalogs.lock_tag_membership(:edit)
 
     apply_branches(plan)
     if :storefront in plan.sections, do: apply_storefront(plan)
-    if :catalog in plan.sections, do: apply_catalog(plan, uploaded)
+    if :catalog in plan.sections, do: apply_catalog(plan, uploaded, staff)
     if :integrations in plan.sections, do: apply_branch_integrations(plan)
 
     if :franchise in plan.sections do
@@ -43,20 +41,26 @@ defmodule Delivest.SiteSnapshot.Apply do
 
     if :integrations in plan.sections, do: put_global_integrations(Map.get(plan, :integrations))
 
-    if :catalog in plan.sections, do: Delivest.Net.Catalogs.bump_all_versions()
+    if :catalog in plan.sections, do: bump_catalog_versions(plan)
+  end
+
+  defp bump_catalog_versions(plan) do
+    Catalogs.bump_versions(affected_catalog_branches(plan))
+  end
+
+  defp affected_catalog_branches(plan) do
+    global? = Enum.any?(~w(groups modifiers tags), &(Map.get(plan.catalog, &1, %{}) != %{}))
+
+    if global?,
+      do: Repo.all(from(b in Branch, select: b.id)),
+      else: plan.branches |> Map.values() |> Enum.uniq()
   end
 
   def post_commit(plan) do
     branch_ids = plan.branches |> Map.values() |> Enum.uniq()
 
-    global_catalog? =
-      :catalog in plan.sections and
-        Enum.any?(~w(groups modifiers tags), &(Map.get(plan.catalog, &1, %{}) != %{}))
-
     affected_branch_ids =
-      if global_catalog?,
-        do: Repo.all(from(b in Branch, select: b.id)),
-        else: branch_ids
+      if :catalog in plan.sections, do: affected_catalog_branches(plan), else: branch_ids
 
     case plan.scope do
       :branch ->
@@ -102,11 +106,18 @@ defmodule Delivest.SiteSnapshot.Apply do
     end)
   end
 
-  defp apply_catalog(plan, uploaded) do
+  defp apply_catalog(plan, uploaded, staff) do
     entries = plan.entries
+    category_branches = item_branches(entries, "categories")
+    product_branches = item_branches(entries, "products")
 
     Enum.each(unique_items(entries, "categories"), fn item ->
-      put_identified(Category, item, Fields.catalog_fields("categories"), &Category.changeset/2)
+      Delivest.Net.snapshot_put_category(
+        staff,
+        item,
+        Fields.catalog_fields("categories"),
+        Map.get(category_branches, item["id"], [])
+      )
     end)
 
     Enum.each(unique_items(entries, "groups"), fn item ->
@@ -135,12 +146,11 @@ defmodule Delivest.SiteSnapshot.Apply do
         Map.take(item, Enum.map(Fields.catalog_fields("products"), &Atom.to_string/1))
         |> Map.merge(Map.take(item, ~w(category_id media_id)))
 
-      put_identified(
-        Product,
+      Delivest.Net.snapshot_put_product(
+        staff,
         Map.put(attrs, "id", item["id"]),
         Fields.catalog_fields("products") ++ ~w(category_id media_id)a,
-        &Product.changeset/2,
-        [:order]
+        Map.get(product_branches, item["id"], [])
       )
     end)
 
@@ -185,6 +195,15 @@ defmodule Delivest.SiteSnapshot.Apply do
     entries
     |> Enum.flat_map(&(&1.data[type] || []))
     |> Enum.uniq_by(& &1["id"])
+  end
+
+  defp item_branches(entries, type) do
+    Enum.reduce(entries, %{}, fn entry, acc ->
+      Enum.reduce(entry.data[type] || [], acc, fn item, inner ->
+        Map.update(inner, item["id"], [entry.target_id], &[entry.target_id | &1])
+      end)
+    end)
+    |> Map.new(fn {id, ids} -> {id, Enum.uniq(ids)} end)
   end
 
   defp put_media(item, uploaded) do

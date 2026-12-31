@@ -197,6 +197,7 @@ defmodule DelivestWeb.Staff.RoleLive.RoleFormComponent do
                     {group_label}
                   </h3>
                   <.button
+                    variant="outline"
                     id={"permission-group-#{group}"}
                     type="button"
                     role="checkbox"
@@ -204,7 +205,7 @@ defmodule DelivestWeb.Staff.RoleLive.RoleFormComponent do
                     aria-label={group_label}
                     aria-controls={"permissions-#{group}-table"}
                     phx-hook=".PermissionGroup"
-                    class="staff-button staff-button-outline staff-button-sm"
+                    class="staff-button-sm"
                   >
                     {selected} / {length(perms)}
                   </.button>
@@ -264,7 +265,11 @@ defmodule DelivestWeb.Staff.RoleLive.RoleFormComponent do
   defp permission_group_state(_selected, _count), do: "mixed"
 
   defp perm_label(perm) do
-    action = perm |> String.split(".") |> List.last()
-    Gettext.dgettext(DelivestWeb.Gettext, "permissions", action)
+    if perm == "franchise.read" do
+      Gettext.dgettext(DelivestWeb.Gettext, "permissions", perm)
+    else
+      action = perm |> String.split(".") |> List.last()
+      Gettext.dgettext(DelivestWeb.Gettext, "permissions", action)
+    end
   end
 end

@@ -7,8 +7,10 @@ defmodule Delivest.Payments do
   alias Delivest.Identity.Branch.{BranchInfo, PaymentSettings}
   alias Delivest.Identity.Staff
   alias Delivest.Integrations.Yookassa
-  alias Delivest.Oms.{Order, OrderEvents, OrderFlow}
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
   alias Delivest.Payments.{Payment, Refund}
+  alias Delivest.Payments.{Online, SavedMethods}
   alias Delivest.Repo
 
   @offline %{cash: :cash, card_offline: :card}
@@ -28,6 +30,71 @@ defmodule Delivest.Payments do
   def enabled_methods(%Branch{} = branch),
     do: branch |> settings() |> PaymentSettings.enabled(Yookassa.ready?())
 
+  def skip_confirmation_call?(branch_id),
+    do: %Branch{id: branch_id} |> settings() |> Map.fetch!(:skip_confirmation_call)
+
+  def prepare_checkout_context(params, client, replay?) when is_function(replay?, 0) do
+    save? = params["save_payment_method"] == true
+    method_id = params["saved_payment_method_id"]
+
+    cond do
+      params["save_payment_method"] not in [nil, false, true] ->
+        {:error, :saved_payment_method_conflict}
+
+      not save? and is_nil(method_id) ->
+        {:ok, nil}
+
+      save? and not is_nil(method_id) ->
+        {:error, :saved_payment_method_conflict}
+
+      is_nil(client) ->
+        {:error, :client_auth_required}
+
+      params["payment_method"] != "online" ->
+        {:error, :saved_payment_method_conflict}
+
+      replay?.() ->
+        {:ok, nil}
+
+      not SavedMethods.enabled?() ->
+        {:error, :saved_payment_methods_disabled}
+
+      save? ->
+        {:ok,
+         %{
+           "save_payment_method" => true,
+           "shop_id" => Yookassa.get_settings().shop_id,
+           "client_id" => client.id,
+           "consent_version" => 1,
+           "consented_at" => DateTime.utc_now(:microsecond) |> DateTime.to_iso8601()
+         }}
+
+      is_nil(params["expected_total"]) or is_nil(params["confirmed_payment_total"]) ->
+        {:error, :expected_total_required}
+
+      true ->
+        shop_id = Yookassa.get_settings().shop_id
+
+        case SavedMethods.active(client.id, shop_id, method_id) do
+          nil ->
+            if replay?.(), do: {:ok, nil}, else: {:error, :saved_payment_method_not_found}
+
+          _ ->
+            {:ok,
+             %{
+               "saved_payment_method_id" => method_id,
+               "shop_id" => shop_id,
+               "client_id" => client.id
+             }}
+        end
+    end
+  end
+
+  def start_online(order), do: Online.start(order)
+  def retry_online(order), do: Online.retry(order)
+  def fallback_online(order), do: Online.fallback(order)
+  def abandon_online(order), do: Online.abandon(order)
+
   def list(order_id) do
     Repo.all(
       from(p in Payment,
@@ -41,8 +108,7 @@ defmodule Delivest.Payments do
   @doc "Paged branch payment register; date bounds are interpreted in branch local time."
   def list_branch_page(branch_id, params) do
     page = positive_int(params["page"], 1)
-    page_size = positive_int(params["page_size"], 25)
-    page_size = if page_size in [25, 50, 100], do: page_size, else: 25
+    page_size = Delivest.Pagination.size(params["page_size"])
 
     status =
       if params["status"] in ~w(pending authorized paid failed cancelled),
@@ -400,7 +466,7 @@ defmodule Delivest.Payments do
   end
 
   defp event(repo, order, payment, change, by) do
-    OrderEvents.payment_changed(repo, order, payment, change, OrderEvents.actor(by, order))
+    Oms.record_payment_event(repo, order, payment, change, by)
   end
 
   defp each(list, fun) do
@@ -427,5 +493,5 @@ defmodule Delivest.Payments do
   defp loaded_refunds(_payment), do: []
 
   defp staff_id(%Staff{id: id}), do: id
-  defp staff_id(by), do: by |> OrderFlow.staff() |> then(&(&1 && &1.id))
+  defp staff_id(by), do: by |> Oms.staff_actor() |> then(&(&1 && &1.id))
 end

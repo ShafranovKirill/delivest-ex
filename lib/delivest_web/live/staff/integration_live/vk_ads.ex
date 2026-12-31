@@ -1,5 +1,6 @@
 defmodule DelivestWeb.Staff.IntegrationLive.VkAds do
   use DelivestWeb, :live_view
+  import DelivestWeb.Staff.FoundationComponents, only: [form_section: 1, setting_row: 1]
 
   alias Delivest.Identity
   alias Delivest.Identity.Branch.VkAdsSettings
@@ -69,20 +70,21 @@ defmodule DelivestWeb.Staff.IntegrationLive.VkAds do
   defp assign_form(socket, changeset),
     do: assign(socket, form: to_form(changeset, as: "vk_ads"))
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header
-      compact={assigns[:compact_settings_header] || false}
-      title={gettext("VK Реклама / Top.Mail.Ru")}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-    >
+    <.page_header compact={assigns[:compact_settings_header] || false}>
       <:actions :if={@can_edit}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="vk-ads-settings"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """
@@ -98,33 +100,61 @@ defmodule DelivestWeb.Staff.IntegrationLive.VkAds do
         phx-change="validate"
         data-staff-dirty="save"
         phx-submit="save"
-        class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
+        class="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
-        <.input
-          field={@form[:enabled]}
-          type="checkbox"
-          role="switch"
-          class="staff-switch"
-          label={gettext("Включить пиксель на витрине")}
-          disabled={not @can_edit}
-        />
-        <.input
-          field={@form[:counter_id]}
-          type="text"
-          label={gettext("ID пикселя")}
-          disabled={not @can_edit}
-        />
-        <.input
-          field={@form[:privacy_approved]}
-          type="checkbox"
-          label={gettext("Доступ к счётчику и условия обработки данных подтверждены")}
-          disabled={not @can_edit}
-        />
-        <p class="text-sm text-base-content/60">
-          {gettext(
-            "Счётчик работает только на публичной витрине выбранного филиала и отправляет просмотры страниц."
-          )}
-        </p>
+        <.form_section id="vk-ads-connection" title={gettext("Connection")} layout="settings">
+          <.setting_row
+            id="vk-ads-enabled"
+            label={gettext("Включить пиксель на витрине")}
+            control_id="vk_ads_enabled"
+            variant="switch"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:enabled]}
+                type="checkbox"
+                role="switch"
+                class="staff-switch"
+                disabled={not @can_edit}
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="vk-ads-counter"
+            label={gettext("ID пикселя")}
+            control_id="vk_ads_counter_id"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:counter_id]}
+                type="text"
+                disabled={not @can_edit}
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="vk-ads-privacy"
+            label={gettext("Доступ к счётчику и условия обработки данных подтверждены")}
+            control_id="vk_ads_privacy_approved"
+            variant="switch"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:privacy_approved]}
+                type="checkbox"
+                disabled={not @can_edit}
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+          <p class="text-sm text-base-content/60">
+            {gettext(
+              "Счётчик работает только на публичной витрине выбранного филиала и отправляет просмотры страниц."
+            )}
+          </p>
+        </.form_section>
       </.form>
     </div>
     """

@@ -76,12 +76,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
   defp taxi_class_options,
     do: [{gettext("Courier, up to 10 kg"), :courier}, {gettext("Express, up to 20 kg"), :express}]
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-      title={gettext("Yandex Delivery")}
       subtitle={
         gettext(
           "A Yandex courier is called for the delivery orders of the branch. The search starts as set in the branch couriers."
@@ -89,12 +92,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexDelivery do
       }
     >
       <:actions :if={@can_edit}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="yandex-delivery-settings"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """

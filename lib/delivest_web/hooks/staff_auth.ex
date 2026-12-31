@@ -13,8 +13,8 @@ defmodule DelivestWeb.Hooks.StaffAuth do
         {:cont, assign(socket, :current_staff, nil)}
 
       staff_id ->
-        case Identity.get_staff(staff_id, preload: [:role, :branches]) do
-          {:ok, staff} ->
+        case Identity.fresh_staff(staff_id) do
+          %{id: _} = staff ->
             maybe_connect_auth_events(socket, staff)
 
             socket =
@@ -46,13 +46,22 @@ defmodule DelivestWeb.Hooks.StaffAuth do
   end
 
   defp reload_user_on_event(event, socket) when event in [:role_updated, :staff_updated] do
-    case Identity.get_staff(socket.assigns.current_staff.id, preload: [:role, :branches]) do
-      {:ok, fresh_staff} ->
+    case Identity.fresh_staff(socket.assigns.current_staff) do
+      %{id: _} = fresh_staff ->
+        if connected?(socket) and fresh_staff.role_id != socket.assigns.current_staff.role_id do
+          Phoenix.PubSub.unsubscribe(
+            Delivest.PubSub,
+            "role_updates:#{socket.assigns.current_staff.role_id}"
+          )
+
+          Phoenix.PubSub.subscribe(Delivest.PubSub, "role_updates:#{fresh_staff.role_id}")
+        end
+
         socket = assign(socket, :current_staff, fresh_staff)
 
         required_perm = socket.assigns[:required_permission]
 
-        if required_perm && not Identity.can?(fresh_staff, required_perm) do
+        if not is_nil(required_perm) and not Identity.can?(fresh_staff, required_perm) do
           {:halt,
            socket
            |> put_flash(
@@ -68,7 +77,7 @@ defmodule DelivestWeb.Hooks.StaffAuth do
           {:cont, socket}
         end
 
-      {:error, :not_found} ->
+      nil ->
         {:halt, push_event(socket, "force_staff_logout", %{})}
     end
   end

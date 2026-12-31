@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Api.Export do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
 
   @shortdoc "Export public or Scalar API OpenAPI JSON without starting the app"

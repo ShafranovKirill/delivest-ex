@@ -3,56 +3,37 @@ defmodule DelivestWeb.Staff.MarketingLive.Navigation do
 
   alias Delivest.{Features, Gateway, Identity}
 
-  def available?(staff, branches) do
-    available_section?(staff, branches, nil, :hub)
-  end
-
-  def available_section?(staff, branches, _branch, :hub) do
-    (Identity.can?(staff, "marketing.read") and
-       Features.enabled?("marketing_policies", :franchise)) or
-      Enum.any?(
-        [:stocks, :promotions, :loyalty, :links],
-        &available_section?(staff, branches, nil, &1)
-      )
-  end
-
-  def available_section?(staff, branches, branch, section) do
-    candidates = if branch, do: [branch], else: branches
-    Enum.any?(candidates, &(not is_nil(branch_target(staff, &1, section))))
-  end
-
   attr :staff, :any, required: true
   attr :branches, :list, required: true
+  attr :links, :list, required: true
   attr :branch, :any, default: nil
   attr :active, :atom, required: true
   attr :part, :atom, default: :all, values: [:all, :areas, :branches]
 
   def navigation(assigns) do
-    branches = Delivest.Repo.preload(assigns.branches, :info)
-    selected = Enum.find(branches, &(&1.id == (assigns.branch && assigns.branch.id)))
+    selected =
+      Enum.find(assigns.links, fn {branch, _target} ->
+        branch.id == (assigns.branch && assigns.branch.id)
+      end)
 
     assigns =
       assigns
-      |> assign(:branches, branches)
-      |> assign(:selected, selected)
+      |> assign(:selected, selected && elem(selected, 0))
 
     ~H"""
     <div id="marketing-branch-picker" class="space-y-3">
       <div
-        :if={length(@branches) > 0}
+        :if={@links != []}
         id="marketing-branches"
         class="flex flex-wrap items-center gap-2 text-sm"
       >
         <span>{gettext("Branch")}</span>
-        <.link
-          :for={branch <- @branches}
-          :if={branch_target(@staff, branch, @active)}
-          navigate={branch_target(@staff, branch, @active)}
-          class={[
-            "staff-button staff-button-xs",
-            @selected && @selected.id == branch.id && "staff-button-primary"
-          ]}
-        >{branch.name}</.link>
+        <.button
+          :for={{branch, target} <- @links}
+          navigate={target}
+          variant={if(@selected && @selected.id == branch.id, do: "primary", else: "outline")}
+          class="staff-button-xs"
+        >{branch.name}</.button>
       </div>
       <p
         :if={is_nil(@selected)}
@@ -65,40 +46,114 @@ defmodule DelivestWeb.Staff.MarketingLive.Navigation do
     """
   end
 
-  def branch_target(staff, branch, :policies) do
-    if Identity.can?(staff, "marketing.read") and
-         Features.enabled?("marketing_policies", :franchise),
-       do: ~p"/staff/marketing/policies?#{%{branch: branch.slug}}"
+  @doc "Prepares the marketing links once per URL, permission or feature change."
+  def refresh_links(socket, active) do
+    staff = socket.assigns.current_staff
+    branches = Identity.prepare_branch_navigation(socket.assigns.staff_branches)
+    ids = Enum.map(branches, & &1.id)
+
+    gates =
+      Features.enabled_branches_many(
+        ~w(stocks promotions loyalty analytics_links),
+        ids
+      )
+
+    policies? =
+      Identity.can?(staff, "marketing.read") and
+        Features.enabled?("marketing_policies", :franchise)
+
+    targets =
+      for branch <- branches,
+          section <- [:stocks, :promotions, :loyalty, :links, :policies],
+          target = enabled_target(staff, branch, section, gates, policies?),
+          not is_nil(target),
+          into: %{},
+          do: {{section, branch.id}, target}
+
+    active = if active == :hub, do: socket.assigns[:section] || :hub, else: active
+
+    links =
+      Enum.flat_map(branches, fn branch ->
+        target =
+          if active == :hub,
+            do: hub_target(targets, branch),
+            else: Map.get(targets, {active, branch.id})
+
+        if target, do: [{branch, target}], else: []
+      end)
+
+    socket =
+      socket
+      |> Phoenix.Component.assign(:marketing_targets, targets)
+      |> Phoenix.Component.assign(:marketing_branch_links, links)
+      |> Phoenix.Component.assign(:marketing_policies_available?, policies?)
+
+    if socket.view == DelivestWeb.Staff.MarketingLive.Bonuses,
+      do: Phoenix.Component.assign(socket, :bonus_branches, Enum.map(links, &elem(&1, 0))),
+      else: socket
   end
 
-  def branch_target(staff, branch, :stocks) do
+  def attach_refresh(socket, active) do
+    Phoenix.LiveView.attach_hook(socket, :marketing_branch_links, :handle_info, fn
+      event, socket when event in [:role_updated, :staff_updated] ->
+        {:cont, refresh_links(socket, active)}
+
+      _, socket ->
+        {:cont, socket}
+    end)
+  end
+
+  def target(targets, branch, section) when not is_nil(branch),
+    do: Map.get(targets, {section, branch.id})
+
+  def target(_targets, _branch, _section), do: nil
+
+  def available_in_targets?(targets, nil, section),
+    do: Enum.any?(targets, fn {{candidate, _id}, _path} -> candidate == section end)
+
+  def available_in_targets?(targets, branch, section),
+    do: not is_nil(target(targets, branch, section))
+
+  def available_section?(assigns, _branch, :hub),
+    do: assigns.marketing_policies_available? or map_size(assigns.marketing_targets) > 0
+
+  def available_section?(assigns, branch, section),
+    do: available_in_targets?(assigns.marketing_targets, branch, section)
+
+  defp enabled_target(staff, branch, :stocks, gates, _policies?) do
     if Identity.authorize(staff, "stocks.read", branch.id) == :ok and
-         Features.enabled?("stocks", {:branch, branch.id}),
+         MapSet.member?(gates["stocks"], branch.id),
        do: ~p"/staff/b/#{branch}/stocks"
   end
 
-  def branch_target(staff, branch, :promotions) do
+  defp enabled_target(staff, branch, :promotions, gates, _policies?) do
     if Identity.authorize(staff, "promotions.read", branch.id) == :ok and
-         Features.enabled?("promotions", {:branch, branch.id}),
+         MapSet.member?(gates["promotions"], branch.id),
        do: ~p"/staff/b/#{branch}/promotions"
   end
 
-  def branch_target(staff, branch, :loyalty) do
+  defp enabled_target(staff, branch, :loyalty, gates, _policies?) do
     if Identity.authorize(staff, "promotions.read", branch.id) == :ok and
-         Gateway.own?(branch, :loyalty) and Features.enabled?("loyalty", {:branch, branch.id}),
+         Gateway.own?(branch, :loyalty) and MapSet.member?(gates["loyalty"], branch.id),
        do: ~p"/staff/b/#{branch}/loyalty"
   end
 
-  def branch_target(staff, branch, :links) do
+  defp enabled_target(staff, branch, :links, gates, _policies?) do
     if Identity.authorize(staff, "statistics.read", branch.id) == :ok and
-         Features.enabled?("analytics_links", {:branch, branch.id}),
+         MapSet.member?(gates["analytics_links"], branch.id),
        do: ~p"/staff/b/#{branch}/advertising-links"
   end
 
-  def branch_target(staff, branch, _active) do
-    if branch_target(staff, branch, :stocks) || branch_target(staff, branch, :promotions) ||
-         branch_target(staff, branch, :loyalty) || branch_target(staff, branch, :links) ||
-         branch_target(staff, branch, :policies),
+  defp enabled_target(_staff, branch, :policies, _gates, true),
+    do: ~p"/staff/marketing/policies?#{%{branch: branch.slug}}"
+
+  defp enabled_target(_staff, _branch, :policies, _gates, false), do: nil
+
+  defp hub_target(targets, branch) do
+    if Enum.any?(
+         [:stocks, :promotions, :loyalty, :links, :policies],
+         &Map.has_key?(targets, {&1, branch.id})
+       ),
        do: ~p"/staff/marketing?#{%{branch: branch.slug}}"
   end
 end

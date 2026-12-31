@@ -85,6 +85,9 @@ msgstr ""
 msgid "franchise"
 msgstr ""
 
+msgid "franchise.read"
+msgstr ""
+
 msgid "pos"
 msgstr ""
 

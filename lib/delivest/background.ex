@@ -333,6 +333,8 @@ defmodule Delivest.Background do
       {:ok,
        %{
          state: state,
+         schedule_id: if(row, do: row.id),
+         job_id: if(row, do: row.current_job_id),
          last_success_at: if(row, do: row.last_success_at),
          last_error: if(row, do: row.last_error)
        }}

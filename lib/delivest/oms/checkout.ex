@@ -1,13 +1,16 @@
-defmodule Delivest.Oms.Checkout do
-  @moduledoc false
+defmodule Delivest.Checkout do
+  @moduledoc """
+  Coordinates public checkout across cart validation, order creation and online payment.
+
+  The order is committed before an online request is sent. A repeated checkout key
+  recovers that order and resumes the payment attempt without creating another one.
+  """
 
   import Ecto.Query
   require Logger
 
   alias Delivest.{Delivery, Identity, Oms}
   alias Delivest.Mobile.Session
-  alias Delivest.Payments.SavedMethods
-  alias Delivest.Integrations.Yookassa
   alias Delivest.Oms.Order
   alias Delivest.Repo
 
@@ -28,7 +31,12 @@ defmodule Delivest.Oms.Checkout do
       |> Map.put("session_id", session_id)
       |> put_client(client)
 
-    with {:ok, payment_context} <- payment_context(request_attrs, client, key),
+    with {:ok, payment_context} <-
+           Delivest.Payments.prepare_checkout_context(
+             request_attrs,
+             client,
+             fn -> existing_replay?(request_attrs, client, key) end
+           ),
          input = %{
            attrs: attrs,
            request_attrs: request_attrs,
@@ -88,10 +96,7 @@ defmodule Delivest.Oms.Checkout do
       public_checkout: true,
       mobile_session: mobile_session,
       payment_context: payment_context,
-      confirmed_payment_total:
-        if(mobile_session || (payment_context && payment_context["saved_payment_method_id"]),
-          do: attrs["confirmed_payment_total"]
-        )
+      confirmed_payment_total: attrs["confirmed_payment_total"]
     ]
 
     preflight = fn ->
@@ -126,66 +131,8 @@ defmodule Delivest.Oms.Checkout do
     end
   end
 
-  defp payment_context(params, client, key) do
-    save? = params["save_payment_method"] == true
-    method_id = params["saved_payment_method_id"]
-
-    cond do
-      params["save_payment_method"] not in [nil, false, true] ->
-        {:error, :saved_payment_method_conflict}
-
-      not save? and is_nil(method_id) ->
-        {:ok, nil}
-
-      save? and not is_nil(method_id) ->
-        {:error, :saved_payment_method_conflict}
-
-      is_nil(client) ->
-        {:error, :client_auth_required}
-
-      params["payment_method"] != "online" ->
-        {:error, :saved_payment_method_conflict}
-
-      existing_replay?(params, client, key) ->
-        {:ok, nil}
-
-      not SavedMethods.enabled?() ->
-        {:error, :saved_payment_methods_disabled}
-
-      save? ->
-        {:ok,
-         %{
-           "save_payment_method" => true,
-           "shop_id" => Yookassa.get_settings().shop_id,
-           "client_id" => client.id,
-           "consent_version" => 1,
-           "consented_at" => DateTime.utc_now(:microsecond) |> DateTime.to_iso8601()
-         }}
-
-      is_nil(params["expected_total"]) or is_nil(params["confirmed_payment_total"]) ->
-        {:error, :expected_total_required}
-
-      true ->
-        shop_id = Yookassa.get_settings().shop_id
-
-        case SavedMethods.active(client.id, shop_id, method_id) do
-          nil ->
-            if existing_replay?(params, client, key),
-              do: {:ok, nil},
-              else: {:error, :saved_payment_method_not_found}
-
-          _ ->
-            {:ok,
-             %{
-               "saved_payment_method_id" => method_id,
-               "shop_id" => shop_id,
-               "client_id" => client.id
-             }}
-        end
-    end
-  end
-
   defp existing_replay?(_params, _client, nil), do: false
+  defp existing_replay?(_params, nil, _key), do: false
 
   defp existing_replay?(params, client, key) do
     with {:ok, branch_id} <- cast_branch_id(params["branch_id"]),
@@ -304,7 +251,7 @@ defmodule Delivest.Oms.Checkout do
   end
 
   defp begin_payment(%Order{awaiting_payment: true} = order, input) do
-    case Delivest.Payments.Online.start(order) do
+    case Delivest.Payments.start_online(order) do
       {:ok, url} ->
         {:ok, url}
 
@@ -315,7 +262,7 @@ defmodule Delivest.Oms.Checkout do
 
         if reason != :payment_outcome_unknown and is_nil(input.idempotency_key) and
              is_nil(input.payment_context),
-           do: Delivest.Payments.Online.abandon(order)
+           do: Delivest.Payments.abandon_online(order)
 
         {:error, :payment_unavailable}
     end

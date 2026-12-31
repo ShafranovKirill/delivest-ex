@@ -5052,6 +5052,41 @@ msgstr "Стоп-лист обновлён"
 msgid "Stop until %{time}"
 msgstr "Стоп до %{time}"
 
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Until %{time}"
+msgstr "До %{time}"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Available"
+msgstr "Доступен"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "In stop list until end of day"
+msgstr "В стоп-лист до конца дня"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "In stop list without an end time"
+msgstr "В стоп-лист без срока"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Remove from stop list"
+msgstr "Убрать из стоп-листа"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Lift manual stop"
+msgstr "Снять ручное ограничение"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Without an end time"
+msgstr "Без срока"
+
 #: lib/delivest_web/live/staff/integration_live/frontpad.ex:765
 #, elixir-autogen, elixir-format
 msgid "Take the stop list from Frontpad"
@@ -11923,6 +11958,11 @@ msgstr "Только просмотр"
 msgid "Visible columns"
 msgstr "Видимые столбцы"
 
+#: lib/delivest_web/components/core_components.ex
+#, elixir-autogen, elixir-format
+msgid "Keep at least one column visible"
+msgstr "Оставьте хотя бы один столбец"
+
 #: lib/delivest_web/components/staff/foundation_components.ex:397
 #, elixir-autogen, elixir-format
 msgid "Yes"
@@ -13514,6 +13554,15 @@ msgstr "Суммы по категориям указаны до возврат�
 msgid "Completed orders by local creation date. Successful refunds reduce sales for the original order date."
 msgstr "Завершённые заказы учитываются по местной дате создания. Успешные возвраты уменьшают выручку за дату исходного заказа."
 
+msgid "Completed orders by network time zone creation date. Successful refunds reduce sales for the original order date."
+msgstr "Завершённые заказы учитываются по дате создания в часовом поясе сети. Успешные возвраты уменьшают выручку за дату исходного заказа."
+
+msgid "Dash marks a branch where this report is unavailable."
+msgstr "Прочерк означает, что отчёт по филиалу недоступен."
+
+msgid "The buyer is unverified for %{count} orders. Orders and revenue are included; unique buyer figures are incomplete."
+msgstr "Для %{count} заказов покупатель не подтверждён. Заказы и выручка учтены; данные об уникальных покупателях неполные."
+
 #: lib/delivest_web/live/staff/statistics_live/index.ex:1103
 #, elixir-autogen, elixir-format
 msgid "Identified orders"
@@ -14964,3 +15013,182 @@ msgstr "Отменить правки"
 
 msgid "Address not specified"
 msgstr "Адрес не указан"
+
+msgid "days"
+msgstr "дн."
+
+msgid "minutes"
+msgstr "мин."
+
+msgid "Clear manual rating"
+msgstr "Очистить оценку вручную"
+
+msgid "Settings row variants"
+msgstr "Варианты строк настроек"
+
+msgid "Fixture controls and display states"
+msgstr "Примеры контролов и состояний"
+
+msgid "Whole units for the example"
+msgstr "Целое количество для примера"
+
+msgid "Enter a whole number"
+msgstr "Введите целое число"
+
+msgid "Example validation error"
+msgstr "Пример ошибки проверки"
+
+msgid "Fulfillment mode"
+msgstr "Способ получения"
+
+msgid "Opening window"
+msgstr "Время работы"
+
+msgid "Set the beginning and the end"
+msgstr "Укажите начало и конец"
+
+msgid "Assigned when the branch is created"
+msgstr "Назначается при создании филиала"
+
+msgid "Frontpad settings"
+msgstr "Настройки Frontpad"
+
+msgid "Sending orders"
+msgstr "Передача заказов"
+
+msgid "Statuses"
+msgstr "Статусы"
+
+msgid "Order marks"
+msgstr "Метки"
+
+msgid "No sections available"
+msgstr "Нет доступных разделов"
+
+msgid "Branch sections"
+msgstr "Разделы филиала"
+msgid "Operations"
+msgstr "Операции"
+
+msgid "Advertising"
+msgstr "Реклама"
+
+msgid "Accrual"
+msgstr "Начисление"
+
+msgid "Accrual reversal"
+msgstr "Отмена начисления"
+
+msgid "Across all recorded history, %{payments} payments and %{refunds} refunds lack a verified event time and cannot be assigned to this period."
+msgstr "За всю историю у %{payments} платежей и %{refunds} возвратов нет подтверждённого времени события. Их нельзя отнести к выбранному периоду."
+
+msgid "Adjustment"
+msgstr "Корректировка"
+
+msgid "Completed order uses"
+msgstr "Применения в завершённых заказах"
+
+msgid "Confirmed payments"
+msgstr "Подтверждённые платежи"
+
+msgid "Coverage"
+msgstr "Покрытие"
+
+msgid "Credit"
+msgstr "Приход"
+
+msgid "Daily totals"
+msgstr "Итоги по дням"
+
+msgid "Debit"
+msgstr "Расход"
+
+msgid "Declined"
+msgstr "Отклонён"
+
+msgid "Difference"
+msgstr "Разница"
+
+msgid "Difference is confirmed payments less successful refunds in this period. It is not profit or a bank balance."
+msgstr "Разница — подтверждённые платежи за период за вычетом успешных возвратов. Это не прибыль и не остаток на банковском счёте."
+
+msgid "External CRM balances are not included."
+msgstr "Остатки во внешней CRM не включены."
+
+msgid "External CRM loyalty is used in %{count} branches; its transactions and balances are unavailable here."
+msgstr "В %{count} филиалах лояльностью управляет внешняя CRM; её операции и остатки здесь недоступны."
+
+msgid "Historical event coverage has not been verified. A missing event is not counted as zero."
+msgstr "Полнота исторических событий не подтверждена. Отсутствующее событие не считается нулём."
+
+msgid "ID"
+msgstr "ID"
+
+msgid "Internal bonus ledger balance"
+msgstr "Остаток во внутреннем журнале бонусов"
+
+msgid "Kind"
+msgstr "Вид"
+
+msgid "Loading report"
+msgstr "Загрузка отчёта"
+
+msgid "Measured"
+msgstr "Подтверждено"
+
+msgid "Missing source events"
+msgstr "Нет исходных событий"
+
+msgid "Module unavailable in %{count} branches"
+msgstr "Модуль недоступен в %{count} филиалах"
+
+msgid "Money"
+msgstr "Деньги"
+
+msgid "No recorded events in this period"
+msgstr "За этот период нет записанных событий"
+
+msgid "Only promotions applied to completed orders are counted."
+msgstr "Учитываются только акции, применённые к завершённым заказам."
+
+msgid "Recorded at"
+msgstr "Дата записи"
+
+msgid "Recorded time; event time unavailable"
+msgstr "Показано время записи; время события недоступно"
+
+msgid "Redemption"
+msgstr "Списание"
+
+msgid "Refund"
+msgstr "Возврат"
+
+msgid "Shared operation"
+msgstr "Общая операция"
+
+msgid "Some source events are missing; these figures are incomplete."
+msgstr "Часть исходных событий отсутствует; показатели неполные."
+
+msgid "Spend"
+msgstr "Списание"
+
+msgid "Succeeded"
+msgstr "Успешно"
+
+msgid "Successful refunds"
+msgstr "Успешные возвраты"
+
+msgid "The report is temporarily unavailable"
+msgstr "Отчёт временно недоступен"
+
+msgid "Payments use the confirmation date. Sales revenue groups completed orders by order creation date."
+msgstr "Платежи относятся к дате подтверждения. Выручка от продаж учитывает завершённые заказы по дате создания заказа."
+
+msgid "Showing up to 100 items"
+msgstr "Показано до 100 позиций"
+
+msgid "First branch"
+msgstr "Первый филиал"
+
+msgid "Second branch"
+msgstr "Второй филиал"

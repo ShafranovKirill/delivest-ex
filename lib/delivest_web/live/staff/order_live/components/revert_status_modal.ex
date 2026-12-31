@@ -37,21 +37,23 @@ defmodule DelivestWeb.Staff.OrderLive.Components.RevertStatusModal do
           class="staff-textarea w-full"
         ></textarea>
         <div class="staff-dialog-footer">
-          <button
+          <.button
+            variant="outline"
             type="button"
-            class="staff-button staff-button-ghost staff-button-sm"
+            class="staff-button-sm"
             phx-click="dismiss_revert"
             autofocus
           >
             {gettext("Keep the status")}
-          </button>
-          <button
+          </.button>
+          <.button
+            variant="outline"
             type="submit"
-            class="staff-button staff-button-warning staff-button-sm"
+            class="staff-button-warning staff-button-sm"
             phx-disable-with={gettext("Saving…")}
           >
             <.icon name="hero-arrow-uturn-left" class="size-4" /> {gettext("Revert")}
-          </button>
+          </.button>
         </div>
       </.form>
     </ActionDialog.action_dialog>

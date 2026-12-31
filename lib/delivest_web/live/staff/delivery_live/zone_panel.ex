@@ -14,16 +14,17 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
   def panel(assigns) do
     ~H"""
     <div class="space-y-4">
-      <button
+      <.button
         :if={@can_edit}
+        variant="primary"
         id="delivery-draw-zone"
         type="button"
-        class="staff-button staff-button-primary w-full"
+        class="w-full"
         phx-click="draw_zone"
       >
         <.icon name="hero-pencil-square" class="size-4" />
         {gettext("Draw a zone")}
-      </button>
+      </.button>
       <p :if={@can_edit} class="text-xs text-base-content/60">
         {gettext("Click the map to put the points, click the first point to close the zone.")}
       </p>
@@ -51,10 +52,10 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
             disabled={not @branch_point?}
           />
         </label>
-        <button type="submit" class="staff-button" disabled={not @branch_point?}>
+        <.button variant="outline" type="submit" disabled={not @branch_point?}>
           <.icon name="hero-plus" class="size-4" />
           {gettext("Add")}
-        </button>
+        </.button>
       </form>
       <p :if={@can_edit and not @branch_point?} class="text-xs text-warning">
         {gettext("Set the branch address on the map first, the radius is counted from it")}
@@ -120,7 +121,8 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
         </:col>
         <:action :let={{zone, index}}>
           <div :if={@can_edit} class="flex items-center gap-1">
-            <button
+            <.button
+              variant="outline"
               id={"delivery-zone-up-#{zone.id}"}
               type="button"
               phx-click="move_zone"
@@ -128,9 +130,10 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
               phx-value-direction="up"
               disabled={index == 0}
               aria-label={gettext("Move zone up")}
-              class="staff-button staff-button-ghost staff-button-xs"
-            ><.icon name="hero-chevron-up" class="size-3" /></button>
-            <button
+              class="staff-button-xs"
+            ><.icon name="hero-chevron-up" class="size-3" /></.button>
+            <.button
+              variant="outline"
               id={"delivery-zone-down-#{zone.id}"}
               type="button"
               phx-click="move_zone"
@@ -138,8 +141,8 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
               phx-value-direction="down"
               disabled={index == length(@zones) - 1}
               aria-label={gettext("Move zone down")}
-              class="staff-button staff-button-ghost staff-button-xs"
-            ><.icon name="hero-chevron-down" class="size-3" /></button>
+              class="staff-button-xs"
+            ><.icon name="hero-chevron-down" class="size-3" /></.button>
           </div>
         </:action>
       </.table>
@@ -186,23 +189,25 @@ defmodule DelivestWeb.Staff.DeliveryLive.ZonePanel do
           disabled={not @can_edit}
         />
         <div :if={@can_edit} class="flex justify-between gap-2">
-          <button
+          <.button
+            variant="outline"
             type="button"
-            class="staff-button staff-button-ghost staff-button-sm text-error"
+            class="staff-button-sm text-error"
             phx-click="delete_zone"
             phx-value-id={@selected_id}
             data-confirm={gettext("Delete the zone?")}
           >
             <.icon name="hero-trash" class="size-4" />
             {gettext("Delete")}
-          </button>
-          <button
+          </.button>
+          <.button
+            variant="primary"
             type="submit"
-            class="staff-button staff-button-primary staff-button-sm"
+            class="staff-button-sm"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
-          </button>
+          </.button>
         </div>
       </.form>
     </div>

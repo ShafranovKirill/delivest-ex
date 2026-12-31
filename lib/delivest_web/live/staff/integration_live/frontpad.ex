@@ -530,36 +530,39 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
     do:
       "#{div(seconds, 60)}:#{seconds |> rem(60) |> Integer.to_string() |> String.pad_leading(2, "0")}"
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-      title="Frontpad"
       subtitle={gettext("Products in Frontpad and their match with the app menu.")}
     >
       <:actions :if={@can_edit_branch and @tab == :settings}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="frontpad-settings"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save")}
-        </button>
+        </.button>
       </:actions>
       <:actions :if={api_key?(@crm)}>
-        <button
+        <.button
           :if={is_nil(@available_at)}
+          variant="primary"
           id="frontpad-refresh"
           type="button"
-          class="staff-button staff-button-primary"
           phx-click="refresh"
           phx-disable-with={gettext("Loading...")}
         >
           <.icon name="hero-arrow-path" class="size-4" /> {gettext("Get products")}
-        </button>
-        <button :if={@available_at} id="frontpad-refresh" type="button" class="staff-button" disabled>
+        </.button>
+        <.button :if={@available_at} variant="outline" id="frontpad-refresh" type="button" disabled>
           <.icon name="hero-clock" class="size-4" />
           {gettext("Available in")}
           <span
@@ -570,9 +573,32 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
           >
             {countdown(seconds_left(@available_at))}
           </span>
-        </button>
+        </.button>
       </:actions>
     </.page_header>
+    """
+  end
+
+  def staff_page_navigation(assigns) do
+    ~H"""
+    <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
+      <:tab value={:settings} icon="hero-cog-6-tooth">
+        {gettext("Settings")}
+      </:tab>
+      <:tab value={:check} icon="hero-check-badge">
+        {gettext("Check")}
+      </:tab>
+      <:tab value={:products} icon="hero-cube">
+        {gettext("Frontpad products")}
+        <span :if={@snapshot}>({length(@snapshot.products)})</span>
+      </:tab>
+      <:tab value={:certificates} icon="hero-ticket">
+        Сертификаты
+      </:tab>
+      <:tab value={:journal} icon="hero-queue-list">
+        {gettext("Request journal")}
+      </:tab>
+    </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
     """
   end
 
@@ -599,25 +625,6 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
         }
       </script>
 
-      <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
-        <:tab value={:settings} icon="hero-cog-6-tooth">
-          {gettext("Settings")}
-        </:tab>
-        <:tab value={:check} icon="hero-check-badge">
-          {gettext("Check")}
-        </:tab>
-        <:tab value={:products} icon="hero-cube">
-          {gettext("Frontpad products")}
-          <span :if={@snapshot}>({length(@snapshot.products)})</span>
-        </:tab>
-        <:tab value={:certificates} icon="hero-ticket">
-          Сертификаты
-        </:tab>
-        <:tab value={:journal} icon="hero-queue-list">
-          {gettext("Request journal")}
-        </:tab>
-      </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
-
       <section
         :if={@tab == :settings}
         id="frontpad-sending"
@@ -634,18 +641,18 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
               end}
             </p>
           </div>
-          <button
+          <.button
             :if={@can_edit_branch}
+            variant="primary"
             id="frontpad-toggle-sending"
             type="button"
-            class="staff-button staff-button-primary"
             phx-click="toggle_sending"
           >
             {if(@crm.enabled and @active_provider == :frontpad,
               do: gettext("Disable sending"),
               else: gettext("Enable sending")
             )}
-          </button>
+          </.button>
         </div>
       </section>
 
@@ -686,11 +693,11 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
               autocomplete="off"
             />
           </div>
-          <button
+          <.button
+            variant="primary"
             type="submit"
-            class="staff-button staff-button-primary"
             phx-disable-with="Проверяем..."
-          >Проверить</button>
+          >Проверить</.button>
         </form>
         <p :if={@certificate_error} class="staff-alert staff-alert-error">{@certificate_error}</p>
         <div
@@ -726,14 +733,15 @@ defmodule DelivestWeb.Staff.IntegrationLive.Frontpad do
       >
         <.icon name="hero-information-circle" class="size-5" />
         <span>{gettext("Frontpad API key is not set for this branch")}</span>
-        <button
+        <.button
+          variant="outline"
           type="button"
-          class="staff-button staff-button-sm"
+          class="staff-button-sm"
           phx-click="tab"
           phx-value-tab="settings"
         >
           {gettext("Settings")}
-        </button>
+        </.button>
       </div>
 
       <.live_component

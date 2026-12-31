@@ -11,7 +11,8 @@ defmodule Delivest.Integrations.Crm.SyncState do
   alias Delivest.Integrations.Journal.DiagnosticFields
   alias Delivest.Repo
   alias Delivest.Promo.CertificateReward
-  alias Delivest.Oms.{Order, OrderFlow, Orders}
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
 
   def sent(order, delivery, attempt) do
     warnings = Map.get(delivery, :warnings)
@@ -57,7 +58,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
         alert: gettext("Frontpad отклонил сертификат. Проверьте заказ в CRM и промокод.")
       })
 
-    Orders.advance_order(order, :cancelled, :crm,
+    Oms.advance_order(order, :cancelled, :crm,
       precondition: fn _, locked ->
         for promo <- locked.promotions || [],
             is_map(promo.crm_certificate),
@@ -74,7 +75,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
 
   def confirming(order, ref, attempt),
     do:
-      Orders.update_order_crm(order, %{
+      Oms.update_order_crm(order, %{
         status: "confirming",
         ref: ref,
         attempts: attempt,
@@ -104,7 +105,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
                     :orders,
                     generation
                   ) do
-                 case Orders.update_order_crm(order, %{status: "sending", attempts: attempt}) do
+                 case Oms.update_order_crm(order, %{status: "sending", attempts: attempt}) do
                    {:ok, _} -> :claimed
                    {:error, reason} -> Repo.rollback(reason)
                  end
@@ -126,7 +127,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
                Repo.rollback(:order_not_found)
            end
          end) do
-      {:ok, :claimed} -> {:ok, Orders.get_order(initial.id)}
+      {:ok, :claimed} -> {:ok, Oms.get_order(initial.id)}
       {:ok, :disabled} -> {:error, :disabled}
       {:error, reason} -> {:error, reason}
     end
@@ -175,7 +176,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
 
   def retrying(order, error, attempt, attrs \\ %{}),
     do:
-      Orders.update_order_crm(
+      Oms.update_order_crm(
         order,
         Map.merge(%{status: "pending", attempts: attempt, last_error: error}, attrs)
       )
@@ -195,7 +196,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
   def unknown(order, error, attempt) do
     Audit.record(:system, "order.crm_unknown", order, metadata: %{error: error})
 
-    Orders.update_order_crm(order, %{
+    Oms.update_order_crm(order, %{
       status: "unknown",
       attempts: attempt,
       last_error: error,
@@ -207,17 +208,17 @@ defmodule Delivest.Integrations.Crm.SyncState do
     })
   end
 
-  def acknowledge_alert(order), do: Orders.update_order_crm(order, %{alert: nil})
+  def acknowledge_alert(order), do: Oms.update_order_crm(order, %{alert: nil})
 
   def failed(order, error, attempt, alert \\ nil, extra_attrs \\ %{}) do
     Audit.record(:system, "order.crm_failed", order, metadata: %{error: error})
     attrs = %{status: "failed", sending_started_at: nil, attempts: attempt, last_error: error}
     attrs = if alert, do: Map.put(attrs, :alert, alert), else: attrs
-    Orders.update_order_crm(order, Map.merge(attrs, extra_attrs))
+    Oms.update_order_crm(order, Map.merge(attrs, extra_attrs))
   end
 
   defp advance(order, status, crm) do
-    Orders.advance_order(order, status || order.status, :crm,
+    Oms.advance_order(order, status || order.status, :crm,
       certificate_confirmed: crm[:status] == "sent",
       with: &Order.crm_changeset(&1, crm),
       attrs: %{cancel_reason: :other, cancel_note: gettext("Cancelled in CRM")}
@@ -230,7 +231,7 @@ defmodule Delivest.Integrations.Crm.SyncState do
   defp forward_only(_order, nil), do: nil
 
   defp forward_only(%{crm: %{remote_status: current}} = order, status) when is_binary(current) do
-    if OrderFlow.ahead?(String.to_existing_atom(current), status) do
+    if Oms.ahead?(String.to_existing_atom(current), status) do
       status
     else
       Logger.warning("crm order #{order.number} tried to move back from #{current} to #{status}")

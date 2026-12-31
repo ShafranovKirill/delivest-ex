@@ -63,10 +63,13 @@ defmodule Delivest.Net.ProductCopierTest do
     assert [%{name: "Chosen"}] = branch_products(ctx.to.id)
   end
 
-  test "ignores products of other branches", ctx do
+  test "rejects products of other branches", ctx do
     foreign = insert_branch_product(insert(:branch).id, name: "Foreign")
 
-    assert {:ok, 0} = Net.copy_products(ctx.staff, [foreign.id], ctx.from.id, ctx.to.id)
+    assert {:error, :forbidden} =
+             Net.copy_products(ctx.staff, [foreign.id], ctx.from.id, ctx.to.id)
+
+    assert branch_products(ctx.to.id) == []
   end
 
   test "requires permission and different branches", ctx do

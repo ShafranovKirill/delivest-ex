@@ -14,6 +14,9 @@ defmodule DelivestWeb.StaffBranchPath do
   @network_routes ~w(
     dashboard statistics analytics/channels analytics/sources analytics/funnel analytics/customers
     analytics/comparison analytics/advertising integrations integrations/zvonok integrations/dadata integrations/yookassa
+    network network/comparison network/sales network/products network/categories network/orders network/cancellations
+    network/channels network/sources network/funnel network/customers network/advertising
+    network/money network/payments network/refunds network/receipts network/delivery network/promotions network/loyalty
     integrations/yandex-eda integrations/yandex-ads settings franchise branches employee roles clients segments marketing marketing/bonuses
     marketing/policies diagnostics logs logs/raw logs/errors franchise/android franchise/printing
     franchise/printing/customer franchise/printing/kitchen franchise/printing/fiscal franchise/fiscal franchise/loyalty
@@ -27,6 +30,16 @@ defmodule DelivestWeb.StaffBranchPath do
     "analytics/customers" => "analytics/customers",
     "integrations/yandex-eda" => "integrations/yandex-eda",
     "integrations" => "integrations"
+  }
+  @network_report_counterparts %{
+    "dashboard" => "network",
+    "statistics" => "network/sales",
+    "analytics/channels" => "network/channels",
+    "analytics/sources" => "network/sources",
+    "analytics/funnel" => "network/funnel",
+    "analytics/customers" => "network/customers",
+    "analytics/comparison" => "network/comparison",
+    "analytics/advertising" => "network/advertising"
   }
   @scoped_settings %{
     "/staff/settings/data-transfer" => :data_transfer,
@@ -42,6 +55,25 @@ defmodule DelivestWeb.StaffBranchPath do
     promotions/new/first-order promotions/sale stocks/new
   )
   @filters %{
+    "network" => ~w(period from to compare compare_from compare_to granularity),
+    "network/comparison" => ~w(period from to compare compare_from compare_to granularity sort),
+    "network/sales" => ~w(period from to compare compare_from compare_to granularity),
+    "network/products" => ~w(period from to compare compare_from compare_to granularity),
+    "network/categories" => ~w(period from to compare compare_from compare_to granularity),
+    "network/orders" => ~w(period from to compare compare_from compare_to granularity status),
+    "network/cancellations" => ~w(period from to compare compare_from compare_to granularity),
+    "network/channels" => ~w(period from to compare compare_from compare_to granularity channel),
+    "network/sources" => ~w(period from to compare compare_from compare_to granularity channel),
+    "network/funnel" => ~w(period from to compare compare_from compare_to granularity channel),
+    "network/customers" => ~w(period from to compare compare_from compare_to granularity),
+    "network/advertising" => ~w(period from to compare compare_from compare_to granularity),
+    "network/money" => ~w(period from to),
+    "network/payments" => ~w(period from to page page_size),
+    "network/refunds" => ~w(period from to page page_size),
+    "network/receipts" => ~w(period from to page page_size),
+    "network/delivery" => ~w(period from to),
+    "network/promotions" => ~w(period from to page page_size),
+    "network/loyalty" => ~w(period from to page page_size),
     "products" => ~w(search is_active page_size order_by order_directions[]),
     "orders" =>
       ~w(status search period problem sort date_from date_to receiving payment source page_size),
@@ -61,9 +93,24 @@ defmodule DelivestWeb.StaffBranchPath do
     "finance/receipts" => ~w(status search from to page_size),
     "finance/transactions" => ~w(status search from to page_size)
   }
+  @client_query_keys ~w(search page page_size order_by order_directions orders_page orders_page_size return_row from_segment sort direction mode after)
 
   def home(nil), do: "/staff"
   def home(branch), do: "/staff/b/#{branch.slug}/dashboard"
+
+  @doc "Resolves an explicit query branch against the caller's permitted, feature-enabled branches."
+  def prefill_branch_ids(params, branches) when is_map(params) and is_list(branches) do
+    case params["branch"] do
+      nil ->
+        {:ok, []}
+
+      slug ->
+        case Enum.find(branches, &(&1.slug == slug)) do
+          nil -> :error
+          branch -> {:ok, [branch.id]}
+        end
+    end
+  end
 
   def strip(path) when is_binary(path), do: String.replace(path, ~r{^/staff/b/[^/]+}, "/staff")
   def strip(path), do: path
@@ -98,11 +145,14 @@ defmodule DelivestWeb.StaffBranchPath do
 
   def transition(_, _), do: :error
 
-  @doc "A branch-scoped navigation target opens an explicit branch chooser from network scope."
+  @doc "Uses the working branch for branch links; opens a chooser only when no branch is available."
   def contextual_navigation_path(path, scope_branch, return_source) do
     parsed_path = if is_binary(path), do: URI.parse(path).path
 
     cond do
+      DelivestWeb.StaffNav.network_report_path?(parsed_path) ->
+        network_report_period_path(path, return_source)
+
       parsed_path == "/staff/settings" and is_binary(return_source) and
           URI.parse(return_source).path == "/staff/settings" ->
         settings_source_path(return_source)
@@ -111,7 +161,8 @@ defmodule DelivestWeb.StaffBranchPath do
         settings_path(scope_branch.slug)
 
       analytics_target?(path) ->
-        if analytics_target?(return_source) or not choosable_analytics_target?(path) do
+        if not is_nil(scope_branch) or analytics_target?(return_source) or
+             not choosable_analytics_target?(path) do
           analytics_period_path(path, return_source)
         else
           selection_path(path, return_source) || path
@@ -185,6 +236,37 @@ defmodule DelivestWeb.StaffBranchPath do
     })
   end
 
+  defp network_report_period_path(path, source) when is_binary(source) do
+    case classify(source) do
+      {:ok, {:network, "network" <> _}, query} ->
+        uri = URI.parse(path)
+
+        inherited =
+          Map.take(query, ~w(period from to compare compare_from compare_to granularity))
+
+        target_keys =
+          case classify(path) do
+            {:ok, {:network, route}, _} -> Map.get(@filters, route, [])
+            _ -> []
+          end
+
+        query =
+          inherited
+          |> Map.merge(URI.decode_query(uri.query || ""))
+          |> Map.take(target_keys)
+
+        URI.to_string(%{
+          uri
+          | query: if(map_size(query) == 0, do: nil, else: URI.encode_query(query))
+        })
+
+      _ ->
+        path
+    end
+  end
+
+  defp network_report_period_path(path, _source), do: path
+
   def selection_path(target_path, return_source) do
     case selection_intent(target_path, return_source) do
       {:ok, %{source: source, return_to: return_to}} ->
@@ -256,12 +338,6 @@ defmodule DelivestWeb.StaffBranchPath do
 
       {:ok, {:branch_settings, slug, _section}, _query} ->
         canonical_branch_source(source, slug)
-
-      {:ok, {:network, route}, _query} when route in @choosable_analytics_routes ->
-        case transition(source, :network) do
-          {:ok, %{path: path}} -> {:ok, path}
-          _ -> :error
-        end
 
       _ ->
         :error
@@ -381,7 +457,7 @@ defmodule DelivestWeb.StaffBranchPath do
         {:ok, {:settings_summary, branch}, %{}}
 
       true ->
-        classify_network(path, query)
+        classify_network(path, query, uri.query)
     end
   rescue
     _ -> :error
@@ -421,14 +497,20 @@ defmodule DelivestWeb.StaffBranchPath do
     end
   end
 
-  defp classify_network(path, query) do
+  defp classify_network(path, query, raw_query) do
     rest = String.trim_leading(path, "/staff/")
 
     cond do
+      rest == "clients" ->
+        {:ok, {:network, rest}, client_query(raw_query)}
+
       rest in @network_routes || franchise_section?(rest) ->
         {:ok, {:network, rest}, query}
 
-      Regex.match?(~r{^(clients|segments|employee|roles)/[^/]+(?:/edit)?$}, rest) ->
+      Regex.match?(~r{^clients/[^/]+(?:/edit)?$}, rest) ->
+        {:ok, {:client_view, rest}, client_query(raw_query)}
+
+      Regex.match?(~r{^(segments|employee|roles)/[^/]+(?:/edit)?$}, rest) ->
         {:ok, {:network, String.split(rest, "/") |> hd()}, %{}}
 
       rest in ~w(clients/new segments/new employee/new roles/new) ->
@@ -463,6 +545,9 @@ defmodule DelivestWeb.StaffBranchPath do
       not valid_slug?(target_slug) ->
         :error
 
+      route == "clients" ->
+        {:ok, "/staff/clients", :direct}
+
       shared_integration?(route) or
           route in ["integrations/yandex-eda", "integrations/yandex-ads"] ->
         {:ok, "/staff/#{route}", :direct}
@@ -475,16 +560,25 @@ defmodule DelivestWeb.StaffBranchPath do
     end
   end
 
+  defp destination({:client_view, route}, {:branch, target_slug})
+       when is_binary(target_slug) do
+    if valid_slug?(target_slug), do: {:ok, "/staff/#{route}", :direct}, else: :error
+  end
+
+  defp destination({:client_view, route}, :network),
+    do: {:ok, "/staff/#{route}", :direct}
+
   defp destination({:branch, _slug, route}, :network) do
     cond do
       shared_integration?(route) -> {:ok, "/staff/#{route}", :direct}
+      report = @network_report_counterparts[route] -> {:ok, "/staff/#{report}", :direct}
       counterpart = @counterparts[route] -> {:ok, "/staff/#{counterpart}", :direct}
-      true -> {:ok, "/staff/dashboard", :network_overview}
+      true -> {:ok, "/staff/network", :network_overview}
     end
   end
 
   defp destination({:branch_settings, _slug, _section}, :network),
-    do: {:ok, "/staff/dashboard", :network_overview}
+    do: {:ok, "/staff/network", :network_overview}
 
   defp destination({:settings_summary, _source_slug}, {:branch, target_slug})
        when is_binary(target_slug) do
@@ -507,7 +601,13 @@ defmodule DelivestWeb.StaffBranchPath do
        when kind in [:data_transfer, :data_system, :system, :features],
        do: {:ok, data_settings_path(kind), :direct}
 
-  defp destination({:network, route}, :network), do: {:ok, "/staff/#{route}", :direct}
+  defp destination({:network, route}, :network) do
+    case @network_report_counterparts[route] do
+      nil -> {:ok, "/staff/#{route}", :direct}
+      report -> {:ok, "/staff/#{report}", :direct}
+    end
+  end
+
   defp destination(_, _), do: :error
 
   defp compatible_query({:branch, _slug, route}, query) do
@@ -515,14 +615,32 @@ defmodule DelivestWeb.StaffBranchPath do
     encode_query(query, keys)
   end
 
+  defp compatible_query({:network, "clients"}, query) when is_list(query),
+    do: encode_client_query(query)
+
   defp compatible_query({:network, route}, query) do
     keys = Map.get(@filters, route, [])
     encode_query(query, keys)
   end
 
+  defp compatible_query({:client_view, _route}, query),
+    do: encode_client_query(query)
+
   defp compatible_query({:features, _}, query), do: encode_query(query, ["feature"])
 
   defp compatible_query(_, _), do: ""
+
+  defp client_query(raw_query) do
+    raw_query
+    |> then(&URI.query_decoder(&1 || ""))
+    |> Enum.filter(fn {key, _value} ->
+      key in @client_query_keys or key in ~w(order_by[] order_directions[]) or
+        Regex.match?(~r/^filters\[\d+\]\[(field|op|value)\]$/, key)
+    end)
+  end
+
+  defp encode_client_query([]), do: ""
+  defp encode_client_query(query), do: "?" <> URI.encode_query(query)
 
   defp encode_query(query, keys) do
     allowed = Map.take(query, keys)

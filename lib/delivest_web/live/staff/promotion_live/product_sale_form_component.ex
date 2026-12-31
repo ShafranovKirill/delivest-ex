@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
   use DelivestWeb, :live_component
 
-  alias Delivest.{Identity, Money, Net, Promo, Repo}
+  alias Delivest.{Identity, Money, Net, Promo}
   alias Delivest.Promo.Promotion
   alias DelivestWeb.Staff.PromotionLive.{ProductSale, PromotionHelpers}
   alias Phoenix.LiveView.JS
@@ -25,7 +25,7 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
     if socket.assigns[:form] do
       {:ok, socket}
     else
-      products = assigns.branch_id |> Net.list_branch_products() |> Repo.preload(:category)
+      products = Net.list_branch_products(assigns.branch_id, preload: :category)
 
       {:ok,
        socket
@@ -181,27 +181,29 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
               >
                 <input type="hidden" name="sale[products][]" value={slug} />
                 {Map.get(@names, slug, slug)}
-                <button
+                <.button
                   type="button"
-                  class="hover:text-error"
+                  variant="danger"
+                  class="staff-button-xs"
+                  aria-label={gettext("Remove product")}
                   phx-click="remove_product"
                   phx-value-slug={slug}
                   phx-target={@myself}
                 >
                   <.icon name="hero-x-mark" class="size-3" />
-                </button>
+                </.button>
               </span>
             </div>
             <input type="hidden" name="sale[products][]" value="" />
-            <button
+            <.button
+              variant="outline"
               type="button"
-              class="staff-button staff-button-outline"
               id="sale-open-product-picker"
               phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @myself)}
               phx-target={@myself}
             >
               {gettext("+ Add product")}
-            </button>
+            </.button>
           </section>
 
           <section class="space-y-2">
@@ -263,16 +265,16 @@ defmodule DelivestWeb.Staff.PromotionLive.ProductSaleFormComponent do
         </div>
 
         <div class="shrink-0 pt-4 mt-4 border-t border-base-200 flex justify-end gap-3">
-          <.link patch={@patch} class="staff-button staff-button-ghost">{gettext("Cancel")}</.link>
-          <button
+          <.button variant="outline" patch={@patch}>{gettext("Cancel")}</.button>
+          <.button
+            variant="primary"
             id="sale-save"
             type="submit"
             data-staff-save="create"
-            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
-          </button>
+          </.button>
         </div>
       </.form>
       <.live_component

@@ -44,17 +44,18 @@ defmodule DelivestWeb.Staff.OrderLive.Components.DetailsComponent do
 
         <div :if={@fulfillment == "delivery"} class="mt-3 space-y-2">
           <div :if={@known_client && @known_client.addresses != []} class="flex flex-wrap gap-1.5">
-            <button
+            <.button
               :for={address <- @known_client.addresses}
+              variant="outline"
               type="button"
               id={"use-address-#{address.id}"}
               phx-click="use_address"
               phx-value-id={address.id}
-              class="staff-button staff-button-xs staff-button-outline rounded-full max-w-full"
+              class="staff-button-xs rounded-full max-w-full"
             >
               <.icon name="hero-map-pin" class="size-3.5" />
               <span class="truncate">{address.street}, {address.house}</span>
-            </button>
+            </.button>
           </div>
           <.inputs_for :let={address_form} field={@form[:address]}>
             <div class="grid grid-cols-6 gap-2">

@@ -1,4 +1,6 @@
 defmodule Mix.Tasks.Delivest.StorageDelete do
+  use Boundary, top_level?: true, check: [in: false, out: false]
+
   @moduledoc """
   Deletes S3/MinIO buckets and all their contents.
   """

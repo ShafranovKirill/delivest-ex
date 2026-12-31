@@ -33,10 +33,10 @@ defmodule DelivestWeb.Staff.IntegrationLive.YandexEdaReconciliation do
           label={gettext("Day")}
           value={Date.to_iso8601(@date)}
         />
-        <button type="submit" class="staff-button" phx-disable-with={gettext("Loading...")}>
+        <.button variant="outline" type="submit" phx-disable-with={gettext("Loading...")}>
           <.icon name="hero-arrows-right-left" class="size-4" />
           {gettext("Reconcile")}
-        </button>
+        </.button>
       </form>
 
       <.async_result :let={result} :if={@result} assign={@result}>

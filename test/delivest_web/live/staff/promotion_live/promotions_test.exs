@@ -75,6 +75,28 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionsTest do
     end
   end
 
+  test "new promotion draft follows its branch while parent updates preserve input", %{
+    conn: conn,
+    branch: first
+  } do
+    second = insert(:branch)
+    insert_branch_product(second.id, slug: "second-product", name: "Second product", price: 90)
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{first}/promotions/new/full")
+
+    view |> form("#promotion-form", promotion: %{name: "Unsaved draft"}) |> render_change()
+    assert has_element?(view, "#promotion_name[value='Unsaved draft']")
+
+    render_patch(view, ~p"/staff/b/#{first}/promotions/new/full")
+    assert has_element?(view, "#promotion_name[value='Unsaved draft']")
+
+    assert {:error, {:live_redirect, %{to: target}}} =
+             render_patch(view, ~p"/staff/b/#{second}/promotions/new/full")
+
+    assert target == ~p"/staff/b/#{second}/promotions/new/full"
+    {:ok, second_view, _} = live(conn, target)
+    refute has_element?(second_view, "#promotion_name[value='Unsaved draft']")
+  end
+
   test "chooser uses reviewed Russian labels", %{conn: conn, branch: branch} do
     conn = init_test_session(conn, %{"locale" => "ru"})
     {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/promotions")
@@ -82,7 +104,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionsTest do
     assert has_element?(lv, "#staff-page-header-actions #new-promotion", "Создать")
 
     render_patch(lv, ~p"/staff/b/#{branch}/promotions/new")
-    assert has_element?(lv, "main #staff-page-header h1", "Что создать?")
+    assert has_element?(lv, "#staff-header-page-title", "Что создать?")
     assert has_element?(lv, "#scenario-full", "Создать промокод")
     assert has_element?(lv, "#scenario-product", "Скидка на товар")
     assert has_element?(lv, "#scenario-gift-threshold", "Подарок от суммы")
@@ -149,6 +171,49 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionsTest do
     {:ok, lv, _html} = live(conn, path)
     refute has_element?(lv, "#condition-0")
     refute has_element?(lv, "#effect-0")
+  end
+
+  test "constructor rows retain nested values, order, removal and validation errors", %{
+    conn: conn,
+    branch: branch
+  } do
+    {:ok, lv, _} = live(conn, ~p"/staff/b/#{branch}/promotions/new/full")
+
+    lv |> element("#add-condition button[phx-value-type=subtotal]") |> render_click()
+    lv |> element("#add-condition button[phx-value-type=quantity]") |> render_click()
+    lv |> element("#add-effect button[phx-value-type=percent]") |> render_click()
+    lv |> element("#add-effect button[phx-value-type=price]") |> render_click()
+
+    lv
+    |> form("#promotion-form",
+      builder: %{
+        conditions: %{"0" => %{value: "500"}, "1" => %{value: "3"}},
+        effects: %{"0" => %{value: "10"}, "1" => %{price: "25"}}
+      }
+    )
+    |> render_change()
+
+    assert has_element?(lv, "#condition-1 input[name='builder[conditions][1][value]'][value='3']")
+    assert has_element?(lv, "#effect-1 input[name='builder[effects][1][price]'][value='25']")
+
+    lv |> element("#condition-0 button[phx-click=remove_condition]") |> render_click()
+    lv |> element("#effect-0 button[phx-click=remove_effect]") |> render_click()
+
+    assert has_element?(lv, "#condition-0 input[name='builder[conditions][0][value]'][value='3']")
+    assert has_element?(lv, "#effect-0 input[name='builder[effects][0][price]'][value='25']")
+    refute has_element?(lv, "#condition-1")
+    refute has_element?(lv, "#effect-1")
+
+    lv
+    |> form("#promotion-form",
+      promotion: %{name: "Incomplete"},
+      builder: %{conditions: %{"0" => %{value: ""}}}
+    )
+    |> render_submit()
+
+    assert has_element?(lv, "#condition-0 .text-error")
+    assert has_element?(lv, "#effect-0 .text-error")
+    refute Repo.get_by(Promotion, name: "Incomplete")
   end
 
   test "automatic promotion can manually require a first order", %{conn: conn, branch: branch} do

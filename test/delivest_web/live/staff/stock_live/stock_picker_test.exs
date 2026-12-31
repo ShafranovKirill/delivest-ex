@@ -6,6 +6,59 @@ defmodule DelivestWeb.Staff.StockLive.StockPickerTest do
 
   alias Delivest.{Net, Repo}
   alias Delivest.Media.File
+  alias DelivestWeb.Staff.StockLive.StockFormComponent
+  alias DelivestWeb.StudioLive.MediaUploadComponent
+
+  test "late upload from a cancelled attempt cannot alter a reopened banner", %{conn: conn} do
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    branch = insert(:branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/stocks/new")
+
+    send(view.pid, {StockFormComponent, {:open_upload_modal}})
+    old_attempt = :sys.get_state(view.pid).socket.assigns.upload_attempt
+    assert old_attempt
+    view |> element("[phx-click=cancel_media_upload]") |> render_click()
+    send(view.pid, {StockFormComponent, {:open_upload_modal}})
+    new_attempt = :sys.get_state(view.pid).socket.assigns.upload_attempt
+    assert new_attempt != old_attempt
+
+    media_id = Ecto.UUID.generate()
+
+    send(
+      view.pid,
+      {MediaUploadComponent, {:saved, old_attempt, "stock", [{:ok, %{id: media_id}}]}}
+    )
+
+    _ = :sys.get_state(view.pid)
+    assert :sys.get_state(view.pid).socket.assigns.upload_attempt == new_attempt
+    refute has_element?(view, "#stock-form input[name='stock[media_id]'][value='#{media_id}']")
+
+    send(view.pid, {MediaUploadComponent, {:saved, new_attempt, "stock", [{:error, :failed}]}})
+    _ = :sys.get_state(view.pid)
+    assert has_element?(view, "#media-upload-modal")
+    assert :sys.get_state(view.pid).socket.assigns.upload_attempt == new_attempt
+    assert render(view) =~ "Failed to upload image"
+
+    media =
+      %File{}
+      |> File.changeset(%{
+        bucket: "test",
+        key: "stock-upload-#{Ecto.UUID.generate()}.png",
+        original_name: "banner.png",
+        mime_type: "image/png",
+        size: 100,
+        context: :stock,
+        owner_id: staff.id
+      })
+      |> Repo.insert!()
+
+    send(view.pid, {MediaUploadComponent, {:saved, new_attempt, "stock", [{:ok, media}]}})
+    _ = :sys.get_state(view.pid)
+    assert :sys.get_state(view.pid).socket.assigns.upload_attempt == nil
+    refute has_element?(view, "#media-upload-modal")
+    assert has_element?(view, "#stock-form input[name='stock[media_id]'][value='#{media.id}']")
+  end
 
   test "linked product picker preserves banner draft on cancel and save", %{conn: conn} do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))

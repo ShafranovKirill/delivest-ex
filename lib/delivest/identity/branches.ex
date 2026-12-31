@@ -41,13 +41,28 @@ defmodule Delivest.Identity.Branches do
           where(query, [b], b.id in ^branch_ids)
       end
     end)
-    |> maybe_preload_query(opts[:preload])
+    |> maybe_navigation_preload(opts[:preload])
     |> Repo.all()
   end
+
+  defp maybe_navigation_preload(query, :info) do
+    query
+    |> join(:left, [b], info in assoc(b, :info))
+    |> preload([b, info], info: info)
+  end
+
+  defp maybe_navigation_preload(query, preload), do: maybe_preload_query(query, preload)
 
   def list_branches(opts \\ []) do
     Branch
     |> where([b], is_nil(b.deleted_at) and b.is_active == true)
+    |> maybe_preload_query(opts[:preload])
+    |> Repo.all()
+  end
+
+  def list_franchise_branches(opts \\ []) do
+    Branch
+    |> where([b], is_nil(b.deleted_at))
     |> maybe_preload_query(opts[:preload])
     |> Repo.all()
   end

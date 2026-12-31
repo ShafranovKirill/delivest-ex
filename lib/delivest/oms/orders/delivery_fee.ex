@@ -17,16 +17,16 @@ defmodule Delivest.Oms.Orders.DeliveryFee do
 
     cond do
       Keyword.has_key?(opts, :delivery_amount) ->
-        {:ok, %{price: opts[:delivery_amount] || 0, minutes: nil}}
+        {:ok, %{price: opts[:delivery_amount] || 0, minutes: nil, zone: nil}}
 
       fulfillment(attrs, order) != "delivery" ->
-        {:ok, %{price: 0, minutes: nil}}
+        {:ok, %{price: 0, minutes: nil, zone: nil}}
 
       by_operator?(attrs, order) ->
-        {:ok, %{price: 0, minutes: nil}}
+        {:ok, %{price: 0, minutes: nil, zone: nil}}
 
       source not in @quoted_sources ->
-        {:ok, %{price: 0, minutes: nil}}
+        {:ok, %{price: 0, minutes: nil, zone: nil}}
 
       true ->
         subtotal = Map.get(pricing, :total_before_stars) || pricing.total
@@ -45,17 +45,19 @@ defmodule Delivest.Oms.Orders.DeliveryFee do
 
   defp quote(branch_id, address, total, source) do
     case {Delivery.quote(branch_id, point(address), total), source} do
-      {{:ok, %{price: price, minutes: minutes}}, _source} ->
-        {:ok, %{price: price, minutes: minutes}}
+      {{:ok, %{price: price, minutes: minutes, zone: zone}}, _source} ->
+        {:ok, %{price: price, minutes: minutes, zone: zone}}
 
       {{:error, :no_coordinates}, "app"} ->
-        if blank?(address), do: {:ok, %{price: 0, minutes: nil}}, else: {:error, :no_coordinates}
+        if blank?(address),
+          do: {:ok, %{price: 0, minutes: nil, zone: nil}},
+          else: {:error, :no_coordinates}
 
       {{:error, reason}, source} when source in @strict_sources ->
         {:error, reason}
 
       {{:error, _reason}, _source} ->
-        {:ok, %{price: 0, minutes: nil}}
+        {:ok, %{price: 0, minutes: nil, zone: nil}}
     end
   end
 

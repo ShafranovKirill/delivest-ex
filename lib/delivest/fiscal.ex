@@ -92,8 +92,7 @@ defmodule Delivest.Fiscal do
   @doc "Paged branch receipt list for the staff register; dates use branch-local days."
   def list_branch_page(branch_id, params) do
     page = positive_int(params["page"], 1)
-    page_size = positive_int(params["page_size"], 25)
-    page_size = if page_size in [25, 50, 100], do: page_size, else: 25
+    page_size = Delivest.Pagination.size(params["page_size"])
 
     status =
       if params["status"] in ~w(problem pending wait done fail),

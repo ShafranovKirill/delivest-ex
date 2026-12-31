@@ -98,33 +98,114 @@ defmodule DelivestWeb.CoreComponents do
       <.button navigate={~p"/"}>Home</.button>
   """
   attr :rest, :global,
-    include: ~w(href navigate patch method download name value disabled form type target rel)
+    include:
+      ~w(href navigate patch method download name value disabled form type target rel popovertarget popovertargetaction)
 
   attr :class, :any
-  attr :variant, :string, values: ~w(primary)
+  attr :variant, :string, values: ~w(primary outline danger icon)
+  attr :busy, :boolean, default: false
+  attr :label, :string, default: nil
+  attr :type, :string, default: "submit"
   slot :inner_block, required: true
 
   def button(%{rest: rest} = assigns) do
-    variants = %{"primary" => "staff-button-primary", nil => "staff-button-outline"}
+    variants = %{
+      "primary" => "staff-button-primary",
+      "outline" => "staff-button-outline",
+      "danger" => "staff-button-danger staff-button-danger-filled",
+      # admin-ui-guard: specialized icon control keeps the shared ghost surface and accessible label.
+      "icon" => "staff-button-ghost staff-icon-button"
+    }
+
+    custom = assigns[:class]
+
+    custom_tokens =
+      custom
+      |> List.wrap()
+      |> List.flatten()
+      |> Enum.filter(&is_binary/1)
+      |> Enum.flat_map(&String.split/1)
+
+    # admin-ui-guard: specialized compatibility parser recognizes legacy variants without adding styles.
+    legacy_variant? =
+      Enum.any?(
+        custom_tokens,
+        &(&1 in ~w(staff-button-primary staff-button-outline staff-button-danger staff-button-ghost))
+      )
+
+    variant_class =
+      if assigns[:variant],
+        do: Map.fetch!(variants, assigns[:variant]),
+        else: if(legacy_variant?, do: nil, else: variants["outline"])
+
+    custom =
+      if assigns[:variant] do
+        # admin-ui-guard: specialized compatibility parser removes conflicting legacy variants.
+        Enum.reject(
+          custom_tokens,
+          &(&1 in ~w(staff-button-primary staff-button-outline staff-button-danger staff-button-ghost))
+        )
+      else
+        custom
+      end
 
     assigns =
-      assign_new(assigns, :class, fn ->
-        ["staff-button", Map.fetch!(variants, assigns[:variant])]
-      end)
+      assigns
+      |> assign(:button_class, ["staff-button", variant_class, custom])
+      |> assign(:button_label, assigns.label || rest[:"aria-label"])
+      |> assign(:button_disabled, assigns.busy || rest[:disabled])
+      |> assign(:button_rest, Map.drop(rest, [:disabled, :type, :"aria-label"]))
 
     if rest[:href] || rest[:navigate] || rest[:patch] do
       ~H"""
-      <.link class={@class} {@rest}>
+      <.link
+        data-core-button
+        class={@button_class}
+        aria-label={@button_label}
+        aria-busy={@busy && "true"}
+        {@button_rest}
+      >
         {render_slot(@inner_block)}
       </.link>
       """
     else
       ~H"""
-      <button class={@class} {@rest}>
+      <button
+        type={@type}
+        data-core-button
+        class={@button_class}
+        aria-label={@button_label}
+        aria-busy={@busy && "true"}
+        disabled={@button_disabled}
+        {@button_rest}
+      >
         {render_slot(@inner_block)}
       </button>
       """
     end
+  end
+
+  @doc "A URL-backed mode choice with a visible and accessible selected state."
+  attr :id, :string, required: true
+  attr :patch, :string, required: true
+  attr :selected, :boolean, default: false
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def mode_choice(assigns) do
+    ~H"""
+    <%!-- admin-ui-guard: specialized shared mode choice owns active and inactive styling. --%>
+    <.link
+      id={@id}
+      patch={@patch}
+      aria-current={@selected && "page"}
+      class={[
+        "staff-button staff-button-sm",
+        if(@selected, do: "staff-button-primary", else: "staff-button-outline"),
+        @class
+      ]}
+    >{render_slot(@inner_block)}</.link>
+    """
   end
 
   @doc """
@@ -160,6 +241,8 @@ defmodule DelivestWeb.CoreComponents do
   attr :id, :any, default: nil
   attr :name, :any
   attr :label, :string, default: nil
+  attr :hint, :string, default: nil
+  attr :unit, :string, default: nil
   attr :value, :any
 
   attr :type, :string,
@@ -226,15 +309,16 @@ defmodule DelivestWeb.CoreComponents do
           value={@checked_value}
           checked={@checked}
           aria-invalid={@errors != [] && "true"}
-          aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+          aria-describedby={input_described_by(assigns)}
           class={[@class || "staff-checkbox", @errors != [] && "staff-checkbox-error!"]}
-          {@rest}
+          {Map.drop(@rest, [:"aria-describedby"])}
         />
-        <span class="staff-label-text font-medium">{@label}</span>
+        <span :if={@label} class="staff-label-text font-medium">{@label}</span>
       </label>
       <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
         <.error :for={msg <- @errors}>{msg}</.error>
       </div>
+      <p :if={@hint} id={@id && "#{@id}-hint"} class="text-sm text-base-content/70">{@hint}</p>
     </fieldset>
     """
   end
@@ -250,7 +334,7 @@ defmodule DelivestWeb.CoreComponents do
           id={@id}
           name={@name}
           aria-invalid={@errors != [] && "true"}
-          aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+          aria-describedby={input_described_by(assigns)}
           class={[
             "staff-select w-full",
             @errors != [] && "staff-select-error border-error!",
@@ -258,7 +342,7 @@ defmodule DelivestWeb.CoreComponents do
             @multiple && "h-auto py-2"
           ]}
           multiple={@multiple}
-          {@rest}
+          {Map.drop(@rest, [:"aria-describedby"])}
         >
           <option :if={@prompt} value="" disabled selected={@value in [nil, ""]}>
             {@prompt}
@@ -269,6 +353,7 @@ defmodule DelivestWeb.CoreComponents do
       <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
         <.error :for={msg <- @errors}>{msg}</.error>
       </div>
+      <p :if={@hint} id={@id && "#{@id}-hint"} class="text-sm text-base-content/70">{@hint}</p>
     </fieldset>
     """
   end
@@ -283,16 +368,17 @@ defmodule DelivestWeb.CoreComponents do
         id={@id}
         name={@name}
         aria-invalid={@errors != [] && "true"}
-        aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+        aria-describedby={input_described_by(assigns)}
         class={[
           @class || "staff-textarea w-full",
           @errors != [] && (@error_class || "staff-textarea-error border-error!")
         ]}
-        {@rest}
+        {Map.drop(@rest, [:"aria-describedby"])}
       >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
       <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
         <.error :for={msg <- @errors}>{msg}</.error>
       </div>
+      <p :if={@hint} id={@id && "#{@id}-hint"} class="text-sm text-base-content/70">{@hint}</p>
     </fieldset>
     """
   end
@@ -318,11 +404,29 @@ defmodule DelivestWeb.CoreComponents do
         <% true -> %>
           {input_control(assigns)}
       <% end %>
+      <span :if={@unit} id={@id && "#{@id}-unit"} class="text-sm text-base-content/70">{@unit}</span>
       <div :if={@errors != []} data-slot="field-error" id={@id && "#{@id}-errors"}>
         <.error :for={msg <- @errors}>{msg}</.error>
       </div>
+      <p :if={@hint} id={@id && "#{@id}-hint"} class="text-sm text-base-content/70">{@hint}</p>
     </fieldset>
     """
+  end
+
+  defp input_described_by(assigns) do
+    [
+      assigns[:rest][:"aria-describedby"],
+      assigns[:hint] && assigns[:id] && "#{assigns.id}-hint",
+      assigns[:type] not in ["checkbox", "select", "textarea", "hidden"] && assigns[:unit] &&
+        assigns[:id] && "#{assigns.id}-unit",
+      assigns[:errors] != [] && assigns[:id] && "#{assigns.id}-errors"
+    ]
+    |> Enum.reject(&(&1 in [nil, false, ""]))
+    |> Enum.join(" ")
+    |> case do
+      "" -> nil
+      ids -> ids
+    end
   end
 
   defp input_control(assigns) do
@@ -335,12 +439,12 @@ defmodule DelivestWeb.CoreComponents do
       id={@id}
       value={Phoenix.HTML.Form.normalize_value(@type, @value)}
       aria-invalid={@errors != [] && "true"}
-      aria-describedby={@errors != [] && @id && "#{@id}-errors"}
+      aria-describedby={input_described_by(assigns)}
       class={[
         @class || "staff-input w-full",
         @errors != [] && (@error_class || "staff-input-error border-error!")
       ]}
-      {@rest}
+      {Map.drop(@rest, [:"aria-describedby"])}
     />
     """
   end
@@ -461,11 +565,8 @@ defmodule DelivestWeb.CoreComponents do
   @doc """
   Renders the staff page title, navigation, and actions in the shared header.
   """
-  attr :title, :string, required: true
   attr :subtitle, :string, default: nil
-  attr :back, :string, default: nil
   attr :compact, :boolean, default: false
-  attr :title_in_header, :boolean, default: true
   attr :navigation_label, :string, default: nil
   slot :navigation
   slot :actions
@@ -473,30 +574,14 @@ defmodule DelivestWeb.CoreComponents do
   def page_header(assigns) do
     ~H"""
     <div
-      :if={!@compact || @navigation != [] || @actions != [] || @subtitle}
+      :if={@navigation != [] || @actions != [] || @subtitle}
       id="staff-page-header"
       class={["w-full min-w-0", @compact && "staff-settings-page-header"]}
     >
       <div
-        :if={!@compact || @navigation != []}
+        :if={@navigation != []}
         class="staff-page-header-two-rows flex h-full w-full min-w-0 items-center gap-1.5"
       >
-        <.link
-          :if={@back && !@compact}
-          navigate={@back}
-          class="staff-button staff-button-ghost staff-button-xs staff-icon-button shrink-0"
-          title={gettext("Back")}
-          aria-label={gettext("Back")}
-        >
-          <.icon name="hero-arrow-left" class="size-4" />
-        </.link>
-        <h1
-          :if={!@compact}
-          title={@title}
-          class="staff-page-header-title min-w-0 text-2xl font-semibold text-base-content"
-        >
-          {@title}
-        </h1>
         <.header_navigation :if={@navigation != []} label={@navigation_label}>
           {render_slot(@navigation)}
         </.header_navigation>
@@ -546,15 +631,10 @@ defmodule DelivestWeb.CoreComponents do
   @doc """
   Renders the controls for a staff list page in one compact row.
 
-  The page title remains available to assistive technology by default. Set
-  `show_title` for pages that need a visible title beside the back link.
-  Filters and actions are supplied by the page.
+  The shared staff header owns the page title. Filters and actions are supplied by the page.
   """
   attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :show_title, :boolean, default: false
   attr :more_id, :string, default: nil
-  attr :back, :string, default: nil
   attr :compact, :boolean, default: false
   slot :filters
   slot :primary_action
@@ -563,23 +643,10 @@ defmodule DelivestWeb.CoreComponents do
   def page_toolbar(assigns) do
     ~H"""
     <div
-      :if={!@compact || @filters != [] || @more_actions != [] || @primary_action != []}
+      :if={@filters != [] || @more_actions != [] || @primary_action != []}
       id={@id}
       class="staff-page-toolbar flex min-w-0 flex-wrap items-center gap-2"
     >
-      <.link
-        :if={@back && !@compact}
-        navigate={@back}
-        class="staff-button staff-button-ghost staff-button-sm staff-icon-button"
-        aria-label={gettext("Back")}
-        title={gettext("Back")}
-      ><.icon name="hero-arrow-left" class="size-4" /></.link>
-      <h1
-        :if={!@compact}
-        class={if(@show_title, do: "min-w-0 flex-1 text-base font-semibold", else: "sr-only")}
-      >
-        {@title}
-      </h1>
       <div :if={@filters != []} class="staff-page-toolbar-filters min-w-0 flex-1">
         {render_slot(@filters)}
       </div>
@@ -760,16 +827,55 @@ defmodule DelivestWeb.CoreComponents do
         assign(assigns, row_id: assigns.row_id || fn {id, _item} -> id end)
       end
 
+    assigns =
+      assign(assigns,
+        column_chooser?:
+          assigns.show_column_chooser &&
+            Enum.count(assigns.col, &choosable_column?/1) >= 2,
+        has_primary_column?:
+          Enum.any?(assigns.col, fn col -> choosable_column?(col) && !col[:secondary] end),
+        first_named_column_key:
+          assigns.col
+          |> Enum.with_index()
+          |> Enum.find_value(fn {col, index} ->
+            choosable_column?(col) && column_key(col, index)
+          end),
+        chooser_instance_key:
+          :erlang.phash2(
+            {assigns.list_id || assigns.id,
+             Enum.map(assigns.col, fn col ->
+               {col[:key], col[:sort], col[:label], col[:secondary]}
+             end)}
+          )
+      )
+
     ~H"""
-    <div class="space-y-2">
+    <div class="staff-table-area space-y-2">
       <details
-        :if={@show_column_chooser and @variant != :foundation and Enum.any?(@col, & &1[:secondary])}
-        class="staff-column-chooser text-sm"
+        :if={@column_chooser?}
+        class="staff-column-chooser"
       >
-        <summary class="staff-button staff-button-ghost staff-button-sm">
+        <summary class="staff-dropdown-item" style={"anchor-name: --staff-columns-#{@id}"}>
+          <.icon name="hero-adjustments-horizontal" class="size-4" />
           {gettext("Visible columns")}
+          <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
         </summary>
-        <.table_column_chooser id={@id} columns={@col} staff_id={@staff_id} list_id={@list_id} />
+        <div
+          class="staff-column-chooser-panel"
+          style={"position-anchor: --staff-columns-#{@id}; top: anchor(bottom); right: anchor(right);"}
+        >
+          <div id={"#{@id}-columns"}>
+            <.table_column_chooser
+              id={@id}
+              instance_key={@chooser_instance_key}
+              columns={@col}
+              staff_id={@staff_id}
+              list_id={@list_id}
+              compact
+              min_one
+            />
+          </div>
+        </div>
       </details>
       <div
         data-slot="table-container"
@@ -800,7 +906,9 @@ defmodule DelivestWeb.CoreComponents do
                 }
                 class={[
                   col[:numeric] && "text-right",
-                  col[:secondary] && "foundation-column-secondary"
+                  col[:secondary] && "foundation-column-secondary",
+                  col[:secondary] && @column_chooser? && !@has_primary_column? &&
+                    column_key(col, index) == @first_named_column_key && "foundation-column-visible"
                 ]}
               >
                 <%= if index == 0 and @select_header != [] do %>
@@ -899,6 +1007,8 @@ defmodule DelivestWeb.CoreComponents do
                   "max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-1.5 max-sm:text-right",
                   "max-sm:before:content-[attr(data-label)] max-sm:before:text-xs max-sm:before:text-base-content/50 max-sm:before:text-left",
                   col[:secondary] && "foundation-column-secondary",
+                  col[:secondary] && @column_chooser? && !@has_primary_column? &&
+                    column_key(col, index) == @first_named_column_key && "foundation-column-visible",
                   col[:numeric] && "text-right",
                   @row_click && "hover:cursor-pointer"
                 ]}
@@ -934,24 +1044,45 @@ defmodule DelivestWeb.CoreComponents do
   attr :staff_id, :string, default: nil
   attr :list_id, :string, default: nil
   attr :compact, :boolean, default: false
+  attr :min_one, :boolean, default: false
+  attr :instance_key, :integer, default: nil
 
   def table_column_chooser(assigns) do
+    columns =
+      assigns.columns
+      |> Enum.with_index()
+      |> Enum.filter(fn {col, _index} -> choosable_column?(col) end)
+
+    assigns =
+      assign(assigns,
+        choosable_columns: columns,
+        has_primary_column?: Enum.any?(columns, fn {col, _index} -> !col[:secondary] end),
+        first_named_key:
+          case columns do
+            [{col, index} | _] -> column_key(col, index)
+            [] -> nil
+          end
+      )
+
     ~H"""
     <fieldset
-      id={"#{@id}-columns"}
+      id={if(@instance_key, do: "#{@id}-columns-#{@instance_key}", else: "#{@id}-columns")}
       phx-hook="FoundationColumns"
       phx-update="ignore"
       data-staff-id={@staff_id}
       data-list-id={@list_id || @id}
       data-table-id={"#{@id}-table"}
-      class={if(@compact, do: "grid grid-cols-1 gap-2 p-2", else: "flex flex-wrap gap-3 p-2")}
+      data-min-one={@min_one && "true"}
+      class={if(@compact, do: "grid grid-cols-1 gap-0.5 p-1", else: "flex flex-wrap gap-3 p-2")}
     >
-      <legend class="px-1 text-xs font-semibold text-base-content/60">
+      <legend class={
+        if(@compact, do: "sr-only", else: "px-1 text-xs font-semibold text-base-content/60")
+      }>
         {gettext("Visible columns")}
       </legend>
       <label
-        :for={{col, index} <- Enum.with_index(@columns)}
-        :if={col[:label] not in [nil, ""]}
+        :for={{col, index} <- @choosable_columns}
+        :if={!@compact}
         class="flex items-center gap-2 whitespace-nowrap"
       >
         <input
@@ -961,11 +1092,32 @@ defmodule DelivestWeb.CoreComponents do
           disabled={!col[:secondary]}
         />{col[:label]}
       </label>
+      <label
+        :for={{col, index} <- @choosable_columns}
+        :if={@compact}
+        class="staff-checkbox-row whitespace-nowrap"
+      >
+        <input
+          type="checkbox"
+          class="staff-checkbox staff-checkbox-sm"
+          data-column={column_key(col, index)}
+          checked={
+            !col[:secondary] ||
+              (@min_one && !@has_primary_column? &&
+                 column_key(col, index) == @first_named_key)
+          }
+        />{col[:label]}
+      </label>
+      <p :if={@compact && @min_one} class="px-2 pt-1 text-xs text-base-content/60">
+        {gettext("Keep at least one column visible")}
+      </p>
     </fieldset>
     """
   end
 
   defp column_key(col, index), do: col[:key] || col[:sort] || "column-#{index}"
+
+  defp choosable_column?(col), do: col[:label] not in [nil, ""] && col[:key] != "actions"
 
   @doc """
   Renders a data list.
@@ -1162,7 +1314,8 @@ defmodule DelivestWeb.CoreComponents do
   """
   attr :meta, Flop.Meta, required: true
   attr :id, :string, default: "page-size-form"
-  attr :page_sizes, :list, default: [10, 20, 50, 100]
+  attr :page_sizes, :list, default: [20, 50, 100]
+  attr :has_next, :boolean, default: false
 
   attr :path_fn, :any,
     required: true,
@@ -1180,6 +1333,14 @@ defmodule DelivestWeb.CoreComponents do
 
     ~H"""
     <div
+      :if={
+        DelivestWeb.Staff.PaginationPolicy.show?(
+          @meta.total_count,
+          @meta.page_size,
+          @meta.current_page,
+          @has_next
+        )
+      }
       data-slot="pagination"
       class="flex flex-col sm:flex-row items-center justify-between w-full gap-4 mt-4"
     >
@@ -1204,6 +1365,7 @@ defmodule DelivestWeb.CoreComponents do
       <.pagination_navigation
         current={@meta.current_page}
         total={@meta.total_pages}
+        has_next={@has_next}
         path_fn={@path_fn}
       />
     </div>
@@ -1211,7 +1373,8 @@ defmodule DelivestWeb.CoreComponents do
   end
 
   attr :current, :integer, required: true
-  attr :total, :integer, required: true
+  attr :total, :integer, default: nil
+  attr :has_next, :boolean, default: false
   attr :path_fn, :any, default: nil
   attr :event, :string, default: nil
   attr :label, :string, default: nil
@@ -1220,7 +1383,7 @@ defmodule DelivestWeb.CoreComponents do
     assigns = update(assigns, :label, &(&1 || gettext("Pagination")))
 
     ~H"""
-    <nav :if={@total > 1} aria-label={@label} data-slot="pagination-nav">
+    <nav :if={is_nil(@total) or @total > 1} aria-label={@label} data-slot="pagination-nav">
       <ul data-slot="pagination-content" class="flex items-center gap-1">
         <li data-slot="pagination-item">
           <.pagination_link
@@ -1235,7 +1398,7 @@ defmodule DelivestWeb.CoreComponents do
           </.pagination_link>
         </li>
         <li
-          :for={page <- pagination_pages(@current, @total)}
+          :for={page <- if(is_integer(@total), do: pagination_pages(@current, @total), else: [])}
           data-slot="pagination-item"
         >
           <span :if={page == :gap} class="grid size-8 place-items-center" aria-hidden="true">…</span>
@@ -1255,7 +1418,7 @@ defmodule DelivestWeb.CoreComponents do
         </li>
         <li data-slot="pagination-item">
           <.pagination_link
-            :if={@current < @total}
+            :if={if(is_nil(@total), do: @has_next, else: @current < @total)}
             path={@path_fn && @path_fn.(%{"page" => @current + 1})}
             event={@event}
             page={@current + 1}

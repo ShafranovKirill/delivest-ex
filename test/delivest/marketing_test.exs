@@ -5,7 +5,7 @@ defmodule Delivest.MarketingTest do
 
   alias Delivest.{Background, Features, Marketing, Repo, Segments}
   alias Delivest.Background.{Runner, Schedule}
-  alias Delivest.Marketing.{Issue, Policy}
+  alias Delivest.Marketing.{Issue, Policy, Progress}
   alias Delivest.Oms.{Order, OrderTransition}
   alias Delivest.OrderFixtures
 
@@ -683,6 +683,42 @@ defmodule Delivest.MarketingTest do
       ).rows
 
     assert Ecto.UUID.load!(cycle_raw) == old.id
+  end
+
+  test "progress rejects repeated, changed, and missing policies", ctx do
+    {:ok, segment} =
+      Segments.create(
+        ctx.staff,
+        %{name: "Progress CAS", kind: :manual, scope: :branches},
+        [ctx.branch.id]
+      )
+
+    {:ok, policy} =
+      Marketing.create(ctx.staff, attrs(ctx, segment, "all_current"), [ctx.branch.id])
+
+    Repo.update_all(from(p in Policy, where: p.id == ^policy.id), set: [status: :active])
+    policy = Repo.reload!(policy)
+    run_id = Ecto.UUID.generate()
+
+    Repo.query!(
+      "INSERT INTO marketing_evaluation_states(id, run_id, started_at) VALUES (1,$1,now()) ON CONFLICT (id) DO UPDATE SET run_id=$1",
+      [Ecto.UUID.dump!(run_id)]
+    )
+
+    context = task_context("marketing.evaluate")
+
+    assert :ok = Progress.save_progress(policy, run_id, [], [], context)
+    assert {:error, :stale} = Progress.save_progress(policy, run_id, [], [], context)
+
+    Repo.update_all(from(p in Policy, where: p.id == ^policy.id),
+      set: [evaluated_run_id: nil, cursor_client_id: ctx.client.id]
+    )
+
+    assert {:error, :stale} = Progress.save_progress(policy, run_id, [], [], context)
+    assert Repo.reload!(policy).cursor_client_id == ctx.client.id
+
+    missing = %{policy | id: Ecto.UUID.generate()}
+    assert {:error, :stale} = Progress.save_progress(missing, run_id, [], [], context)
   end
 
   defp run_task(kind) do

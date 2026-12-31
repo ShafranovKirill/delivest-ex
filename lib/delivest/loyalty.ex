@@ -229,21 +229,30 @@ defmodule Delivest.Loyalty do
 
   defp spend_enabled(%Order{} = order) do
     Repo.transaction(fn ->
-      lock_account(order.client_id)
+      lock_order(order.id)
 
-      if balance(order.client_id) < order.points_spent, do: Repo.rollback(:insufficient_points)
+      case find_entry(order.id, :redeem) do
+        %Entry{} = entry ->
+          entry
 
-      consume(order.client_id, order.points_spent)
+        nil ->
+          lock_account(order.client_id)
 
-      case insert_entry(%{
-             client_id: order.client_id,
-             branch_id: order.branch_id,
-             order_id: order.id,
-             kind: :redeem,
-             amount: -order.points_spent
-           }) do
-        {:ok, entry} -> entry
-        {:error, reason} -> Repo.rollback(reason)
+          if balance(order.client_id) < order.points_spent,
+            do: Repo.rollback(:insufficient_points)
+
+          consume(order.client_id, order.points_spent)
+
+          case insert_entry(%{
+                 client_id: order.client_id,
+                 branch_id: order.branch_id,
+                 order_id: order.id,
+                 kind: :redeem,
+                 amount: -order.points_spent
+               }) do
+            {:ok, entry} -> entry
+            {:error, reason} -> Repo.rollback(reason)
+          end
       end
     end)
   end
@@ -252,21 +261,41 @@ defmodule Delivest.Loyalty do
     do: {:ok, nil}
 
   def refund(%Order{} = order) do
-    with %Entry{} <- find_entry(order.id, :redeem),
-         false <- entry_exists?(order.id, :refund) do
-      insert_entry(%{
-        client_id: order.client_id,
-        branch_id: order.branch_id,
-        order_id: order.id,
-        kind: :refund,
-        amount: order.points_spent,
-        remaining: order.points_spent,
-        expires_at:
-          DateTime.add(DateTime.utc_now(:second), settings(order.branch_id).expire_days, :day)
-      })
-    else
-      _ -> {:ok, nil}
-    end
+    Repo.transaction(fn ->
+      lock_order(order.id)
+
+      case find_entry(order.id, :redeem) do
+        %Entry{} = redeem ->
+          lock_account(redeem.client_id)
+
+          if entry_exists?(order.id, :refund) do
+            nil
+          else
+            amount = -redeem.amount
+
+            case insert_entry(%{
+                   client_id: redeem.client_id,
+                   branch_id: redeem.branch_id,
+                   order_id: order.id,
+                   kind: :refund,
+                   amount: amount,
+                   remaining: amount,
+                   expires_at:
+                     DateTime.add(
+                       DateTime.utc_now(:second),
+                       settings(redeem.branch_id).expire_days,
+                       :day
+                     )
+                 }) do
+              {:ok, entry} -> entry
+              {:error, reason} -> Repo.rollback(reason)
+            end
+          end
+
+        nil ->
+          nil
+      end
+    end)
   end
 
   def reverse(%Order{} = order) do

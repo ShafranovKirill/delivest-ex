@@ -4,7 +4,15 @@ defmodule Delivest.Notifications.PushDeliveryWorker do
   import Ecto.Query
 
   alias Delivest.{Features, Notifications, Repo}
-  alias Delivest.Notifications.{Dispatch, Intent, MarketingPushLimiter, PushDelivery}
+
+  alias Delivest.Notifications.{
+    Dispatch,
+    Intent,
+    MarketingPushLimiter,
+    PushDelivery,
+    SendEligibility
+  }
+
   alias Delivest.Push.ClientSubscription
 
   @impl Oban.Worker
@@ -40,11 +48,9 @@ defmodule Delivest.Notifications.PushDeliveryWorker do
         notice = delivery.intent.notification
 
         {status, reason} =
-          cond do
-            not current_generation?(args, notice) -> {"canceled", "feature_disabled"}
-            not Notifications.current_source?(notice, :send) -> {"canceled", "source_inactive"}
-            not Notifications.consent?(notice.client_id, :push) -> {"skipped", "no_consent"}
-            true -> send_delivery(delivery, notice)
+          case SendEligibility.check(args, notice, :browser) do
+            :ok -> send_delivery(delivery, notice)
+            rejected -> rejected
           end
 
         Repo.update_all(
@@ -91,7 +97,7 @@ defmodule Delivest.Notifications.PushDeliveryWorker do
         is_nil(row) or is_nil(intent) or intent.status not in ["pending", "queued"] ->
           nil
 
-        not current_generation?(args, row.intent.notification) ->
+        not SendEligibility.current_generation?(args, row.intent.notification) ->
           nil
 
         not Notifications.current_source?(row.intent.notification, :send) ->
@@ -167,39 +173,34 @@ defmodule Delivest.Notifications.PushDeliveryWorker do
         {"skipped", "subscription_removed"}
 
       subscription ->
-        payload = %{title: notice.title, body: notice.body, tag: "notification:" <> notice.id}
-
-        case Notifications.deliver_push(subscription, payload, :marketing,
-               retry: false,
-               receive_timeout: 10_000,
-               connect_options: [timeout: 5_000]
-             ) do
-          :ok ->
-            {"sent", nil}
-
-          :expired ->
-            Repo.delete_all(
-              from s in ClientSubscription,
-                where:
-                  s.id == ^subscription.id and s.client_id == ^notice.client_id and
-                    s.endpoint == ^subscription.endpoint and s.p256dh == ^subscription.p256dh and
-                    s.auth == ^subscription.auth
-            )
-
-            {"skipped", "subscription_expired"}
-
-          _ ->
-            {"unknown", "push_result_unknown"}
-        end
+        transport(notice, subscription)
     end
   end
 
-  defp current_generation?(args, notice) do
-    args["optional_feature"] == "notifications" and
-      args["source_feature"] == notice.source_feature and
-      args["scope_key"] == "branch:" <> notice.branch_id and
-      Enum.all?(Notifications.send_locks(notice), fn {feature, scope, token} ->
-        Features.still_enabled?(feature, scope, token)
-      end)
+  defp transport(notice, subscription) do
+    payload = %{title: notice.title, body: notice.body, tag: "notification:" <> notice.id}
+
+    case Notifications.deliver_push(subscription, payload, :marketing,
+           retry: false,
+           receive_timeout: 10_000,
+           connect_options: [timeout: 5_000]
+         ) do
+      :ok ->
+        {"sent", nil}
+
+      :expired ->
+        Repo.delete_all(
+          from s in ClientSubscription,
+            where:
+              s.id == ^subscription.id and s.client_id == ^notice.client_id and
+                s.endpoint == ^subscription.endpoint and s.p256dh == ^subscription.p256dh and
+                s.auth == ^subscription.auth
+        )
+
+        {"skipped", "subscription_expired"}
+
+      _ ->
+        {"unknown", "push_result_unknown"}
+    end
   end
 end

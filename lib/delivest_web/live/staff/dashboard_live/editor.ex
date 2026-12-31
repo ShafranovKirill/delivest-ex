@@ -54,18 +54,18 @@ defmodule DelivestWeb.Staff.DashboardLive.Editor do
             {gettext("Choose which shortcuts appear on the overview.")}
           </p>
           <div class="flex flex-wrap gap-2">
-            <button
+            <.button
               :for={id <- @allowed_actions}
+              variant={if(id in @layout.actions, do: "primary", else: "outline")}
               id={"dashboard-action-#{id}"}
               type="button"
               phx-click="dashboard_action"
               phx-value-id={id}
               aria-pressed={to_string(id in @layout.actions)}
-              class={["staff-button", id in @layout.actions && "staff-button-primary"]}
             >
               <.icon name={elem(Map.fetch!(@action_titles, id), 1)} class="size-4" />
               {Gettext.gettext(DelivestWeb.Gettext, elem(Map.fetch!(@action_titles, id), 0))}
-            </button>
+            </.button>
           </div>
         </section>
       </div>
@@ -86,32 +86,34 @@ defmodule DelivestWeb.Staff.DashboardLive.Editor do
         title={gettext("Drag widget")}
       >⠿</span>
       <span class="min-w-0 flex-1 truncate text-xs font-semibold">{@title}</span>
-      <button
+      <.button
+        variant="icon"
         id={"dashboard-move-up-#{@item.id}"}
         type="button"
         phx-click="dashboard_move"
         phx-value-id={@item.id}
         phx-value-direction="up"
         aria-label={gettext("Move up")}
-        class="staff-button staff-icon-button staff-button-ghost dashboard-mobile-move"
-      ><.icon name="hero-arrow-up" class="size-4" /></button>
-      <button
+        class="dashboard-mobile-move"
+      ><.icon name="hero-arrow-up" class="size-4" /></.button>
+      <.button
+        variant="icon"
         id={"dashboard-move-down-#{@item.id}"}
         type="button"
         phx-click="dashboard_move"
         phx-value-id={@item.id}
         phx-value-direction="down"
         aria-label={gettext("Move down")}
-        class="staff-button staff-icon-button staff-button-ghost dashboard-mobile-move"
-      ><.icon name="hero-arrow-down" class="size-4" /></button>
-      <button
+        class="dashboard-mobile-move"
+      ><.icon name="hero-arrow-down" class="size-4" /></.button>
+      <.button
+        variant="icon"
         id={"dashboard-remove-#{@item.id}"}
         type="button"
         phx-click="dashboard_remove"
         phx-value-id={@item.id}
         aria-label={gettext("Hide widget")}
-        class="staff-button staff-icon-button staff-button-ghost"
-      ><.icon name="hero-x-mark" class="size-4" /></button>
+      ><.icon name="hero-x-mark" class="size-4" /></.button>
     </div>
     """
   end

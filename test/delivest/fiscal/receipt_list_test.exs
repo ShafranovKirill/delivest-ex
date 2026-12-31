@@ -52,8 +52,8 @@ defmodule Delivest.Fiscal.ReceiptListTest do
     {first, first_meta} = Fiscal.list_branch_page(branch.id, %{"page" => "1"})
     {second, second_meta} = Fiscal.list_branch_page(branch.id, %{"page" => "2"})
 
-    assert length(first) == 25
-    assert length(second) == 1
+    assert length(first) == 20
+    assert length(second) == 6
     assert first_meta.pages == 2
     assert second_meta.page == 2
 
@@ -68,8 +68,20 @@ defmodule Delivest.Fiscal.ReceiptListTest do
         "from" => ["2026-01-01"]
       })
 
-    assert length(fallback) == 25
+    assert length(fallback) == 20
     assert fallback_meta.page == 1
-    assert fallback_meta.page_size == 25
+    assert fallback_meta.page_size == 20
+
+    sizes =
+      for {size, expected} <- [{10, 20}, {25, 20}, {20, 20}, {50, 50}, {100, 100}],
+          value <- [size, to_string(size)],
+          do: {value, expected}
+
+    for {size, expected} <- sizes ++ [{"junk", 20}] do
+      {rows, meta} = Fiscal.list_branch_page(branch.id, %{"page_size" => size, "page" => "999"})
+      assert meta.page_size == expected
+      assert meta.page == max(1, ceil(26 / expected))
+      assert length(rows) == if(expected == 20, do: 6, else: 26)
+    end
   end
 end

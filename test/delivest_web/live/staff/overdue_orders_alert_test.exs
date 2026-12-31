@@ -38,7 +38,7 @@ defmodule DelivestWeb.Staff.OverdueOrdersAlertTest do
     assert has_element?(lv, "#overdue-order-#{ctx.order.id}", ctx.order.channel.external_id)
   end
 
-  test "yesterday's unconfirmed order stays in the bell without a popup", ctx do
+  test "yesterday's unconfirmed order updates the hidden notifier without a popup", ctx do
     overdue!(ctx.order)
 
     ctx.order
@@ -47,7 +47,8 @@ defmodule DelivestWeb.Staff.OverdueOrdersAlertTest do
 
     {:ok, lv, _} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/integrations")
     refute has_element?(lv, "#overdue-orders")
-    assert has_element?(lv, "#header-new-orders-count", "1")
+    assert has_element?(lv, "#new-orders-notifier[hidden][data-count='1']")
+    refute has_element?(lv, "#header-new-orders")
   end
 
   test "confirm from the alert accepts the order", ctx do

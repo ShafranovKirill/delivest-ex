@@ -7,12 +7,6 @@ defmodule DelivestWeb.Staff.ProductLive.Collections do
   def mount(_params, _session, socket),
     do: {:ok, assign(socket, page_title: gettext("Collections"))}
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_toolbar id="collections-toolbar" title={gettext("Collections")} />
-    """
-  end
-
   @impl true
   def render(assigns) do
     assigns =

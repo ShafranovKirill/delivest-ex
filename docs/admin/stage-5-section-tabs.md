@@ -1,0 +1,7 @@
+# Section tabs contract
+
+`DelivestWeb.Staff.SectionTabs.section_tabs` is a client-side view of one form. Give every instance a distinct stable ID and every panel a stable key. The panel slot accepts `key`, `label`, and optional `errors`. Keep all controls inside the same parent form and do not attach server navigation to tab buttons. The hook keeps panels in the DOM, restores selection after LiveView patches, and falls back to the first panel if the chosen key disappears. Panels with server errors expose `aria-invalid` on fields; on submit response the hook reveals and focuses the first invalid field. Native required controls reveal their hidden panel during the invalid event.
+
+`SubsectionNavigation.content_layout` takes existing authorized `id`, `label`, `path`, and `active` entries and a page slot. Use URL entries for separate pages, anchors for sequential sections, and keep an instance ID unique within the page. At 900px of containing width it becomes a 12rem sidebar. Below that it scrolls horizontally.
+
+The gallery contains two independent instances, modes with zero, one, multiple, removed and reordered panels, a validation fixture, and a sequential anchor layout. The demo form submits only to a fixture LiveView event and never serializes fields into the URL. Error badges expose a localized Error label. Content links on branch pages derive from authorized section entries; their normal navigation still uses LiveView history and the existing dirty guard.

@@ -2,7 +2,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
   use DelivestWeb, :live_component
 
   alias Delivest.Integrations.Crm
-  alias Delivest.Net.MenuImport
+  alias Delivest.Net
 
   @impl true
   def mount(socket), do: {:ok, assign(socket, menu: nil, plan: nil, provider: nil, error: nil)}
@@ -15,7 +15,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
          assign(socket,
            provider: provider,
            menu: menu,
-           plan: MenuImport.diff(socket.assigns.branch_id, provider, menu),
+           plan: Net.menu_import_diff(socket.assigns.branch_id, provider, menu),
            error: nil
          )}
 
@@ -27,7 +27,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
   def handle_event("apply", _params, %{assigns: %{menu: menu}} = socket) when not is_nil(menu) do
     %{staff: staff, branch_id: branch_id, provider: provider} = socket.assigns
 
-    case MenuImport.apply(staff, branch_id, provider, menu) do
+    case Net.menu_import_apply(staff, branch_id, provider, menu) do
       {:ok, summary} ->
         {:noreply,
          socket
@@ -58,28 +58,28 @@ defmodule DelivestWeb.Staff.IntegrationLive.MenuImportComponent do
         )}
       </p>
       <div class="flex gap-2">
-        <button
+        <.button
+          variant="outline"
           id={"#{@id}-check"}
           type="button"
           phx-click="check"
           phx-target={@myself}
           phx-disable-with={gettext("Loading...")}
-          class="staff-button"
         >
           <.icon name="hero-arrow-path" class="size-4" /> {gettext("Check the menu")}
-        </button>
-        <button
+        </.button>
+        <.button
           :if={@plan && @can_edit}
+          variant="primary"
           id={"#{@id}-apply"}
           type="button"
           phx-click="apply"
           phx-target={@myself}
           phx-disable-with={gettext("Saving...")}
           data-confirm={gettext("Apply the menu from the CRM?")}
-          class="staff-button staff-button-primary"
         >
           {gettext("Apply")}
-        </button>
+        </.button>
       </div>
       <p :if={@error} class="text-error">{@error}</p>
 

@@ -3,6 +3,10 @@ defmodule Delivest.Identity do
 
   alias Delivest.Repo
   alias Delivest.Identity.Branch.BranchInfo
+  alias Delivest.Identity.Branch
+
+  @doc "Read-only branch presentation records for snapshot storage auditing."
+  def snapshot_audit_branch_info, do: Repo.all(BranchInfo)
 
   alias Delivest.Identity.{
     Staffs,
@@ -21,8 +25,16 @@ defmodule Delivest.Identity do
   defdelegate update_staff(staff, updatable_staff, attrs), to: Staffs
   defdelegate change_password(staff, updatable_staff, attrs), to: Staffs
   defdelegate get_staff(id, opts \\ []), to: Staffs
+  defdelegate save_last_selected_branch(staff, branch), to: Staffs
 
   @doc "Reloads the current staff permissions and branch grants for a write action."
+  def fresh_staff(id) when is_binary(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> fresh_staff(%Staff{id: uuid})
+      :error -> nil
+    end
+  end
+
   def fresh_staff(%Staff{id: id}) when not is_nil(id) do
     from(staff in Staff, where: staff.id == ^id and is_nil(staff.deleted_at))
     |> Repo.one()
@@ -42,7 +54,31 @@ defmodule Delivest.Identity do
 
   defdelegate list_branch_for_staff(staff, opts \\ []), to: Branches
   defdelegate list_branches(opts \\ []), to: Branches
+  defdelegate list_franchise_branches(opts \\ []), to: Branches
   defdelegate get_branch(id, opts \\ []), to: Branches
+  @doc "Ensures branch info is available to the staff form."
+  def prepare_branch_form(%Branch{} = branch), do: Repo.preload(branch, :info)
+
+  @doc "Prepares branch information for staff navigation and marketing controls."
+  def prepare_branch_navigation(branches), do: Repo.preload(branches, :info)
+
+  @doc "Prepares a staff account after a form save."
+  def prepare_staff_account(staff), do: Repo.preload(staff, [:role, :branches])
+
+  @doc "Reloads a nondeleted branch and its info after checking current staff grants."
+  def reload_branch_for_staff(staff, branch_id) do
+    with :ok <- authorize(fresh_staff(staff), "branches.read", branch_id),
+         {:ok, _id} <- Ecto.UUID.cast(branch_id),
+         %Branch{} = branch <-
+           Repo.one(from b in Branch, where: b.id == ^branch_id and is_nil(b.deleted_at)) do
+      {:ok, Repo.preload(branch, :info)}
+    else
+      nil -> {:error, :not_found}
+      :error -> {:error, :not_found}
+      {:error, :forbidden} = error -> error
+    end
+  end
+
   defdelegate get_branch_by_slug(slug, opts \\ []), to: Branches
   defdelegate update_branch(staff, branch, branch_attrs, info_attrs), to: Branches
   defdelegate update_branch(staff, branch, branch_attrs, info_attrs, opts), to: Branches
@@ -93,6 +129,7 @@ defmodule Delivest.Identity do
   defdelegate phone_regex(), to: BranchInfo
 
   defdelegate can?(staff, permission), to: Acl
+  defdelegate can_view_franchise?(staff), to: Acl
   defdelegate can_any?(staff, permissions), to: Acl
   defdelegate scope_by_branch(query, staff, permission), to: Acl
   defdelegate has_branch_access?(staff, branch_id), to: Acl

@@ -181,8 +181,9 @@ defmodule DelivestWeb.Staff.ProductLive.Operations do
 
     {:ok, workbook} = ProductWorkbook.encode([example])
 
-    "data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64," <>
-      Base.encode64(workbook)
+    {:data,
+     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64," <>
+       Base.encode64(workbook)}
   end
 
   defp cancel_workbook_uploads(socket) do
@@ -256,16 +257,13 @@ defmodule DelivestWeb.Staff.ProductLive.Operations do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_header
-      title="Товарные операции"
-      subtitle="Экспорт, импорт и копирование товаров филиала"
-    >
+    <.page_header subtitle="Экспорт, импорт и копирование товаров филиала">
       <:actions>
-        <.link
+        <.button
+          variant="outline"
           id="product-operations-back"
           navigate={~p"/staff/b/#{@current_branch}/products?#{@return_params}"}
-          class="staff-button staff-button-ghost"
-        >{gettext("Back to products")}</.link>
+        >{gettext("Back to products")}</.button>
       </:actions>
     </.page_header>
     """
@@ -282,17 +280,17 @@ defmodule DelivestWeb.Staff.ProductLive.Operations do
             Товары филиала {@current_branch.name} в формате .xlsx. Цены указаны в рублях.
           </p>
           <div class="flex flex-wrap gap-2">
-            <.link href={~p"/staff/b/#{@current_branch}/products/workbook"} class="staff-button">
+            <.button variant="outline" href={~p"/staff/b/#{@current_branch}/products/workbook"}>
               <.icon name="hero-arrow-down-tray" class="size-4" /> Скачать .xlsx
-            </.link>
-            <a
+            </.button>
+            <.button
+              variant="outline"
               id="workbook-template"
               href={@template_url}
               download="products-template-v1.xlsx"
-              class="staff-button staff-button-ghost"
             >
               Скачать шаблон
-            </a>
+            </.button>
           </div>
         </.card>
         <.card
@@ -333,13 +331,13 @@ defmodule DelivestWeb.Staff.ProductLive.Operations do
             >
               <div class="flex items-center justify-between gap-2">
                 <p class="min-w-0 break-all text-sm">{entry.client_name} · {entry.progress}%</p>
-                <button
+                <.button
+                  variant="icon"
                   type="button"
                   phx-click="cancel_workbook"
                   phx-value-ref={entry.ref}
-                  class="staff-button staff-button-ghost staff-icon-button"
                   aria-label="Убрать файл"
-                ><.icon name="hero-x-mark" class="size-4" /></button>
+                ><.icon name="hero-x-mark" class="size-4" /></.button>
               </div>
               <progress
                 :if={!entry.done?}
@@ -356,12 +354,12 @@ defmodule DelivestWeb.Staff.ProductLive.Operations do
                 {workbook_upload_error(error)}
               </p>
             </div>
-            <button
+            <.button
+              variant="primary"
               type="submit"
-              class="staff-button staff-button-primary"
               disabled={@uploads.workbook.entries == []}
               phx-disable-with="Читаем файл…"
-            >Предпросмотр</button>
+            >Предпросмотр</.button>
           </.form>
         </.card>
         <.card id="product-copy" class="min-w-0 space-y-3 p-4">
@@ -389,12 +387,12 @@ defmodule DelivestWeb.Staff.ProductLive.Operations do
               required
               disabled={@targets == []}
             />
-            <button
+            <.button
+              variant="primary"
               type="submit"
-              class="staff-button staff-button-primary"
               disabled={@targets == []}
               phx-disable-with="Готовим предпросмотр…"
-            >Предпросмотр</button>
+            >Предпросмотр</.button>
           </.form>
           <p :if={@targets == []} class="text-sm staff-muted">
             Нет доступных филиалов для копирования.
@@ -486,13 +484,17 @@ defmodule DelivestWeb.Staff.ProductLive.Operations do
             Исправьте ошибки в источнике и подготовьте новый предпросмотр.
           </p>
           <div class="flex flex-wrap justify-end gap-2 border-t border-base-300 pt-4">
-            <button type="button" phx-click="discard_preview" class="staff-button staff-button-ghost">Отменить</button>
-            <button
+            <.button
+              variant="outline"
+              type="button"
+              phx-click="discard_preview"
+            >Отменить</.button>
+            <.button
+              variant="primary"
               type="submit"
-              class="staff-button staff-button-primary"
               disabled={@preview.rows == [] or Map.has_key?(@preview.counts, :error) or @applying}
               phx-disable-with="Применяем…"
-            >Применить</button>
+            >Применить</.button>
           </div>
         </.form>
       </.card>

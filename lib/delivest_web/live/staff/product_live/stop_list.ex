@@ -35,8 +35,8 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
   end
 
   @impl true
-  def handle_params(params, _url, socket) do
-    {:noreply, load_page(socket, params)}
+  def handle_params(params, url, socket) do
+    {:noreply, load_page(socket, params, url)}
   end
 
   @impl true
@@ -65,7 +65,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
   end
 
   def handle_event("update_page_size", %{"page_size" => size}, socket)
-      when size in ~w(25 50 100) do
+      when size in ~w(20 50 100) do
     {:noreply,
      push_patch(socket,
        to: stop_path(socket.assigns, %{"page_size" => size, "page" => 1})
@@ -124,10 +124,10 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
     do: {:noreply, put_flash(socket, :error, gettext("Failed to update the stop list"))}
 
   defp load(socket) do
-    load_page(socket, socket.assigns.params)
+    load_page(socket, socket.assigns.params, stop_path(socket.assigns, %{}))
   end
 
-  defp load_page(socket, params) do
+  defp load_page(socket, params, url) do
     search = if is_binary(params["search"]), do: params["search"], else: ""
     category_id = if is_binary(params["category_id"]), do: params["category_id"], else: ""
     raw_page = if is_binary(params["page"]), do: params["page"], else: "1"
@@ -138,7 +138,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
         _ -> 1
       end
 
-    size = if params["page_size"] in ~w(25 50 100), do: params["page_size"], else: 25
+    size = DelivestWeb.Staff.PaginationPolicy.size(params["page_size"])
     stops = Stops.by_product(socket.assigns.branch_id)
 
     filters =
@@ -159,15 +159,24 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
            only_ids: Map.keys(stops)
          ) do
       {:ok, {products, meta}} ->
-        socket
-        |> assign(
-          params: params,
-          search: search,
-          category_id: category_id,
-          stops: stops,
-          meta: meta
-        )
-        |> stream(:stopped_products, products, reset: true)
+        canonical_page = DelivestWeb.Staff.PaginationPolicy.page(page, meta.total_count, size)
+
+        if canonical_page != page or
+             (params["page_size"] && to_string(size) != to_string(params["page_size"])) do
+          push_patch(socket,
+            to: DelivestWeb.Staff.PaginationPolicy.canonical_url(url, canonical_page, size)
+          )
+        else
+          socket
+          |> assign(
+            params: params,
+            search: search,
+            category_id: category_id,
+            stops: stops,
+            meta: meta
+          )
+          |> stream(:stopped_products, products, reset: true)
+        end
 
       {:error, _} ->
         socket
@@ -180,7 +189,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
             total_count: 0,
             total_pages: 0,
             current_page: 1,
-            page_size: 25,
+            page_size: 20,
             flop: %Flop{}
           }
         )
@@ -205,7 +214,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
 
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar id="stop-list-toolbar" title={gettext("Stop list")}>
+    <.page_toolbar id="stop-list-toolbar">
       <:filters>
         <.filter_bar
           id="stop-list-filter-bar"
@@ -239,16 +248,20 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
           </:filter>
         </.filter_bar>
       </:filters>
-      <:primary_action>
-        <button
-          :if={@can_edit}
-          id="stop-add-products"
-          type="button"
-          class="staff-button staff-button-primary staff-button-sm"
-          phx-click={JS.push_focus() |> JS.push("open_picker")}
-        >{gettext("Add products")}</button>
-      </:primary_action>
     </.page_toolbar>
+    """
+  end
+
+  def staff_header_action(assigns) do
+    ~H"""
+    <.button
+      :if={@can_edit}
+      variant="primary"
+      id="stop-add-products"
+      type="button"
+      class="staff-button-sm"
+      phx-click={JS.push_focus() |> JS.push("open_picker")}
+    >{gettext("Add products")}</.button>
     """
   end
 
@@ -279,7 +292,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopList do
         }
       />
       <div class="flex justify-end">
-        <.pagination meta={@meta} path_fn={path_fn} page_sizes={[25, 50, 100]} />
+        <.pagination meta={@meta} path_fn={path_fn} />
       </div>
       <.live_component
         :if={@picker_open}

@@ -1,27 +1,50 @@
 defmodule DelivestWeb.Staff.MarketingLive.Hub do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Features, Identity}
   alias DelivestWeb.Staff.MarketingLive.Navigation
+  alias DelivestWeb.Hooks.StaffActiveBranch
 
   @impl true
   def mount(_params, _session, socket) do
-    staff = socket.assigns.current_staff
+    {:ok,
+     assign(socket,
+       page_title: gettext("Marketing"),
+       current_branch: nil
+     )
+     |> Navigation.attach_refresh(:hub)
+     |> attach_hook(:marketing_hub_areas, :handle_info, fn
+       event, socket when event in [:role_updated, :staff_updated] ->
+         recheck_access(socket)
 
-    if Navigation.available?(staff, socket.assigns.staff_branches) do
-      {:ok,
-       assign(socket,
-         page_title: gettext("Marketing"),
-         current_branch: nil
-       )}
-    else
-      {:ok, redirect(socket, to: ~p"/staff/dashboard")}
+       _, socket ->
+         {:cont, socket}
+     end)}
+  end
+
+  defp recheck_access(socket) do
+    branch = socket.assigns.current_branch
+    section = socket.assigns.section
+    assigned? = is_nil(branch) or Enum.any?(socket.assigns.staff_branches, &(&1.id == branch.id))
+    available? = Navigation.available_section?(socket.assigns, branch, section)
+    hub_available? = Navigation.available_section?(socket.assigns, nil, :hub)
+
+    cond do
+      not hub_available? ->
+        {:halt,
+         socket |> assign(current_branch: nil, areas: []) |> redirect(to: ~p"/staff/dashboard")}
+
+      not assigned? or not available? ->
+        {:halt,
+         socket |> assign(current_branch: nil, areas: []) |> redirect(to: ~p"/staff/marketing")}
+
+      true ->
+        {:cont, assign(socket, :areas, areas(socket.assigns))}
     end
   end
 
   @impl true
   def handle_params(params, _url, socket) do
-    branch = Enum.find(socket.assigns.staff_branches, &(&1.slug == params["branch"]))
+    branch = StaffActiveBranch.for_params(socket.assigns, params)
 
     section =
       case params["section"] do
@@ -32,13 +55,13 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
         _ -> :hub
       end
 
-    if Navigation.available_section?(
-         socket.assigns.current_staff,
-         socket.assigns.staff_branches,
-         branch,
-         section
-       ) do
-      {:noreply, assign(socket, current_branch: branch, section: section)}
+    socket =
+      socket
+      |> assign(current_branch: branch, section: section)
+      |> Navigation.refresh_links(:hub)
+
+    if Navigation.available_section?(socket.assigns, branch, section) do
+      {:noreply, assign(socket, :areas, areas(socket.assigns))}
     else
       {:noreply, redirect(socket, to: ~p"/staff/dashboard")}
     end
@@ -46,13 +69,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
 
   @impl true
   def handle_info(:features_changed, socket) do
+    socket = Navigation.refresh_links(socket, :hub)
+
     if Navigation.available_section?(
-         socket.assigns.current_staff,
-         socket.assigns.staff_branches,
+         socket.assigns,
          socket.assigns.current_branch,
          socket.assigns.section
        ) do
-      {:noreply, socket}
+      {:noreply, assign(socket, :areas, areas(socket.assigns))}
     else
       {:noreply, redirect(socket, to: ~p"/staff/dashboard")}
     end
@@ -62,7 +86,6 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
     ~H"""
     <.page_header
       navigation_label={gettext("Marketing areas")}
-      title={gettext("Marketing")}
       subtitle={gettext("Choose a marketing area and branch.")}
     >
     </.page_header>
@@ -76,13 +99,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
       <Navigation.navigation
         staff={@current_staff}
         branches={@staff_branches}
+        links={@marketing_branch_links}
         branch={@current_branch}
         active={@section}
         part={:branches}
       />
       <.table
         id="marketing-areas"
-        rows={areas(assigns)}
+        rows={@areas}
         empty_title={gettext("Choose a branch for branch marketing settings.")}
       >
         <:col :let={area} label={gettext("Marketing areas")}>
@@ -95,15 +119,13 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
   end
 
   defp areas(assigns) do
-    staff = assigns.current_staff
     branch = assigns.current_branch
 
     policy =
-      if Identity.can?(staff, "marketing.read") and
-           Features.enabled?("marketing_policies", :franchise) do
+      if assigns.marketing_policies_available? do
         path =
           if branch,
-            do: Navigation.branch_target(staff, branch, :policies),
+            do: Navigation.target(assigns.marketing_targets, branch, :policies),
             else: ~p"/staff/marketing/policies"
 
         [
@@ -126,10 +148,10 @@ defmodule DelivestWeb.Staff.MarketingLive.Hub do
             {:loyalty, gettext("Bonuses"), gettext("Branch bonus settings")},
             {:links, gettext("Advertising links"), gettext("Create and track campaign links")}
           ],
-          Navigation.available_section?(staff, assigns.staff_branches, branch, section) do
+          Navigation.available_in_targets?(assigns.marketing_targets, branch, section) do
         path =
           if branch do
-            Navigation.branch_target(staff, branch, section)
+            Navigation.target(assigns.marketing_targets, branch, section)
           else
             ~p"/staff/marketing?#{%{section: section}}"
           end

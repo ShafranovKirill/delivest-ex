@@ -80,7 +80,8 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
          channels: ["in_app"],
          form: to_form(PolicyDraft.empty(), as: :policy)
        )
-       |> stream(:policies, [])}
+       |> stream(:policies, [])
+       |> DelivestWeb.Staff.MarketingLive.Navigation.attach_refresh(:policies)}
     else
       {:ok, redirect(socket, to: ~p"/staff/branches/select")}
     end
@@ -94,12 +95,14 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       Enum.find(socket.assigns.staff_branches, &(&1.slug == params["branch"]))
 
     socket =
-      assign(socket,
+      socket
+      |> assign(
         navigation_branch: navigation_branch,
         poll_tokens: %{},
         poll_deadlines: %{},
         poll_counts: %{}
       )
+      |> DelivestWeb.Staff.MarketingLive.Navigation.refresh_links(:policies)
 
     case socket.assigns.live_action do
       :index ->
@@ -120,6 +123,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             {:noreply,
              socket
              |> assign(
+               page_title: gettext("Marketing policies"),
                policy: nil,
                pending_delete: nil,
                deleted_filter: deleted_filter,
@@ -135,33 +139,43 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
         end
 
       :new ->
-        if socket.assigns.can_manage do
-          {:noreply,
-           socket
-           |> assign(
-             policy: nil,
-             pending_delete: nil,
-             report_open: false,
-             promotions: [],
-             preview: nil,
-             step: 1,
-             selected_branches: [],
-             excluded_clients: [],
-             excluded_segments: [],
-             client_results: [],
-             segment_results: [],
-             client_search_form: to_form(%{"query" => ""}, as: :client_search),
-             segment_search_form: to_form(%{"query" => ""}, as: :segment_search),
-             exclusions_reset?: false,
-             channels: ["in_app"],
-             draft: PolicyDraft.empty(),
-             form: to_form(PolicyDraft.empty(), as: :policy)
-           )}
-        else
-          {:noreply,
-           push_navigate(socket,
-             to: branch_path(~p"/staff/marketing/policies", socket.assigns.navigation_branch)
-           )}
+        case {socket.assigns.can_manage,
+              DelivestWeb.StaffBranchPath.prefill_branch_ids(params, socket.assigns.branches)} do
+          {true, {:ok, selected_branches}} ->
+            {:noreply,
+             socket
+             |> assign(
+               page_title: gettext("New policy"),
+               policy: nil,
+               pending_delete: nil,
+               report_open: false,
+               promotions: [],
+               preview: nil,
+               step: 1,
+               selected_branches: selected_branches,
+               excluded_clients: [],
+               excluded_segments: [],
+               client_results: [],
+               segment_results: [],
+               client_search_form: to_form(%{"query" => ""}, as: :client_search),
+               segment_search_form: to_form(%{"query" => ""}, as: :segment_search),
+               exclusions_reset?: false,
+               channels: ["in_app"],
+               draft: PolicyDraft.empty(),
+               form: to_form(PolicyDraft.empty(), as: :policy)
+             )}
+
+          {true, :error} ->
+            {:noreply,
+             socket
+             |> put_flash(:error, gettext("Permission denied"))
+             |> push_navigate(to: ~p"/staff/marketing/policies")}
+
+          {false, _} ->
+            {:noreply,
+             push_navigate(socket,
+               to: branch_path(~p"/staff/marketing/policies", socket.assigns.navigation_branch)
+             )}
         end
 
       action when action in [:show, :edit] ->
@@ -209,6 +223,11 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               {:noreply,
                socket
                |> assign(
+                 page_title:
+                   if(action == :show,
+                     do: policy.name,
+                     else: gettext("Edit «%{name}»", name: policy.name)
+                   ),
                  policy: policy,
                  pending_delete: nil,
                  report_open:
@@ -1130,38 +1149,27 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
   end
 
   def staff_page_header(assigns) do
-    title =
-      case assigns.live_action do
-        :new -> gettext("New policy")
-        :show -> assigns.policy.name
-        :edit -> gettext("Edit «%{name}»", name: assigns.policy.name)
-        :index -> gettext("Marketing policies")
-      end
-
-    assigns = assign(assigns, :header_title, title)
-
     ~H"""
     <.page_header
       navigation_label={gettext("Marketing areas")}
-      title={@header_title}
       subtitle={gettext("Customers")}
     >
       <:actions>
-        <button
+        <.button
           :if={@can_network_calculate and @live_action == :index}
+          variant="outline"
           id="marketing-recalculate-now"
           type="button"
           phx-click="recalculate_marketing"
           phx-disable-with={gettext("Starting…")}
-          class="staff-button staff-button-outline"
         >{if @calculation && @calculation.state in [:queued, :running],
           do: gettext("Check calculation"),
-          else: gettext("Calculate rewards now")}</button>
-        <.link
+          else: gettext("Calculate rewards now")}</.button>
+        <.button
           :if={@can_manage and @live_action == :index}
+          variant="primary"
           navigate={branch_path(~p"/staff/marketing/new", @navigation_branch)}
-          class="staff-button staff-button-primary"
-        >{gettext("New policy")}</.link>
+        >{gettext("New policy")}</.button>
       </:actions>
     </.page_header>
     """
@@ -1174,6 +1182,7 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       <.navigation
         staff={@current_staff}
         branches={@staff_branches}
+        links={@marketing_branch_links}
         branch={@navigation_branch}
         active={:policies}
         part={:branches}
@@ -1191,20 +1200,16 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
       </div>
 
       <div :if={@live_action == :index} id="marketing-list-filter" class="flex flex-wrap gap-2">
-        <.link
+        <.button
           patch={branch_path(~p"/staff/marketing/policies", @navigation_branch)}
-          class={[
-            "staff-button staff-button-sm",
-            if(@deleted_filter, do: "staff-button-outline", else: "staff-button-primary")
-          ]}
-        >{gettext("Working list")}</.link>
-        <.link
+          variant={if(@deleted_filter, do: "outline", else: "primary")}
+          class="staff-button-sm"
+        >{gettext("Working list")}</.button>
+        <.button
           patch={branch_path(~p"/staff/marketing/policies?deleted=1", @navigation_branch)}
-          class={[
-            "staff-button staff-button-sm",
-            if(@deleted_filter, do: "staff-button-primary", else: "staff-button-outline")
-          ]}
-        >{gettext("Deleted policies")}</.link>
+          variant={if(@deleted_filter, do: "primary", else: "outline")}
+          class="staff-button-sm"
+        >{gettext("Deleted policies")}</.button>
       </div>
       <.empty_state
         :if={@live_action == :index and @policy_empty}
@@ -1220,7 +1225,6 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
         :if={@live_action == :index}
         id="marketing-policies"
         rows={@streams.policies}
-        show_column_chooser={false}
       >
         <:col :let={{_id, policy}} label={gettext("Name")}>
           <.link
@@ -1238,19 +1242,21 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
           {gettext("%{count} issues", count: policy.issued_count)}
         </:col>
         <:action :let={{_id, policy}}>
-          <.link
+          <.button
             :if={@can_manage and policy.status in [:draft, :paused] and is_nil(policy.deleted_at)}
+            variant="outline"
             navigate={branch_path(~p"/staff/marketing/#{policy.id}/edit", @navigation_branch)}
-            class="staff-button staff-button-outline staff-button-sm"
-          >{gettext("Edit")}</.link>
+            class="staff-button-sm"
+          >{gettext("Edit")}</.button>
         </:action>
       </.table>
-      <button
+      <.button
         :if={@live_action == :index and @policy_after}
+        type="submit"
+        variant="outline"
         id="marketing-more-policies"
         phx-click="more_policies"
-        class="staff-button staff-button-outline"
-      >{gettext("More policies")}</button>
+      >{gettext("More policies")}</.button>
 
       <PolicyEditor.fields
         :if={@live_action in [:new, :edit]}
@@ -1299,30 +1305,31 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
               </p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <.link
+              <.button
                 :if={
                   @can_manage and @policy.status in [:draft, :paused] and
                     is_nil(Map.get(@policy, :deleted_at))
                 }
+                variant="outline"
                 navigate={branch_path(~p"/staff/marketing/#{@policy.id}/edit", @navigation_branch)}
-                class="staff-button staff-button-outline"
-              >{gettext("Edit")}</.link>
-              <button
+              >{gettext("Edit")}</.button>
+              <.button
                 :if={@can_delete and is_nil(Map.get(@policy, :deleted_at))}
+                variant="outline"
                 id="marketing-delete"
                 type="button"
                 phx-click="open_delete"
-                class="staff-button staff-button-outline text-error"
-              >{gettext("Delete")}</button>
-              <button
+                class="text-error"
+              >{gettext("Delete")}</.button>
+              <.button
                 :if={@can_report}
+                variant="outline"
                 id="marketing-report-toggle"
                 type="button"
                 phx-click="toggle_report"
                 aria-controls="marketing-report-panel"
                 aria-expanded={to_string(@report_open)}
-                class="staff-button staff-button-outline"
-              >{gettext("Report")}</button>
+              >{gettext("Report")}</.button>
             </div>
           </div>
           <p
@@ -1363,30 +1370,32 @@ defmodule DelivestWeb.Staff.MarketingLive.Index do
             :if={@can_manage and is_nil(Map.get(@policy, :deleted_at))}
             class="mt-5 flex flex-wrap gap-2"
           >
-            <button
+            <.button
               :if={@policy.status == :draft}
+              variant="outline"
               id="marketing-preview"
               type="button"
               phx-click="preview"
               phx-disable-with={gettext("Starting…")}
-              class="staff-button staff-button-outline"
             >{if @preview && @preview.status == :pending,
               do: gettext("Check calculation"),
-              else: gettext("Calculate audience now")}</button>
-            <button
+              else: gettext("Calculate audience now")}</.button>
+            <.button
               :if={@policy.status in [:draft, :paused]}
+              type="submit"
+              variant="primary"
               id="marketing-activate"
               phx-click="status"
               phx-value-action="activate"
-              class="staff-button staff-button-primary"
-            >{gettext("Activate")}</button>
-            <button
+            >{gettext("Activate")}</.button>
+            <.button
               :if={@policy.status in [:active, :initializing]}
+              type="submit"
+              variant="outline"
               id="marketing-pause"
               phx-click="status"
               phx-value-action="pause"
-              class="staff-button staff-button-outline"
-            >{gettext("Pause")}</button>
+            >{gettext("Pause")}</.button>
           </div>
           <PolicyPreview.result :if={@preview} preview={@preview} />
         </div>

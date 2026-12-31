@@ -27,6 +27,20 @@ defmodule DelivestWeb.Staff.IntegrationLive.FrontpadTest do
     render_hook(lv, "refresh", %{})
     render_hook(lv, "sync_stops", %{})
     assert has_element?(lv, "#frontpad-guide")
+    assert has_element?(lv, "#frontpad-settings fieldset[disabled]")
+    refute has_element?(lv, "#frontpad-settings fieldset[disabled] button[role=tab]")
+    assert has_element?(lv, "#frontpad-sections [role=tablist]")
+
+    assert has_element?(
+             lv,
+             "#frontpad-sections-tab-connection[aria-controls=frontpad-sections-panel-connection]"
+           )
+
+    assert has_element?(
+             lv,
+             "#frontpad-sections-panel-payments input[name='crm[frontpad][payments][cash]']"
+           )
+
     assert has_element?(lv, "#frontpad-health-summary-capabilities table")
 
     assert has_element?(lv, ~s(button[phx-value-tab="settings"][aria-pressed="true"]))

@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   use DelivestWeb, :live_component
 
-  alias Delivest.{Net, Promo, Repo}
+  alias Delivest.{Net, Promo}
   alias Delivest.Integrations.{Crm, Frontpad}
   alias Delivest.Integrations.Crm.Certificates
   alias Delivest.Integrations.Crm.BranchSettings
@@ -46,9 +46,13 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
 
   @impl true
   def update(assigns, socket) do
+    context =
+      {assigns.promotion.id, assigns.branch_id, assigns.promotion.kind, assigns.template,
+       assigns.action}
+
     socket = assign(socket, assigns)
 
-    if socket.assigns[:form] && socket.assigns[:loaded_id] == assigns.promotion.id do
+    if socket.assigns[:form] && socket.assigns[:loaded_context] == context do
       {:ok, socket}
     else
       {mode, builder} =
@@ -57,14 +61,14 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           else: initial_builder(assigns.promotion.rules)
 
       certificate = assigns.promotion.crm_certificate
+      picker_products = Net.list_branch_products(assigns.branch_id, preload: :category)
 
       {:ok,
        socket
        |> assign(
-         loaded_id: assigns.promotion.id,
-         products: product_options(assigns.branch_id),
-         picker_products:
-           assigns.branch_id |> Net.list_branch_products() |> Repo.preload(:category),
+         loaded_context: context,
+         products: Enum.map(picker_products, &{&1.name, &1.slug}),
+         picker_products: picker_products,
          picker_target: nil,
          mode: mode,
          builder: builder,
@@ -456,9 +460,6 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     end
   end
 
-  defp product_options(branch_id),
-    do: branch_id |> Net.list_branch_products() |> Enum.map(&{&1.name, &1.slug})
-
   defp picker_single?(builder, %{kind: kind, index: index}) do
     rows = if kind == :condition, do: builder.conditions, else: builder.effects
     rows |> Enum.at(index, %{}) |> Map.has_key?("product")
@@ -528,8 +529,6 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp product_name(products, slug) do
     Enum.find_value(products, slug, fn {name, product_slug} -> product_slug == slug && name end)
   end
-
-  defp row_error(assigns, key), do: assigns.show_errors && Map.get(assigns.errors, key)
 
   @impl true
   def render(assigns) do
@@ -651,26 +650,14 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                 Без условий награда действует для всех заказов. Добавьте условие, если нужно ограничение.
               </p>
               <div id="builder-conditions" class="grid gap-2 xl:grid-cols-2">
-                <.rule_card
-                  :for={{row, index} <- Enum.with_index(@builder.conditions)}
-                  id={"condition-#{index}"}
-                  icon={condition_icon(row["type"])}
-                  title={condition_label(row["type"])}
-                  error={row_error(assigns, {:condition, index})}
-                  remove="remove_condition"
-                  index={index}
+                <.condition_panel
+                  rows={@builder.conditions}
+                  match={@builder.match}
+                  errors={@errors}
+                  show_errors={@show_errors}
+                  products={@products}
                   target={@myself}
-                >
-                  <:connector :if={index > 0}>
-                    {if @builder.match == "any", do: gettext("or"), else: gettext("and")}
-                  </:connector>
-                  <input
-                    type="hidden"
-                    name={"builder[conditions][#{index}][type]"}
-                    value={row["type"]}
-                  />
-                  <.condition_fields row={row} index={index} products={@products} target={@myself} />
-                </.rule_card>
+                />
               </div>
 
               <.add_buttons
@@ -695,54 +682,43 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                 id="promotion-reward-mode"
                 class="grid grid-cols-2 gap-2 mb-4"
               >
-                <button
+                <.button
                   type="button"
                   id="promotion-manual-reward"
-                  class={[
-                    "staff-button staff-button-sm",
-                    @reward_mode == :manual && "staff-button-primary",
-                    @reward_mode != :manual && "staff-button-outline"
-                  ]}
+                  variant={if(@reward_mode == :manual, do: "primary", else: "outline")}
+                  class="staff-button-sm"
                   phx-click="reward_mode"
                   phx-value-mode="manual"
                   phx-target={@myself}
                 >
                   Награда сайта
-                </button>
-                <button
+                </.button>
+                <.button
                   type="button"
                   id="promotion-certificate-reward"
-                  class={[
-                    "staff-button staff-button-sm",
-                    @reward_mode == :certificate && "staff-button-primary",
-                    @reward_mode != :certificate && "staff-button-outline"
-                  ]}
+                  variant={if(@reward_mode == :certificate, do: "primary", else: "outline")}
+                  class="staff-button-sm"
                   phx-click="reward_mode"
                   phx-value-mode="certificate"
                   phx-target={@myself}
                   disabled={!@certificate_available}
                 >
                   Сертификат Frontpad
-                </button>
+                </.button>
               </div>
               <div
                 :if={@reward_mode == :manual}
                 id="builder-effects"
                 class="grid gap-2 xl:grid-cols-2"
               >
-                <.rule_card
-                  :for={{row, index} <- Enum.with_index(@builder.effects)}
-                  id={"effect-#{index}"}
-                  icon={effect_icon(row["type"])}
-                  title={effect_label(row["type"])}
-                  error={row_error(assigns, {:effect, index})}
-                  remove="remove_effect"
-                  index={index}
+                <.reward_panel
+                  rows={@builder.effects}
+                  match={@builder.match}
+                  errors={@errors}
+                  show_errors={@show_errors}
+                  products={@products}
                   target={@myself}
-                >
-                  <input type="hidden" name={"builder[effects][#{index}][type]"} value={row["type"]} />
-                  <.effect_fields row={row} index={index} products={@products} target={@myself} />
-                </.rule_card>
+                />
               </div>
 
               <p
@@ -785,15 +761,16 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
                   maxlength="20"
                   autocomplete="off"
                 />
-                <button
+                <.button
+                  variant="outline"
                   type="button"
-                  class="staff-button staff-button-sm staff-button-outline"
+                  class="staff-button-sm"
                   phx-click="check_certificate"
                   phx-target={@myself}
                   disabled={!@certificate_available}
                 >
                   Проверить
-                </button>
+                </.button>
                 <p :if={@certificate_error} class="text-sm text-error">{@certificate_error}</p>
                 <div
                   :if={@certificate_result}
@@ -824,15 +801,16 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
               <RulesHelp.render_help />
 
               <div class="flex flex-wrap items-center gap-2">
-                <button
+                <.button
+                  variant="outline"
                   type="button"
-                  class="staff-button staff-button-sm staff-button-outline"
+                  class="staff-button-sm"
                   phx-click="builder_mode"
                   phx-target={@myself}
                 >
                   <.icon name="hero-adjustments-horizontal" class="size-4" />
                   {gettext("Back to the constructor")}
-                </button>
+                </.button>
                 <span :if={@mode_error} class="text-xs text-warning">
                   {gettext("These rules are too complex for the constructor.")}
                 </span>
@@ -903,7 +881,7 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
           </.step>
 
           <div class="flex gap-3">
-            <.link patch={@patch} class="staff-button staff-button-ghost flex-1">{gettext("Cancel")}</.link>
+            <.button variant="outline" patch={@patch} class="flex-1">{gettext("Cancel")}</.button>
           </div>
         </aside>
       </.form>
@@ -921,6 +899,96 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
         on_cancel={fn -> send_update(__MODULE__, id: @id, picker_cancelled: true) end}
       />
     </div>
+    """
+  end
+
+  attr :rows, :list, required: true
+  attr :match, :string, required: true
+  attr :errors, :map, required: true
+  attr :show_errors, :boolean, required: true
+  attr :products, :list, required: true
+  attr :target, :any, required: true
+
+  defp condition_panel(assigns) do
+    ~H"""
+    <.rule_rows
+      kind={:condition}
+      rows={@rows}
+      match={@match}
+      errors={@errors}
+      show_errors={@show_errors}
+      products={@products}
+      target={@target}
+    />
+    """
+  end
+
+  attr :rows, :list, required: true
+  attr :match, :string, required: true
+  attr :errors, :map, required: true
+  attr :show_errors, :boolean, required: true
+  attr :products, :list, required: true
+  attr :target, :any, required: true
+
+  defp reward_panel(assigns) do
+    ~H"""
+    <.rule_rows
+      kind={:effect}
+      rows={@rows}
+      match={@match}
+      errors={@errors}
+      show_errors={@show_errors}
+      products={@products}
+      target={@target}
+    />
+    """
+  end
+
+  attr :kind, :atom, required: true
+  attr :rows, :list, required: true
+  attr :match, :string, required: true
+  attr :errors, :map, required: true
+  attr :show_errors, :boolean, required: true
+  attr :products, :list, required: true
+  attr :target, :any, required: true
+
+  defp rule_rows(assigns) do
+    ~H"""
+    <.rule_card
+      :for={{row, index} <- Enum.with_index(@rows)}
+      id={"#{@kind}-#{index}"}
+      icon={if @kind == :condition, do: condition_icon(row["type"]), else: effect_icon(row["type"])}
+      title={
+        if @kind == :condition, do: condition_label(row["type"]), else: effect_label(row["type"])
+      }
+      error={@show_errors && Map.get(@errors, {@kind, index})}
+      remove={if @kind == :condition, do: "remove_condition", else: "remove_effect"}
+      index={index}
+      target={@target}
+    >
+      <:connector :if={@kind == :condition && index > 0}>
+        {if @match == "any", do: gettext("or"), else: gettext("and")}
+      </:connector>
+      <input
+        type="hidden"
+        name={"builder[#{if @kind == :condition, do: "conditions", else: "effects"}][#{index}][type]"}
+        value={row["type"]}
+      />
+      <.condition_fields
+        :if={@kind == :condition}
+        row={row}
+        index={index}
+        products={@products}
+        target={@target}
+      />
+      <.effect_fields
+        :if={@kind == :effect}
+        row={row}
+        index={index}
+        products={@products}
+        target={@target}
+      />
+    </.rule_card>
     """
   end
 
@@ -973,16 +1041,17 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
         <div class="flex items-center gap-2">
           <.icon name={@icon} class="size-4 text-primary" />
           <span class="text-sm font-bold flex-1">{@title}</span>
-          <button
+          <.button
+            variant="icon"
             type="button"
-            class="staff-button staff-button-ghost staff-button-xs staff-icon-button text-base-content/50 hover:text-error"
+            class="staff-button-xs text-base-content/50 hover:text-error"
             phx-click={@remove}
             phx-value-index={@index}
             phx-target={@target}
             title={gettext("Remove")}
           >
             <.icon name="hero-x-mark" class="size-4" />
-          </button>
+          </.button>
         </div>
         {render_slot(@inner_block)}
         <p :if={@error} class="text-xs text-error">{@error}</p>
@@ -1001,22 +1070,24 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
   defp add_buttons(assigns) do
     ~H"""
     <details id={@id} class="group">
-      <summary class="staff-button staff-button-sm staff-button-outline staff-button-primary cursor-pointer list-none">
+      <%!-- admin-ui-guard: specialized native details disclosure keeps summary semantics. --%>
+      <summary class="staff-button staff-button-sm staff-button-primary cursor-pointer list-none">
         <.icon name="hero-plus" class="size-4" />
         {if @event == "add_effect", do: "Добавить награду", else: "Добавить условие"}
       </summary>
       <div class="flex flex-wrap gap-1.5 pt-3">
-        <button
+        <.button
           :for={type <- @types}
           type="button"
-          class="staff-button staff-button-xs staff-button-outline staff-button-primary"
+          variant="primary"
+          class="staff-button-xs"
           phx-click={@event}
           phx-value-type={type}
           phx-target={@target}
         >
           <.icon name={@icon.(type)} class="size-3.5" />
           {@label.(type)}
-        </button>
+        </.button>
       </div>
     </details>
     """
@@ -1253,28 +1324,31 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
         >
           <input type="hidden" name={"builder[effects][#{@index}][products][]"} value={slug} />
           {product_name(@products, slug)}
-          <button
+          <.button
             type="button"
-            class="hover:text-error"
+            variant="danger"
+            class="staff-button-xs"
+            aria-label={gettext("Remove product")}
             phx-click="remove_product"
             phx-value-index={@index}
             phx-value-slug={slug}
             phx-target={@target}
           >
             <.icon name="hero-x-mark" class="size-3" />
-          </button>
+          </.button>
         </span>
       </div>
       <input type="hidden" name={"builder[effects][#{@index}][products][]"} value="" />
-      <button
+      <.button
+        variant="outline"
         id={"builder-e#{@index}-picker"}
         type="button"
-        class="staff-button staff-button-outline staff-button-sm"
+        class="staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind="effect"
         phx-value-index={@index}
         phx-target={@target}
-      >{gettext("+ Add product")}</button>
+      >{gettext("+ Add product")}</.button>
     </div>
     """
   end
@@ -1303,15 +1377,16 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     ~H"""
     <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)_auto] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
       <input type="hidden" name={"builder[effects][#{@index}][product]"} value={@row["product"]} />
-      <button
+      <.button
+        variant="outline"
         id={"builder-e#{@index}-picker"}
         type="button"
-        class="staff-button staff-button-outline staff-button-sm"
+        class="staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind="effect"
         phx-value-index={@index}
         phx-target={@target}
-      >{product_name(@products, @row["product"]) || gettext("Choose a product")}</button>
+      >{product_name(@products, @row["product"]) || gettext("Choose a product")}</.button>
       <.input
         type="text"
         {%{inputmode: "decimal"}}
@@ -1346,8 +1421,11 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
         >
           <input type="hidden" name={@prefix <> "[products][]"} value={slug} />
           {product_name(@products, slug)}
-          <button
+          <.button
             type="button"
+            variant="danger"
+            class="staff-button-xs"
+            aria-label={gettext("Remove product")}
             phx-click="remove_product"
             phx-target={@target}
             phx-value-kind={@kind}
@@ -1355,19 +1433,20 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
             phx-value-slug={slug}
           >
             <.icon name="hero-x-mark" class="size-3" />
-          </button>
+          </.button>
         </span>
       </div>
       <input type="hidden" name={@prefix <> "[products][]"} value="" />
-      <button
+      <.button
+        variant="outline"
         id={"#{@kind}-#{@index}-picker"}
         type="button"
-        class="staff-button staff-button-outline staff-button-sm"
+        class="staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind={@kind}
         phx-value-index={@index}
         phx-target={@target}
-      >{gettext("+ Add product")}</button>
+      >{gettext("+ Add product")}</.button>
       <.input
         type="number"
         id={"#{@kind}-#{@index}-count"}
@@ -1393,15 +1472,16 @@ defmodule DelivestWeb.Staff.PromotionLive.PromotionFormComponent do
     ~H"""
     <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,6rem)] items-center gap-2 [&>fieldset]:m-0 [&>fieldset]:p-0">
       <input type="hidden" name={"#{@prefix}[product]"} value={@row["product"]} />
-      <button
+      <.button
+        variant="outline"
         id={"#{@id}-picker"}
         type="button"
-        class="staff-button staff-button-outline staff-button-sm"
+        class="staff-button-sm"
         phx-click={JS.push_focus() |> JS.push("open_product_picker", target: @target)}
         phx-value-kind={@kind}
         phx-value-index={@index}
         phx-target={@target}
-      >{product_name(@products, @row["product"]) || gettext("Choose a product")}</button>
+      >{product_name(@products, @row["product"]) || gettext("Choose a product")}</.button>
       <span aria-hidden="true" class="text-sm text-base-content/50">×</span>
       <.input
         type="number"

@@ -178,42 +178,40 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
     assign(socket, shown: BranchProducts.filter(products, search, fn _ -> true end))
   end
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/products/collections"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
-    <.page_toolbar
-      id="popular-toolbar"
-      title={gettext("Popular products")}
-      show_title
-      back={~p"/staff/b/#{@current_branch}/products/collections"}
-    >
+    <.page_toolbar id="popular-toolbar">
       <:primary_action :if={@can_edit}>
-        <button
+        <.button
           type="submit"
           form="popular-settings"
-          class={
-            if(@mode == :manual,
-              do: "staff-button staff-button-outline staff-button-sm",
-              else: "staff-button staff-button-primary staff-button-sm"
-            )
-          }
+          variant={if(@mode == :manual, do: "outline", else: "primary")}
+          class="staff-button-sm"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
-        <button
+        >{gettext("Save")}</.button>
+        <.button
           :if={@mode == :manual}
+          variant="primary"
           id="popular-add-products"
           type="button"
-          class="staff-button staff-button-primary staff-button-sm"
+          class="staff-button-sm"
           phx-click={JS.push_focus() |> JS.push("open_picker")}
-        >{gettext("Add products")}</button>
+        >{gettext("Add products")}</.button>
       </:primary_action>
       <:more_actions :if={@can_edit and @mode == :auto}>
-        <button
+        <.button
           :if={@mode == :auto}
+          variant="outline"
           id="popular-recalculate"
           type="button"
           phx-click="recalculate"
-          class="staff-button staff-button-ghost staff-button-sm justify-start"
-        >{gettext("Recalculate")}</button>
+          class="staff-button-sm justify-start"
+        >{gettext("Recalculate")}</.button>
       </:more_actions>
     </.page_toolbar>
     """
@@ -363,31 +361,32 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
               </:col>
               <:action :let={{product, position}} :if={@mode == :manual and @can_edit}>
                 <div class="flex flex-wrap justify-end gap-1">
-                  <button
+                  <.button
+                    variant="icon"
                     type="button"
                     phx-click="move"
                     phx-value-id={product.id}
                     phx-value-direction="up"
-                    class="staff-button staff-button-ghost staff-icon-button"
                     aria-label={gettext("Move up")}
                     disabled={position == 1}
-                  ><.icon name="hero-chevron-up" /></button>
-                  <button
+                  ><.icon name="hero-chevron-up" /></.button>
+                  <.button
+                    variant="icon"
                     type="button"
                     phx-click="move"
                     phx-value-id={product.id}
                     phx-value-direction="down"
-                    class="staff-button staff-button-ghost staff-icon-button"
                     aria-label={gettext("Move down")}
                     disabled={position == length(@picked)}
-                  ><.icon name="hero-chevron-down" /></button>
-                  <button
+                  ><.icon name="hero-chevron-down" /></.button>
+                  <.button
+                    variant="icon"
                     type="button"
                     phx-click="remove"
                     phx-value-id={product.id}
-                    class="staff-button staff-button-ghost staff-icon-button text-error"
+                    class="text-error"
                     aria-label={gettext("Remove")}
-                  ><.icon name="hero-x-mark" /></button>
+                  ><.icon name="hero-x-mark" /></.button>
                 </div>
               </:action>
             </.table>

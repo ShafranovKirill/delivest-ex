@@ -6,9 +6,10 @@ defmodule DelivestWeb.StaffPushToggle do
 
   def staff_push_toggle(assigns) do
     ~H"""
-    <button
+    <.button
       id={@id}
       type="button"
+      variant="outline"
       phx-hook=".StaffPushToggle"
       phx-update="ignore"
       data-state="loading"
@@ -32,7 +33,7 @@ defmodule DelivestWeb.StaffPushToggle do
         <.icon name="hero-bell-slash" class="size-4" />
         {gettext("This browser does not support notifications")}
       </span>
-    </button>
+    </.button>
 
     <script :type={Phoenix.LiveView.ColocatedHook} name=".StaffPushToggle">
       const csrf = () => document.querySelector("meta[name='csrf-token']").content

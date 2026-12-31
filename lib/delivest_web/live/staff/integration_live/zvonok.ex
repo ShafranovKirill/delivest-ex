@@ -1,5 +1,6 @@
 defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
   use DelivestWeb, :live_view
+  import DelivestWeb.Staff.FoundationComponents, only: [form_section: 1, setting_row: 1]
 
   alias Delivest.Integrations.Zvonok
   alias DelivestWeb.Staff.IntegrationLive.{HealthComponent, JournalComponent, Presentation}
@@ -63,17 +64,21 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
     assign(socket, context: Presentation.context(nil))
   end
 
+  def staff_back_item(assigns) do
+    path =
+      if(
+        assigns[:current_branch] && String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
+        do: ~p"/staff/b/#{assigns.current_branch}/integrations",
+        else: ~p"/staff/integrations"
+      )
+
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={
-        if(assigns[:current_branch] && String.starts_with?(assigns[:current_path] || "", "/staff/b/"),
-          do: ~p"/staff/b/#{@current_branch}/integrations",
-          else: ~p"/staff/integrations"
-        )
-      }
-      title={gettext("Sign-in by phone number")}
       subtitle={
         gettext(
           "Customers sign in with a call via zvonok.com. The settings are shared by every branch."
@@ -81,12 +86,12 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
       }
     >
       <:actions>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="zvonok-settings"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """
@@ -113,63 +118,94 @@ defmodule DelivestWeb.Staff.IntegrationLive.Zvonok do
         phx-submit="save"
         class="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
       >
-        <.link id="zvonok-checkout-policy" navigate={~p"/staff/franchise/auth"} class="link">
-          {gettext("Customer checkout sign-in policy")}
-        </.link>
+        <.form_section id="zvonok-connection" title={gettext("Connection")} layout="settings">
+          <.link id="zvonok-checkout-policy" navigate={~p"/staff/franchise/auth"} class="link">{gettext(
+            "Customer checkout sign-in policy"
+          )}</.link>
 
-        <div :if={Zvonok.dev_tools?()} class="space-y-1">
-          <.input
-            field={@form[:dev_skip_calls]}
-            type="checkbox"
-            role="switch"
-            class="staff-switch"
+          <.setting_row
+            :if={Zvonok.dev_tools?()}
+            id="zvonok-dev-calls"
             label={gettext("Dev: do not call, confirm sign-in instantly")}
-          />
-          <p class="text-xs text-base-content/60">
-            {gettext("Only in the dev build. Turn off to test a real call from Zvonok.")}
-          </p>
-        </div>
+            description={gettext("Only in the dev build. Turn off to test a real call from Zvonok.")}
+            control_id="zvonok_dev_skip_calls"
+            variant="switch"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:dev_skip_calls]}
+                type="checkbox"
+                role="switch"
+                class="staff-switch"
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
 
-        <div class="space-y-1">
-          <.input
-            field={@form[:login_call_mode]}
-            type="select"
+          <.setting_row
+            id="zvonok-call-mode"
             label={gettext("Sign-in call mode")}
-            options={[
-              {gettext("Customer calls us"), "inbound"},
-              {gettext("We flash-call the customer"), "flash"}
-            ]}
-          />
-          <p class="text-xs text-base-content/60">
-            {gettext(
-              "Flash call: the customer enters the last 4 digits of the incoming number. Turn it on only if flash calls are enabled in your Zvonok campaign."
-            )}
-          </p>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          <.input
-            field={@form[:public_key]}
-            type="password"
-            value=""
-            autocomplete="new-password"
-            placeholder={
-              if @settings.public_key not in [nil, ""],
-                do: gettext("Saved, enter a new one to replace it")
+            description={
+              gettext(
+                "Flash call: the customer enters the last 4 digits of the incoming number. Turn it on only if flash calls are enabled in your Zvonok campaign."
+              )
             }
-            label={gettext("API key")}
-          />
-          <.input field={@form[:campaign_id]} type="text" label={gettext("Campaign ID")} />
-        </div>
+            control_id="zvonok_login_call_mode"
+            variant="select"
+          >
+            <:control :let={described_by}>
+              <.input
+                field={@form[:login_call_mode]}
+                type="select"
+                options={[
+                  {gettext("Customer calls us"), "inbound"},
+                  {gettext("We flash-call the customer"), "flash"}
+                ]}
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
 
-        <div class="space-y-1">
-          <.input field={@form[:webhook_token]} type="text" label={gettext("Webhook token")} />
-          <p class="text-xs text-base-content/60">
-            {gettext(
-              "Any secret string, it becomes part of the webhook URL. A random one is suggested, you can keep it."
-            )}
-          </p>
-        </div>
+          <.setting_row id="zvonok-api-key" label={gettext("API key")} control_id="zvonok_public_key">
+            <:control :let={described_by}>
+              <.input
+                field={@form[:public_key]}
+                type="password"
+                value=""
+                autocomplete="new-password"
+                placeholder={
+                  if @settings.public_key not in [nil, ""],
+                    do: gettext("Saved, enter a new one to replace it")
+                }
+                aria-describedby={described_by}
+              />
+            </:control>
+          </.setting_row>
+          <.setting_row
+            id="zvonok-campaign"
+            label={gettext("Campaign ID")}
+            control_id="zvonok_campaign_id"
+          >
+            <:control :let={described_by}>
+              <.input field={@form[:campaign_id]} type="text" aria-describedby={described_by} />
+            </:control>
+          </.setting_row>
+
+          <.setting_row
+            id="zvonok-webhook-token-row"
+            label={gettext("Webhook token")}
+            description={
+              gettext(
+                "Any secret string, it becomes part of the webhook URL. A random one is suggested, you can keep it."
+              )
+            }
+            control_id="zvonok_webhook_token"
+          >
+            <:control :let={described_by}>
+              <.input field={@form[:webhook_token]} type="text" aria-describedby={described_by} />
+            </:control>
+          </.setting_row>
+        </.form_section>
       </.form>
 
       <section

@@ -75,21 +75,23 @@ defmodule DelivestWeb.Staff.FranchiseLive.ImageUploads do
           <.icon name="hero-arrow-up-tray" class="size-4" />
           {if @present, do: gettext("Replace"), else: gettext("Upload")}
         </label>
-        <button
+        <.button
           :if={@present}
+          variant="outline"
           type="button"
-          class="staff-button staff-button-sm staff-button-ghost text-error"
+          class="staff-button-sm text-error"
           phx-click="remove"
           phx-value-image={@image}
           phx-target={@target}
           data-confirm={gettext("Are you sure?")}
         >
           <.icon name="hero-trash" class="size-4" /> {gettext("Remove")}
-        </button>
+        </.button>
         <.button
           :if={@entry && !@entry.done?}
+          variant="outline"
           type="button"
-          class="staff-button staff-button-sm staff-button-ghost"
+          class="staff-button-sm"
           phx-click="cancel_upload"
           phx-value-image={@image}
           phx-value-ref={@entry.ref}

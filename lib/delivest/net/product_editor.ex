@@ -83,8 +83,11 @@ defmodule Delivest.Net.ProductEditor do
          :ok <- crm_edit_permission(current, branch_id, attrs),
          {:ok, group_ids} <- prepare_groups(staff, current, branch_id, attrs, group_ids),
          {:ok, group_ids} <- lock_groups(group_ids, snapshot.modifier_group_ids),
+         {:ok, combo_changed?} <- combo_changed?(current, branch_id, attrs, combos),
          {:ok, {saved, branch_ids}} <-
-           Products.persist_update(staff, current, Map.put(attrs, :branch_id, branch_id)),
+           Products.persist_update(staff, current, Map.put(attrs, :branch_id, branch_id),
+             shared_change: group_ids != snapshot.modifier_group_ids or combo_changed?
+           ),
          {:ok, _} <- attach_groups(staff, saved.id, group_ids, snapshot.modifier_group_ids),
          {:ok, _} <- save_combo(staff, saved, branch_id, combos) do
       {:ok, saved, branch_ids, staff}
@@ -96,6 +99,14 @@ defmodule Delivest.Net.ProductEditor do
 
   defp update(_staff, _branch_id, _snapshot, _changeset, _group_ids, _combos),
     do: {:error, :forbidden}
+
+  defp combo_changed?(current, branch_id, attrs, combos) do
+    if current.is_combo and not Map.has_key?(attrs, :is_combo) do
+      Combos.changed?(current, branch_id, combos)
+    else
+      {:ok, false}
+    end
+  end
 
   defp create(staff, branch_id, changeset, group_ids, combos) do
     staff = Identity.fresh_staff(staff)

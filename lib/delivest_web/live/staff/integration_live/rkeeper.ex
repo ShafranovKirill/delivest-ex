@@ -112,20 +112,31 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
 
   defp ready?(crm), do: Rkeeper.configured?(crm.rkeeper)
 
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/integrations"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      back={~p"/staff/b/#{@current_branch}/integrations"}
-      title="r_keeper"
       subtitle={gettext("Orders go to the restaurant r_keeper POS through the White Server gateway.")}
     >
       <:actions :if={@can_edit and @tab == :settings}>
-        <button type="submit" form="rkeeper-settings" class="staff-button staff-button-primary">{gettext(
-          "Save"
-        )}</button>
+        <.button variant="primary" type="submit" form="rkeeper-settings">{gettext("Save")}</.button>
       </:actions>
     </.page_header>
+    """
+  end
+
+  def staff_page_navigation(assigns) do
+    ~H"""
+    <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
+      <:tab value={:settings}>{gettext("Settings")}</:tab>
+      <:tab value={:menu}>{gettext("Menu")}</:tab>
+      <:tab value={:journal}>{gettext("Request journal")}</:tab>
+    </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
     """
   end
 
@@ -143,12 +154,6 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
         <.icon name="hero-exclamation-triangle" class="size-5" />
         <span>{gettext("The aggregator token RKEEPER_TOKEN is not set on the server.")}</span>
       </div>
-
-      <DelivestWeb.Staff.SubsectionNavigation.integration_tabs active={@tab}>
-        <:tab value={:settings}>{gettext("Settings")}</:tab>
-        <:tab value={:menu}>{gettext("Menu")}</:tab>
-        <:tab value={:journal}>{gettext("Request journal")}</:tab>
-      </DelivestWeb.Staff.SubsectionNavigation.integration_tabs>
 
       <.live_component
         :if={@tab == :settings}
@@ -244,14 +249,14 @@ defmodule DelivestWeb.Staff.IntegrationLive.Rkeeper do
           </.inputs_for>
 
           <div class="flex flex-wrap gap-2">
-            <button
+            <.button
               :if={ready?(@crm) and @crm.rkeeper.sync_stops}
+              variant="outline"
               type="button"
               phx-click="sync_stops"
-              class="staff-button"
             >
               {gettext("Update the stop list")}
-            </button>
+            </.button>
           </div>
         </fieldset>
       </.form>

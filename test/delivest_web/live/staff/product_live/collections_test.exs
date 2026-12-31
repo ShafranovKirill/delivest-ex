@@ -29,16 +29,20 @@ defmodule DelivestWeb.Staff.ProductLive.CollectionsTest do
 
     {:ok, suggested, _} = live(conn, ~p"/staff/b/#{branch}/products/suggested")
     assert has_element?(suggested, "#product-section-tab-collections[aria-current='page']")
-    assert has_element?(suggested, "#suggested-toolbar h1:not(.sr-only)", "Recommended")
+    assert has_element?(suggested, "#staff-header-page-title", "Recommended")
 
     assert has_element?(
              suggested,
-             "#suggested-toolbar a[href='/staff/b/#{branch.slug}/products/collections'][aria-label='Back']"
+             "#staff-header a.staff-header-back[href='/staff/b/#{branch.slug}/products/collections']"
            )
 
     refute has_element?(suggested, "#collections-tab-popular")
     refute has_element?(suggested, "#collections-tab-suggested")
     refute has_element?(suggested, "#suggested-add-products")
+
+    {:ok, popular, _} = live(conn, ~p"/staff/b/#{branch}/menu/popular")
+    assert has_element?(popular, "#product-section-tab-collections[aria-current='page']")
+    assert has_element?(popular, "#staff-header-page-title", "Popular products")
   end
 
   test "collections requires product read permission", %{conn: conn} do

@@ -73,6 +73,16 @@ defmodule Delivest.Net.Combos do
   def replace(_staff, %Product{}, _branch_id, []), do: {:ok, :unchanged}
   def replace(_staff, %Product{}, _branch_id, _groups), do: {:error, :combo_not_enabled}
 
+  @doc "Reports a semantic combo change using the same validation as replace/4."
+  def changed?(%Product{is_combo: true} = product, branch_id, groups) do
+    with {:ok, normalized} <- validate(groups, branch_id, product.id) do
+      {:ok, not same_groups?(product.id, normalized)}
+    end
+  end
+
+  def changed?(%Product{is_combo: false}, _branch_id, []), do: {:ok, false}
+  def changed?(%Product{is_combo: false}, _branch_id, _groups), do: {:error, :combo_not_enabled}
+
   def clear(staff, %Product{is_combo: true} = product, branch_id) do
     with :ok <- Identity.authorize(staff, "products.update", branch_id),
          :ok <- SharedOwnership.authorize(staff, "products.update", "Product", product.id) do

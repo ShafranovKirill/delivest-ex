@@ -53,19 +53,21 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CancelOrderModal do
           class="staff-textarea w-full"
         ></textarea>
         <div class="staff-dialog-footer">
-          <button
+          <.button
+            variant="outline"
             type="button"
-            class="staff-button staff-button-ghost staff-button-sm"
+            class="staff-button-sm"
             phx-click="dismiss_cancel"
             autofocus
           >
             {gettext("Keep the order")}
-          </button>
-          <button
+          </.button>
+          <.button
+            variant="danger"
             type="submit"
-            class="staff-button staff-button-danger staff-button-sm"
+            class="staff-button-sm"
             phx-disable-with={gettext("Saving…")}
-          >{gettext("Cancel order")}</button>
+          >{gettext("Cancel order")}</.button>
         </div>
       </.form>
     </ActionDialog.action_dialog>

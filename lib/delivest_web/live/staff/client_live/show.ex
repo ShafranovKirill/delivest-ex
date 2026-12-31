@@ -19,9 +19,11 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
 
     case Identity.get_client(staff, id) do
       {:ok, client} ->
-        scope = branch_scope(staff)
-        can_see_orders = Identity.can?(staff, "orders.read")
-        can_see_finance = Identity.can?(staff, "finance.read")
+        scope = branch_scope(staff, socket.assigns[:current_branch])
+        can_see_orders = scope != []
+
+        can_see_finance =
+          branch_permission?(staff, socket.assigns[:current_branch], "finance.read")
 
         {:ok,
          socket
@@ -54,6 +56,32 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
   end
 
   @impl true
+  def handle_info(event, socket) when event in [:staff_updated, :role_updated] do
+    staff = socket.assigns.current_staff
+    scope = branch_scope(staff, socket.assigns[:current_branch])
+    can_see_orders = scope != []
+    can_see_finance = branch_permission?(staff, socket.assigns[:current_branch], "finance.read")
+
+    socket =
+      socket
+      |> assign(
+        can_see_orders: can_see_orders,
+        can_see_finance: can_see_finance,
+        order_scope: scope,
+        branches: branches(staff),
+        summary:
+          if(can_see_orders,
+            do:
+              Analytics.client_summary(socket.assigns.client.id, scope, finance?: can_see_finance)
+          ),
+        expanded: MapSet.new()
+      )
+      |> assign_order_history(socket.assigns.profile_query)
+
+    {:noreply, socket}
+  end
+
+  @impl true
   def handle_params(params, _url, socket) do
     list_params = Map.take(params, @list_param_keys)
     back_path = client_back_path(socket.assigns.client.id, list_params, params)
@@ -79,6 +107,22 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
     {orders, pagination} =
       Orders.paginate_client_orders(assigns.client.id, assigns.order_scope, page, page_size)
 
+    socket =
+      if (is_binary(params["orders_page"]) and
+            to_string(pagination.page) != params["orders_page"]) or
+           (is_binary(params["orders_page_size"]) and
+              to_string(page_size) != params["orders_page_size"]) do
+        push_patch(socket,
+          to:
+            order_history_path(assigns, %{
+              "orders_page" => pagination.page,
+              "orders_page_size" => page_size
+            })
+        )
+      else
+        socket
+      end
+
     visible_ids = MapSet.new(orders, & &1.id)
 
     assign(socket,
@@ -91,8 +135,7 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
   defp assign_order_history(socket, _params),
     do: assign(socket, orders: [], order_pagination: nil)
 
-  defp order_page_size(value) when value in ~w(25 50 100), do: String.to_integer(value)
-  defp order_page_size(_value), do: 50
+  defp order_page_size(value), do: DelivestWeb.Staff.PaginationPolicy.size(value)
 
   defp positive_int(value, default) when is_binary(value) do
     case Integer.parse(value) do
@@ -201,11 +244,15 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
     )
   end
 
-  defp branch_scope(staff) do
-    if Identity.can?(staff, "admin"),
-      do: :all,
-      else: Enum.map(staff.branches || [], & &1.id)
-  end
+  defp branch_scope(staff, %{id: id}),
+    do: if(Identity.authorize(staff, "orders.read", id) == :ok, do: [id], else: [])
+
+  defp branch_scope(_staff, _branch), do: []
+
+  defp branch_permission?(staff, %{id: id}, permission),
+    do: Identity.authorize(staff, permission, id) == :ok
+
+  defp branch_permission?(_staff, _branch, _permission), do: false
 
   defp branches(staff), do: staff |> Identity.list_branch_for_staff() |> Map.new(&{&1.id, &1})
 
@@ -223,14 +270,7 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
   defp status_label(:blocked), do: gettext("Blocked")
   defp status_label(status), do: to_string(status)
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_header
-      title={@client.name || gettext("No name")}
-      back={@back_path}
-    />
-    """
-  end
+  def staff_back_item(assigns), do: %{path: assigns.back_path, label: gettext("Clients")}
 
   @impl true
   def render(assigns) do
@@ -261,14 +301,14 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
           </div>
         </div>
 
-        <.link
+        <.button
           :if={Identity.can?(@current_staff, "clients.update")}
+          variant="outline"
           navigate={~p"/staff/clients/#{@client.id}/edit?#{@list_params}"}
-          class="staff-button"
         >
           <.icon name="hero-pencil-square" class="size-4" />
           {gettext("Edit")}
-        </.link>
+        </.button>
       </.card>
 
       <div :if={@can_see_orders} id="client-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -349,9 +389,9 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
                 label={gettext("Reason")}
                 required
               />
-              <button type="submit" class="staff-button" phx-disable-with={gettext("Saving...")}>{gettext(
+              <.button variant="outline" type="submit" phx-disable-with={gettext("Saving...")}>{gettext(
                 "Apply"
-              )}</button>
+              )}</.button>
             </.form>
             <p
               :if={@loyalty_feedback}
@@ -485,25 +525,26 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
                             {gettext("Payment")}: {OrderHelpers.payment_label(order.payment_method)}
                             <span :if={order.comment}> · {order.comment}</span>
                           </span>
-                          <.link
+                          <.button
                             :if={Map.has_key?(@branches, order.branch_id)}
+                            variant="outline"
                             id={"client-order-open-#{order.id}"}
                             navigate={~p"/staff/b/#{@branches[order.branch_id]}/orders/#{order.id}"}
-                            class="staff-button staff-button-ghost ml-auto"
+                            class="ml-auto"
                           >
                             <.icon name="hero-arrow-top-right-on-square" class="size-4" />
                             {gettext("Open order")}
-                          </.link>
-                          <.link
+                          </.button>
+                          <.button
                             :if={can_edit_order?(assigns, order)}
+                            variant="outline"
                             navigate={
                               ~p"/staff/b/#{@branches[order.branch_id]}/orders/#{order.id}/edit"
                             }
-                            class="staff-button staff-button-ghost"
                           >
                             <.icon name="hero-pencil-square" class="size-4" />
                             {gettext("Edit Order")}
-                          </.link>
+                          </.button>
                         </div>
                       </div>
                     </td>
@@ -512,7 +553,10 @@ defmodule DelivestWeb.Staff.ClientLive.Show do
               </tbody>
             </table>
           </div>
-          <div :if={@orders != []} class="border-t border-base-200 p-4">
+          <div
+            :if={@order_pagination && @order_pagination.total > 20}
+            class="border-t border-base-200 p-4"
+          >
             <.pagination_footer
               id="client-order-history-pagination"
               count_label={ngettext("%{count} order", "%{count} orders", @order_pagination.total)}

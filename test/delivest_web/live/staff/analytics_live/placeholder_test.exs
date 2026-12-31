@@ -23,15 +23,15 @@ defmodule DelivestWeb.Staff.AnalyticsLive.PlaceholderTest do
   end
 
   test "network report destinations render existing reports", %{conn: conn} do
-    {conn, branch} = login(conn, ["statistics.read", "statistics.network"])
+    {conn, branch} = login(conn, ["franchise.read"])
     enable_reports(branch)
 
     for section <- ~w(channels sources funnel customers comparison) do
-      {:ok, view, _} = live(conn, "/staff/analytics/#{section}")
+      {:ok, view, _} = live(conn, "/staff/network/#{section}")
       assert has_element?(view, "#statistics-report-state")
       refute has_element?(view, "#analytics-placeholder")
       refute has_element?(view, "#statistics-scope")
-      assert has_element?(view, "#sidebar-group-analytics a[href='/staff/statistics']")
+      assert has_element?(view, "#sidebar-overview-network[data-active='true']")
     end
   end
 
@@ -68,26 +68,32 @@ defmodule DelivestWeb.Staff.AnalyticsLive.PlaceholderTest do
     assert query["to"] == "2026-11-07"
     refute query["link_id"]
     assert {:ok, %{path: network}} = DelivestWeb.StaffBranchPath.transition(source, :network)
-    assert URI.parse(network).path == "/staff/analytics/sources"
+    assert URI.parse(network).path == "/staff/network/sources"
   end
 
   test "invalid report section redirects to statistics", %{conn: conn} do
-    {conn, _} = login(conn, ["statistics.read", "statistics.network"])
+    {conn, branch} = login(conn, ["franchise.read"])
+    expected = "/staff/b/#{branch.slug}/analytics/unknown"
 
-    assert {:error, {:redirect, %{to: "/staff/statistics"}}} =
+    assert {:error, {:redirect, %{to: ^expected}}} =
              live(conn, "/staff/analytics/unknown")
   end
 
+  test "legacy network statistics rights alone do not open franchise reports", %{conn: conn} do
+    {conn, _} = login(conn, ["statistics.read", "statistics.network"])
+    assert {:error, {:redirect, _}} = live(conn, "/staff/analytics/comparison")
+    assert {:error, {:redirect, _}} = live(conn, "/staff/analytics/advertising")
+  end
+
   test "network campaign navigation ignores a remembered branch", %{conn: conn} do
-    {conn, branch} = login(conn, ["statistics.read", "statistics.network"])
+    {conn, branch} = login(conn, ["franchise.read"])
+    assert {:ok, _} = Features.configure("analytics_basic", :franchise, true, actor: "test")
     assert {:ok, _} = Features.configure("yandex_costs", :franchise, true, actor: "test")
 
     assert {:ok, _} =
              Features.configure("yandex_costs", {:branch, branch.id}, true, actor: "test")
 
-    {:ok, view, _} = live(conn, "/staff/analytics/advertising")
-
-    assert has_element?(view, "#sidebar-group-analytics a[href='/staff/statistics']")
+    {:ok, view, _} = live(conn, "/staff/network/advertising")
 
     refute has_element?(view, "#sidebar-group-analytics a[href^='/staff/branches/select']")
   end

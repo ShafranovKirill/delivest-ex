@@ -2,7 +2,8 @@ defmodule Delivest.Integrations.YandexEda.OrderEvents do
   use Gettext, backend: DelivestWeb.Gettext
 
   alias Delivest.Integrations.YandexEda.Statuses
-  alias Delivest.Oms.{Order, OrderFlow, Orders}
+  alias Delivest.Oms
+  alias Delivest.Oms.Order
 
   def cancel(%Order{} = order, comment) do
     remote_status(order, "cancelled", %{"cancel_comment" => comment},
@@ -26,7 +27,7 @@ defmodule Delivest.Integrations.YandexEda.OrderEvents do
       |> Map.take(["courier", "location", "maxPlaceArrivalTime"])
       |> Map.put("updated_at", DateTime.to_iso8601(DateTime.utc_now(:second)))
 
-    Orders.update_order_channel(order, %{details: Map.put(channel.details, "courier", courier)})
+    Oms.update_order_channel(order, %{details: Map.put(channel.details, "courier", courier)})
   end
 
   def feedback(%Order{channel: channel} = order, feedback) do
@@ -38,7 +39,7 @@ defmodule Delivest.Integrations.YandexEda.OrderEvents do
       "created_at" => feedback["createdAt"]
     }
 
-    Orders.update_order_channel(order, %{details: Map.put(channel.details, "feedback", review)})
+    Oms.update_order_channel(order, %{details: Map.put(channel.details, "feedback", review)})
   end
 
   defp remote_status(%Order{channel: channel} = order, status, details, opts \\ []) do
@@ -49,7 +50,7 @@ defmodule Delivest.Integrations.YandexEda.OrderEvents do
         details: Map.merge(channel.details, details)
       }
 
-      Orders.advance_order(
+      Oms.advance_order(
         order,
         String.to_existing_atom(status),
         :channel,
@@ -63,7 +64,7 @@ defmodule Delivest.Integrations.YandexEda.OrderEvents do
   defp forward?(nil, _status), do: true
 
   defp forward?(current, status),
-    do: OrderFlow.ahead?(String.to_existing_atom(current), String.to_existing_atom(status))
+    do: Oms.ahead?(String.to_existing_atom(current), String.to_existing_atom(status))
 
   defp cancel_note(comment) when is_binary(comment) and comment != "",
     do: String.slice(gettext("Cancelled in Yandex Eda: %{comment}", comment: comment), 0, 300)

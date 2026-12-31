@@ -8,7 +8,7 @@ defmodule Delivest.Segments.Refresh do
   alias Delivest.{Background, Features, Repo}
   alias Delivest.Identity.{Branch, Client}
   alias Delivest.Oms.Order
-  alias Delivest.Segments.{OrderMetrics, Rules, Segment}
+  alias Delivest.Segments.{OrderMetrics, Publication, Rules, Segment}
 
   @batch 250
   @zero "00000000-0000-0000-0000-000000000000"
@@ -41,7 +41,7 @@ defmodule Delivest.Segments.Refresh do
         else
           with {:ok, states} <- calculate_branches(used_ids, context),
                {:ok, publications} <- calculate_groups(groups, branches, states, context),
-               :ok <- publish(states, publications, context) do
+               :ok <- Publication.publish(states, publications, context) do
             acknowledge_dirty(states, context)
             cleanup_orphans(context)
             :ok
@@ -114,7 +114,7 @@ defmodule Delivest.Segments.Refresh do
       end
     end
     |> case do
-      :ok -> {:ok, %{snapshot: snapshot, token: token, baseline?: baseline?}}
+      :ok -> {:ok, %{snapshot: snapshot, previous_snapshot: old_snapshot, token: token}}
       error -> error
     end
   end
@@ -263,8 +263,12 @@ defmodule Delivest.Segments.Refresh do
                fn clients -> evaluate_batch(group, ids, states, snapshot, clients) end,
                context
              ) do
-          :ok -> {:cont, {:ok, [{group.id, group.revision, snapshot} | acc]}}
-          error -> {:halt, error}
+          :ok ->
+            {:cont,
+             {:ok, [{group.id, group.revision, group.published_snapshot_id, snapshot} | acc]}}
+
+          error ->
+            {:halt, error}
         end
       end
     end)
@@ -329,49 +333,6 @@ defmodule Delivest.Segments.Refresh do
   defp max_datetime(nil, at), do: at
   defp max_datetime(at, nil), do: at
   defp max_datetime(a, b), do: if(DateTime.compare(a, b) == :lt, do: b, else: a)
-
-  defp publish(states, groups, context) do
-    case Background.publish(context, fn ->
-           Enum.each(states, fn {branch_id, state} ->
-             if not Features.still_enabled?("segments", {:branch, branch_id}, state.token),
-               do: Repo.rollback(:disabled)
-
-             Repo.query!(
-               """
-               INSERT INTO segment_metric_states(branch_id, snapshot_id, feature_generation, parent_generation, last_refreshed_at)
-               VALUES ($1,$2,$3,$4,$5)
-               ON CONFLICT (branch_id) DO UPDATE SET snapshot_id=EXCLUDED.snapshot_id,
-                 feature_generation=EXCLUDED.feature_generation,
-                 parent_generation=EXCLUDED.parent_generation,
-                 last_refreshed_at=EXCLUDED.last_refreshed_at
-               """,
-               [
-                 Ecto.UUID.dump!(branch_id),
-                 Ecto.UUID.dump!(state.snapshot),
-                 state.token.branch,
-                 state.token.franchise,
-                 NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
-               ]
-             )
-           end)
-
-           Enum.each(groups, fn {id, revision, snapshot} ->
-             {updated, _} =
-               Repo.update_all(from(s in Segment, where: s.id == ^id and s.revision == ^revision),
-                 set: [
-                   published_snapshot_id: snapshot,
-                   last_refreshed_at: DateTime.utc_now() |> DateTime.truncate(:second),
-                   last_refresh_error: nil
-                 ]
-               )
-
-             if updated != 1, do: Repo.rollback(:stale_segment)
-           end)
-         end) do
-      {:ok, _} -> :ok
-      {:error, reason} -> {:error, reason}
-    end
-  end
 
   defp cleanup_orphans(context) do
     result =

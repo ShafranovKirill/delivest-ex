@@ -1,64 +1,3 @@
-/* Semantic tokens for the server-rendered shadcn/ui recipes. */
-:root {
-  --staff-background: oklch(0.987 0.004 250);
-  --staff-foreground: oklch(0.18 0.023 261);
-  --staff-card: oklch(1 0 0);
-  --staff-popover: var(--staff-card);
-  --staff-muted-bg: oklch(0.958 0.009 251);
-  --staff-muted-fg: oklch(0.46 0.024 255);
-  --staff-accent: oklch(0.944 0.024 253);
-  --staff-border: oklch(0.91 0.013 253);
-  --staff-input: oklch(0.85 0.018 253);
-  --staff-primary: oklch(0.28 0.056 256);
-  --staff-primary-fg: oklch(0.985 0.004 252);
-  --staff-destructive: oklch(0.52 0.204 26);
-  --staff-ring: oklch(0.60 0.16 252);
-  --staff-radius: 0.625rem;
-}
-
-[data-theme="dark"] {
-  --staff-background: oklch(0.15 0.019 260);
-  --staff-foreground: oklch(0.96 0.008 251);
-  --staff-card: oklch(0.205 0.022 260);
-  --staff-popover: oklch(0.24 0.026 260);
-  --staff-muted-bg: oklch(0.245 0.022 258);
-  --staff-muted-fg: oklch(0.73 0.027 251);
-  --staff-accent: oklch(0.31 0.042 255);
-  --staff-border: oklch(0.30 0.025 256);
-  --staff-input: oklch(0.39 0.032 256);
-  --staff-primary: oklch(0.88 0.045 251);
-  --staff-primary-fg: oklch(0.21 0.048 259);
-  --staff-destructive: oklch(0.76 0.149 23);
-  --staff-ring: oklch(0.73 0.112 251);
-}
-
-.foundation-shell,
-[data-theme="dark"] .foundation-shell {
-  --color-base-100: var(--staff-card);
-  --color-base-200: var(--staff-muted-bg);
-  --color-base-300: var(--staff-border);
-  --color-base-content: var(--staff-foreground);
-  --color-primary: var(--staff-primary);
-  --color-primary-content: var(--staff-primary-fg);
-  --color-error: var(--staff-destructive);
-  --staff-popover-color: var(--staff-popover);
-  --staff-sidebar-surface: var(--staff-card);
-  --staff-workspace-surface: var(--staff-background);
-}
-
-[data-slot="combobox-content"],
-[data-theme="dark"] [data-slot="combobox-content"],
-.foundation-shell :is(#gallery-shadcn-combobox, #header-branch-picker) {
-  --pilot-background: var(--staff-card);
-  --pilot-foreground: var(--staff-foreground);
-  --pilot-input: var(--staff-input);
-  --pilot-ring: var(--staff-ring);
-  --pilot-border: var(--staff-border);
-  --pilot-popover: var(--staff-popover);
-  --pilot-muted: var(--staff-muted-fg);
-  --pilot-accent: var(--staff-accent);
-}
-
 .staff-auth {
   color: var(--staff-foreground);
   background: var(--staff-background);
@@ -263,8 +202,6 @@
   .staff-spinner { animation: none; }
 }
 
-#header-branch-picker [data-slot="input-group"] { margin-bottom: 0.5rem; }
-#header-branch-picker [data-slot="input-group-control"] { font-size: 1rem; }
 .foundation-shell #flash-group [role="alert"] > .staff-alert {
   border: 1px solid var(--staff-border);
   border-radius: var(--staff-radius);

@@ -41,6 +41,8 @@ defmodule Delivest.Net.MenuImport do
   end
 
   def apply(staff, branch_id, provider, %{categories: categories, products: products} = menu) do
+    staff = Identity.fresh_staff(staff)
+
     with :ok <- authorize_import(staff, branch_id, provider, menu) do
       provider = to_string(provider)
       plan = diff(branch_id, provider, menu)

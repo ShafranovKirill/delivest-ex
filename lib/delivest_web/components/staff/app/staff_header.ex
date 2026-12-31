@@ -3,32 +3,63 @@ defmodule DelivestWeb.StaffHeader do
 
   attr :current_staff, :map, default: nil
   attr :current_branch, :map, default: nil
+  attr :working_branch, :map, default: nil
+  attr :navigation_branch, :map, default: nil
   attr :staff_branches, :list, default: []
+  attr :franchise_name, :string, default: nil
   attr :current_path, :string, default: nil
   attr :current_uri, :string, default: nil
   attr :settings_branch, :any, default: nil
   attr :page_title, :string, default: nil
+  attr :group_title, :string, default: nil
   attr :workspace, :boolean, default: false
   attr :page_header, :any, default: nil
+  attr :route_entries, :list, default: []
+  attr :upper_picker, :boolean, default: false
+  attr :settings_route, :boolean, default: false
   attr :kitchen_status, :any, default: nil
   attr :kitchen_late_orders, :list, default: []
-  slot :actions
+  slot :compact_actions
+
+  slot :back_link do
+    attr :to, :string, required: true
+    attr :label, :string, required: true
+  end
+
+  slot :title_content
+  slot :action
+  slot :navigation
 
   def staff_header(assigns) do
     branch = scope_branch(assigns.current_path, assigns.current_branch, assigns.settings_branch)
 
-    assigns = assign(assigns, scope_branch: branch)
+    switcher_branch =
+      if branch && Enum.any?(assigns.staff_branches, &(&1.id == branch.id)) do
+        branch
+      else
+        assigns.navigation_branch || assigns.working_branch
+      end
+
+    assigns = assign(assigns, scope_branch: branch, switcher_branch: switcher_branch)
+
+    assigns =
+      assign(assigns,
+        active_route_label:
+          Enum.find_value(assigns.route_entries, fn entry -> entry.active && entry.label end)
+      )
 
     ~H"""
     <header
       id="staff-header"
+      phx-hook=".StaffHeaderHeight"
       class="staff-header fixed inset-x-0 top-0 z-30 flex items-center gap-2 px-3 lg:pl-6"
     >
       <div
         id="staff-header-sidebar-controls"
         class="staff-header-sidebar-controls flex shrink-0 items-center gap-1"
       >
-        <button
+        <.button
+          variant="outline"
           id="header-sidebar-toggle"
           type="button"
           data-sidebar-toggle
@@ -41,45 +72,74 @@ defmodule DelivestWeb.StaffHeader do
           aria-expanded="false"
           aria-label={gettext("Expand menu")}
           title={gettext("Expand menu")}
-          class="staff-button staff-icon-button shrink-0"
+          class="shrink-0"
         >
-          <.icon name="panel-left" class="size-5" />
-        </button>
+          <.icon name="panel-left" class="size-[22px]" />
+        </.button>
+        {render_slot(@compact_actions)}
       </div>
       <span
         id="staff-header-separator"
         aria-hidden="true"
         class="h-6 w-px shrink-0 bg-base-300"
       />
-      <div class={[
-        "flex w-fit max-w-[40vw] min-w-0 items-center",
-        @page_title && "min-w-[7.5rem] shrink-0 max-sm:w-[7.5rem]"
-      ]}>
+      <div id="staff-header-branch" class="staff-header-branch flex min-w-0 items-center">
         <DelivestWeb.BranchSwitcher.branch_switcher
-          current_branch={@scope_branch}
+          :if={@switcher_branch}
+          current_branch={@switcher_branch}
           branches={@staff_branches}
+          franchise_name={@franchise_name}
           section={DelivestWeb.StaffBranchPath.section(@current_path)}
           from={@current_uri || @current_path}
-          network_allowed={
-            not (DelivestWeb.StaffNav.network_analytics_path?(@current_path) or
-                   String.contains?(@current_path || "", "/statistics") or
-                   String.contains?(@current_path || "", "/analytics/")) or
-              Delivest.Identity.can?(@current_staff, "statistics.network")
-          }
-          aggregate={
-            @current_path in ~w(/staff/dashboard /staff/statistics /staff/analytics/channels /staff/analytics/sources /staff/analytics/funnel /staff/analytics/customers /staff/analytics/comparison /staff/analytics/advertising)
-          }
-          aggregate_label={if(@current_path == "/staff/dashboard", do: gettext("All branches"))}
         />
       </div>
-      <h1
-        :if={@page_title}
-        id="staff-header-page-title"
-        title={@page_title}
-        class="min-w-0 font-semibold text-base-content max-sm:line-clamp-2 max-sm:wrap-anywhere max-sm:text-[0.8125rem]/[0.9375rem] sm:truncate sm:text-base"
-      >
-        {@page_title}
-      </h1>
+      <div class="staff-header-title-wrap min-w-0">
+        <h1
+          id="staff-header-page-title"
+          title={@page_title}
+          class="min-w-0 font-semibold text-base-content"
+        >
+          <%= if @title_content == [] do %>
+            <span class={@group_title && "staff-title-page"}>{@page_title || gettext("Dashboard")}</span>
+            <span :if={@group_title} class="staff-title-group">{@group_title}</span>
+          <% else %>
+            {render_slot(@title_content)}
+          <% end %>
+        </h1>
+        <details
+          :if={@upper_picker && length(@route_entries) > 1 && @title_content == []}
+          id="staff-title-picker"
+          phx-hook=".StaffTitlePicker"
+          class="staff-header-title-picker"
+        >
+          <summary
+            aria-label={@active_route_label || @page_title}
+            title={@active_route_label || @page_title}
+          >
+            {@active_route_label || @page_title || gettext("Dashboard")}
+            <.icon name="hero-chevron-down" class="size-4" />
+          </summary>
+          <nav
+            id={if(@settings_route, do: "settings-navigation", else: "staff-section-navigation")}
+            aria-label={gettext("Page sections")}
+            class="staff-header-title-menu"
+          >
+            <.link
+              :for={entry <- @route_entries}
+              id={entry.id}
+              navigate={entry.path}
+              aria-current={entry.active && "page"}
+              class="staff-header-title-option"
+            >
+              <.icon :if={entry[:icon]} name={entry.icon} class="size-4" />{entry.label}
+            </.link>
+          </nav>
+        </details>
+      </div>
+      <div :if={@back_link != [] || @action != []} id="staff-header-page-actions">
+        <.back_link :for={back <- @back_link} to={back.to} label={back.label} />
+        {render_slot(@action)}
+      </div>
       <div class="ml-auto flex shrink-0 items-center gap-2">
         <DelivestWeb.KitchenControl.kitchen_late_alert
           :if={orders_route?(@current_path)}
@@ -91,54 +151,101 @@ defmodule DelivestWeb.StaffHeader do
           :if={working_context?(@current_path)}
           status={@kitchen_status}
         />
-        <DelivestWeb.CommandPalette.command_palette_trigger />
       </div>
+      <div :if={@navigation != []} id="staff-header-navigation">{render_slot(@navigation)}</div>
     </header>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".StaffHeaderHeight">
+      export default {
+        mounted() {
+          this.shell = this.el.closest(".foundation-shell")
+          this.measure = () => this.shell?.style.setProperty("--staff-header-height", `${this.el.offsetHeight}px`)
+          this.resize = new ResizeObserver(this.measure)
+          this.resize.observe(this.el)
+          this.measure()
+        },
+        updated() { this.measure?.() },
+        destroyed() { this.resize?.disconnect() }
+      }
+    </script>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".StaffTitlePicker">
+      export default {
+        mounted() {
+          this.onToggle = () => {
+            if (this.el.open) this.el.querySelector('[aria-current="page"]')?.focus()
+          }
+          this.onOutside = event => {
+            if (this.el.open && !this.el.contains(event.target)) this.el.open = false
+          }
+          this.onKeydown = event => {
+            if (event.key === "Escape" && this.el.open) {
+              event.preventDefault()
+              this.el.open = false
+              this.el.querySelector("summary")?.focus()
+            }
+          }
+          this.el.addEventListener("toggle", this.onToggle)
+          this.el.addEventListener("keydown", this.onKeydown)
+          document.addEventListener("pointerdown", this.onOutside)
+        },
+        destroyed() {
+          this.el.removeEventListener("toggle", this.onToggle)
+          this.el.removeEventListener("keydown", this.onKeydown)
+          document.removeEventListener("pointerdown", this.onOutside)
+        }
+      }
+    </script>
     """
   end
 
-  attr :ancestors, :list, default: []
-  attr :current, :string, default: nil
+  attr :to, :string, required: true
+  attr :label, :string, required: true
 
-  def breadcrumbs(assigns) do
+  def back_link(assigns) do
+    ~H"""
+    <.link navigate={@to} class="staff-header-back" aria-label={@label} title={@label}>
+      <.icon name="hero-arrow-left" class="size-5" />
+      <span class="staff-header-back-long">{@label}</span>
+      <span class="staff-header-back-short">{gettext("Back")}</span>
+    </.link>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  attr :entries, :list, required: true
+  attr :inner, :boolean, default: false
+
+  def route_tabs(assigns) do
     ~H"""
     <nav
-      :if={@ancestors != [] && @current}
-      data-slot="breadcrumb"
-      aria-label={gettext("Breadcrumb")}
-      class="mb-3 text-sm text-base-content/65"
+      :if={@entries != [] && (@inner || length(@entries) > 1)}
+      id={@id}
+      phx-hook="ActiveSectionNav"
+      aria-label={@label}
+      class={["staff-header-route-tabs", @inner && "staff-header-inner-tabs"]}
     >
-      <ol data-slot="breadcrumb-list" class="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-        <%= for item <- @ancestors do %>
-          <li data-slot="breadcrumb-item" class="inline-flex min-w-0 items-center">
-            <.link
-              id={item[:id]}
-              patch={item[:patch] && item.path}
-              navigate={!item[:patch] && item.path}
-              data-slot="breadcrumb-link"
-              class="wrap-anywhere transition-colors hover:text-base-content hover:underline"
-            >{item.label}</.link>
-          </li>
-          <li data-slot="breadcrumb-separator" role="presentation" aria-hidden="true">
-            <.icon name="hero-chevron-right" class="size-3.5" />
-          </li>
-        <% end %>
-        <li data-slot="breadcrumb-item">
-          <span data-slot="breadcrumb-page" aria-current="page" class="font-medium text-base-content">{@current}</span>
-        </li>
-      </ol>
+      <.link
+        :for={entry <- @entries}
+        id={entry.id}
+        navigate={entry.path}
+        aria-current={entry.active && "page"}
+        class={["staff-header-route-tab", entry.active && "staff-tab-active"]}
+      >
+        <.icon :if={entry[:icon]} name={entry.icon} class="size-4" />
+        {entry.label}
+      </.link>
     </nav>
     """
   end
 
-  def breadcrumbs_for(assigns, branch, scope_branch, prepared \\ nil)
+  def back_item(assigns, branch, scope_branch, prepared \\ nil)
 
-  def breadcrumbs_for(%{socket: %{view: view}} = assigns, branch, scope_branch, prepared) do
+  def back_item(%{socket: %{view: view}} = assigns, branch, scope_branch, prepared) do
     custom =
-      if function_exported?(view, :staff_breadcrumbs, 1), do: view.staff_breadcrumbs(assigns)
+      if function_exported?(view, :staff_back_item, 1), do: view.staff_back_item(assigns)
 
-    custom ||
-      DelivestWeb.StaffNav.breadcrumb_ancestors(
+    if is_nil(custom) do
+      DelivestWeb.StaffNav.back_target(
         assigns.current_staff,
         branch,
         assigns[:current_path],
@@ -146,9 +253,17 @@ defmodule DelivestWeb.StaffHeader do
         assigns[:current_uri],
         prepared
       )
+    else
+      custom
+    end
   end
 
-  def breadcrumbs_for(_assigns, _branch, _scope_branch, _prepared), do: []
+  def back_item(_assigns, _branch, _scope_branch, _prepared), do: nil
+
+  def explicit_back?(%{socket: %{view: view}}),
+    do: function_exported?(view, :staff_back_item, 1)
+
+  def explicit_back?(_assigns), do: false
 
   def page_header(%{socket: %{view: view}} = assigns) do
     if function_exported?(view, :staff_page_header, 1), do: view.staff_page_header(assigns)
@@ -156,11 +271,25 @@ defmodule DelivestWeb.StaffHeader do
 
   def page_navigation(%{socket: %{view: view}} = assigns) do
     if function_exported?(view, :staff_page_navigation, 1),
-      do: view.staff_page_navigation(Map.put_new(assigns, :navigation_id_prefix, ""))
+      do: view.staff_page_navigation(assigns)
+  end
+
+  def header_action(%{socket: %{view: view}} = assigns) do
+    if function_exported?(view, :staff_header_action, 1), do: view.staff_header_action(assigns)
+  end
+
+  def compact_actions(%{socket: %{view: view}} = assigns) do
+    if function_exported?(view, :staff_header_compact_actions, 1),
+      do: view.staff_header_compact_actions(assigns)
+  end
+
+  def title_content(%{socket: %{view: view}} = assigns) do
+    if function_exported?(view, :staff_header_title_content, 1),
+      do: view.staff_header_title_content(assigns)
   end
 
   def settings_branch(assigns) do
-    branches = assigns[:staff_branches] || []
+    branches = assigns[:navigation_allowed_branches] || []
 
     Enum.find_value(
       [assigns[:settings_scope_branch], assigns[:selected_branch], assigns[:branch]],
@@ -173,7 +302,7 @@ defmodule DelivestWeb.StaffHeader do
   end
 
   def navigation_branch_from_assigns(assigns) do
-    branches = assigns[:staff_branches] || []
+    branches = assigns[:navigation_allowed_branches] || []
 
     accessible = fn candidate ->
       if candidate && Map.get(candidate, :id) && Map.get(candidate, :slug) &&
@@ -183,9 +312,58 @@ defmodule DelivestWeb.StaffHeader do
 
     scope_branch_from_assigns(assigns) ||
       Enum.find_value(
-        [assigns[:navigation_branch], settings_branch(assigns), assigns[:current_branch]],
+        [
+          assigns[:navigation_branch],
+          settings_branch(assigns),
+          assigns[:working_branch],
+          assigns[:current_branch]
+        ],
         accessible
-      ) || List.first(branches)
+      )
+  end
+
+  @own_title_actions [:new, :edit, :show, :details, :full, :first_order, :sale, :codes]
+
+  def group_title(_entries, _settings_entries, _path, action)
+      when action in @own_title_actions, do: nil
+
+  def group_title(entries, settings_entries, path, _action) do
+    setting = exact_setting_entry(settings_entries, path)
+
+    if setting && length(settings_entries) > 1 do
+      gettext("Settings")
+    else
+      local_group_title(entries, path)
+    end
+  end
+
+  defp local_group_title(entries, path) do
+    case exact_local_entry(entries, path) do
+      %{title_group: group} when not is_nil(group) ->
+        if Enum.count(entries, &(&1.title_group == group)) > 1, do: group
+
+      _ ->
+        nil
+    end
+  end
+
+  def header_page_title(_entries, _settings_entries, _path, page_title, action)
+      when action in @own_title_actions,
+      do: page_title
+
+  def header_page_title(entries, settings_entries, path, page_title, _action) do
+    case exact_setting_entry(settings_entries, path) || exact_local_entry(entries, path) do
+      %{label: label} -> label
+      _ -> page_title
+    end
+  end
+
+  defp exact_setting_entry(entries, path) do
+    Enum.find(entries, fn entry -> entry.active && URI.parse(entry.path).path == path end)
+  end
+
+  defp exact_local_entry(entries, path) do
+    Enum.find(entries, fn entry -> entry.active && URI.parse(entry.path).path == path end)
   end
 
   def scope_branch_from_assigns(assigns) do

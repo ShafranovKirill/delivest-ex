@@ -3,12 +3,25 @@ defmodule Delivest.Analytics.Reports.Refresh do
   @behaviour Delivest.Background.Handler
 
   alias Delivest.{Background, Features, LocalTime, Repo}
-  alias Delivest.Analytics.Reports.Calculator
+  alias Delivest.Analytics.Reports.{Calculator, Publication}
 
   @customer_batch 500
   @link_batch 500
   @days_per_run 2
   @zero "00000000-0000-0000-0000-000000000000"
+
+  @doc "The franchise timezone is part of the bucket identity, so a timezone
+  change cannot reuse snapshots calculated under an older calendar."
+  def network_feature(feature), do: feature <> "@network:" <> LocalTime.timezone()
+
+  defp base_feature(feature), do: feature |> String.split("@network:", parts: 2) |> hd()
+
+  defp bucket_zone(feature, branch_id) do
+    case String.split(feature, "@network:", parts: 2) do
+      [_base, zone] -> zone
+      _ -> LocalTime.timezone(branch_id)
+    end
+  end
 
   @impl Delivest.Background.Handler
   def perform({:branch, branch_id}, %{feature: feature} = context)
@@ -20,11 +33,29 @@ defmodule Delivest.Analytics.Reports.Refresh do
         finalize_closed_days(feature, branch_id, day)
         result = refresh_pending(feature, branch_id, day, context)
 
+        network_feature = network_feature(feature)
+        network_today = LocalTime.today(LocalTime.timezone())
+        finalize_closed_days(network_feature, branch_id, network_today)
+
+        network_result =
+          if result == :ok do
+            with_lock(network_feature, branch_id, fn ->
+              refresh_pending(network_feature, branch_id, network_today, context)
+            end)
+          else
+            result
+          end
+
         if result == :ok and pending_day(feature, branch_id, day, []) != nil do
           Background.run_now(kind(feature), {:branch, branch_id}, new_work: true)
         end
 
-        result
+        if network_result == :ok and
+             pending_day(network_feature, branch_id, network_today, []) != nil do
+          Background.run_now(kind(feature), {:branch, branch_id}, new_work: true)
+        end
+
+        network_result
       end
     end)
   end
@@ -36,7 +67,7 @@ defmodule Delivest.Analytics.Reports.Refresh do
     deadline = System.monotonic_time(:millisecond) + Keyword.get(opts, :budget_ms, 1_500)
     limit = Keyword.get(opts, :bucket_limit, 4)
 
-    enabled = Features.enabled_branches(feature, ids)
+    enabled = Features.enabled_branches(base_feature(feature), ids)
     ids = Enum.filter(ids, &MapSet.member?(enabled, &1))
     ensure_collected_days(feature, ids, from, to)
     candidates = pending_branches(feature, ids, from, to)
@@ -46,10 +77,10 @@ defmodule Delivest.Analytics.Reports.Refresh do
         scope = {:branch, id}
 
         if remaining > 0 and System.monotonic_time(:millisecond) < deadline do
-          case Features.snapshot(feature, scope) do
+          case Features.snapshot(base_feature(feature), scope) do
             {:ok, generation} ->
               context = %{
-                feature: feature,
+                feature: base_feature(feature),
                 scope: scope,
                 generation: generation,
                 deadline: deadline
@@ -97,7 +128,7 @@ defmodule Delivest.Analytics.Reports.Refresh do
   defp enqueue_pending(feature, ids) do
     ids
     |> Enum.take(4)
-    |> Enum.each(&Background.run_now(kind(feature), {:branch, &1}, new_work: true))
+    |> Enum.each(&Background.run_now(kind(base_feature(feature)), {:branch, &1}, new_work: true))
   end
 
   defp refresh_requested(feature, id, from, to, context, remaining, used \\ 0) do
@@ -166,11 +197,6 @@ defmodule Delivest.Analytics.Reports.Refresh do
 
   defp checkpoint(context), do: Background.checkpoint(context)
 
-  defp publish_result(%{deadline: _} = context, fun),
-    do: Features.with_enabled(context.feature, context.scope, context.generation, fun)
-
-  defp publish_result(context, fun), do: Background.publish(context, fun)
-
   defp ensure_collected_days(feature, id, from, to) when is_binary(id),
     do: ensure_collected_days(feature, [id], from, to)
 
@@ -180,20 +206,20 @@ defmodule Delivest.Analytics.Reports.Refresh do
     Repo.query!(
       """
       WITH branches AS (
-        SELECT b.id,COALESCE(bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow') zone
+        SELECT b.id,COALESCE($6::text,bi.timezone,(SELECT timezone FROM franchise_settings LIMIT 1),'Europe/Moscow') zone
         FROM unnest($2::uuid[]) b(id) LEFT JOIN branch_info bi ON bi.branch_id=b.id
       ), gates AS (
         SELECT scope_key,enabled,inserted_at,
           lead(inserted_at,1,'infinity'::timestamp) OVER
             (PARTITION BY scope_key ORDER BY inserted_at,id) until_at
-        FROM feature_audits WHERE feature=$1 AND
+        FROM feature_audits WHERE feature=$5 AND
           (scope_key='franchise' OR scope_key=ANY(SELECT 'branch:'||id::text FROM branches))
       ), days AS (
         SELECT b.id,d::date AS day,
           (d::timestamp AT TIME ZONE b.zone AT TIME ZONE 'UTC') start_at,
           ((d::date+1)::timestamp AT TIME ZONE b.zone AT TIME ZONE 'UTC') end_at
         FROM branches b CROSS JOIN LATERAL generate_series(
-          GREATEST($3::date,CASE WHEN $1='analytics_extended' THEN
+          GREATEST($3::date,CASE WHEN $5='analytics_extended' THEN
             (CURRENT_DATE-interval '36 months')::date ELSE
             (now() AT TIME ZONE b.zone)::date-89 END),
           LEAST($4::date,(now() AT TIME ZONE b.zone)::date),interval '1 day') d
@@ -207,7 +233,14 @@ defmodule Delivest.Analytics.Reports.Refresh do
       )
       ON CONFLICT (feature,branch_id,day) DO NOTHING
       """,
-      [feature, Enum.map(ids, &Ecto.UUID.dump!/1), from, to]
+      [
+        feature,
+        Enum.map(ids, &Ecto.UUID.dump!/1),
+        from,
+        to,
+        base_feature(feature),
+        if(String.contains?(feature, "@network:"), do: LocalTime.timezone(), else: nil)
+      ]
     )
   end
 
@@ -221,13 +254,14 @@ defmodule Delivest.Analytics.Reports.Refresh do
       WHERE s.snapshot_id=p.id AND s.feature=$1 AND s.branch_id=$2::text::uuid
         AND s.day<$3 AND s.revision=p.revision
         AND p.source_asof<((s.day+1)::timestamp AT TIME ZONE $4 AT TIME ZONE 'UTC')
-        AND (s.day >= (CURRENT_DATE-interval '36 months')::date OR $1<>'analytics_extended')
+        AND (s.day >= (CURRENT_DATE-interval '36 months')::date OR $5<>'analytics_extended')
       """,
       [
         feature,
         id,
         today,
-        LocalTime.timezone(id)
+        bucket_zone(feature, id),
+        base_feature(feature)
       ]
     )
   end
@@ -260,7 +294,7 @@ defmodule Delivest.Analytics.Reports.Refresh do
 
   defp pending_day(feature, branch_id, today, processed) do
     oldest =
-      if feature == "analytics_extended",
+      if base_feature(feature) == "analytics_extended",
         do: Date.shift(Date.utc_today(), month: -36),
         else: Date.add(today, -89)
 
@@ -292,7 +326,15 @@ defmodule Delivest.Analytics.Reports.Refresh do
            :ok <- staged(feature, branch_id, day, revision),
            :ok <- checkpoint(context),
            {:ok, :ok} <-
-             publish(snapshot, feature, branch_id, day, revision, source_asof, context) do
+             Publication.publish(
+               snapshot,
+               feature,
+               branch_id,
+               day,
+               revision,
+               source_asof,
+               context
+             ) do
         :ok
       else
         {:error, _} = error -> error
@@ -300,7 +342,7 @@ defmodule Delivest.Analytics.Reports.Refresh do
         other -> {:error, {:publication_failed, other}}
       end
 
-    discard_unpublished(snapshot)
+    Publication.discard_unpublished(snapshot)
     result
   rescue
     error in Postgrex.Error ->
@@ -386,9 +428,11 @@ defmodule Delivest.Analytics.Reports.Refresh do
     end
   end
 
-  defp calculated_rows("analytics_funnel" = feature, branch_id, day) do
-    rows = Calculator.calculate(feature, branch_id, day)
-    today = LocalTime.today(LocalTime.timezone(branch_id))
+  defp calculated_rows("analytics_funnel" <> _ = feature, branch_id, day) do
+    rows =
+      Calculator.calculate(base_feature(feature), branch_id, day, bucket_zone(feature, branch_id))
+
+    today = LocalTime.today(bucket_zone(feature, branch_id))
 
     if Date.diff(today, day) >= 90 do
       retained =
@@ -402,7 +446,9 @@ defmodule Delivest.Analytics.Reports.Refresh do
     end
   end
 
-  defp calculated_rows(feature, branch_id, day), do: Calculator.calculate(feature, branch_id, day)
+  defp calculated_rows(feature, branch_id, day),
+    do:
+      Calculator.calculate(base_feature(feature), branch_id, day, bucket_zone(feature, branch_id))
 
   defp published_rows(feature, branch_id, day, dimension) do
     Repo.query!(
@@ -419,14 +465,28 @@ defmodule Delivest.Analytics.Reports.Refresh do
     end)
   end
 
-  defp write_customers("analytics_extended", snapshot, branch_id, day, after_id, context) do
+  defp write_customers(
+         "analytics_extended" <> _ = feature,
+         snapshot,
+         branch_id,
+         day,
+         after_id,
+         context
+       ) do
     with :ok <- checkpoint(context) do
-      {rows, full?} = Calculator.customer_batch(branch_id, day, after_id, @customer_batch)
+      {rows, full?} =
+        Calculator.customer_batch(
+          branch_id,
+          day,
+          after_id,
+          @customer_batch,
+          bucket_zone(feature, branch_id)
+        )
 
       with :ok <- write_rows(snapshot, rows) do
         if full? do
           write_customers(
-            "analytics_extended",
+            feature,
             snapshot,
             branch_id,
             day,
@@ -442,17 +502,27 @@ defmodule Delivest.Analytics.Reports.Refresh do
 
   defp write_customers(_, _, _, _, _, _), do: :ok
 
-  defp write_links("analytics_links", snapshot, branch_id, day, after_id, context) do
+  defp write_links("analytics_links" <> _ = feature, snapshot, branch_id, day, after_id, context) do
     with :ok <- checkpoint(context) do
-      today = LocalTime.today(LocalTime.timezone(branch_id))
+      today = LocalTime.today(bucket_zone(feature, branch_id))
       preserve_clicks? = Date.diff(today, day) >= 90
-      rows = Calculator.link_batch(branch_id, day, after_id, @link_batch, preserve_clicks?)
+
+      rows =
+        Calculator.link_batch(
+          branch_id,
+          day,
+          after_id,
+          @link_batch,
+          preserve_clicks?,
+          bucket_zone(feature, branch_id),
+          feature
+        )
 
       with :ok <- write_rows(snapshot, rows) do
         if length(rows) < @link_batch do
           :ok
         else
-          write_links("analytics_links", snapshot, branch_id, day, List.last(rows).key, context)
+          write_links(feature, snapshot, branch_id, day, List.last(rows).key, context)
         end
       end
     end
@@ -480,38 +550,5 @@ defmodule Delivest.Analytics.Reports.Refresh do
     )
 
     :ok
-  end
-
-  defp publish(snapshot, feature, branch_id, day, revision, now, context) do
-    publish_result(context, fn ->
-      {count, _} =
-        Repo.query!(
-          """
-          UPDATE analytics_report_states
-          SET snapshot_id=$1::text::uuid, published_at=timezone('UTC',now()),
-              source_asof=$2, updated_at=timezone('UTC',now())
-          WHERE feature=$3 AND branch_id=$4::text::uuid AND day=$5 AND revision >= $6
-            AND (snapshot_id IS NULL OR $6 >
-              (SELECT revision FROM analytics_report_snapshots WHERE id=snapshot_id))
-          """,
-          [snapshot, now, feature, branch_id, day, revision]
-        )
-        |> then(&{&1.num_rows, &1.rows})
-
-      # A newer calculation may already have won. The old staged snapshot is
-      # discarded by the caller; it must not turn the completed job into an error.
-      if count in [0, 1], do: :ok
-    end)
-  end
-
-  defp discard_unpublished(snapshot) do
-    Repo.query!(
-      """
-      DELETE FROM analytics_report_snapshots
-      WHERE id=$1::text::uuid AND NOT EXISTS
-        (SELECT 1 FROM analytics_report_states WHERE snapshot_id=$1::text::uuid)
-      """,
-      [snapshot]
-    )
   end
 end

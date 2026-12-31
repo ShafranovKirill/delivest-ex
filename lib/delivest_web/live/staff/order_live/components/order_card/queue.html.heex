@@ -138,23 +138,25 @@
         crm_managed={@crm_managed}
         part={:secondary}
       />
-      <.link
+      <.button
+        variant="outline"
         id={"order-open-#{@order.id}"}
         data-order-open
         patch={~p"/staff/b/#{@current_branch}/orders/#{@order.id}?#{@return_query}"}
-        class="staff-button staff-button-outline staff-button-sm"
-      >{gettext("More details")}</.link>
-      <button
+        class="staff-button-sm"
+      >{gettext("More details")}</.button>
+      <.button
         :if={Identity.can?(@current_staff, "orders.delete")}
+        variant="icon"
         type="button"
         phx-click="delete_click"
         phx-value-id={@order.id}
-        class="staff-button staff-button-ghost staff-icon-button staff-button-sm"
+        class="staff-button-sm"
         title={gettext("Delete Order")}
         aria-label={gettext("Delete Order")}
       >
         <.icon name="hero-trash" class="size-4" />
-      </button>
+      </.button>
     </div>
   </footer>
   <ol

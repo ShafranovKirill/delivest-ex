@@ -15,9 +15,10 @@ defmodule DelivestWeb.Staff.LocalNavigation do
   attr :group_id, :any, default: nil
   attr :capability_revision, :integer, default: 0
   attr :prepared_entries, :any, default: nil
+  attr :entries_override, :any, default: nil
 
   def local_navigation(assigns) do
-    entries = DelivestWeb.StaffNav.local_navigation_entries(assigns)
+    entries = assigns.entries_override || DelivestWeb.StaffNav.local_navigation_entries(assigns)
 
     assigns = assign(assigns, entries: entries)
 

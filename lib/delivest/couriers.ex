@@ -4,18 +4,18 @@ defmodule Delivest.Couriers do
   require Logger
 
   alias Delivest.{Audit, Features, Identity, Push, Repo}
-  alias Delivest.Couriers.{Cash, Contact, Delivery, Registry}
+  alias Delivest.Couriers.{Assignment, Cash, Contact, Delivery, Handover, Policy, Registry}
   alias Delivest.Identity.{Branch, Staff, StaffBranch}
   alias Delivest.Identity.Branch.{BranchInfo, CourierSettings}
   alias Delivest.Gateway
   alias Delivest.Integrations.YandexDelivery
   alias Delivest.Integrations.YandexDelivery.{ClaimLookupWorker, ClaimRequestWorker}
-  alias Delivest.Oms.{Order, OrderFlow, Orders}
+  alias Delivest.Oms
+  alias Delivest.Oms.{Order, Orders}
   alias Delivest.Oms.Orders.Notifier
   alias Delivest.Payments.Payment
 
   @permission "orders.deliver"
-  @before_pickup [:accepted, :preparing, :ready]
   @rank %{preparing: 1, ready: 2}
   @handed_over [:picked_up, :delivered]
   @lost_limit 3
@@ -103,13 +103,8 @@ defmodule Delivest.Couriers do
     )
   end
 
-  def eligible?(%Order{fulfillment_type: :delivery, crm: nil} = order),
-    do: OrderFlow.active?(order)
-
-  def eligible?(_order), do: false
-
-  def assignable?(%Order{status: status} = order),
-    do: status in @before_pickup and eligible?(order)
+  defdelegate eligible?(order), to: Policy
+  defdelegate assignable?(order), to: Policy
 
   def current(%Order{deliveries: deliveries}) when is_list(deliveries),
     do: deliveries |> Enum.filter(&Delivery.active?/1) |> List.last()
@@ -223,7 +218,14 @@ defmodule Delivest.Couriers do
          %Staff{} = courier <- branch_courier(order.branch_id, courier_id),
          {:ok, generation} <- own_generation(order.branch_id) do
       order
-      |> locked(&reassign(&1, order, courier, staff), generation)
+      |> locked(
+        fn delivery, current_order ->
+          if assignable?(current_order),
+            do: reassign(delivery, current_order, courier, staff),
+            else: {:error, :not_available}
+        end,
+        generation
+      )
       |> audited(staff, "order.courier_assigned", order, %{courier: courier.name || courier.login})
       |> notified(:delivery_assigned)
     end
@@ -235,15 +237,15 @@ defmodule Delivest.Couriers do
         order
         |> locked(
           fn
-            %Delivery{status: :assigned, provider: :staff} = delivery ->
+            %Delivery{status: :assigned, provider: :staff} = delivery, _order ->
               if restart?,
                 do: restart(delivery, :unassigned),
                 else: close(delivery, :failed, :unassigned)
 
-            %Delivery{status: :assigned} = delivery ->
+            %Delivery{status: :assigned} = delivery, _order ->
               restart(delivery, :unassigned)
 
-            _delivery ->
+            _delivery, _order ->
               {:error, :not_assigned}
           end,
           generation
@@ -268,18 +270,7 @@ defmodule Delivest.Couriers do
   def take(%Staff{} = courier, branch_id, delivery_id) do
     with :ok <- Identity.authorize(courier, @permission, branch_id),
          {:ok, generation} <- own_generation(branch_id) do
-      transact(
-        branch_id,
-        delivery_id,
-        fn
-          %Delivery{status: :searching, provider: :staff} = delivery ->
-            delivery |> Delivery.assign_changeset(courier, nil) |> Repo.update()
-
-          _delivery ->
-            {:error, :taken}
-        end,
-        generation
-      )
+      courier |> Assignment.take(branch_id, delivery_id, generation) |> broadcast(branch_id)
     end
   end
 
@@ -290,7 +281,7 @@ defmodule Delivest.Couriers do
           branch_id,
           delivery_id,
           fn delivery ->
-            if mine?(delivery, courier, :assigned) do
+            if Policy.mine?(delivery, courier, :assigned) do
               if restart?,
                 do: restart(delivery, :refused),
                 else: close(delivery, :failed, :refused)
@@ -479,7 +470,7 @@ defmodule Delivest.Couriers do
   defp advance(%Delivery{order_id: order_id}, to) do
     case Repo.get(Order, order_id) do
       nil -> {:error, :order_not_found}
-      order -> Orders.advance_order(order, to, :delivery)
+      order -> Oms.advance_order(order, to, :delivery)
     end
   end
 
@@ -492,43 +483,10 @@ defmodule Delivest.Couriers do
 
   defp move(courier, branch_id, delivery_id, from, to) do
     with :ok <- Identity.authorize(courier, @permission, branch_id),
-         {:ok, delivery} <- fetch(branch_id, delivery_id) do
-      order_transaction(fn ->
-        order =
-          Repo.one(from o in Order, where: o.id == ^delivery.order_id, lock: "FOR UPDATE") ||
-            Repo.rollback(:order_not_found)
-
-        current =
-          Repo.one(from d in Delivery, where: d.id == ^delivery.id, lock: "FOR UPDATE")
-
-        if not mine?(current, courier, from), do: Repo.rollback(:not_yours)
-
-        case Orders.advance_order(order, to, {:courier, courier}) do
-          {:ok, order} ->
-            updated =
-              case to do
-                :delivering -> Delivery.pick_up_changeset(current)
-                :completed -> Delivery.close_changeset(current, :delivered, nil)
-              end
-              |> Repo.update!()
-
-            {order, updated}
-
-          {:error, :skipped_step} ->
-            Repo.rollback(:not_ready)
-
-          {:error, reason} ->
-            Repo.rollback(reason)
-        end
-      end)
-      |> case do
-        {:ok, {order, updated}} ->
-          broadcast({:ok, updated}, branch_id)
-          order_moved(order)
-
-        {:error, reason} ->
-          {:error, reason}
-      end
+         {:ok, delivery} <- fetch(branch_id, delivery_id),
+         {:ok, {order, updated}} <- Handover.move(delivery, courier, from, to) do
+      broadcast({:ok, updated}, branch_id)
+      order_moved(order)
     end
   end
 
@@ -603,21 +561,49 @@ defmodule Delivest.Couriers do
   end
 
   defp start_delivery(%Order{} = order, :staff, event_id) do
-    event_transaction? = is_binary(event_id) and Repo.in_transaction?()
+    outer_transaction? = Repo.in_transaction?()
+    event_transaction? = is_binary(event_id) and outer_transaction?
 
-    with_own_couriers(order.branch_id, fn ->
-      changeset = Delivery.new(order.id, order.branch_id, :staff)
+    work = fn ->
+      current =
+        Repo.one(
+          from o in Order,
+            where: o.id == ^order.id and o.branch_id == ^order.branch_id,
+            lock: "FOR UPDATE"
+        )
 
-      changeset =
-        if is_binary(event_id),
-          do: Ecto.Changeset.put_change(changeset, :id, event_id),
-          else: changeset
+      cond do
+        not assignable?(current) ->
+          {:error, :not_available}
 
-      case Repo.insert(changeset) do
-        {:error, %Ecto.Changeset{}} -> {:error, :already_searching}
-        result -> result
+        active(order.id) ->
+          {:error, :already_searching}
+
+        true ->
+          with_own_couriers(order.branch_id, fn ->
+            changeset = Delivery.new(order.id, order.branch_id, :staff)
+
+            changeset =
+              if is_binary(event_id),
+                do: Ecto.Changeset.put_change(changeset, :id, event_id),
+                else: changeset
+
+            case Repo.insert(changeset) do
+              {:error, %Ecto.Changeset{}} -> {:error, :already_searching}
+              result -> result
+            end
+          end)
       end
-    end)
+    end
+
+    if outer_transaction? do
+      work.()
+    else
+      case order_transaction(work) do
+        {:ok, result} -> result
+        error -> error
+      end
+    end
     |> then(fn result ->
       if event_transaction?, do: result, else: result |> changed() |> requested()
     end)
@@ -933,9 +919,6 @@ defmodule Delivest.Couriers do
     )
   end
 
-  defp mine?(%Delivery{courier_id: id, status: status}, %Staff{id: id}, status), do: true
-  defp mine?(_delivery, _courier, _status), do: false
-
   defp branch_courier(branch_id, courier_id) do
     Enum.find(list_couriers(branch_id), &(&1.id == courier_id)) || {:error, :not_a_courier}
   end
@@ -979,12 +962,20 @@ defmodule Delivest.Couriers do
 
   defp locked(%Order{} = order, fun, generation) do
     Repo.transaction(fn ->
+      current_order =
+        Repo.one(
+          from o in Order,
+            where: o.id == ^order.id and o.branch_id == ^order.branch_id,
+            lock: "FOR UPDATE"
+        ) ||
+          Repo.rollback(:not_available)
+
       with_gate(order.branch_id, generation, fn ->
         Delivery
         |> where([d], d.order_id == ^order.id and d.status in ^Delivery.active())
         |> lock("FOR UPDATE")
         |> Repo.one()
-        |> fun.()
+        |> then(&fun.(&1, current_order))
         |> unwrap()
       end)
     end)
@@ -1047,4 +1038,134 @@ defmodule Delivest.Couriers do
   defp branch_settings(_branch), do: %CourierSettings{}
 
   defp topic(branch_id), do: "couriers:#{branch_id}"
+end
+
+defmodule Delivest.Couriers.Policy do
+  alias Delivest.Couriers.Delivery
+  alias Delivest.Identity.Staff
+  alias Delivest.Oms.{Order, OrderFlow}
+
+  @before_pickup [:accepted, :preparing, :ready]
+
+  def eligible?(%Order{fulfillment_type: :delivery, crm: nil} = order),
+    do: OrderFlow.active?(order)
+
+  def eligible?(_order), do: false
+
+  def assignable?(%Order{status: status} = order),
+    do: status in @before_pickup and eligible?(order)
+
+  def assignable?(_order), do: false
+
+  def mine?(%Delivery{provider: :staff, courier_id: id, status: status}, %Staff{id: id}, status),
+    do: true
+
+  def mine?(_delivery, _courier, _status), do: false
+end
+
+defmodule Delivest.Couriers.Assignment do
+  import Ecto.Query
+
+  alias Delivest.{Features, Repo}
+  alias Delivest.Couriers.{Delivery, Policy}
+  alias Delivest.Identity.Staff
+  alias Delivest.Oms.Order
+
+  def take(%Staff{} = courier, branch_id, delivery_id, generation) do
+    with {:ok, uuid} <- Ecto.UUID.cast(delivery_id),
+         %Delivery{} = delivery <- Repo.get_by(Delivery, id: uuid, branch_id: branch_id) do
+      Repo.transaction(fn ->
+        order =
+          Repo.one(
+            from o in Order,
+              where: o.id == ^delivery.order_id and o.branch_id == ^branch_id,
+              lock: "FOR UPDATE"
+          )
+
+        if is_nil(order), do: Repo.rollback(:not_available)
+
+        Features.publish_if_enabled(
+          [{"couriers", {:branch, branch_id}, generation}],
+          fn ->
+            current =
+              Repo.one(
+                from d in Delivery,
+                  where: d.id == ^uuid and d.branch_id == ^branch_id and d.order_id == ^order.id,
+                  lock: "FOR UPDATE"
+              )
+
+            cond do
+              not Policy.assignable?(order) ->
+                Repo.rollback(:not_available)
+
+              not match?(%Delivery{status: :searching, provider: :staff}, current) ->
+                Repo.rollback(:taken)
+
+              true ->
+                current |> Delivery.assign_changeset(courier, nil) |> Repo.update!()
+            end
+          end
+        )
+        |> case do
+          {:ok, result} -> result
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+end
+
+defmodule Delivest.Couriers.Handover do
+  import Ecto.Query
+
+  alias Delivest.{Oms, Repo}
+  alias Delivest.Couriers.{Delivery, Policy}
+  alias Delivest.Identity.Staff
+  alias Delivest.Oms.Order
+  alias Delivest.Oms.Orders.Notifier
+
+  def move(%Delivery{} = delivery, %Staff{} = courier, from, to)
+      when to in [:delivering, :completed] do
+    Notifier.with_commit_notifications(fn ->
+      Repo.transaction(fn ->
+        order =
+          Repo.one(
+            from o in Order,
+              where: o.id == ^delivery.order_id and o.branch_id == ^delivery.branch_id,
+              lock: "FOR UPDATE"
+          ) || Repo.rollback(:order_not_found)
+
+        current =
+          Repo.one(
+            from d in Delivery,
+              where:
+                d.id == ^delivery.id and d.order_id == ^order.id and
+                  d.branch_id == ^order.branch_id,
+              lock: "FOR UPDATE"
+          )
+
+        if not Policy.mine?(current, courier, from), do: Repo.rollback(:not_yours)
+
+        case Oms.advance_order(order, to, {:courier, courier}) do
+          {:ok, order} ->
+            updated =
+              case to do
+                :delivering -> Delivery.pick_up_changeset(current)
+                :completed -> Delivery.close_changeset(current, :delivered, nil)
+              end
+              |> Repo.update!()
+
+            {order, updated}
+
+          {:error, :skipped_step} ->
+            Repo.rollback(:not_ready)
+
+          {:error, reason} ->
+            Repo.rollback(reason)
+        end
+      end)
+    end)
+  end
 end

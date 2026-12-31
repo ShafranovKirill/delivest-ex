@@ -159,6 +159,26 @@ defmodule Delivest.Identity.Staffs do
     end
   end
 
+  # A branch preference is set only by the explicit staff branch switch action.
+  # Keep it outside the public staff changeset and invalidate the cached actor.
+  def save_last_selected_branch(%Staff{} = staff, %Branch{} = branch) do
+    current = Repo.get(Staff, staff.id) |> Repo.preload([:role, :branches])
+    current_branch = Repo.get(Branch, branch.id)
+
+    if current && is_nil(current.deleted_at) && current_branch &&
+         is_nil(current_branch.deleted_at) && Acl.has_branch_access?(current, branch.id) do
+      result =
+        current
+        |> Ecto.Changeset.change(last_selected_branch_id: branch.id)
+        |> Repo.update()
+
+      if match?({:ok, _}, result), do: Cachex.del(:staff_cache, staff.id)
+      result
+    else
+      {:error, :forbidden}
+    end
+  end
+
   @spec soft_delete_staff(Staff.t(), Staff.t()) ::
           {:ok, Staff.t()} | {:error, :forbidden} | {:error, Ecto.Changeset.t()}
   def soft_delete_staff(staff, %Staff{} = removable_staff) do

@@ -2,8 +2,8 @@ defmodule Delivest.Background.Runner do
   use Oban.Worker, queue: :background, max_attempts: 3
 
   alias Delivest.Background
-  alias Delivest.Features.Gates
   alias Delivest.Background.Registry
+  alias Delivest.Features.Gates
   alias Delivest.Repo
 
   @impl Oban.Worker
@@ -19,6 +19,7 @@ defmodule Delivest.Background.Runner do
   @impl Oban.Worker
   def perform(%Oban.Job{
         id: job_id,
+        scheduled_at: scheduled_at,
         args: %{
           "kind" => kind,
           "scope_key" => key,
@@ -29,6 +30,7 @@ defmodule Delivest.Background.Runner do
     with {:ok, task} <- Registry.fetch(kind) do
       token = %{franchise: raw["franchise"], branch: raw["branch"]}
       scope = Gates.parse_scope(key)
+      now = DateTime.utc_now()
 
       context = %{
         feature: task.feature,
@@ -38,10 +40,21 @@ defmodule Delivest.Background.Runner do
         job_id: job_id
       }
 
-      case Background.checkpoint(context) do
-        :ok -> run(task, scope, context, kind, key, job_id)
-        {:snooze, seconds} -> {:snooze, seconds}
-        {:error, :disabled} -> {:cancel, :disabled}
+      cond do
+        is_struct(scheduled_at, DateTime) and DateTime.compare(scheduled_at, now) == :gt ->
+          if Background.owner?(context) do
+            remaining = DateTime.diff(scheduled_at, now, :microsecond)
+            {:snooze, max(1, div(remaining + 999_999, 1_000_000))}
+          else
+            {:cancel, :disabled}
+          end
+
+        true ->
+          case Background.checkpoint(context) do
+            :ok -> run(task, scope, context, kind, key, job_id)
+            {:snooze, seconds} -> {:snooze, seconds}
+            {:error, :disabled} -> {:cancel, :disabled}
+          end
       end
     else
       :error -> {:cancel, :unknown_background_task}

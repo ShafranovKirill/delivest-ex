@@ -80,10 +80,15 @@ defmodule DelivestWeb.StaffNav do
       Enum.find_value(pages, fn entry -> if entry.id == id, do: entry.path end)
 
     path =
-      if key == "yandex_costs" and can?(staff, "statistics.read") and
-           can?(staff, "statistics.network"),
-         do: ~p"/staff/analytics/advertising",
-         else: path
+      case {key, Identity.can_view_franchise?(staff)} do
+        {"analytics_basic", true} -> "/staff/network/sales"
+        {"analytics_franchise", true} -> "/staff/network/comparison"
+        {"analytics_funnel", true} -> "/staff/network/funnel"
+        {"analytics_links", true} -> "/staff/network/sources"
+        {"analytics_extended", true} -> "/staff/network/customers"
+        {"yandex_costs", true} -> "/staff/network/advertising"
+        _ -> path
+      end
 
     %{label: label, path: path}
   end
@@ -211,7 +216,11 @@ defmodule DelivestWeb.StaffNav do
         []
       end
 
-    (settings_entries(staff, branch) ++ frontpad ++ menu_items(staff, branch) ++ legacy)
+    (settings_entries(staff, branch) ++
+       frontpad ++
+       menu_items(staff, branch) ++
+       Enum.reject([network_overview_entry(staff)], &is_nil/1) ++ legacy)
+    |> Enum.reject(&(is_nil(branch) and &1.id == :statistics))
     |> Enum.filter(&visible_capability?(&1, features))
     |> Enum.uniq_by(& &1.id)
   end
@@ -302,13 +311,15 @@ defmodule DelivestWeb.StaffNav do
 
   def network_analytics_path?(_), do: false
 
-  def local_navigation_entries(assigns) do
-    navigation_branch =
-      if network_analytics_path?(assigns.current_path),
-        do: nil,
-        else: assigns.navigation_branch || assigns.branch
+  def network_report_path?(path) when is_binary(path),
+    do: path == "/staff/network" or String.starts_with?(path, "/staff/network/")
 
-    navigation_branch = navigation_branch && Delivest.Repo.preload(navigation_branch, :info)
+  def network_report_path?(_), do: false
+
+  def local_navigation_entries(assigns) do
+    navigation_branch = assigns.navigation_branch || assigns.branch
+
+    navigation_branch = navigation_branch && Identity.prepare_branch_form(navigation_branch)
 
     items =
       if is_nil(assigns.items_override) do
@@ -325,49 +336,64 @@ defmodule DelivestWeb.StaffNav do
             _ -> false
           end)
 
-        cond do
-          not is_nil(active_setting(assigns.current_path)) ->
-            []
+        items =
+          cond do
+            network_report_path?(assigns.current_path) ->
+              []
 
-          assigns.current_page == :categories or
-              not is_nil(DelivestWeb.Staff.ProductLive.ProductTags.section(assigns.current_path)) ->
-            menu_items(assigns.staff, navigation_branch)
+            not is_nil(active_setting(assigns.current_path)) ->
+              []
 
-          assigns.current_page == :marketing ->
-            marketing_entries(assigns.staff, navigation_branch)
+            assigns.current_page == :categories or
+                not is_nil(
+                  DelivestWeb.Staff.ProductLive.ProductTags.section(assigns.current_path)
+                ) ->
+              menu_items(assigns.staff, navigation_branch)
 
-          not is_nil(group) and
-              assigns.current_page in [
-                :orders,
-                :orders_new,
-                :pos,
-                :kitchen,
-                :deliveries,
-                :couriers,
-                :payments,
-                :receipts,
-                :clients,
-                :segments,
-                :marketing_policies,
-                :stocks,
-                :promotions,
-                :loyalty,
-                :advertising_links,
-                :marketing,
-                :employee,
-                :roles,
-                :statistics,
-                :network_sales,
-                :analytics_channels,
-                :analytics_sources,
-                :analytics_funnel,
-                :analytics_customers,
-                :analytics_comparison
-              ] ->
-            group.items
+            assigns.current_page == :marketing ->
+              if(group && group.id == :marketing,
+                do: group.items,
+                else: marketing_entries(assigns.staff, navigation_branch)
+              )
 
-          true ->
-            []
+            not is_nil(group) and
+                assigns.current_page in [
+                  :orders,
+                  :orders_new,
+                  :pos,
+                  :kitchen,
+                  :deliveries,
+                  :couriers,
+                  :payments,
+                  :receipts,
+                  :clients,
+                  :segments,
+                  :marketing_policies,
+                  :stocks,
+                  :promotions,
+                  :loyalty,
+                  :advertising_links,
+                  :marketing,
+                  :employee,
+                  :roles,
+                  :statistics,
+                  :network_sales,
+                  :analytics_channels,
+                  :analytics_sources,
+                  :analytics_funnel,
+                  :analytics_customers,
+                  :analytics_comparison
+                ] ->
+              group.items
+
+            true ->
+              []
+          end
+
+        if group && items != [] && not network_report_path?(assigns.current_path) do
+          Enum.map(items, &Map.put(&1, :title_group, group.label))
+        else
+          items
         end
       else
         assigns.items_override
@@ -389,7 +415,10 @@ defmodule DelivestWeb.StaffNav do
               assigns.return_source
             ),
           label: item.label,
-          active: active_local?(item, assigns.current_page, assigns.current_path)
+          icon: item.icon,
+          active: active_local?(item, assigns.current_page, assigns.current_path),
+          group: Map.get(item, :navigation_group),
+          title_group: Map.get(item, :title_group)
         }
       end)
 
@@ -404,13 +433,14 @@ defmodule DelivestWeb.StaffNav do
     item.id == if(current == :bulk, do: :products, else: current || page)
   end
 
-  defp active_local?(item, page, _path), do: page in item.pages
+  defp active_local?(item, page, path),
+    do: page in item.pages or (network_report_path?(path) and item.path == path)
 
-  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source, prepared \\ nil)
+  def back_target(staff, branch, path, scope_branch, return_source, prepared \\ nil)
 
-  def breadcrumb_ancestors(staff, branch, path, scope_branch, return_source, prepared)
+  def back_target(staff, branch, path, scope_branch, return_source, prepared)
       when is_binary(path) do
-    ancestors =
+    candidate =
       if active_setting(path) do
         settings = settings_entries(staff, scope_branch)
         parent_ids = setting_parents(active_setting(path), scope_branch)
@@ -422,7 +452,10 @@ defmodule DelivestWeb.StaffNav do
               else: item
           end
 
-        parents ++ breadcrumb_prefixes(settings, path)
+        List.last(breadcrumb_prefixes(settings, path)) ||
+          parents
+          |> Enum.reject(&(URI.parse(&1.path).path == path))
+          |> List.last()
       else
         (prepared || entries(staff, branch))
         |> Enum.flat_map(& &1.entries)
@@ -431,26 +464,23 @@ defmodule DelivestWeb.StaffNav do
           item -> [item]
         end)
         |> breadcrumb_prefixes(path)
+        |> List.last()
       end
 
-    ancestors
-    |> Enum.reject(&(URI.parse(&1.path).path == path))
-    |> Enum.uniq_by(&URI.parse(&1.path).path)
-    |> Enum.map(fn item ->
+    if candidate && URI.parse(candidate.path).path != path do
       %{
-        label: item.label,
+        label: candidate.label,
         path:
           DelivestWeb.StaffBranchPath.contextual_navigation_path(
-            item.path,
+            candidate.path,
             scope_branch,
             return_source
           )
       }
-    end)
+    end
   end
 
-  def breadcrumb_ancestors(_staff, _branch, _path, _scope_branch, _return_source, _prepared),
-    do: []
+  def back_target(_staff, _branch, _path, _scope_branch, _return_source, _prepared), do: nil
 
   defp setting_parents(:branches, nil), do: [:settings, :branches]
   defp setting_parents(:branches, _), do: [:settings, :branches, :branch_settings]
@@ -536,12 +566,16 @@ defmodule DelivestWeb.StaffNav do
           "hero-user-group",
           Enum.map([:employee, :roles], find)
         ),
-        top.(
-          :analytics,
-          gettext("Analytics"),
-          "hero-chart-bar",
-          [find.(:statistics) | analytics_entries(staff, branch)]
-        )
+        if(branch,
+          do:
+            top.(
+              :analytics,
+              gettext("Analytics"),
+              "hero-chart-bar",
+              [find.(:statistics) | analytics_entries(staff, branch)]
+            )
+        ),
+        network_overview_entry(staff)
       ]
       |> Enum.reject(&is_nil/1)
 
@@ -555,6 +589,14 @@ defmodule DelivestWeb.StaffNav do
   defp primary_label(nil, _label), do: nil
   defp primary_label(item, label), do: %{item | label: label}
 
+  defp network_overview_entry(staff) do
+    if Identity.can_view_franchise?(staff) and Features.enabled?("analytics_basic", :franchise) do
+      item(:network_overview, "/staff/network", "hero-globe-alt", gettext("Network overview"))
+      |> Map.put(:pages, [:network_overview])
+      |> Map.put(:read_permissions, ["franchise.read"])
+    end
+  end
+
   defp legacy_entries(staff, branch, marketing_branch, features) do
     marketing_features = if branch && branch == marketing_branch, do: features
 
@@ -563,7 +605,8 @@ defmodule DelivestWeb.StaffNav do
       section(
         :network,
         gettext("Network"),
-        common_entries(staff, marketing_branch, marketing_features) ++ network_entries(staff)
+        common_entries(staff, marketing_branch, marketing_features) ++
+          network_entries(staff, branch)
       )
     ]
     |> Enum.reject(&(&1.entries == []))
@@ -789,7 +832,7 @@ defmodule DelivestWeb.StaffNav do
     if Ecto.assoc_loaded?(staff.branches) do
       Enum.any?(staff.branches || [], &is_nil(&1.deleted_at))
     else
-      staff |> Delivest.Repo.preload(:branches) |> Identity.list_branch_for_staff() |> Enum.any?()
+      staff |> Identity.list_branch_for_staff() |> Enum.any?()
     end
   end
 
@@ -900,9 +943,14 @@ defmodule DelivestWeb.StaffNav do
         gettext("Sales")
       )
       |> covering([:analytics_channels, :analytics_comparison])
-      |> allowed(staff, "statistics.read")
-      |> with_feature("analytics_basic")
-      |> then(fn entry -> if branch || can?(staff, "statistics.network"), do: entry end),
+      |> then(fn entry ->
+        if branch do
+          allowed(entry, staff, "statistics.read")
+        else
+          allowed(entry, staff, "franchise.read")
+        end
+      end)
+      |> with_feature("analytics_basic"),
       group(
         :marketing,
         "hero-megaphone",
@@ -914,11 +962,12 @@ defmodule DelivestWeb.StaffNav do
   end
 
   defp analytics_entries(staff, branch) do
-    if can?(staff, "statistics.read") and (branch || can?(staff, "statistics.network")) do
+    if (not is_nil(branch) and can?(staff, "statistics.read")) or
+         (is_nil(branch) && Identity.can_view_franchise?(staff)) do
       branch_ids =
         if(branch,
           do: [branch.id],
-          else: Enum.map(Identity.list_branch_for_staff(staff), & &1.id)
+          else: Enum.map(Identity.list_franchise_branches(), & &1.id)
         )
 
       enabled =
@@ -953,8 +1002,10 @@ defmodule DelivestWeb.StaffNav do
 
       [
         item(:analytics_acquisition, acquisition_path, "hero-megaphone", gettext("Acquisition"))
-        |> covering([:analytics_sources, :analytics_funnel]),
+        |> covering([:analytics_sources, :analytics_funnel])
+        |> allowed(staff, if(branch, do: "statistics.read", else: "franchise.read")),
         item(:analytics_customers, buyers_path, "hero-users", gettext("Buyers"))
+        |> allowed(staff, if(branch, do: "statistics.read", else: "franchise.read"))
       ]
     else
       []
@@ -962,11 +1013,14 @@ defmodule DelivestWeb.StaffNav do
   end
 
   defp marketing_entries(staff, branch, features \\ nil) do
-    available_branches =
-      if(branch, do: [branch], else: Identity.list_branch_for_staff(staff))
-      |> Delivest.Repo.preload(:info)
+    bonus_branches = Identity.list_branch_for_staff(staff, preload: :info)
 
-    bonus_branches = Identity.list_branch_for_staff(staff) |> Delivest.Repo.preload(:info)
+    available_branches =
+      if branch do
+        [Enum.find(bonus_branches, &(&1.id == branch.id)) || Identity.prepare_branch_form(branch)]
+      else
+        bonus_branches
+      end
 
     [
       item(
@@ -1037,12 +1091,20 @@ defmodule DelivestWeb.StaffNav do
   defp available_in(nil, _branches, _filter), do: nil
   defp available_in(item, branches, filter), do: if(Enum.any?(branches, filter), do: item)
 
-  defp network_entries(staff) do
+  defp network_entries(staff, branch) do
     [
       group(:customers, "hero-users", gettext("Clients"), [
         item(:clients, ~p"/staff/clients", "hero-users", gettext("Clients"))
         |> allowed(staff, "clients.read"),
-        item(:segments, ~p"/staff/segments", "hero-user-group", gettext("Segments"))
+        item(
+          :segments,
+          if(branch,
+            do: ~p"/staff/segments?#{%{branch: branch.slug}}",
+            else: ~p"/staff/segments"
+          ),
+          "hero-user-group",
+          gettext("Segments")
+        )
         |> allowed(staff, "segments.read")
         |> with_feature("segments")
         |> then(fn item -> if Segments.available?(staff), do: item end)

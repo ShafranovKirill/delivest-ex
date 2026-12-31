@@ -64,13 +64,16 @@ defmodule DelivestWeb.Staff.FranchiseLive.Android do
     assign(socket, form: form, fingerprints: fingerprints)
   end
 
+  def staff_back_item(_assigns) do
+    path = ~p"/staff/franchise"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
+  end
+
   def staff_page_header(assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      title={@page_title}
       subtitle="Регистрация для всех филиалов франшизы"
-      back={~p"/staff/franchise"}
     />
     """
   end
@@ -203,7 +206,13 @@ defmodule DelivestWeb.Staff.FranchiseLive.Android do
               type="checkbox"
               label="Регистрация активна"
             />
-            <.button :if={@can_edit} phx-disable-with="Сохранение…">Сохранить</.button>
+            <.button
+              :if={@can_edit}
+              type="submit"
+              variant="primary"
+              data-staff-save="edit"
+              phx-disable-with="Сохранение…"
+            >Сохранить</.button>
           </fieldset>
         </.form>
       </div>

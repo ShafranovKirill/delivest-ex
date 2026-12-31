@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.ProductLive.Products do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Gateway, Identity, Media, Money, Repo, Net}
+  alias Delivest.{Gateway, Identity, Media, Money, Net}
   alias Delivest.Net.{Combos, Modifiers, Product, ProductCrmIds, Stops}
   alias DelivestWeb.Staff.ProductLive.ProductFormComponent
 
@@ -13,7 +13,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   @impl true
   def mount(_params, _session, socket) do
     branch_id = socket.assigns.current_branch.id
-    categories = Net.list_branch_categories(branch_id)
+    categories = Net.staff_category_options(socket.assigns.current_staff, branch_id)
 
     if connected?(socket) and branch_id do
       Delivest.Net.Products.subscribe_branch(branch_id)
@@ -40,7 +40,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   @impl true
-  def handle_params(params, _url, socket) do
+  def handle_params(params, url, socket) do
+    current_url =
+      url || socket.assigns[:current_url] ||
+        ~p"/staff/b/#{socket.assigns.current_branch}/products"
+
     branch_id = socket.assigns.branch_id
     flop_params = prepare_flop_params(params)
     stopped_filter = params["stopped"] == "true"
@@ -53,24 +57,50 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
            only_ids: if(stopped_filter, do: MapSet.to_list(Stops.stopped_ids(branch_id)))
          ) do
       {:ok, {products, meta}} ->
-        socket =
-          socket
-          |> assign(
-            params: params,
-            stopped_filter: stopped_filter,
-            meta: meta,
-            page_products: products,
-            page_product_ids: MapSet.new(Enum.map(products, & &1.id)),
-            selected_ids: [],
-            bulk_delete_open: false,
-            search: Map.get(params, "search", ""),
-            selected_category_id: Flop.Filter.get_value(meta.flop.filters, :category_id),
-            selected_status: Flop.Filter.get_value(meta.flop.filters, :is_active)
+        canonical_page =
+          DelivestWeb.Staff.PaginationPolicy.page(
+            params["page"],
+            meta.total_count,
+            meta.page_size
           )
-          |> stream(:products, products, reset: true)
-          |> apply_action(socket.assigns.live_action, params)
 
-        {:noreply, socket}
+        canonical_size = DelivestWeb.Staff.PaginationPolicy.size(params["page_size"])
+
+        if canonical_page != meta.current_page or
+             (params["page_size"] && to_string(canonical_size) != to_string(params["page_size"])) do
+          {:noreply,
+           push_patch(socket,
+             to:
+               DelivestWeb.Staff.PaginationPolicy.canonical_url(
+                 current_url,
+                 canonical_page,
+                 canonical_size
+               )
+           )}
+        else
+          socket =
+            socket
+            |> assign(
+              params: params,
+              current_url: current_url,
+              stopped_filter: stopped_filter,
+              meta: meta,
+              page_products: products,
+              page_product_ids: MapSet.new(Enum.map(products, & &1.id)),
+              selected_ids: [],
+              bulk_delete_open: false,
+              search: Map.get(params, "search", ""),
+              selected_category_id: Flop.Filter.get_value(meta.flop.filters, :category_id),
+              selected_status: Flop.Filter.get_value(meta.flop.filters, :is_active)
+            )
+            |> stream(:products, products, reset: true)
+            |> apply_action(socket.assigns.live_action, params)
+
+          {:noreply, socket}
+        end
+
+      {:error, :forbidden} ->
+        {:noreply, clear_revoked_catalog(socket)}
 
       {:error, _meta} ->
         {:noreply, push_patch(socket, to: ~p"/staff/b/#{socket.assigns.current_branch}/products")}
@@ -78,7 +108,12 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   defp prepare_flop_params(params) do
-    params = Map.put_new(params, "page_size", 25)
+    params =
+      Map.put(
+        params,
+        "page_size",
+        DelivestWeb.Staff.PaginationPolicy.size(params["page_size"])
+      )
 
     case Map.get(params, "search") do
       val when val in [nil, ""] ->
@@ -104,7 +139,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   defp apply_action(socket, :new, _params) do
-    if Identity.can?(socket.assigns.current_staff, "products.create") and
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.create"
+       ) and
          not socket.assigns.crm_menu do
       assign(socket, page_title: gettext("Create product"), product: %Product{})
     else
@@ -115,8 +154,12 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   defp apply_action(socket, :edit, %{"id" => id}) do
-    if Identity.can?(socket.assigns.current_staff, "products.update") do
-      case Net.get_branch_product(socket.assigns.branch_id, id,
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.update"
+       ) do
+      case Net.staff_product(socket.assigns.current_staff, socket.assigns.branch_id, id,
              preload: [:category, :external_ids]
            ) do
         {:ok, product} ->
@@ -136,7 +179,9 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   defp apply_action(socket, :show, %{"id" => id}) do
-    case Net.get_branch_product(socket.assigns.branch_id, id, preload: [:category, :external_ids]) do
+    case Net.staff_product(socket.assigns.current_staff, socket.assigns.branch_id, id,
+           preload: [:category, :external_ids]
+         ) do
       {:ok, product} ->
         assign(socket,
           page_title: product.name,
@@ -155,13 +200,20 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
 
   def handle_event("select_products", params, socket) do
     ids =
-      if Identity.can?(socket.assigns.current_staff, "products.delete") and
+      if Net.staff_catalog_authorized?(
+           socket.assigns.current_staff,
+           socket.assigns.branch_id,
+           "products.delete"
+         ) and
            not socket.assigns.crm_menu do
-        params
-        |> Map.get("ids")
-        |> List.wrap()
-        |> Enum.uniq()
-        |> Enum.filter(&(is_binary(&1) and MapSet.member?(socket.assigns.page_product_ids, &1)))
+        ids = params |> Map.get("ids") |> List.wrap() |> Enum.uniq()
+
+        if Enum.all?(
+             ids,
+             &(is_binary(&1) and MapSet.member?(socket.assigns.page_product_ids, &1))
+           ),
+           do: ids,
+           else: []
       else
         []
       end
@@ -170,7 +222,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   def handle_event("select_product_page", _, socket) do
-    if Identity.can?(socket.assigns.current_staff, "products.delete") and
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.delete"
+       ) and
          not socket.assigns.crm_menu do
       {:noreply,
        socket
@@ -241,9 +297,15 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   def handle_event("delete_click", %{"id" => id}, socket) do
-    with true <- Identity.can?(socket.assigns.current_staff, "products.delete"),
+    with true <-
+           Net.staff_catalog_authorized?(
+             socket.assigns.current_staff,
+             socket.assigns.branch_id,
+             "products.delete"
+           ),
          false <- socket.assigns.crm_menu,
-         {:ok, product} <- Net.get_branch_product(socket.assigns.branch_id, id) do
+         {:ok, product} <-
+           Net.staff_product(socket.assigns.current_staff, socket.assigns.branch_id, id) do
       {:noreply, assign(socket, product_to_delete: product)}
     else
       _ ->
@@ -287,7 +349,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
      assign(socket,
        bulk_delete_open:
          socket.assigns.selected_ids != [] and not socket.assigns.crm_menu and
-           Identity.can?(socket.assigns.current_staff, "products.delete")
+           Net.staff_catalog_authorized?(
+             socket.assigns.current_staff,
+             socket.assigns.branch_id,
+             "products.delete"
+           )
      )}
   end
 
@@ -307,7 +373,9 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
       ) do
     %{branch_id: branch_id, selected_ids: ids} = socket.assigns
     staff = Identity.fresh_staff(socket.assigns.current_staff)
-    ids = Enum.filter(ids, &MapSet.member?(socket.assigns.page_product_ids, &1))
+
+    ids =
+      if Enum.all?(ids, &MapSet.member?(socket.assigns.page_product_ids, &1)), do: ids, else: []
 
     case Net.soft_delete_products(staff, branch_id, ids) do
       {:ok, deleted} ->
@@ -408,20 +476,18 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
   end
 
   @impl true
-  def handle_info({:product_created, product}, socket) do
-    product_with_assoc = Repo.preload(product, [:category, :external_ids])
-    {:noreply, stream_insert(socket, :products, product_with_assoc, at: 0)}
+  def handle_info({:product_created, _product}, socket) do
+    refresh_catalog_event(socket)
   end
 
   @impl true
-  def handle_info({:product_updated, product}, socket) do
-    product_with_assoc = Repo.preload(product, [:category, :external_ids])
-    {:noreply, stream_insert(socket, :products, product_with_assoc)}
+  def handle_info({:product_updated, _product}, socket) do
+    refresh_catalog_event(socket)
   end
 
   @impl true
-  def handle_info({:product_deleted, product}, socket) do
-    {:noreply, stream_delete(socket, :products, product)}
+  def handle_info({:product_deleted, _product}, socket) do
+    refresh_catalog_event(socket)
   end
 
   @impl true
@@ -437,6 +503,35 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
       |> assign(:form_version, socket.assigns.form_version + 1)
 
     {:noreply, socket}
+  end
+
+  defp refresh_catalog_event(socket) do
+    if Net.staff_catalog_authorized?(
+         socket.assigns.current_staff,
+         socket.assigns.branch_id,
+         "products.read"
+       ) do
+      if socket.assigns.live_action in [:edit, :new],
+        do: {:noreply, socket},
+        else: handle_params(socket.assigns.params, nil, socket)
+    else
+      {:noreply, clear_revoked_catalog(socket)}
+    end
+  end
+
+  defp clear_revoked_catalog(socket) do
+    socket
+    |> assign(
+      page_products: [],
+      page_product_ids: MapSet.new(),
+      selected_ids: [],
+      product: nil,
+      product_to_delete: nil,
+      categories: [],
+      bulk_delete_open: false
+    )
+    |> stream(:products, [], reset: true)
+    |> redirect(to: ~p"/staff")
   end
 
   defp maybe_add_filter(filters, _field, _op, val) when val in [nil, ""], do: filters
@@ -636,65 +731,53 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
     ]
   end
 
-  def staff_breadcrumbs(%{live_action: action} = assigns) when action in [:new, :edit] do
+  def staff_back_item(%{live_action: action} = assigns) when action in [:new, :edit] do
     product_id = if action == :edit && assigns.product, do: assigns.product.id
 
-    [
-      %{
-        id: "product-back-to-list",
-        label: gettext("Products"),
-        path: product_list_path(assigns, product_id),
-        patch: action == :new
-      }
-    ]
+    %{label: gettext("Products"), path: product_list_path(assigns, product_id)}
   end
 
-  def staff_breadcrumbs(%{live_action: :show}), do: []
+  def staff_back_item(%{live_action: :show}), do: false
 
-  def staff_breadcrumbs(_assigns), do: nil
+  def staff_back_item(_assigns), do: false
 
   def staff_page_header(assigns) do
     ~H"""
-    <%= if @live_action in [:new, :edit] do %>
-      <.page_header title={@page_title} title_in_header={false}>
-        <:actions>
-          <button
-            type="submit"
-            form="product-form"
-            class="staff-button staff-button-primary"
-            data-staff-save={if @live_action == :new, do: "create", else: "edit"}
-          >{if @live_action == :new, do: gettext("Create Product"), else: gettext("Save")}</button>
-        </:actions>
-      </.page_header>
-    <% else %>
-      <.page_toolbar id="products-toolbar" title={gettext("Products")} more_id="product-more-actions">
-        <:filters>
-          <.filter_bar
-            id="products-filter-bar"
-            form_id="products-filter"
-            query={@search}
-            query_name="search"
-            query_placeholder={gettext("Search products...")}
-            reset_path={~p"/staff/b/#{@current_branch}/products"}
-            history_filters={
-              %{
-                category_id: @selected_category_id,
-                is_active: if(@stopped_filter, do: "stopped", else: @selected_status)
-              }
+    <.page_toolbar
+      :if={@live_action not in [:new, :edit]}
+      id="products-toolbar"
+      more_id="product-more-actions"
+    >
+      <:filters>
+        <.filter_bar
+          id="products-filter-bar"
+          form_id="products-filter"
+          query={@search}
+          query_name="search"
+          query_placeholder={gettext("Search products...")}
+          reset_path={~p"/staff/b/#{@current_branch}/products"}
+          history_filters={
+            %{
+              category_id: @selected_category_id,
+              is_active: if(@stopped_filter, do: "stopped", else: @selected_status)
             }
-            active={@selected_category_id != nil or @selected_status != nil or @stopped_filter}
-            compact
-          >
-            <:filter>
-              <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          }
+          active={@selected_category_id != nil or @selected_status != nil or @stopped_filter}
+          compact
+        >
+          <:filter>
+            <div class="flex w-full min-w-0 items-center gap-2 flex-wrap sm:w-auto sm:flex-nowrap">
+              <div class="staff-filter-select">
                 <.select_control id="product-products-category-id">
                   <select
                     id="product-products-category-id"
                     name="category_id"
                     aria-label={gettext("Category")}
-                    class="staff-select staff-select-sm w-full sm:w-36 shrink-0"
+                    class="staff-select staff-select-sm"
                   >
-                    <option value="">{gettext("All categories")}</option>
+                    <option value="" selected={is_nil(@selected_category_id)}>
+                      {gettext("All categories")}
+                    </option>
                     <%= for cat <- @categories do %>
                       <option value={cat.id} selected={@selected_category_id == cat.id}>
                         {cat.name}
@@ -702,14 +785,18 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
                     <% end %>
                   </select>
                 </.select_control>
+              </div>
+              <div class="staff-filter-select">
                 <.select_control id="product-products-is-active">
                   <select
                     id="product-products-is-active"
                     name="is_active"
                     aria-label={gettext("Status")}
-                    class="staff-select staff-select-sm w-full sm:w-36 shrink-0"
+                    class="staff-select staff-select-sm"
                   >
-                    <option value="">{gettext("All statuses")}</option>
+                    <option value="" selected={is_nil(@selected_status) && !@stopped_filter}>
+                      {gettext("All statuses")}
+                    </option>
                     <option value="true" selected={@selected_status == true}>
                       {gettext("Active")}
                     </option>
@@ -722,54 +809,71 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
                   </select>
                 </.select_control>
               </div>
-            </:filter>
-          </.filter_bar>
-        </:filters>
-        <:primary_action>
-          <.button
-            :if={Identity.can?(@current_staff, "products.create") and not @crm_menu}
-            id="create-product"
-            patch={~p"/staff/b/#{@current_branch}/products/new?#{build_query_params(assigns, %{})}"}
-            class="staff-button staff-button-primary staff-button-sm"
-            aria-label={gettext("Create Product")}
-          >
-            <.icon name="hero-plus" class="size-4" />
-            {gettext("Create")}
-          </.button>
-        </:primary_action>
-        <:more_actions>
-          <.link
-            id="product-operations-link"
-            navigate={
-              ~p"/staff/b/#{@current_branch}/products/operations?#{build_query_params(assigns, %{})}"
-            }
-            class="staff-button staff-button-ghost staff-button-sm justify-start"
-          >
-            <.icon name="hero-wrench-screwdriver" class="size-4" /> {gettext("Product operations")}
-          </.link>
-          <.link
-            :if={Identity.can?(@current_staff, "products.create") and not @crm_menu}
-            id="bulk-add-products"
-            navigate={~p"/staff/b/#{@current_branch}/products/bulk"}
-            class="staff-button staff-button-ghost staff-button-sm justify-start"
-          >
-            <.icon name="hero-plus" class="size-4" /> {gettext("Bulk add")}
-          </.link>
-          <details class="w-full border-t border-base-300 pt-1">
-            <summary class="staff-button staff-button-ghost staff-button-sm w-full cursor-pointer justify-start">
-              <.icon name="hero-adjustments-horizontal" class="size-4" /> {gettext("Visible columns")}
-              <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
-            </summary>
-            <.table_column_chooser
-              id="products"
-              columns={product_columns()}
-              staff_id={to_string(@current_staff.id)}
-              list_id="products"
-              compact
-            />
-          </details>
-        </:more_actions>
-      </.page_toolbar>
+            </div>
+          </:filter>
+        </.filter_bar>
+      </:filters>
+      <:more_actions>
+        <.button
+          variant="outline"
+          id="product-operations-link"
+          navigate={
+            ~p"/staff/b/#{@current_branch}/products/operations?#{build_query_params(assigns, %{})}"
+          }
+          class="staff-dropdown-item staff-button-sm justify-start"
+        >
+          <.icon name="hero-wrench-screwdriver" class="size-4" /> {gettext("Product operations")}
+        </.button>
+        <.button
+          :if={Identity.can?(@current_staff, "products.create") and not @crm_menu}
+          variant="outline"
+          id="bulk-add-products"
+          navigate={~p"/staff/b/#{@current_branch}/products/bulk"}
+          class="staff-dropdown-item staff-button-sm justify-start"
+        >
+          <.icon name="hero-plus" class="size-4" /> {gettext("Bulk add")}
+        </.button>
+        <details class="product-columns-disclosure w-full border-t border-base-300 pt-1">
+          <%!-- admin-ui-guard: specialized native details summary preserves column chooser disclosure semantics. --%>
+          <summary class="staff-dropdown-item cursor-pointer">
+            <.icon name="hero-adjustments-horizontal" class="size-4" /> {gettext("Visible columns")}
+            <.icon name="chevron-right" class="staff-dropdown-disclosure ml-auto size-4" />
+          </summary>
+          <.table_column_chooser
+            id="products"
+            columns={product_columns()}
+            staff_id={to_string(@current_staff.id)}
+            list_id="products"
+            compact
+            min_one
+          />
+        </details>
+      </:more_actions>
+    </.page_toolbar>
+    """
+  end
+
+  def staff_header_action(assigns) do
+    ~H"""
+    <%= if @live_action in [:new, :edit] do %>
+      <.button
+        variant="primary"
+        type="submit"
+        form="product-form"
+        data-staff-save={if @live_action == :new, do: "create", else: "edit"}
+      >{if @live_action == :new, do: gettext("Create Product"), else: gettext("Save")}</.button>
+    <% else %>
+      <.button
+        :if={Identity.can?(@current_staff, "products.create") and not @crm_menu}
+        variant="primary"
+        id="create-product"
+        patch={~p"/staff/b/#{@current_branch}/products/new?#{build_query_params(assigns, %{})}"}
+        class="staff-button-sm"
+        aria-label={gettext("Create Product")}
+      >
+        <.icon name="hero-plus" class="size-4" />
+        {gettext("Create")}
+      </.button>
     <% end %>
     """
   end
@@ -811,12 +915,13 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           }
           class="mb-3 flex flex-wrap items-center gap-2 sm:hidden"
         >
-          <button
+          <.button
+            variant="outline"
             id="product-select-page"
             type="button"
             phx-click="select_product_page"
-            class="staff-button staff-button-ghost staff-button-sm"
-          >{gettext("Select all on this page")}</button>
+            class="staff-button-sm"
+          >{gettext("Select all on this page")}</.button>
           <span class="text-sm text-base-content/70">
             {gettext("%{count} products on this page", count: MapSet.size(@page_product_ids))}
           </span>
@@ -879,7 +984,8 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
               Identity.can?(@current_staff, "products.update") or
                 (Identity.can?(@current_staff, "products.delete") and not @crm_menu)
             }>
-              <button
+              <.button
+                variant="icon"
                 id={"product-row-more-#{prod.id}"}
                 type="button"
                 popovertarget={"product-row-actions-#{prod.id}"}
@@ -888,11 +994,11 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
                 aria-expanded="false"
                 phx-mounted={JS.ignore_attributes(["aria-expanded"])}
                 aria-controls={"product-row-actions-#{prod.id}"}
-                class="staff-button staff-button-ghost staff-icon-button staff-button-sm"
+                class="staff-button-sm"
                 aria-label={gettext("Actions for %{name}", name: prod.name)}
                 title={gettext("Actions")}
                 style={"anchor-name: --product-actions-#{prod.id}"}
-              ><.icon name="hero-ellipsis-horizontal" class="size-5" /></button>
+              ><.icon name="hero-ellipsis-horizontal" class="size-5" /></.button>
               <.action_menu_content
                 id={"product-row-actions-#{prod.id}"}
                 popover="auto"
@@ -911,17 +1017,18 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
                 >
                   <.icon name="hero-pencil-square" class="size-4" /> {gettext("Edit")}
                 </.link>
-                <button
+                <.button
                   :if={Identity.can?(@current_staff, "products.delete") and not @crm_menu}
                   id={"product-delete-#{prod.id}"}
                   type="button"
                   phx-click="delete_click"
                   phx-value-id={prod.id}
-                  class="staff-dropdown-item staff-menu-destructive"
+                  variant="danger"
+                  class="staff-dropdown-item"
                   aria-label={gettext("Delete %{name}", name: prod.name)}
                 >
                   <.icon name="hero-trash" class="size-4" /> {gettext("Delete")}
-                </button>
+                </.button>
               </.action_menu_content>
             </div>
           </:action>
@@ -937,7 +1044,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Category")}>
-            <span class="staff-badge staff-badge-ghost">{(prod.category && prod.category.name) || "—"}</span>
+            <span>{(prod.category && prod.category.name) || "—"}</span>
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Price")} sort="price" numeric>
@@ -965,17 +1072,10 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Status")}>
-            <%= if prod.is_active do %>
-              <span
-                class="product-status staff-badge staff-badge-sm whitespace-nowrap"
-                data-active="true"
-              >{gettext("Active")}</span>
-            <% else %>
-              <span
-                class="product-status staff-badge staff-badge-sm whitespace-nowrap"
-                data-active="false"
-              >{gettext("Inactive")}</span>
-            <% end %>
+            <span class="product-status whitespace-nowrap" data-active={to_string(prod.is_active)}>
+              <span class="product-status-dot" aria-hidden="true"></span>
+              {if prod.is_active, do: gettext("Active"), else: gettext("Inactive")}
+            </span>
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Stop list")}>
@@ -983,12 +1083,13 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
               product={prod}
               stops={Map.get(@stops, prod.id, [])}
               can_edit={Identity.can?(@current_staff, "stops.update")}
+              compact={true}
             />
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("Description")} secondary>
             <%= if prod.description && prod.description != "" do %>
-              <span class="text-xs staff-badge staff-badge-outline">{gettext("Specified")}</span>
+              <span class="text-xs">{gettext("Specified")}</span>
             <% else %>
               <span class="text-xs opacity-40">—</span>
             <% end %>
@@ -996,17 +1097,15 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
 
           <:col :let={{_id, prod}} label={gettext("Media")} secondary>
             <%= if prod.media_id do %>
-              <span class="text-xs staff-badge staff-badge-outline whitespace-nowrap">{gettext(
-                "Has photo"
-              )}</span>
+              <span class="text-xs whitespace-nowrap">{gettext("Has photo")}</span>
             <% else %>
               <span class="text-xs opacity-40">—</span>
             <% end %>
           </:col>
 
           <:col :let={{_id, prod}} label={gettext("External ID")} secondary>
-            <%= if prod.external_ids != [] do %>
-              <span class="text-xs staff-badge staff-badge-outline">{gettext("Specified")}</span>
+            <%= if Enum.any?(prod.external_ids, &(&1.branch_id == @branch_id)) do %>
+              <span class="text-xs">{gettext("Specified")}</span>
             <% else %>
               <span class="text-xs opacity-40">—</span>
             <% end %>
@@ -1026,7 +1125,7 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           }
         />
         <div class="flex justify-end">
-          <.pagination meta={@meta} path_fn={path_fn} page_sizes={[25, 50, 100]} />
+          <.pagination meta={@meta} path_fn={path_fn} />
         </div>
 
         <.bulk_action_bar
@@ -1034,15 +1133,18 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
           count={length(@selected_ids)}
           clear_event="clear_selection"
         >
-          <.link
+          <.button
             :if={Identity.can?(@current_staff, "products.create")}
+            variant="outline"
             navigate={~p"/staff/b/#{@current_branch}/products/operations?#{[ids: @selected_ids]}"}
-            class="staff-button staff-button-ghost staff-button-sm"
-          >Копировать выбранные</.link>
+            class="staff-button-sm"
+          >Копировать выбранные</.button>
           <.button
             :if={Identity.can?(@current_staff, "products.delete") and not @crm_menu}
+            variant="outline"
             phx-click="bulk_delete_click"
-            class="staff-button staff-button-ghost staff-button-sm text-error hover:bg-error/10"
+            type="button"
+            class="staff-button-sm text-error hover:bg-error/10"
           >
             <.icon name="hero-trash" class="size-4" />
             {gettext("Delete")}
@@ -1068,19 +1170,19 @@ defmodule DelivestWeb.Staff.ProductLive.Products do
             stops={Map.get(@stops, @product.id, [])}
           />
           <div class="mt-6 flex justify-end gap-2">
-            <.link
+            <.button
+              variant="outline"
               id="product-back-to-list"
               patch={product_list_path(assigns, @product.id)}
-              class="staff-button staff-button-ghost"
-            >{gettext("Back to products")}</.link>
-            <.link
+            >{gettext("Back to products")}</.button>
+            <.button
               :if={Identity.can?(@current_staff, "products.update")}
+              variant="primary"
               id="product-edit-link"
               navigate={
                 ~p"/staff/b/#{@current_branch}/products/#{@product.id}/edit?#{build_query_params(assigns, %{})}"
               }
-              class="staff-button staff-button-primary"
-            >{gettext("Edit")}</.link>
+            >{gettext("Edit")}</.button>
           </div>
         </.slide_over>
       <% end %>

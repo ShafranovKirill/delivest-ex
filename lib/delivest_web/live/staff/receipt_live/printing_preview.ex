@@ -4,6 +4,13 @@ defmodule DelivestWeb.Staff.ReceiptLive.PrintingPreview do
   def sample_preview(_html, %{"type" => "text", "text" => text}) when is_binary(text),
     do: "<section>#{Phoenix.HTML.safe_to_string(Phoenix.HTML.html_escape(text))}</section>"
 
+  # The document keeps its h1; the embedded editor preview already has a page h1.
+  def sample_preview(html, %{"type" => "number"}) do
+    html
+    |> String.replace("<h1>", "<h2 class=\"receipt-preview-number\">")
+    |> String.replace("</h1>", "</h2>")
+  end
+
   def sample_preview(html, %{"type" => "qr"} = block) do
     size = round(Map.get(block, "qr_size", 35) * 3.78)
     String.replace(html, "width=130 height=130", "width=#{size} height=#{size}")

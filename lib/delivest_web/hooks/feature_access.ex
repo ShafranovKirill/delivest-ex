@@ -22,7 +22,7 @@ defmodule DelivestWeb.Hooks.FeatureAccess do
   }
 
   def on_mount(:default, params, _session, socket) do
-    feature = feature_for(socket.view, params)
+    feature = feature_for(socket.view, params, socket.assigns.live_action)
 
     case if(feature, do: require_feature(socket, feature), else: {:cont, socket}) do
       {:cont, socket} ->
@@ -40,7 +40,7 @@ defmodule DelivestWeb.Hooks.FeatureAccess do
            end
          end)
          |> attach_hook(:feature_access_params, :handle_params, fn params, _, socket ->
-           current = feature_for(socket.view, params)
+           current = feature_for(socket.view, params, socket.assigns.live_action)
            socket = Phoenix.Component.assign(socket, :current_feature_gate, current)
            if current, do: require_feature(socket, current), else: {:cont, socket}
          end)
@@ -49,6 +49,9 @@ defmodule DelivestWeb.Hooks.FeatureAccess do
              {:halt, bump_navigation(socket)}
 
            :features_changed, %{view: Staff.DashboardLive.Index} = socket ->
+             {:cont, bump_navigation(socket)}
+
+           :features_changed, %{view: Staff.NetworkOperationsLive} = socket ->
              {:cont, bump_navigation(socket)}
 
            :features_changed, %{view: Staff.MarketingLive.Hub} = socket ->
@@ -86,7 +89,22 @@ defmodule DelivestWeb.Hooks.FeatureAccess do
     end
   end
 
-  defp feature_for(Staff.StatisticsLive.Index, %{"section" => section}) do
+  defp feature_for(Staff.StatisticsLive.Index, _params, action)
+       when action in [:network_channels, :network_customers], do: "analytics_extended"
+
+  defp feature_for(Staff.StatisticsLive.Index, _params, :network_funnel), do: "analytics_funnel"
+  defp feature_for(Staff.StatisticsLive.Index, _params, :network_sources), do: "analytics_links"
+
+  defp feature_for(Staff.StatisticsLive.Index, _params, :network_comparison),
+    do: "analytics_franchise"
+
+  defp feature_for(Staff.StatisticsLive.Index, params, :index)
+       when not is_map_key(params, "branch_slug"),
+       do: nil
+
+  defp feature_for(Staff.AnalyticsLive.Advertising, _params, :index), do: nil
+
+  defp feature_for(Staff.StatisticsLive.Index, %{"section" => section}, _) do
     case section do
       "funnel" -> "analytics_funnel"
       "channels" -> "analytics_extended"
@@ -97,18 +115,39 @@ defmodule DelivestWeb.Hooks.FeatureAccess do
     end
   end
 
-  defp feature_for(Staff.StatisticsLive.Index, _), do: "analytics_basic"
-  defp feature_for(view, _), do: Map.get(@views, view)
+  defp feature_for(Staff.StatisticsLive.Index, _, _), do: "analytics_basic"
+  defp feature_for(view, _, _), do: Map.get(@views, view)
 
   defp bump_navigation(socket) do
-    Phoenix.Component.assign(socket, :capability_revision, socket.assigns.capability_revision + 1)
+    socket
+    |> Phoenix.Component.assign(:capability_revision, socket.assigns.capability_revision + 1)
+    |> DelivestWeb.Hooks.StaffPath.prepare_navigation()
+    |> refresh_marketing_links()
   end
+
+  defp refresh_marketing_links(%{view: Staff.MarketingLive.Index} = socket),
+    do: Staff.MarketingLive.Navigation.refresh_links(socket, :policies)
+
+  defp refresh_marketing_links(%{view: Staff.MarketingLive.Bonuses} = socket),
+    do: Staff.MarketingLive.Navigation.refresh_links(socket, :loyalty)
+
+  defp refresh_marketing_links(%{view: Staff.AdvertisingLive.Index} = socket),
+    do: Staff.MarketingLive.Navigation.refresh_links(socket, :links)
+
+  defp refresh_marketing_links(%{view: Staff.StatisticsLive.Index} = socket),
+    do: Staff.StatisticsLive.Index.assign_navigation_data(socket)
+
+  defp refresh_marketing_links(socket), do: socket
 
   defp require_feature(socket, feature) do
     scope =
-      case socket.assigns[:current_branch] do
-        %{id: id} -> {:branch, id}
-        _ -> :franchise
+      if network_action?(socket.assigns.live_action) do
+        :franchise
+      else
+        case socket.assigns[:current_branch] do
+          %{id: id} -> {:branch, id}
+          _ -> :franchise
+        end
       end
 
     if Features.enabled?(feature, scope) do
@@ -117,7 +156,27 @@ defmodule DelivestWeb.Hooks.FeatureAccess do
       {:halt,
        socket
        |> put_flash(:error, gettext("This capability is disabled"))
-       |> redirect(to: "/staff/dashboard")}
+       |> redirect(
+         to:
+           if(network_action?(socket.assigns.live_action), do: "/staff", else: "/staff/dashboard")
+       )}
     end
   end
+
+  defp network_action?(action),
+    do:
+      action in [
+        :network_summary,
+        :network_comparison,
+        :network_sales,
+        :network_products,
+        :network_categories,
+        :network_orders,
+        :network_cancellations,
+        :network_channels,
+        :network_sources,
+        :network_funnel,
+        :network_customers,
+        :network_advertising
+      ]
 end

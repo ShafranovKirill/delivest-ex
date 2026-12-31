@@ -87,6 +87,9 @@ msgstr "Integrations"
 msgid "franchise"
 msgstr "Franchise"
 
+msgid "franchise.read"
+msgstr "View franchise information"
+
 msgid "pos"
 msgstr "POS"
 

@@ -56,45 +56,48 @@ defmodule DelivestWeb.Staff.OrderLive.Components.OrderReceipts do
                   >
                     {gettext("Receipt")}
                   </a>
-                  <button
+                  <.button
                     :if={
                       receipt.status == :fail and not retried?(@receipts, receipt) and
                         Identity.can?(@current_staff, "finance.receipts_retry")
                     }
+                    variant="outline"
                     type="button"
                     phx-click="retry_receipt"
                     phx-disable-with={gettext("Saving…")}
                     phx-value-id={receipt.id}
-                    class="staff-button staff-button-ghost staff-button-xs"
+                    class="staff-button-xs"
                   >
                     {gettext("Retry")}
-                  </button>
-                  <button
+                  </.button>
+                  <.button
                     :if={
                       receipt.kind == :sell and receipt.status == :fail and
                         not retried?(@receipts, receipt) and
                         Identity.admin_staff?(@current_staff)
                     }
+                    variant="outline"
                     type="button"
                     phx-click="correct_receipt"
                     phx-value-id={receipt.id}
-                    class="staff-button staff-button-ghost staff-button-xs text-error"
+                    class="staff-button-xs text-error"
                   >
                     {gettext("Correction")}
-                  </button>
-                  <button
+                  </.button>
+                  <.button
                     :if={
                       receipt.kind == :sell and receipt.status == :done and
                         not refunded?(@receipts, receipt) and
                         Identity.can?(@current_staff, "finance.receipts_refund")
                     }
+                    variant="outline"
                     type="button"
                     phx-click="refund_receipt"
                     phx-value-id={receipt.id}
-                    class="staff-button staff-button-ghost staff-button-xs text-error"
+                    class="staff-button-xs text-error"
                   >
                     {gettext("Issue a refund")}
-                  </button>
+                  </.button>
                 </div>
               </td>
             </tr>

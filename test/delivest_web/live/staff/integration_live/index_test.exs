@@ -81,14 +81,14 @@ defmodule DelivestWeb.Staff.IntegrationLive.IndexTest do
 
     assert has_element?(lv, "#integration-zvonok-state", "Not connected")
     refute has_element?(lv, "#integration-zvonok-details")
-    assert has_element?(lv, "#header-branch-#{branch.id}")
+    assert has_element?(lv, "#header-branch-static", branch.name)
     refute has_element?(lv, "#integration-branch-selector")
     refute has_element?(lv, "#integration-frontpad")
     refute has_element?(lv, "#integration-selected-branch")
 
     {:ok, lv, _html} = live(conn, ~p"/staff/integrations?branch=#{branch.slug}")
     assert has_element?(lv, "#integration-selected-branch", branch.name)
-    assert has_element?(lv, "#header-branch summary[aria-label='#{branch.name}']")
+    assert has_element?(lv, "#header-branch-static", branch.name)
 
     assert has_element?(
              lv,

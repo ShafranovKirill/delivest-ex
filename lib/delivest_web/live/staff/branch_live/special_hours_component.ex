@@ -86,11 +86,12 @@ defmodule DelivestWeb.Staff.BranchLive.SpecialHoursComponent do
         </:col>
         <:action :let={{date, _day}}>
           <.button
+            variant="outline"
             type="button"
             phx-click="remove"
             phx-value-date={date}
             phx-target={@myself}
-            class="staff-button staff-button-ghost staff-button-sm"
+            class="staff-button-sm"
           >{gettext("Remove")}</.button>
         </:action>
       </.table>
@@ -161,12 +162,13 @@ defmodule DelivestWeb.Staff.BranchLive.SpecialHoursComponent do
             class="staff-checkbox staff-checkbox-sm"
           />
         </fieldset>
-        <button
+        <.button
+          variant="primary"
           type="submit"
-          class="staff-button staff-button-sm staff-button-primary col-span-2 sm:col-span-6"
+          class="staff-button-sm col-span-2 sm:col-span-6"
         >
           {gettext("Add the day")}
-        </button>
+        </.button>
       </form>
       <p :if={@error} class="text-sm text-error">{@error}</p>
     </div>

@@ -97,14 +97,9 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
       else: ~p"/staff/settings/features?#{%{feature: "integration_dadata"}}"
   end
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_header
-      compact={assigns[:compact_settings_header] || false}
-      title={gettext("Customer address selection")}
-      back={~p"/staff/b/#{@current_branch}/delivery"}
-    />
-    """
+  def staff_back_item(assigns) do
+    path = ~p"/staff/b/#{assigns.current_branch}/delivery"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
   end
 
   @impl true
@@ -205,14 +200,15 @@ defmodule DelivestWeb.Staff.DeliveryLive.Address do
         </.form_section>
 
         <div :if={@can_edit} class="flex justify-end border-t border-base-300 pt-4">
-          <button
+          <.button
+            variant="primary"
             type="submit"
             data-staff-save="edit"
-            class="staff-button staff-button-primary min-h-12 w-full sm:w-auto sm:min-w-32"
+            class="min-h-12 w-full sm:w-auto sm:min-w-32"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
-          </button>
+          </.button>
         </div>
       </.form>
     </div>

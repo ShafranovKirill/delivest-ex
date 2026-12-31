@@ -63,48 +63,43 @@ defmodule DelivestWeb.StaffProfileMenu do
           <span class="min-w-0"><span class="block truncate font-medium">{@staff_name}</span><span class="block truncate text-xs staff-muted">{@current_staff.role.name}</span></span>
         </li>
         <li role="separator" class="staff-menu-separator"></li>
-        <li role="presentation" class="staff-menu-section">{gettext("Language")}</li>
-        <li role="none">
-          <.link :if={@current_locale == "ru"} href={~p"/locale/en"}><.icon
-            name="hero-language"
-            class="size-4"
-          /><span>English</span><span class="staff-menu-shortcut">EN</span></.link>
-          <.link :if={@current_locale != "ru"} href={~p"/locale/ru"}><.icon
-            name="hero-language"
-            class="size-4"
-          /><span>Русский</span><span class="staff-menu-shortcut">RU</span></.link>
+        <li role="none" class="staff-menu-preference">
+          <div class="staff-menu-segments staff-menu-languages" role="group" aria-label={gettext("Language")}>
+            <span :if={@current_locale == "ru"} lang="ru" aria-current="true">Русский</span>
+            <.link :if={@current_locale != "ru"} href={~p"/locale/ru"} lang="ru">Русский</.link>
+            <span :if={@current_locale == "en"} lang="en" aria-current="true">English</span>
+            <.link :if={@current_locale != "en"} href={~p"/locale/en"} lang="en">English</.link>
+          </div>
         </li>
-        <li :if={can?(@current_staff, "orders.read")} role="none" class="staff-menu-section">
+        <li role="none" class="staff-menu-preference">
+          <div class="staff-menu-segments staff-menu-themes" role="group" aria-label={gettext("Theme")}>
+            <button
+              :for={{mode, icon, label} <- [
+                {"system", "hero-computer-desktop", gettext("System")},
+                {"dark", "hero-moon", gettext("Dark Mode")},
+                {"light", "hero-sun", gettext("Light Mode")}
+              ]}
+              id={"header-theme-#{mode}"}
+              type="button"
+              aria-label={label}
+              title={label}
+              aria-checked="false"
+              phx-click={JS.dispatch("phx:set-theme")}
+              data-phx-theme={mode}
+            >
+              <.icon name={icon} class="size-4" />
+            </button>
+          </div>
+        </li>
+        <li :if={can?(@current_staff, "orders.read")} role="presentation" class="staff-menu-section">
           {gettext("New orders")}
         </li>
-        <li :if={can?(@current_staff, "orders.read")} role="none">
+        <li :if={can?(@current_staff, "orders.read")} role="none" class="staff-menu-control">
           <DelivestWeb.OrderSoundToggle.order_sound_toggle />
         </li>
-        <li role="none" class="staff-menu-section">{gettext("This device")}</li>
-        <li role="none"><DelivestWeb.StaffPushToggle.staff_push_toggle id="header-push-toggle" /></li>
-        <li role="none" class="staff-menu-section">{gettext("Theme")}</li>
-        <li role="none" class="dark:hidden">
-          <button
-            id="header-theme-dark"
-            type="button"
-            phx-click={JS.dispatch("phx:set-theme")}
-            data-phx-theme="dark"
-          >
-            <.icon name="hero-moon" class="size-4" /> {gettext("Dark Mode")}
-          </button>
-        </li>
-        <li role="none" class="hidden dark:block">
-          <button
-            id="header-theme-light"
-            type="button"
-            phx-click={JS.dispatch("phx:set-theme")}
-            data-phx-theme="light"
-          >
-            <.icon name="hero-sun" class="size-4" /> {gettext("Light Mode")}
-          </button>
-        </li>
+        <li role="none" class="staff-menu-control"><DelivestWeb.StaffPushToggle.staff_push_toggle id="header-push-toggle" /></li>
         <li role="separator" class="staff-menu-separator"></li>
-        <li role="none">
+        <li role="none" class="staff-menu-control">
           <.link
             href={~p"/staff/auth/log_out"}
             method="delete"

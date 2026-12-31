@@ -3,6 +3,7 @@ defmodule DelivestWeb.Staff.LogLive.Index do
 
   alias Delivest.{Audit, Identity, Logs}
   alias DelivestWeb.Staff.LogLive.{EventText, Query}
+  alias DelivestWeb.Staff.PaginationPolicy
 
   alias DelivestWeb.Staff.DataSystemNavigation
   alias DelivestWeb.Staff.LogLive.Components.{EntriesComponent, EventsComponent}
@@ -73,11 +74,30 @@ defmodule DelivestWeb.Staff.LogLive.Index do
 
       case fetch(scope, filters) do
         {:ok, {rows, meta}} ->
-          {:noreply,
-           socket
-           |> assign(filters: filters, meta: meta, settings_scope_branch: branch)
-           |> load_options(scope)
-           |> stream(:rows, rows, reset: true)}
+          canonical_page =
+            PaginationPolicy.page(filters["page"], meta.total_count, meta.page_size)
+
+          if (is_binary(params["page"]) and to_string(canonical_page) != params["page"]) or
+               (is_binary(params["page_size"]) and
+                  to_string(meta.page_size) != to_string(params["page_size"])) do
+            {:noreply,
+             push_patch(socket,
+               to:
+                 query_path(
+                   action,
+                   filters
+                   |> Map.put("page", canonical_page)
+                   |> Map.put("page_size", meta.page_size),
+                   branch && branch.slug
+                 )
+             )}
+          else
+            {:noreply,
+             socket
+             |> assign(filters: filters, meta: meta, settings_scope_branch: branch)
+             |> load_options(scope)
+             |> stream(:rows, rows, reset: true)}
+          end
 
         {:error, _meta} ->
           {:noreply, push_patch(socket, to: query_path(socket, %{}))}
@@ -173,10 +193,31 @@ defmodule DelivestWeb.Staff.LogLive.Index do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
-      title={if(@live_action == :data_system, do: gettext("Data and system"), else: gettext("Logs"))}
       subtitle={gettext("Who did what and when, application logs and errors.")}
     >
     </.page_header>
+    """
+  end
+
+  def staff_page_navigation(assigns) do
+    events_path =
+      if assigns.live_action == :data_system,
+        do:
+          query_path(
+            :data_system,
+            %{},
+            assigns.settings_scope_branch && assigns.settings_scope_branch.slug
+          )
+
+    assigns = assign(assigns, :header_events_path, events_path)
+
+    ~H"""
+    <DataSystemNavigation.tabs
+      active={if(@live_action in [:events, :data_system], do: :events, else: @live_action)}
+      staff={@current_staff}
+      scope_branch={@settings_scope_branch}
+      events_path={@header_events_path}
+    />
     """
   end
 
@@ -185,16 +226,7 @@ defmodule DelivestWeb.Staff.LogLive.Index do
     assigns =
       assign(assigns,
         subject_types: EventText.subject_types(),
-        events?: assigns.live_action in [:events, :data_system],
-        events_path:
-          if(assigns.live_action == :data_system,
-            do:
-              query_path(
-                :data_system,
-                %{},
-                assigns.settings_scope_branch && assigns.settings_scope_branch.slug
-              )
-          )
+        events?: assigns.live_action in [:events, :data_system]
       )
 
     assigns =
@@ -206,12 +238,6 @@ defmodule DelivestWeb.Staff.LogLive.Index do
 
     ~H"""
     <div id={if(@live_action == :data_system, do: "data-system-content")} class="space-y-6">
-      <DataSystemNavigation.tabs
-        active={if(@events?, do: :events, else: @live_action)}
-        staff={@current_staff}
-        scope_branch={@settings_scope_branch}
-        events_path={@events_path}
-      />
       <form
         id="logs-filter"
         role="search"
@@ -305,14 +331,15 @@ defmodule DelivestWeb.Staff.LogLive.Index do
             </select>
           </.select_control>
 
-          <button
+          <.button
             :if={Map.drop(@filters, ["page", "page_size"]) != %{}}
+            variant="outline"
             type="button"
-            class="staff-button staff-button-ghost staff-button-sm"
+            class="staff-button-sm"
             phx-click="reset_events"
           >
             <.icon name="hero-x-mark" class="size-4" /> {gettext("Reset")}
-          </button>
+          </.button>
         <% end %>
 
         <.search_group :if={!@events?}>
@@ -340,17 +367,18 @@ defmodule DelivestWeb.Staff.LogLive.Index do
             </option>
           </select>
         </.select_control>
-        <button
+        <.button
           :if={
             !@events? and
               Map.drop(@filters, ["page", "page_size"]) != %{}
           }
+          variant="outline"
           type="button"
-          class="staff-button staff-button-ghost staff-button-sm"
+          class="staff-button-sm"
           phx-click="reset_entries"
         >
           <.icon name="hero-x-mark" class="size-4" /> {gettext("Reset")}
-        </button>
+        </.button>
       </form>
 
       <EventsComponent.render_events
@@ -379,7 +407,6 @@ defmodule DelivestWeb.Staff.LogLive.Index do
             @settings_scope_branch && @settings_scope_branch.slug
           )
         }
-        page_sizes={[25, 50, 100]}
       />
     </div>
     """

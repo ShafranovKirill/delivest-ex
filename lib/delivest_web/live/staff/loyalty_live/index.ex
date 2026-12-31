@@ -1,7 +1,7 @@
 defmodule DelivestWeb.Staff.LoyaltyLive.Index do
   use DelivestWeb, :live_view
 
-  alias Delivest.{Identity, Loyalty, Repo}
+  alias Delivest.{Identity, Loyalty}
   alias Delivest.Identity.Branch.LoyaltySettings
   alias Phoenix.LiveView.JS
 
@@ -14,7 +14,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
   @impl true
   def mount(_params, _session, socket) do
     branch = socket.assigns.current_branch
-    products = branch.id |> Delivest.Net.list_branch_products() |> Repo.preload(:category)
+    products = Delivest.Net.list_branch_products(branch.id, preload: :category)
     visible_ids = for product <- products, configured?(product), do: product.id
 
     {:ok,
@@ -107,14 +107,15 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
 
     case result do
       {:ok, _} ->
-        products = Delivest.Net.list_branch_products(socket.assigns.current_branch.id)
+        products =
+          Delivest.Net.list_branch_products(socket.assigns.current_branch.id, preload: :category)
 
         socket =
           assign(socket,
             pending_products: %{},
             deselected_ids: [],
             visible_ids: for(product <- products, configured?(product), do: product.id),
-            picker_products: Repo.preload(products, :category),
+            picker_products: products,
             configured_count: Enum.count(products, &configured?/1)
           )
 
@@ -204,26 +205,25 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
     ~H"""
     <.page_header
       navigation_label={gettext("Marketing areas")}
-      title={gettext("Loyalty")}
       subtitle={gettext("Customers earn stars for completed orders.")}
     >
       <:actions :if={@can_edit}>
-        <button
+        <.button
+          variant="primary"
           type="submit"
           form="loyalty-form"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
       <:actions :if={Identity.can?(@current_staff, "franchise.update")}>
-        <button
+        <.button
+          variant="outline"
           type="submit"
           form="common-bonuses-form"
-          class="staff-button staff-button-outline"
           phx-disable-with={gettext("Saving...")}
         >
           {gettext("Save common settings")}
-        </button>
+        </.button>
       </:actions>
     </.page_header>
     """
@@ -340,12 +340,12 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
         </summary>
         <div class="border-t border-base-300">
           <div :if={@can_edit} class="p-4">
-            <button
+            <.button
+              variant="outline"
               id="loyalty-open-product-picker"
               type="button"
-              class="staff-button staff-button-outline"
               phx-click={JS.push_focus() |> JS.push("open_product_picker")}
-            >{gettext("Add products")}</button>
+            >{gettext("Add products")}</.button>
           </div>
           <form
             id="loyalty-product-filter"
@@ -453,18 +453,18 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
           :if={@can_edit}
           class="sticky bottom-0 flex justify-end border-t border-base-300 bg-base-100 p-4"
         >
-          <button
+          <.button
+            variant="primary"
             id="save-product-bonuses"
             type="button"
             phx-click="save_products"
             disabled={
               map_size(Map.take(@pending_products, @visible_ids)) == 0 and @deselected_ids == []
             }
-            class="staff-button staff-button-primary"
             phx-disable-with={gettext("Saving...")}
           >
             {gettext("Save")}
-          </button>
+          </.button>
         </div>
       </details>
       <.live_component

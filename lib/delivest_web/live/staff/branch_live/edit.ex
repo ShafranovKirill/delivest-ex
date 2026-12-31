@@ -56,9 +56,9 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           settings_branches: Identity.list_branch_for_staff(socket.assigns.current_staff),
           can_edit_identity: Sections.profile_access?(socket.assigns.current_staff),
           topics:
-            if(is_nil(section),
-              do: Sections.topics(socket.assigns.current_staff, branch),
-              else: []
+            if(is_nil(branch.id),
+              do: [],
+              else: Sections.topics(socket.assigns.current_staff, branch)
             ),
           can_manage_intake:
             is_nil(section) and can_manage_intake?(socket.assigns.current_staff, branch.id),
@@ -366,9 +366,43 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
   end
 
   @impl true
-  def handle_info({:intake_changed, branch_id}, socket) do
+  def handle_info(event, socket) when event in [:role_updated, :staff_updated] do
+    staff = socket.assigns.current_staff
+    section = socket.assigns[:section]
+    branch = socket.assigns.branch
+    action = socket.assigns.live_action
+
+    allowed? =
+      case action do
+        :new ->
+          Identity.can?(staff, "branches.read") and Identity.can?(staff, "branches.create")
+
+        _ ->
+          Identity.has_branch_access?(staff, branch.id) and
+            allowed_section?(action, section && Atom.to_string(section.id), staff)
+      end
+
+    if allowed? do
+      {:noreply,
+       assign(socket,
+         settings_branches: Identity.list_branch_for_staff(staff),
+         topics: if(branch.id, do: Sections.topics(staff, branch), else: []),
+         can_edit_identity: Sections.profile_access?(staff),
+         can_manage_intake: is_nil(section) and can_manage_intake?(staff, branch.id)
+       )}
+    else
+      {:noreply,
+       socket
+       |> put_flash(:error, gettext("Permission denied"))
+       |> push_navigate(to: ~p"/staff/branches")}
+    end
+  end
+
+  def handle_info({:intake_changed, branch_id}, %{assigns: %{branch: %{id: branch_id}}} = socket) do
     {:noreply, assign(socket, :intake, Intake.status(branch_id))}
   end
+
+  def handle_info({:intake_changed, _other_branch_id}, socket), do: {:noreply, socket}
 
   def handle_info(:refresh_preorder_preview, socket) do
     schedule_preorder_preview_refresh(socket.assigns.branch)
@@ -432,13 +466,14 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
 
   defp board_url(_branch), do: nil
 
+  def staff_back_item(assigns),
+    do: %{path: back(assigns.branch, assigns.section), label: gettext("Back")}
+
   def staff_page_header(%{section: nil} = assigns) do
     ~H"""
     <.page_header
       compact={assigns[:compact_settings_header] || false}
       navigation_label={gettext("Settings")}
-      title={@page_title}
-      back={back(@branch, nil)}
     >
       <:actions :if={@can_edit_identity and !@branch.is_active}>
         <.status_badge id="branch-status" tone={:error} label={gettext("Branch is not active")} />
@@ -452,29 +487,71 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
     <.page_header
       compact={assigns[:compact_settings_header] || false}
       navigation_label={gettext("Settings")}
-      title={@page_title}
-      back={back(@branch, @section)}
     >
       <:actions :if={is_nil(@branch.id)}>
-        <button
+        <.button
+          variant="primary"
           id="branch-save"
           type="submit"
           form="branch-form"
           data-staff-save="create"
-          class="staff-button staff-button-primary"
           phx-disable-with={gettext("Saving...")}
-        >{gettext("Save")}</button>
+        >{gettext("Save")}</.button>
       </:actions>
     </.page_header>
     """
+  end
+
+  def staff_page_navigation(assigns) do
+    topics =
+      for {_title, topics} <- assigns.topics,
+          entry <- topics do
+        %{
+          id: "content-nav-#{entry.id}",
+          icon: entry.icon,
+          label: entry.title,
+          path: entry.path,
+          active:
+            assigns.section &&
+              String.ends_with?(URI.parse(entry.path).path || "", "/#{assigns.section.id}")
+        }
+      end
+
+    if topics != [] do
+      entries =
+        [
+          %{
+            id: "content-nav-branch-overview",
+            icon: "hero-cog-6-tooth",
+            label: gettext("Branch settings"),
+            path: ~p"/staff/branches/#{assigns.branch.slug}/edit",
+            active: is_nil(assigns.section)
+          }
+          | topics
+        ]
+
+      assigns = assign(assigns, :header_entries, entries)
+
+      ~H"""
+      <DelivestWeb.StaffHeader.route_tabs
+        id="branch-content-navigation"
+        label={gettext("Branch sections")}
+        entries={@header_entries}
+        inner
+      />
+      """
+    end
   end
 
   @impl true
   def render(%{section: nil} = assigns) do
     ~H"""
     <div class="space-y-6">
-      <section :for={{title, entries} <- @topics}>
-        <h2 class="mb-3 text-lg font-semibold">{title}</h2>
+      <section
+        :for={{{title, entries}, index} <- Enum.with_index(@topics)}
+        id={"branch-topic-#{index}"}
+      >
+        <h2 tabindex="-1" class="mb-3 text-lg font-semibold">{title}</h2>
         <.settings_cards>
           <.settings_card
             :for={entry <- entries}
@@ -491,7 +568,9 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
         title={gettext("No branch settings available")}
       />
       <section :if={@can_manage_intake} aria-labelledby="branch-shift-title">
-        <h2 id="branch-shift-title" class="mb-3 text-lg font-semibold">{gettext("Current shift")}</h2>
+        <h2 id="branch-shift-title" class="mb-3 text-lg font-semibold">
+          {gettext("Current shift")}
+        </h2>
         <.settings_cards>
           <.settings_card
             id="intake-menu"
@@ -524,13 +603,13 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
             "Transfer this branch's storefront settings, catalog and images between sites running the same build. The storefront appearance is shared across the destination site."
           )}
         </p>
-        <a
+        <.button
+          variant="outline"
           id="snapshot-export"
           href={~p"/staff/b/#{@branch.slug}/site-snapshot"}
-          class="staff-button staff-button-outline"
         >
           {gettext("Download site snapshot")}
-        </a>
+        </.button>
         <.form
           for={to_form(%{}, as: :snapshot)}
           id="snapshot-import-form"
@@ -569,16 +648,16 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
           {gettext("Import target: %{branch}", branch: @branch.name)}
           {"\n" <> branch_address(@branch)}
         </p>
-        <button
+        <.button
           :if={@snapshot_ready}
+          variant="danger"
           id="snapshot-import-confirm"
           type="button"
           phx-click="request_snapshot_import"
           disabled={@snapshot_busy}
-          class="staff-button staff-button-danger"
         >
           {gettext("Import")}
-        </button>
+        </.button>
       </section>
       <.confirm_dialog
         :if={@snapshot_confirm_open}
@@ -635,14 +714,14 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
         </div>
         <p :if={@url} id="board-copy-status" role="status" class="text-sm text-base-content/70"></p>
 
-        <button
+        <.button
+          variant="primary"
           id="board-reset"
           type="button"
           phx-click={if @url, do: "request_board_reset", else: "reset_board_token"}
-          class="staff-button staff-button-primary"
         >
           {if @url, do: gettext("New link"), else: gettext("Create link")}
-        </button>
+        </.button>
       </section>
       <.confirm_dialog
         :if={@board_reset_open}
@@ -728,17 +807,17 @@ defmodule DelivestWeb.Staff.BranchLive.Edit do
             autocomplete="off"
           />
           <div class="flex flex-wrap gap-2">
-            <button type="button" phx-click="cancel_delete" class="staff-button staff-button-ghost">
+            <.button type="button" phx-click="cancel_delete" variant="outline">
               {gettext("Cancel")}
-            </button>
-            <button
+            </.button>
+            <.button
               id="branch-delete-confirm"
               type="submit"
               disabled={@delete_name != @branch.name}
-              class="staff-button staff-button-danger"
+              variant="danger"
             >
               {gettext("Delete branch")}
-            </button>
+            </.button>
           </div>
         </.form>
       </section>

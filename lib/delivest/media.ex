@@ -2,6 +2,9 @@ defmodule Delivest.Media do
   alias Delivest.Media.{File, Thumbnails}
   alias Delivest.Repo
 
+  @doc "Read-only metadata for snapshot storage auditing."
+  def snapshot_audit_files, do: Repo.all(File)
+
   @spec generate_upload_url(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
   def generate_upload_url(bucket, key) do
     public_config = get_public_config()

@@ -6,6 +6,8 @@ defmodule Delivest.Integrations.CrmTest do
   import ExUnit.CaptureLog
 
   alias Delivest.Audit.Event
+  alias Delivest.Events.Event, as: DomainEvent
+  alias Delivest.Integrations.Crm.OrderSubscriber
   alias Delivest.Features
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.Crm.{BranchSettings, SyncWorker}
@@ -74,8 +76,28 @@ defmodule Delivest.Integrations.CrmTest do
     assert {:ok, %Order{status: :created} = order} = place_order(branch(frontpad(true)))
     assert %{provider: "frontpad", status: "pending"} = order.crm
     refute_enqueued(worker: SyncWorker)
+
+    assert [%DomainEvent{} = event] =
+             Repo.all(
+               from(e in DomainEvent,
+                 where: e.aggregate_id == ^order.id and e.type == "order.created"
+               )
+             )
+
+    # The committed event survives even if no process receives a PubSub message.
     deliver_events()
     assert_enqueued(worker: SyncWorker, queue: :crm, args: %{"order_id" => order.id})
+    assert {:ok, _} = OrderSubscriber.handle(event)
+    assert {:ok, _} = OrderSubscriber.handle(event)
+
+    assert 1 ==
+             Repo.aggregate(
+               from(j in Oban.Job,
+                 where: j.worker == ^Oban.Worker.to_string(SyncWorker),
+                 where: fragment("?->>'order_id' = ?", j.args, ^order.id)
+               ),
+               :count
+             )
   end
 
   test "turning Frontpad off routes new app and staff orders locally and restores CRM routing on enable" do
@@ -322,6 +344,28 @@ defmodule Delivest.Integrations.CrmTest do
              Repo.reload!(order).crm
   end
 
+  test "a worker stopped after claiming the order does not submit it twice" do
+    branch = branch(frontpad(true))
+    {:ok, order} = place_order(branch)
+    generation = Crm.get_branch_settings(branch.id).generation
+    assert {:ok, sending} = Crm.SyncState.claim_sending(order, 1, generation)
+    assert sending.crm.status == "sending"
+
+    Req.Test.stub(Delivest.HTTP.Client, fn _ ->
+      flunk("must not send without a journaled answer")
+    end)
+
+    assert {:cancel, :unknown_outcome} =
+             SyncWorker.perform(%Oban.Job{
+               attempt: 2,
+               args: %{"order_id" => order.id, "generation" => generation}
+             })
+
+    assert %{status: "unknown", external_id: nil} = Repo.reload!(order).crm
+    assert {:cancel, :order_not_pending} = sync(order)
+    assert Repo.reload!(order).total_amount == order.total_amount
+  end
+
   test "a lost worker response recovers the actual ID and rejection from the order journal" do
     branch = branch(frontpad(true))
     {:ok, order} = place_order(branch)
@@ -352,6 +396,14 @@ defmodule Delivest.Integrations.CrmTest do
                warnings: %{"invalid_certificate" => true}
              }
            } = Repo.reload!(order)
+
+    assert {:cancel, :order_not_pending} =
+             SyncWorker.perform(%Oban.Job{
+               attempt: 3,
+               args: %{"order_id" => order.id, "generation" => generation}
+             })
+
+    assert 1 == Repo.aggregate(from(o in Order, where: o.id == ^order.id), :count)
   end
 
   test "temporary crm errors are retried" do

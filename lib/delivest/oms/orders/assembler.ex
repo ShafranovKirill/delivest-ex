@@ -25,7 +25,7 @@ defmodule Delivest.Oms.Orders.Assembler do
         "cart_id" => cart.id,
         "branch_id" => cart.branch_id,
         "client_id" => client_id,
-        "total_amount" => lines.total_amount + delivery,
+        "total_amount" => total_amount(changes, lines, delivery),
         "subtotal_amount" => pricing.subtotal,
         "discount_amount" => pricing.discount,
         "points_spent" => pricing.points,
@@ -47,6 +47,9 @@ defmodule Delivest.Oms.Orders.Assembler do
     |> Ecto.Changeset.put_assoc(:items, lines.items)
     |> Ecto.Changeset.put_embed(:promotions, Enum.map(pricing.applied, &applied/1))
   end
+
+  defp total_amount(%{pricing_snapshot: snapshot}, _lines, _delivery), do: snapshot.total
+  defp total_amount(_changes, lines, delivery), do: lines.total_amount + delivery
 
   defp snapshot(attrs, nil, _order), do: attrs
   defp snapshot(attrs, client_id, %Order{client_id: client_id}), do: attrs

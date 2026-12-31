@@ -1,7 +1,10 @@
 defmodule Delivest.Oms do
-  alias Delivest.Oms.{CartPromo, OrderRepeat, OrderService, Orders, Carts}
+  alias Delivest.Checkout.Creation
+  alias Delivest.Oms.{CartPromo, OrderFlow, OrderRepeat, Orders, Carts}
+  alias Delivest.Oms.Orders.ScheduleGuard
 
-  defdelegate create_order(attrs, opts \\ []), to: OrderService
+  defdelegate create_order(attrs, opts \\ []), to: Creation
+  defdelegate order_short_number(order), to: Delivest.Oms.Order, as: :short_number
   defdelegate update_order(order, attrs, opts \\ []), to: Orders
   defdelegate update_payment_method(order, attrs, actor \\ :system), to: Orders
   defdelegate advance_order(order, to, by, opts \\ []), to: Orders
@@ -14,6 +17,17 @@ defmodule Delivest.Oms do
   defdelegate list_active_orders(session_id, client_id \\ nil), to: Orders
   defdelegate list_client_orders(client_id, branch_scope, limit \\ 50), to: Orders
   defdelegate count_client_orders(client_id), to: Orders
+  defdelegate get_order(id), to: Orders
+  defdelegate update_order_crm(order, attrs), to: Orders
+  defdelegate update_order_channel(order, attrs), to: Orders
+  defdelegate ahead?(from, to), to: OrderFlow
+  defdelegate next_opening(info, now, cook_by), to: ScheduleGuard
+  defdelegate physical_open?(info, now), to: ScheduleGuard
+  defdelegate payment_confirmed(order, change), to: Orders
+  defdelegate open_after_payment(repo, order), to: Orders
+  defdelegate record_payment_event(repo, order, payment, change, by), to: Orders
+  defdelegate active_order?(order), to: OrderFlow, as: :active?
+  defdelegate staff_actor(by), to: OrderFlow, as: :staff
 
   defdelegate get_or_create_cart(opts), to: Carts
   defdelegate get_cart(opts), to: Carts

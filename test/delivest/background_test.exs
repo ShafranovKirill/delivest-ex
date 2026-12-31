@@ -162,6 +162,12 @@ defmodule Delivest.BackgroundTest do
     assert {:ok, %{state: :queued}} =
              Background.calculation_status("segments.refresh", :franchise)
 
+    assert {:ok, %{schedule_id: schedule_id, job_id: job_id}} =
+             Background.calculation_status("segments.refresh", :franchise)
+
+    assert schedule_id == schedule.id
+    assert job_id == current.current_job_id
+
     assert Repo.aggregate(Oban.Job, :count) == jobs_before
     assert Repo.reload!(schedule).current_job_id == current.current_job_id
 
@@ -173,6 +179,101 @@ defmodule Delivest.BackgroundTest do
              ),
              :count
            ) == 1
+  end
+
+  test "runner waits for a subsecond scheduled time and cancels a removed owner" do
+    {schedule, job} = enqueue_runner("segments", "segments.refresh")
+    future = DateTime.add(DateTime.utc_now(), 500, :millisecond)
+    job = Repo.update!(Ecto.Changeset.change(job, scheduled_at: future, state: "scheduled"))
+
+    assert {:snooze, 1} = Runner.perform(job)
+    assert Repo.reload!(schedule).current_job_id == job.id
+    assert is_nil(Repo.reload!(schedule).last_success_at)
+
+    Repo.delete!(schedule)
+    assert {:cancel, :disabled} = Runner.perform(job)
+  end
+
+  test "calculation status keeps a durable schedule id after a terminated job" do
+    {schedule, job} = enqueue_runner("segments", "segments.refresh")
+
+    assert {:ok, %{schedule_id: id, job_id: job_id}} =
+             Background.calculation_status("segments.refresh", :franchise)
+
+    assert id == schedule.id
+    assert job_id == job.id
+
+    Repo.update!(Ecto.Changeset.change(job, state: "discarded"))
+    assert {:ok, 0} = Background.dispatch_due()
+
+    assert {:ok, %{schedule_id: ^id, job_id: nil, state: :error}} =
+             Background.calculation_status("segments.refresh", :franchise)
+
+    assert {:ok, :queued} = Background.run_now("segments.refresh", :franchise)
+    assert {:ok, 1} = Background.dispatch_due()
+
+    assert {:ok, %{schedule_id: ^id, job_id: replacement}} =
+             Background.calculation_status("segments.refresh", :franchise)
+
+    assert is_integer(replacement)
+    assert replacement != job.id
+  end
+
+  test "another process finishes a persisted schedule after its worker dies" do
+    {schedule, old_job} = enqueue_runner("segments", "segments.refresh")
+    parent = self()
+
+    {worker_pid, worker_ref} =
+      spawn_monitor(fn ->
+        receive do
+          :start -> :ok
+        end
+
+        Repo.update_all(from(j in Oban.Job, where: j.id == ^old_job.id),
+          set: [state: "executing"]
+        )
+
+        send(parent, {:worker_started, self()})
+
+        receive do
+          :finish -> Runner.perform(old_job)
+        end
+      end)
+
+    Ecto.Adapters.SQL.Sandbox.allow(Repo, self(), worker_pid)
+    send(worker_pid, :start)
+    assert_receive {:worker_started, ^worker_pid}
+    assert Repo.reload!(schedule).current_job_id == old_job.id
+
+    Process.exit(worker_pid, :kill)
+    assert_receive {:DOWN, ^worker_ref, :process, ^worker_pid, :killed}
+
+    # Lifeline marks an interrupted Oban execution terminal; the schedule survives.
+    Repo.update_all(from(j in Oban.Job, where: j.id == ^old_job.id),
+      set: [state: "discarded"]
+    )
+
+    replacement =
+      Task.async(fn ->
+        receive do
+          :start -> :ok
+        end
+
+        {:ok, 0} = Background.dispatch_due()
+        {:ok, :queued} = Background.run_now("segments.refresh", :franchise)
+        {:ok, 1} = Background.dispatch_due()
+        current = Repo.reload!(schedule)
+        :ok = Runner.perform(Repo.get!(Oban.Job, current.current_job_id))
+        current.current_job_id
+      end)
+
+    Ecto.Adapters.SQL.Sandbox.allow(Repo, self(), replacement.pid)
+    send(replacement.pid, :start)
+    replacement_id = Task.await(replacement, 5_000)
+    assert replacement_id != old_job.id
+    assert Repo.reload!(schedule).last_success_at
+    refute Repo.reload!(schedule).running
+    assert {:cancel, :disabled} = Runner.perform(old_job)
   end
 
   test "new work during an executing owner requests one immediate rerun" do

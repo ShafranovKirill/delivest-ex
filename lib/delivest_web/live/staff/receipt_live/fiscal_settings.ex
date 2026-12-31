@@ -55,14 +55,9 @@ defmodule DelivestWeb.Staff.ReceiptLive.FiscalSettings do
 
   def handle_event("confirm_toggle", _, socket), do: {:noreply, socket}
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_header
-      compact={assigns[:compact_settings_header] || false}
-      title={@page_title}
-      back={~p"/staff/franchise"}
-    />
-    """
+  def staff_back_item(_assigns) do
+    path = ~p"/staff/franchise"
+    if path, do: %{path: path, label: gettext("Back")}, else: false
   end
 
   @impl true
@@ -72,14 +67,15 @@ defmodule DelivestWeb.Staff.ReceiptLive.FiscalSettings do
       <.card class="space-y-3 p-4">
         <h2 class="font-semibold">{gettext("Fiscal receipts")}</h2>
         <p>{if @enabled, do: gettext("Enabled"), else: gettext("Disabled")}</p>
-        <button
+        <.button
+          variant="outline"
           id="fiscal-toggle"
           type="button"
           phx-click="request_toggle"
-          class="staff-button staff-button-outline staff-button-sm"
+          class="staff-button-sm"
         >
           {if @enabled, do: gettext("Disable"), else: gettext("Enable")}
-        </button>
+        </.button>
       </.card>
       <.table :if={@fiscal_branches != []} id="fiscal-branch-providers" rows={@fiscal_branches}>
         <:col :let={branch} label={gettext("Branch")}>

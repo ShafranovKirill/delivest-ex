@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Api.Check do
+  use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
 
   @shortdoc "Compare HTTP API routes with the OpenAPI contract and gap baseline"

@@ -9,14 +9,9 @@ defmodule DelivestWeb.Staff.DeliveryLive.Index do
 
   defp back(branch), do: ~p"/staff/branches/#{branch.slug}/edit"
 
-  def staff_page_header(assigns) do
-    ~H"""
-    <.page_header
-      compact={assigns[:compact_settings_header] || false}
-      title={gettext("Delivery")}
-      back={back(@current_branch)}
-    />
-    """
+  def staff_back_item(assigns) do
+    path = back(assigns.current_branch)
+    if path, do: %{path: path, label: gettext("Back")}, else: false
   end
 
   @impl true

@@ -21,6 +21,31 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     |> Delivest.Repo.update!()
   end
 
+  test "visibility subscription is singular and removed after access revocation", %{conn: conn} do
+    branch = insert(:branch)
+    role = insert(:role, permissions: ["statistics.read"])
+    staff = insert(:staff, role: role)
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
+    {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/statistics")
+    topic = "analytics:visibility"
+
+    subscribers = fn ->
+      Registry.lookup(Delivest.PubSub, topic)
+      |> Enum.count(fn {pid, _} -> pid == view.pid end)
+    end
+
+    assert subscribers.() == 1
+    render_patch(view, ~p"/staff/b/#{branch}/statistics?tab=products&period=today")
+    assert subscribers.() == 1
+
+    role |> Ecto.Changeset.change(permissions: []) |> Delivest.Repo.update!()
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :role_updated)
+    assert_redirect(view)
+    assert subscribers.() == 0
+  end
+
   test "shows sales, products and categories of the branch", %{conn: conn} do
     {conn, branch} = login(conn, ["statistics.read"])
     category = insert(:category, name: "Горячее")
@@ -135,37 +160,18 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     refute has_element?(view, "#statistics-heatmap-detail tbody a")
   end
 
-  test "network heatmap links only to an explicitly selected accessible branch", %{conn: conn} do
-    {conn, _active_branch} = login(conn, ["statistics.read", "statistics.network", "orders.read"])
+  test "network overview ignores a requested branch", %{conn: conn} do
+    {conn, _active_branch} = login(conn, ["statistics.read", "franchise.read", "orders.read"])
     branch = insert(:branch)
-    inaccessible_branch = insert(:branch)
     staff = Delivest.Repo.get!(Delivest.Identity.Staff, Plug.Conn.get_session(conn, "staff_id"))
     insert(:staff_branch, staff: staff, branch: branch)
 
-    {from, _to} = Delivest.Analytics.OrderHeatmap.default_period(:network)
-    date = Date.to_iso8601(from)
-    cell = %{"day" => "1", "hour" => "12"}
+    {:ok, view, _} = live(conn, ~p"/staff/network")
+    assert has_element?(view, "#statistics-sales-detail")
+    refute has_element?(view, "#statistics-heatmap-detail")
 
-    {:ok, view, _} = live(conn, ~p"/staff/statistics?tab=overview")
-    render_hook(view, "heatmap_detail", cell)
-    assert has_element?(view, "#statistics-heatmap-detail tbody tr")
-    refute has_element?(view, "#statistics-heatmap-detail tbody a")
-
-    render_patch(view, ~p"/staff/statistics?tab=overview&heatmap_branch=#{branch.id}")
-    render_hook(view, "heatmap_detail", cell)
-
-    query = %{"period" => "custom", "date_from" => date, "date_to" => date, "hour" => "12"}
-    path = ~p"/staff/b/#{branch}/orders?#{query}"
-    assert has_element?(view, "#statistics-heatmap-detail tbody a[href='#{path}']", date)
-
-    render_patch(
-      view,
-      ~p"/staff/statistics?tab=overview&heatmap_branch=#{inaccessible_branch.id}"
-    )
-
-    render_hook(view, "heatmap_detail", cell)
-    assert has_element?(view, "#statistics-heatmap-detail tbody tr")
-    refute has_element?(view, "#statistics-heatmap-detail tbody a")
+    assert {:error, {:redirect, %{to: "/staff/network?"}}} =
+             live(conn, "/staff/network?heatmap_branch=#{branch.id}")
   end
 
   test "overview rejects partial-week heatmap date range", %{conn: conn} do
@@ -510,6 +516,45 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     refute has_element?(lv, "h2", "Products sold")
   end
 
+  test "network statistics accept franchise reader without local branch rights and reject legacy flag",
+       %{conn: conn} do
+    branch = insert(:branch)
+    branch.id |> order_fixture(price: 12_000) |> completed()
+    reader = insert(:staff, role: insert(:role, permissions: ["franchise.read"]))
+    reader_conn = init_test_session(recycle(conn), %{"staff_id" => reader.id})
+
+    {:ok, view, _} = live(reader_conn, ~p"/staff/network?period=today")
+    assert :sys.get_state(view.pid).socket.assigns.overview.summary.revenue == 12_000
+    assert "orders" in :sys.get_state(view.pid).socket.assigns.visible_tabs
+    {:ok, orders_view, _} = live(reader_conn, ~p"/staff/network/orders?period=today")
+    assert has_element?(orders_view, "#statistics-order-rows")
+    refute has_element?(orders_view, "#statistics-order-rows a[href^='/staff/b/']")
+    assert {:error, {:redirect, _}} = live(reader_conn, ~p"/staff/b/#{branch}/statistics")
+
+    legacy =
+      insert(:staff,
+        role:
+          insert(:role, permissions: ["statistics.read", "statistics.network", "finance.read"])
+      )
+
+    insert(:staff_branch, staff: legacy, branch: branch)
+    legacy_conn = init_test_session(recycle(conn), %{"staff_id" => legacy.id})
+    assert {:error, {:redirect, _}} = live(legacy_conn, ~p"/staff/statistics")
+    assert {:ok, _, _} = live(legacy_conn, ~p"/staff/b/#{branch}/statistics")
+  end
+
+  test "revoking franchise read closes an open network statistics page", %{conn: conn} do
+    role = insert(:role, permissions: ["franchise.read"])
+    staff = insert(:staff, role: role)
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+    {:ok, view, _} = live(conn, ~p"/staff/network")
+
+    role |> Ecto.Changeset.change(permissions: []) |> Delivest.Repo.update!()
+    Cachex.del(:staff_cache, staff.id)
+    send(view.pid, :role_updated)
+    assert_redirect(view)
+  end
+
   test "requires the statistics.read permission", %{conn: conn} do
     {conn, branch} = login(conn, ["orders.read"])
     dashboard = ~p"/staff/b/#{branch}/dashboard"
@@ -598,10 +643,10 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     assert query["compare_to"] == "2026-10-07"
   end
 
-  test "network sales includes only authorized branches without optional feature gates", %{
+  test "network sales includes every branch without optional feature gates", %{
     conn: conn
   } do
-    {conn, first} = login(conn, ["statistics.read", "statistics.network"])
+    {conn, first} = login(conn, ["statistics.read", "franchise.read"])
     second = insert(:branch)
     other = insert(:branch)
     staff_id = Plug.Conn.get_session(conn, "staff_id")
@@ -615,46 +660,33 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     second.id |> order_fixture(price: 20_000) |> completed()
     other.id |> order_fixture(price: 90_000) |> completed()
 
-    {:ok, view, _} = live(conn, ~p"/staff/statistics?tab=overview&period=today")
+    {:ok, view, _} = live(conn, ~p"/staff/network?period=today")
 
-    assert has_element?(view, "#statistics-overview-branches")
+    assert has_element?(view, "#network-sales-branches")
     refute has_element?(view, "#statistics-network-branch")
-    assert :sys.get_state(view.pid).socket.assigns.overview.summary.revenue == 30_000
+    assert :sys.get_state(view.pid).socket.assigns.overview.summary.revenue == 120_000
 
     assert {:error, {:redirect, %{to: selected_path}}} =
              live(conn, ~p"/staff/statistics?period=today&branch_id=#{second.id}")
 
     assert selected_path == "/staff/b/#{second.slug}/statistics?period=today"
 
-    {:ok, selected, _} = live(conn, selected_path)
+    {:ok, selected, _} = live(conn, ~p"/staff/b/#{second}/statistics?period=today")
     assert :sys.get_state(selected.pid).socket.assigns.overview.summary.revenue == 20_000
 
     assert {:error, {:redirect, %{to: safe_path}}} =
              live(conn, ~p"/staff/statistics?period=today&branch_id=#{other.id}")
 
-    assert safe_path == "/staff/statistics?period=today"
+    assert safe_path == "/staff"
 
-    render_patch(
-      view,
-      ~p"/staff/statistics?period=today&branch_ids[]=#{first.id}&branch_ids[]=#{other.id}"
-    )
-
-    assert :sys.get_state(view.pid).socket.assigns.overview.summary.revenue == 30_000
-    render_patch(view, ~p"/staff/statistics?period=today&branch_ids=invalid")
-    assert :sys.get_state(view.pid).socket.assigns.overview.summary.revenue == 30_000
-
-    for query <- ["branch_ids[x]=invalid"] do
-      render_patch(view, "/staff/statistics?period=today&" <> query)
-      assert :sys.get_state(view.pid).socket.assigns.overview.summary.revenue == 30_000
-    end
-
-    for query <- ["branch_id[]=invalid", "branch_id[x]=invalid"] do
-      assert {:error, {:redirect, %{to: "/staff/statistics?period=today"}}} =
+    for query <- [
+          "branch_ids[]=#{first.id}&branch_ids[]=#{other.id}",
+          "branch_ids=invalid",
+          "branch_ids[x]=invalid"
+        ] do
+      assert {:error, {:redirect, %{to: "/staff"}}} =
                live(conn, "/staff/statistics?period=today&" <> query)
     end
-
-    render_patch(view, ~p"/staff/statistics?period=today")
-    assert :sys.get_state(view.pid).socket.assigns.overview.summary.revenue == 30_000
   end
 
   test "branch report URLs cannot grant access to an unassigned branch", %{conn: conn} do
@@ -735,7 +767,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     assert {:ok, _} =
              Delivest.Features.configure("analytics_franchise", :franchise, true, actor: "host")
 
-    {:ok, view, _} = live(conn, ~p"/staff/statistics?tab=overview&period=today")
+    {:ok, view, _} = live(conn, ~p"/staff/network?period=today")
     send(view.pid, :kitchen_tick)
     send(view.pid, {:branch_orders_changed, branch.id})
     send(view.pid, {:kitchen_presence, branch.id})
@@ -746,23 +778,16 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
     assert state.socket.assigns.kitchen_status == nil
     assert state.socket.assigns.kitchen_late_orders == []
     refute Map.has_key?(state.socket.assigns.flash, "info")
-    assert has_element?(view, "#statistics-overview")
-    assert has_element?(view, "#statistics-overview-sales-plot[data-chart]")
-    assert has_element?(view, "#statistics-delivery-quality-chart[data-chart]")
-    assert has_element?(view, "#statistics-delivery-quality-data")
-    view |> element("#statistics-delivery-quality-data tbody button") |> render_click()
-    assert has_element?(view, "#statistics-delivery-quality-detail")
-
-    view
-    |> element("#statistics-delivery-quality-sheet-sheet [data-sheet-close]")
-    |> render_click()
-
-    refute has_element?(view, "#statistics-delivery-quality-detail")
+    assert has_element?(view, "#statistics-sales-detail")
+    assert has_element?(view, "#statistics-sales-charts [data-chart]")
+    assert has_element?(view, "#network-products-detail")
+    assert has_element?(view, "#network-categories-detail")
+    assert has_element?(view, "#network-branches-detail")
 
     assert render_click(view, "overdue_confirm", %{"id" => Ecto.UUID.generate()}) =~
              "Permission denied"
 
-    assert has_element?(view, "#statistics-overview")
+    assert has_element?(view, "#statistics-sales-detail")
   end
 
   test "automatic refresh advances relative periods after local midnight without resetting drafts",

@@ -82,8 +82,22 @@ defmodule Delivest.Couriers.CashTest do
     delivered(ctx, :cash, 500)
     Couriers.subscribe(ctx.branch.id)
 
+    assert {:error, :settlement_mismatch} =
+             Couriers.settle(ctx.operator, ctx.branch.id, ctx.courier.id, %{
+               cash: 400,
+               card: 0,
+               orders: 1
+             })
+
+    assert Repo.aggregate(Settlement, :count, :id) == 0
+    assert %{cash: 500, orders: 1} = Couriers.balance(ctx.branch.id, ctx.courier.id)
+
     assert {:ok, %Settlement{cash_amount: 500, card_amount: 0, orders_count: 1}} =
-             Couriers.settle(ctx.operator, ctx.branch.id, ctx.courier.id)
+             Couriers.settle(ctx.operator, ctx.branch.id, ctx.courier.id, %{
+               cash: 500,
+               card: 0,
+               orders: 1
+             })
 
     assert_receive {:deliveries_changed, _branch_id}
     assert %{cash: 0, orders: 0} = Couriers.balance(ctx.branch.id, ctx.courier.id)

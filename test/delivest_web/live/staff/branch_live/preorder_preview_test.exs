@@ -88,6 +88,8 @@ defmodule DelivestWeb.Staff.BranchLive.PreorderPreviewTest do
     view
     |> with_target(String.to_integer(target))
     |> render_change("validate", %{
+      "draft_generation" => hidden_value(view, "draft_generation"),
+      "draft_context" => hidden_value(view, "draft_context"),
       "branch_form" => %{"fulfillment" => %{"preorder_enabled" => "false"}},
       "preorder_draft" => %{"preorder_days" => "11", "preorder_when_closed" => "false"}
     })
@@ -102,6 +104,11 @@ defmodule DelivestWeb.Staff.BranchLive.PreorderPreviewTest do
     change_preorders(view, %{preorder_enabled: "true"})
     assert has_element?(view, @days_input <> "[value='11']")
     assert has_element?(view, @outside_hours_input <> ":not([checked])")
+  end
+
+  defp hidden_value(view, name) do
+    [_, value] = Regex.run(~r/name="#{name}" value="([^"]+)"/, render(view))
+    value
   end
 
   test "intake changes update the preview without resetting its draft", %{

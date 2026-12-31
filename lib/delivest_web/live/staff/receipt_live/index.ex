@@ -7,6 +7,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
   alias Delivest.{Fiscal, Identity}
   alias Delivest.Integrations.StaffAccess
   alias Delivest.Fiscal.Receipt
+  alias DelivestWeb.Staff.PaginationPolicy
 
   on_mount {DelivestWeb.Hooks.Permission, "orders.read"}
 
@@ -17,7 +18,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
     do: {:ok, assign(socket, page_title: gettext("Receipts"))}
 
   @impl true
-  def handle_params(params, _url, socket) do
+  def handle_params(params, url, socket) do
     status = if params["status"] in @filters, do: String.to_existing_atom(params["status"])
 
     query =
@@ -27,13 +28,22 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
 
     {receipts, pagination} = Fiscal.list_branch_page(socket.assigns.current_branch.id, query)
 
-    {:noreply,
-     assign(socket,
-       status: status,
-       query: query,
-       pagination: pagination,
-       receipts: receipts
-     )}
+    if (is_binary(params["page"]) and to_string(pagination.page) != params["page"]) or
+         (is_binary(params["page_size"]) and
+            to_string(pagination.page_size) != params["page_size"]) do
+      {:noreply,
+       push_patch(socket,
+         to: PaginationPolicy.canonical_url(url, pagination.page, pagination.page_size)
+       )}
+    else
+      {:noreply,
+       assign(socket,
+         status: status,
+         query: query,
+         pagination: pagination,
+         receipts: receipts
+       )}
+    end
   end
 
   @impl true
@@ -68,7 +78,7 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
       )
 
     ~H"""
-    <.page_toolbar id="receipts-toolbar" title={gettext("Receipts")}>
+    <.page_toolbar id="receipts-toolbar">
       <:filters>
         <div class="flex min-w-0 flex-wrap items-center gap-2 min-[800px]:flex-nowrap">
           <div class="staff-tabs staff-tabs-box max-w-64 shrink-0 flex-nowrap overflow-x-auto">
@@ -126,18 +136,20 @@ defmodule DelivestWeb.Staff.ReceiptLive.Index do
         </div>
       </:filters>
       <:more_actions :if={@show_fiscal or @show_printing}>
-        <.link
+        <.button
           :if={@show_fiscal}
+          variant="outline"
           id="receipts-fiscal-setup"
           navigate={~p"/staff/b/#{@current_branch}/integrations/fiscal"}
-          class="staff-button staff-button-ghost staff-button-sm justify-start"
-        >{gettext("Branch fiscal settings")}</.link>
-        <.link
+          class="staff-button-sm justify-start"
+        >{gettext("Branch fiscal settings")}</.button>
+        <.button
           :if={@show_printing}
+          variant="outline"
           id="receipts-network-templates"
           navigate={~p"/staff/franchise/printing"}
-          class="staff-button staff-button-ghost staff-button-sm justify-start"
-        >{gettext("Network print templates")}</.link>
+          class="staff-button-sm justify-start"
+        >{gettext("Network print templates")}</.button>
       </:more_actions>
     </.page_toolbar>
     """

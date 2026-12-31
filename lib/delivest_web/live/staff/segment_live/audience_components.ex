@@ -23,16 +23,17 @@ defmodule DelivestWeb.Staff.SegmentLive.AudienceComponents do
       </:col>
       <:col :let={{condition, _index}} label="Значение">{condition_value(condition)}</:col>
       <:action :let={{condition, index}} :if={@editable}>
-        <button
+        <.button
+          variant="icon"
           type="button"
           phx-click="remove_condition"
           phx-value-index={index}
-          class="staff-button staff-button-ghost staff-icon-button text-error"
+          class="text-error"
           aria-label={"Убрать условие: #{metric_label(condition["metric"])}"}
           title="Убрать условие"
         >
           <.icon name="hero-trash" class="size-4" />
-        </button>
+        </.button>
       </:action>
     </.table>
     """

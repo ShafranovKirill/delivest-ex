@@ -2,8 +2,8 @@ defmodule DelivestWeb.Staff.IntegrationLive.HealthComponent do
   use DelivestWeb, :live_component
 
   alias Delivest.Identity
+  alias Delivest.Integrations
   alias Delivest.Integrations.Health
-  alias Delivest.Integrations.Health.Status
   alias DelivestWeb.Staff.IntegrationLive.{Presentation, StateComponents}
 
   @impl true
@@ -22,7 +22,7 @@ defmodule DelivestWeb.Staff.IntegrationLive.HealthComponent do
   @impl true
   def handle_event("check", _params, socket) do
     case Health.check_as(socket.assigns.staff, socket.assigns.provider, socket.assigns.branch_id) do
-      {:ok, %Status{}} ->
+      {:ok, %{provider: _, branch_id: _}} ->
         context = refresh_health(socket.assigns.context, socket.assigns.branch_id)
         {:noreply, assign(socket, state: Presentation.state(socket.assigns.provider, context))}
 
@@ -41,10 +41,10 @@ defmodule DelivestWeb.Staff.IntegrationLive.HealthComponent do
   end
 
   defp refresh_health(context, nil),
-    do: %{context | health: Presentation.context(nil).health}
+    do: %{context | health: Integrations.for_network()}
 
   defp refresh_health(context, branch_id),
-    do: %{context | health: Health.for_branch(branch_id)}
+    do: %{context | health: Integrations.for_branch(branch_id)}
 
   @impl true
   def render(assigns) do
@@ -57,17 +57,18 @@ defmodule DelivestWeb.Staff.IntegrationLive.HealthComponent do
         can_recover={Identity.can?(@staff, "orders.update")}
       >
         <:action>
-          <button
+          <.button
             :if={@checkable?}
+            variant="outline"
             id={"#{@id}-check"}
             type="button"
-            class="staff-button staff-button-sm"
+            class="staff-button-sm"
             phx-click="check"
             phx-target={@myself}
             phx-disable-with={gettext("Checking...")}
           >
             <.icon name="hero-signal" class="size-4" /> {gettext("Check the connection")}
-          </button>
+          </.button>
         </:action>
       </StateComponents.summary>
     </div>

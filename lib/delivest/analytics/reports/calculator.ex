@@ -4,8 +4,10 @@ defmodule Delivest.Analytics.Reports.Calculator do
   alias Delivest.{LocalTime, Repo}
   alias Delivest.Analytics.Reports.OrderedFunnel
 
-  def calculate("analytics_funnel", branch_id, day) do
-    {start_at, end_at} = bounds(branch_id, day)
+  def calculate(feature, branch_id, day, zone \\ nil)
+
+  def calculate("analytics_funnel", branch_id, day, zone) do
+    {start_at, end_at} = bounds(branch_id, day, zone)
 
     stages = OrderedFunnel.calculate(branch_id, start_at, end_at)
 
@@ -92,15 +94,15 @@ defmodule Delivest.Analytics.Reports.Calculator do
       ]
   end
 
-  def calculate("analytics_extended", branch_id, day) do
-    {start_at, end_at} = bounds(branch_id, day)
+  def calculate("analytics_extended", branch_id, day, zone) do
+    {start_at, end_at} = bounds(branch_id, day, zone)
 
     channels =
       Repo.query!(
         """
         WITH daily AS (
           SELECT o.id,o.source,o.status,o.total_amount,r.verified_client_id,r.owner_kind
-          FROM orders o JOIN analytics_order_identities r ON r.order_id=o.id
+          FROM orders o LEFT JOIN analytics_order_identities r ON r.order_id=o.id
           WHERE o.branch_id=$1::text::uuid AND o.inserted_at >= $2 AND o.inserted_at < $3 AND o.deleted_at IS NULL
         ), refunds AS (
           SELECT f.order_id, sum(f.amount)::bigint amount FROM order_refunds f
@@ -112,7 +114,7 @@ defmodule Delivest.Analytics.Reports.Calculator do
           count(*) FILTER (WHERE d.status='cancelled')::bigint,
           count(DISTINCT d.verified_client_id) FILTER (WHERE d.status='completed')::bigint,
           count(*) FILTER (WHERE d.owner_kind='client')::bigint,
-          count(*) FILTER (WHERE d.owner_kind='unknown')::bigint,
+          count(*) FILTER (WHERE d.owner_kind='unknown' OR d.owner_kind IS NULL)::bigint,
           COALESCE(sum(f.amount) FILTER (WHERE d.status='completed'),0)::bigint
         FROM daily d LEFT JOIN refunds f ON f.order_id=d.id
         GROUP BY COALESCE(d.source, 'unknown')
@@ -147,10 +149,18 @@ defmodule Delivest.Analytics.Reports.Calculator do
     channel_rows
   end
 
-  def calculate("analytics_links", _branch_id, _day), do: []
+  def calculate("analytics_links", _branch_id, _day, _zone), do: []
 
-  def link_batch(branch_id, day, after_id, limit, preserve_clicks?) do
-    {start_at, end_at} = bounds(branch_id, day)
+  def link_batch(
+        branch_id,
+        day,
+        after_id,
+        limit,
+        preserve_clicks?,
+        zone \\ nil,
+        feature \\ "analytics_links"
+      ) do
+    {start_at, end_at} = bounds(branch_id, day, zone)
 
     Repo.query!(
       """
@@ -169,7 +179,7 @@ defmodule Delivest.Analytics.Reports.Calculator do
         UNION
         SELECT r.key::uuid FROM analytics_report_states s
         JOIN analytics_report_rows r ON r.snapshot_id=s.snapshot_id
-        WHERE $6::boolean AND s.feature='analytics_links' AND s.branch_id=$1::text::uuid
+        WHERE $6::boolean AND s.feature=$8 AND s.branch_id=$1::text::uuid
           AND s.day=$7 AND r.dimension='link' AND r.key::uuid > $4::text::uuid
         ORDER BY link_id LIMIT $5
       ), clicks AS (
@@ -201,7 +211,7 @@ defmodule Delivest.Analytics.Reports.Calculator do
         SELECT r.key::uuid link_id,(r.counts->>'clicks')::bigint clicks
         FROM analytics_report_states s JOIN analytics_report_rows r ON r.snapshot_id=s.snapshot_id
         JOIN ids i ON i.link_id=r.key::uuid
-        WHERE $6::boolean AND s.feature='analytics_links' AND s.branch_id=$1::text::uuid
+        WHERE $6::boolean AND s.feature=$8 AND s.branch_id=$1::text::uuid
           AND s.day=$7 AND r.dimension='link'
       )
       SELECT i.link_id::text,
@@ -214,7 +224,7 @@ defmodule Delivest.Analytics.Reports.Calculator do
       LEFT JOIN previous p ON p.link_id=i.link_id
       ORDER BY i.link_id
       """,
-      [branch_id, start_at, end_at, after_id, limit, preserve_clicks?, day]
+      [branch_id, start_at, end_at, after_id, limit, preserve_clicks?, day, feature]
     ).rows
     |> Enum.map(fn [id, clicks, first_sources, created, completed, revenue, cancelled, refunded] ->
       row("links", "link", id, %{
@@ -229,8 +239,8 @@ defmodule Delivest.Analytics.Reports.Calculator do
     end)
   end
 
-  def customer_batch(branch_id, day, after_id, limit) do
-    {start_at, end_at} = bounds(branch_id, day)
+  def customer_batch(branch_id, day, after_id, limit, zone \\ nil) do
+    {start_at, end_at} = bounds(branch_id, day, zone)
 
     Repo.query!(
       """
@@ -274,8 +284,8 @@ defmodule Delivest.Analytics.Reports.Calculator do
     end)
   end
 
-  defp bounds(branch_id, day) do
-    zone = LocalTime.timezone(branch_id)
+  defp bounds(branch_id, day, zone) do
+    zone = zone || LocalTime.timezone(branch_id)
     {LocalTime.start_of_day_utc(day, zone), LocalTime.start_of_day_utc(Date.add(day, 1), zone)}
   end
 

@@ -5,6 +5,7 @@ defmodule Delivest.Marketing.ReportTest do
   alias Delivest.{Features, Marketing, Repo}
   alias Delivest.Background.Schedule
   alias Delivest.Marketing.{Policy, Report}
+  alias Delivest.Marketing.Report.Comparison
   alias Delivest.Oms.{Cart, Order, OrderTransition}
   alias Delivest.Segments.Segment
 
@@ -131,6 +132,41 @@ defmodule Delivest.Marketing.ReportTest do
     assert {:ok, %{id: ^id, status: :pending}} = Report.recalculate(policy, %{})
     assert {:ok, %{id: ^id, status: :pending}} = Report.status(policy, id)
     assert {:ok, %{id: ^id, status: :pending}} = Report.recalculate(policy, %{})
+  end
+
+  test "unassigned branch filter is rejected before registering work", %{policy: policy} do
+    unrelated = insert(:branch)
+    before_count = Repo.aggregate(Oban.Job, :count)
+
+    assert {:error, :invalid_report_filters} =
+             Report.request(policy, %{branch_id: unrelated.id})
+
+    assert {:error, :invalid_report_filters} =
+             Report.compare([policy], %{branch_id: unrelated.id})
+
+    assert Repo.aggregate(Oban.Job, :count) == before_count
+  end
+
+  test "deleted comparison is stale work and publishes no rows", %{context: context} do
+    activate_context(context)
+    before_clients = Repo.query!("SELECT count(*) FROM marketing_report_comparison_clients").rows
+    before_daily = Repo.query!("SELECT count(*) FROM marketing_report_comparison_daily").rows
+
+    comparison = %{
+      id: Ecto.UUID.dump!(Ecto.UUID.generate()),
+      member_ids: [],
+      member_as_of: %{},
+      cursor_id: nil,
+      requested_at: DateTime.utc_now(:microsecond)
+    }
+
+    assert :ok = Comparison.process_comparison(comparison, context)
+
+    assert Repo.query!("SELECT count(*) FROM marketing_report_comparison_clients").rows ==
+             before_clients
+
+    assert Repo.query!("SELECT count(*) FROM marketing_report_comparison_daily").rows ==
+             before_daily
   end
 
   test "empty report is pending until bounded background publication", %{

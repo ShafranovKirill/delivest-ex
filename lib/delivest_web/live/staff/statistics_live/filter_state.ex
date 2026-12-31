@@ -149,14 +149,49 @@ defmodule DelivestWeb.Staff.StatisticsLive.FilterState do
       end)
       |> Map.merge(overrides)
 
-    statistics_path(assigns, compact_query(query))
+    query =
+      if assigns.current_branch,
+        do: query,
+        else: Map.drop(query, ~w(tab branch_id branch_ids heatmap_branch))
+
+    statistics_path(assigns, compact_query(query), tab)
   end
 
-  def statistics_path(assigns, query) do
+  def statistics_path(assigns, query, tab \\ nil) do
+    query =
+      if assigns.current_branch,
+        do: query,
+        else: Map.drop(query, ~w(tab branch_id branch_ids heatmap_branch))
+
     prefix =
       if assigns.current_branch, do: "/staff/b/#{assigns.current_branch.slug}", else: "/staff"
 
-    route = if assigns.section, do: "/analytics/#{assigns.section}", else: "/statistics"
+    route =
+      if assigns.current_branch do
+        if assigns.section, do: "/analytics/#{assigns.section}", else: "/statistics"
+      else
+        case tab || assigns.tab do
+          "sales" when assigns.live_action == :network_summary ->
+            "/network"
+
+          "overview" ->
+            "/network"
+
+          "franchise" ->
+            "/network/comparison"
+
+          "cancelled" ->
+            "/network/cancellations"
+
+          value
+          when value in ~w(sales products categories orders channels sources funnel customers) ->
+            "/network/#{value}"
+
+          _ ->
+            "/network"
+        end
+      end
+
     prefix <> route <> "?" <> Plug.Conn.Query.encode(query)
   end
 end

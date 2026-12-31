@@ -10,26 +10,39 @@ defmodule DelivestWeb.Staff.StaffActiveBranchController do
 
   def all(conn, params) do
     with staff_id when is_binary(staff_id) <- get_session(conn, :staff_id),
-         {:ok, _staff} <- Identity.get_staff(staff_id, preload: [:role, :branches]) do
+         {:ok, staff} <- Identity.get_staff(staff_id, preload: [:role, :branches]),
+         true <- Identity.can_view_franchise?(staff) do
       case network_destination(params) do
         {:ok, path} ->
-          conn |> delete_session(:active_branch_id) |> redirect(to: path)
+          redirect(conn, to: path)
 
         {:choice, source} ->
           conn
-          |> put_flash(
-            :info,
-            gettext("Choose Whole franchise to leave this branch page.")
-          )
+          |> put_flash(:info, gettext("Choose Whole franchise to leave this branch page."))
           |> redirect(to: source)
 
         :error ->
           redirect(conn, to: ~p"/staff/branches/select")
       end
     else
-      _ -> redirect(conn, to: ~p"/staff/auth/login")
+      _ -> redirect(conn, to: ~p"/staff/branches/select")
     end
   end
+
+  defp network_destination(%{"from" => source} = params) do
+    case StaffBranchPath.transition(source, :network) do
+      {:ok, %{path: path}} ->
+        {:ok, path}
+
+      {:choice, %{stay: stay, overview: path}} ->
+        if params["fallback"] == "overview", do: {:ok, path}, else: {:choice, stay}
+
+      _ ->
+        :error
+    end
+  end
+
+  defp network_destination(_), do: {:ok, "/staff/network"}
 
   def set(conn, %{"branch_id" => branch_id} = params) do
     with staff_id when is_binary(staff_id) <- get_session(conn, :staff_id),
@@ -42,9 +55,17 @@ defmodule DelivestWeb.Staff.StaffActiveBranchController do
             |> put_flash(:error, KitchenAccess.message(branch))
             |> redirect(to: ~p"/staff/branches/select")
           else
-            conn
-            |> put_session(:active_branch_id, branch.id)
-            |> redirect(to: path)
+            case Identity.save_last_selected_branch(staff, branch) do
+              {:ok, _staff} ->
+                conn
+                |> put_session(:active_branch_id, branch.id)
+                |> redirect(to: path)
+
+              _ ->
+                conn
+                |> put_flash(:error, dgettext("errors", "Branch not found or access denied."))
+                |> redirect(to: ~p"/staff/branches/select")
+            end
           end
 
         {:choice, source} ->
@@ -70,21 +91,6 @@ defmodule DelivestWeb.Staff.StaffActiveBranchController do
         |> redirect(to: ~p"/staff/branches/select")
     end
   end
-
-  defp network_destination(%{"from" => source} = params) do
-    case StaffBranchPath.transition(source, :network) do
-      {:ok, %{path: path}} ->
-        {:ok, path}
-
-      {:choice, %{stay: stay, overview: path}} ->
-        if params["fallback"] == "overview", do: {:ok, path}, else: {:choice, stay}
-
-      _ ->
-        :error
-    end
-  end
-
-  defp network_destination(_), do: {:ok, "/staff/dashboard"}
 
   defp branch_destination(%{"selection" => "true", "from" => source}, branch, _staff) do
     case StaffBranchPath.selection_destination(source, branch.slug) do

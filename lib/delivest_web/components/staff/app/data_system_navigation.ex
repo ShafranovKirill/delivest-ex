@@ -34,18 +34,19 @@ defmodule DelivestWeb.Staff.DataSystemNavigation do
 
     ~H"""
     <nav
+      :if={@tabs != []}
       id="data-system-navigation"
       phx-hook="ActiveSectionNav"
       aria-label={gettext("Data and system")}
-      class="flex min-w-0 w-full flex-wrap gap-2"
+      class="staff-header-route-tabs staff-header-inner-tabs"
     >
       <.link
         :for={tab <- @tabs}
         id={"data-system-action-#{tab.id}"}
         navigate={if(tab.id == :events and @events_path, do: @events_path, else: tab.path)}
         class={[
-          "staff-button staff-button-sm staff-button-ghost shrink-0 gap-2",
-          @active == tab.id && "staff-button-active"
+          "staff-header-route-tab shrink-0 gap-2",
+          @active == tab.id && "staff-tab-active"
         ]}
         aria-current={@active == tab.id && "page"}
       >
