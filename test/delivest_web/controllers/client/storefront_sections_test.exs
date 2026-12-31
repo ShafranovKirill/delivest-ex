@@ -508,6 +508,74 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
            |> json_response(404)
   end
 
+  test "menu retries an unannounced branches change before committing", %{conn: conn} do
+    branch = insert(:branch, is_active: true)
+    assert_dependency_retry(conn, branch.id, "menu", ~s(FROM "product_stops"), {"branches", "*"})
+  end
+
+  test "stories retry an unannounced menu change before committing", %{conn: conn} do
+    branch = insert(:branch, is_active: true)
+    assert_dependency_retry(conn, branch.id, "stories", ~s(FROM "stocks"), {"menu", branch.id})
+  end
+
+  defp assert_dependency_retry(conn, id, section, source, {dependency, scope}) do
+    refresh_worker()
+    path = "/client/storefront/v1/sections/#{section}?branch_id=#{id}&locale=ru"
+    old = conn |> get(path) |> json_response(200) |> Map.fetch!("revision")
+
+    key = fn
+      "menu", revision -> {:menu, id, "ru", revision}
+      "stories", revision -> {:stories, id, revision}
+    end
+
+    assert {:ok, true} = Cachex.del(:storefront_cache, key.(section, old))
+    handler = {__MODULE__, self(), :dependency}
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        &__MODULE__.pause_projection/4,
+        {self(), source, section, :atomics.new(1, [])}
+      )
+
+    task = Task.async(fn -> conn |> recycle() |> get(path) |> json_response(200) end)
+    assert_receive {:loading, loader}, 5_000
+
+    try do
+      # Keep the ETS snapshot unchanged until retry_stale itself refreshes it.
+      Repo.query!("SELECT storefront_record_revision($1, $2)", [dependency, scope])
+    after
+      send(loader, :resume_projection)
+    end
+
+    result = Task.await(task, 10_000)
+    assert_received :checked_projection
+    assert_received :checked_projection
+    refute_received :checked_projection
+    assert result["revision"] != old
+    assert {:ok, false} = Cachex.exists?(:storefront_cache, key.(section, old))
+    assert {:ok, true} = Cachex.exists?(:storefront_cache, key.(section, result["revision"]))
+  end
+
+  @doc false
+  def pause_projection(_, _, %{query: query, params: params}, {owner, source, section, gate}) do
+    if String.contains?(query, "storefront_revision_check") and
+         match?([[^section | _], _], params),
+       do: send(owner, :checked_projection)
+
+    if String.contains?(query, source) and :atomics.compare_exchange(gate, 1, 0, 1) == :ok do
+      send(owner, {:loading, self()})
+
+      receive do
+        :resume_projection -> :ok
+      after
+        5_000 -> :ok
+      end
+    end
+  end
+
   test "a branch disabled during a section request cannot return its cached representation", %{
     conn: conn
   } do

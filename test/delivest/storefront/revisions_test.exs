@@ -105,6 +105,43 @@ defmodule Delivest.Storefront.RevisionsTest do
     end)
   end
 
+  test "a batch needs one epoch and a fresh snapshot with the same time phase", context do
+    Delivest.DataCase.setup_sandbox(context)
+    scope = Ecto.UUID.generate()
+    :ok = Revisions.sync()
+    table = :storefront_revisions_snapshot
+    [snapshot] = :ets.lookup(table, :snapshot)
+    on_exit(fn -> :ets.insert(table, snapshot) end)
+    {:snapshot, _, boundaries, epoch, _} = snapshot
+    zero = "#{epoch}:0:0:0"
+    dependencies = [{"missing", "*", zero}, {"missing", scope, zero}]
+    refute Revisions.db_matches?([])
+    assert Revisions.db_matches?(dependencies)
+
+    :ets.update_element(table, :snapshot, {5, System.monotonic_time(:millisecond) - 30_000})
+    refute Revisions.db_matches?(dependencies)
+    :ets.insert(table, snapshot)
+    :ets.update_element(table, :snapshot, {3, Map.put(boundaries, {"missing", scope}, [1])})
+    refute Revisions.db_matches?(dependencies)
+    assert Revisions.db_matches?("missing", scope, "#{epoch}:0:0:1")
+    :ets.insert(table, snapshot)
+
+    Repo.query!("SELECT storefront_record_revision('missing', '*')")
+    refute Revisions.db_matches?(dependencies)
+    :ok = Revisions.sync()
+    dependencies = [{"missing", "*", "#{epoch}:1:0:0"}, {"missing", scope, "#{epoch}:1:0:0"}]
+    assert Revisions.db_matches?(dependencies)
+
+    # Shadow the singleton only in this sandbox transaction.
+    Repo.query!("CREATE TEMP TABLE storefront_epoch (epoch text PRIMARY KEY) ON COMMIT DROP")
+    Repo.query!("SET LOCAL search_path = pg_temp, public")
+    refute Revisions.db_matches?(dependencies)
+    Repo.query!("INSERT INTO storefront_epoch VALUES ('changed')")
+    refute Revisions.db_matches?(dependencies)
+    Repo.query!("INSERT INTO storefront_epoch VALUES ($1)", [epoch])
+    refute Revisions.db_matches?(dependencies)
+  end
+
   test "independent transactions and compaction preserve the effective revision" do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
       scope = Ecto.UUID.generate()
@@ -127,12 +164,18 @@ defmodule Delivest.Storefront.RevisionsTest do
         assert revision(scope) == 2
 
         assert pending(scope) == 2
+        :ok = Revisions.sync()
+        {:ok, global} = Revisions.current("menu")
+        {:ok, local} = Revisions.current("menu", scope)
+        dependencies = [{"menu", "*", global}, {"menu", scope, local}]
+        assert Revisions.db_matches?(dependencies)
         assert {:ok, 1} = Revisions.compact(1)
         assert revision(scope) == 2
         assert {:ok, compacted} = Revisions.compact(10_000)
         assert compacted >= 1
         assert pending(scope) == 0
         assert revision(scope) == 2
+        assert Revisions.db_matches?(dependencies)
       after
         Postgrex.query(first, "ROLLBACK", [])
         Postgrex.query(second, "ROLLBACK", [])

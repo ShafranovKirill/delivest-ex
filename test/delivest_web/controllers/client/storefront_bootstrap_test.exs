@@ -268,6 +268,45 @@ defmodule DelivestWeb.Client.StorefrontBootstrapTest do
     assert Repo.get!(Delivest.Oms.Cart, cart.id).client_id == nil
   end
 
+  test "cold projections check each full key once and warm bootstrap skips revision queries", %{
+    conn: conn
+  } do
+    branch = insert(:branch, is_active: true)
+    id = branch.id
+    refresh_worker()
+    path = "/client/storefront/v1/bootstrap?slug=#{branch.slug}&locale=ru"
+    handler = {__MODULE__, self(), :revision_checks}
+
+    :ok = :telemetry.attach(handler, [:delivest, :repo, :query], &__MODULE__.record_sql/4, self())
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    assert conn |> get(path) |> json_response(200)
+    assert_received {:check, [["branches"], ["*"]]}
+    assert_received {:check, [["franchise"], ["*"]]}
+    assert_received {:check, [["menu", "branches"], [^id, "*"]]}
+    assert_received {:check, [["stories", "menu", "branches"], [^id, ^id, "*"]]}
+    assert_received {:check, [["advertising"], [^id]]}
+    refute_received {:check, _}
+
+    assert conn |> recycle() |> get(path) |> json_response(200)
+    refute_received {:check, _}
+
+    Cachex.clear(:storefront_cache)
+    menu_path = "/client/storefront/v1/sections/menu?branch_id=#{id}&locale=ru"
+    assert conn |> recycle() |> get(menu_path) |> json_response(200)
+    assert_received {:check, [["branches"], ["*"]]}
+    assert_received {:check, [["menu", "branches"], [^id, "*"]]}
+    refute_received {:check, _}
+  end
+
+  @doc false
+  def record_sql(_, _, metadata, owner) do
+    query = metadata[:query] || ""
+
+    if String.contains?(query, "storefront_revision_check"),
+      do: send(owner, {:check, metadata.params})
+  end
+
   test "warm public bootstrap performs no application SQL", %{conn: conn} do
     branch = insert(:branch, is_active: true)
     refresh_revisions()
