@@ -64,7 +64,11 @@ defmodule DelivestWeb.StaffProfileMenu do
         </li>
         <li role="separator" class="staff-menu-separator"></li>
         <li role="none" class="staff-menu-preference">
-          <div class="staff-menu-segments staff-menu-languages" role="group" aria-label={gettext("Language")}>
+          <div
+            class="staff-menu-segments staff-menu-languages"
+            role="group"
+            aria-label={gettext("Language")}
+          >
             <span :if={@current_locale == "ru"} lang="ru" aria-current="true">Русский</span>
             <.link :if={@current_locale != "ru"} href={~p"/locale/ru"} lang="ru">Русский</.link>
             <span :if={@current_locale == "en"} lang="en" aria-current="true">English</span>
@@ -72,13 +76,19 @@ defmodule DelivestWeb.StaffProfileMenu do
           </div>
         </li>
         <li role="none" class="staff-menu-preference">
-          <div class="staff-menu-segments staff-menu-themes" role="group" aria-label={gettext("Theme")}>
+          <div
+            class="staff-menu-segments staff-menu-themes"
+            role="group"
+            aria-label={gettext("Theme")}
+          >
             <button
-              :for={{mode, icon, label} <- [
-                {"system", "hero-computer-desktop", gettext("System")},
-                {"dark", "hero-moon", gettext("Dark Mode")},
-                {"light", "hero-sun", gettext("Light Mode")}
-              ]}
+              :for={
+                {mode, icon, label} <- [
+                  {"system", "hero-computer-desktop", gettext("System")},
+                  {"dark", "hero-moon", gettext("Dark Mode")},
+                  {"light", "hero-sun", gettext("Light Mode")}
+                ]
+              }
               id={"header-theme-#{mode}"}
               type="button"
               aria-label={label}
@@ -97,7 +107,9 @@ defmodule DelivestWeb.StaffProfileMenu do
         <li :if={can?(@current_staff, "orders.read")} role="none" class="staff-menu-control">
           <DelivestWeb.OrderSoundToggle.order_sound_toggle />
         </li>
-        <li role="none" class="staff-menu-control"><DelivestWeb.StaffPushToggle.staff_push_toggle id="header-push-toggle" /></li>
+        <li role="none" class="staff-menu-control">
+          <DelivestWeb.StaffPushToggle.staff_push_toggle id="header-push-toggle" />
+        </li>
         <li role="separator" class="staff-menu-separator"></li>
         <li role="none" class="staff-menu-control">
           <.link
