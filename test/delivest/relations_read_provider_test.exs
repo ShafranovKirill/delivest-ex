@@ -7,6 +7,7 @@ defmodule Delivest.RelationsReadProviderTest do
 
   @branch "11111111-1111-4111-8111-111111111111"
   @product "22222222-2222-4222-8222-222222222222"
+  @other_branch "33333333-3333-4333-8333-333333333333"
   @key {:ownership, :branch_products}
 
   defmodule RepoStub do
@@ -77,8 +78,8 @@ defmodule Delivest.RelationsReadProviderTest do
              })
   end
 
-  test "overflow fails without returning a partial group" do
-    Process.put(:relation_rows, List.duplicate({@branch, @product}, 4097))
+  test "overflow takes precedence over duplicate target validation" do
+    Process.put(:relation_rows, List.duplicate(@product, 4097))
     assert {:error, :unavailable} = Reads.grouped(RepoStub, @key, [@branch])
   end
 
@@ -99,15 +100,44 @@ defmodule Delivest.RelationsReadProviderTest do
         "22222222-2222-4222-8222-" <> String.pad_leading(Integer.to_string(i), 12, "0")
       end
 
-    Process.put(:relation_rows, Enum.map(ids, &{@branch, &1}))
+    Process.put(:relation_rows, ids)
     assert {:ok, %{{:branch, @branch} => targets}} = Reads.grouped(RepoStub, @key, [@branch])
     assert targets == Enum.map(ids, &{:product, &1})
   end
 
-  test "malformed database rows and storage failures are explicit errors" do
-    Process.put(:relation_rows, [{@branch, @product}, {@branch, @product}])
-    assert {:error, :invalid_reply} = Reads.grouped(RepoStub, @key, [@branch])
+  test "a single source requires canonical scalar targets in strictly increasing order" do
+    for rows <- [
+          ["AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"],
+          [{@branch, @product}],
+          [@product, @branch],
+          [@product, @product]
+        ] do
+      Process.put(:relation_rows, rows)
+      assert {:error, :invalid_reply} = Reads.grouped(RepoStub, @key, [@branch])
+    end
+  end
 
+  test "a single product returns ordered branch owners" do
+    Process.put(:relation_rows, [@branch, @other_branch])
+
+    assert Reads.grouped(RepoStub, {:ownership, :product_owners}, [@product]) ==
+             {:ok, %{{:product, @product} => [{:branch, @branch}, {:branch, @other_branch}]}}
+  end
+
+  test "multiple sources retain empty groups and reject pairs outside the request" do
+    branches = [@other_branch, @branch]
+    Process.put(:relation_rows, [{@branch, @product}])
+
+    assert Reads.grouped(RepoStub, @key, branches) ==
+             {:ok,
+              %{{:branch, @branch} => [{:product, @product}], {:branch, @other_branch} => []}}
+
+    foreign_branch = "44444444-4444-4444-8444-444444444444"
+    Process.put(:relation_rows, [{@branch, @product}, {foreign_branch, @product}])
+    assert {:error, :invalid_reply} = Reads.grouped(RepoStub, @key, branches)
+  end
+
+  test "malformed database rows and storage failures are explicit errors" do
     older = "11111111-1111-4111-8111-111111111111"
     Process.put(:relation_union_rows, [@product, older])
     assert {:error, :invalid_reply} = Reads.union(RepoStub, @key, [@branch])
@@ -121,7 +151,7 @@ defmodule Delivest.RelationsReadProviderTest do
     {:ok, question} = Relix.Relations.lookup(Directory, @key)
     source = {:branch, @branch}
     target = {:product, @product}
-    Process.put(:relation_rows, [{@branch, @product}])
+    Process.put(:relation_rows, [@product])
     Process.put(:relation_union_rows, [@product])
     Process.put(:relation_exists, true)
 
