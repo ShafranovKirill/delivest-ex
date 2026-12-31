@@ -12,7 +12,6 @@ defmodule Delivest.Net.MenuView do
           nutrition: map() | nil,
           is_active: boolean() | nil,
           tags: [%{id: binary(), name: String.t(), icon_url: String.t() | nil}],
-          popular: boolean(),
           suggested: boolean(),
           photo_url: String.t() | nil,
           photo_variants: [%{url: String.t(), width: pos_integer()}]
@@ -28,36 +27,28 @@ defmodule Delivest.Net.MenuView do
 
   @type t :: [category()]
 
-  @empty_popular MapSet.new()
-
-  def build(categories, tags \\ %{}, popular \\ @empty_popular) when is_list(categories) do
-    Enum.map(categories, &build_category(&1, tags, popular))
+  def build(categories, tags \\ %{}) when is_list(categories) do
+    Enum.map(categories, &build_category(&1, tags))
   end
 
-  defp build_category(category, tags, popular) do
+  defp build_category(category, tags) do
     %{
       id: category.id,
       name: category.name,
       order: Map.get(category, :order),
       is_active: Map.get(category, :is_active),
-      products: Enum.map(category.products || [], &build_product(&1, tags, popular))
+      products: Enum.map(category.products || [], &build_product(&1, tags))
     }
   end
 
-  defp nutrition(product) do
-    calories = Map.get(product, :calories)
-    proteins = Map.get(product, :proteins)
-    fats = Map.get(product, :fats)
-    carbohydrates = Map.get(product, :carbohydrates)
+  @nutrients [:calories, :proteins, :fats, :carbohydrates]
 
-    if is_nil(calories) and is_nil(proteins) and is_nil(fats) and is_nil(carbohydrates) do
-      nil
-    else
-      %{calories: calories, proteins: proteins, fats: fats, carbohydrates: carbohydrates}
-    end
+  defp nutrition(product) do
+    values = Map.new(@nutrients, &{&1, Map.get(product, &1)})
+    if Enum.all?(values, fn {_key, value} -> is_nil(value) end), do: nil, else: values
   end
 
-  def build_product(product, tags \\ %{}, popular \\ @empty_popular) do
+  def build_product(product, tags \\ %{}) do
     %{
       id: product.id,
       name: product.name,
@@ -73,7 +64,6 @@ defmodule Delivest.Net.MenuView do
       is_active: Map.get(product, :is_active),
       is_combo: Map.get(product, :is_combo, false),
       tags: product |> Map.get(:tags, []) |> Enum.flat_map(&List.wrap(tags[&1])),
-      popular: MapSet.member?(popular, product.id),
       suggested: Map.get(product, :suggested, false),
       photo_url: Delivest.Media.thumb_url_from_file(product.media),
       photo_variants: Delivest.Media.photo_variants_from_file(product.media)
