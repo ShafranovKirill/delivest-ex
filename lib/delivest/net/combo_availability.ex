@@ -3,7 +3,7 @@ defmodule Delivest.Net.ComboAvailability do
 
   alias Delivest.Net.{Modifiers, Products, Stops}
 
-  def unavailable_component_ids(branch_id, groups_by_product) do
+  def unavailable_component_ids(branch_id, groups_by_product, stopped_products \\ nil) do
     ids =
       groups_by_product
       |> Map.values()
@@ -17,7 +17,7 @@ defmodule Delivest.Net.ComboAvailability do
       MapSet.new()
     else
       available = Products.list_branch_menu_products_by_ids(branch_id, ids)
-      stopped = Stops.stopped_ids(branch_id)
+      stopped = stopped_products || Stops.stopped_ids(branch_id)
 
       ids
       |> Enum.reject(fn id ->
