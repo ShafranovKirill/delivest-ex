@@ -15,8 +15,14 @@ defmodule Delivest.Relations.EntityRelation do
     timestamps()
   end
 
-  # Ecto.UUID.cast/1 also accepts arbitrary 16-byte binaries as raw UUIDs.
-  def uuid(<<_::binary-size(36)>> = id), do: Ecto.UUID.cast(id)
+  # Relix accepts only textual UUIDs and folds mixed case to canonical form.
+  def uuid(id) when is_binary(id) do
+    case Relix.Relations.reference(Delivest.Relations.Directory, :branch, {:branch, id}) do
+      {:ok, {:branch, canonical}} -> {:ok, canonical}
+      _ -> :error
+    end
+  end
+
   def uuid(_), do: :error
 
   def changeset(entity_relation, attrs) do
@@ -48,8 +54,13 @@ defmodule Delivest.Relations.EntityRelation do
     to = get_field(changeset, :to_entity_type)
 
     case Delivest.Relations.Registry.fetch(from, to) do
-      {:ok, _} -> changeset
-      :error -> add_error(changeset, :to_entity_type, "unsupported relation")
+      {:ok, _} ->
+        changeset
+
+      :error ->
+        if Delivest.Relations.Links.allowed_pair?(from, to),
+          do: changeset,
+          else: add_error(changeset, :to_entity_type, "unsupported relation")
     end
   end
 

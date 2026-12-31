@@ -11,10 +11,10 @@ defmodule Delivest.Popular.Entry do
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
 
-  schema "popular_products" do
+  embedded_schema do
     field :position, :integer, default: 0
-    belongs_to :branch, Delivest.Identity.Branch
-    belongs_to :product, Delivest.Net.Product
+    field :branch_id, :binary_id
+    field :product_id, :binary_id
 
     timestamps(type: :utc_datetime)
   end
@@ -23,6 +23,5 @@ defmodule Delivest.Popular.Entry do
     entry
     |> cast(attrs, [:branch_id, :product_id, :position])
     |> validate_required([:branch_id, :product_id])
-    |> unique_constraint([:branch_id, :product_id])
   end
 end

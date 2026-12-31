@@ -128,12 +128,19 @@ defmodule Delivest.SiteSnapshot.Export do
   end
 
   defp catalog_snapshot(branch_id) do
-    category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-    product_ids = Relations.list_target_ids("Branch", branch_id, "Product")
-    categories = Repo.all(from c in Category, where: c.id in ^category_ids)
+    categories =
+      Repo.all(
+        from c in Category,
+          where: c.id in subquery(Relations.branch_targets_query("Category", [branch_id]))
+      )
 
     products =
-      Repo.all(from p in Product, where: p.id in ^product_ids and is_nil(p.deleted_at))
+      Repo.all(
+        from p in Product,
+          where:
+            p.id in subquery(Relations.branch_targets_query("Product", [branch_id])) and
+              is_nil(p.deleted_at)
+      )
 
     exported_category_ids = MapSet.new(Enum.map(categories, & &1.id))
 

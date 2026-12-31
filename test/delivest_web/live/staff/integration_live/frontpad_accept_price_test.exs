@@ -97,6 +97,23 @@ defmodule DelivestWeb.Staff.IntegrationLive.FrontpadAcceptPriceTest do
     assert has_element?(view, "#frontpad-price-mismatch", "Shared product")
   end
 
+  test "revoked product editor cannot accept the CRM price", %{conn: conn} do
+    {_conn, branch, product} = setup_branch(conn)
+    role = insert(:role, permissions: ["products.update", "integrations.read"])
+    staff = insert(:staff, role: role)
+    insert(:staff_branch, staff: staff, branch: branch)
+
+    assert {:ok, _} =
+             Delivest.Net.Products.accept_crm_price(staff, branch.id, product.id, "42", 65_000)
+
+    role |> Ecto.Changeset.change(permissions: ["integrations.read"]) |> Delivest.Repo.update!()
+
+    assert {:error, :forbidden} =
+             Delivest.Net.Products.accept_crm_price(staff, branch.id, product.id, "42", 70_000)
+
+    assert Delivest.Repo.reload!(product).price == 65_000
+  end
+
   test "provider outage does not prevent accepting the displayed price", %{conn: conn} do
     {conn, branch, product} = setup_branch(conn)
     {:ok, view, _} = live(conn, ~p"/staff/b/#{branch}/integrations/frontpad")

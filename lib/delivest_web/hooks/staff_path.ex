@@ -14,6 +14,8 @@ defmodule DelivestWeb.Hooks.StaffPath do
     refresh_navigation_for_staff(socket, socket.assigns.current_staff)
   end
 
+  defp refresh_navigation(_message, socket), do: {:cont, socket}
+
   defp refresh_navigation_for_staff(socket, staff) do
     socket = assign(socket, :current_staff, staff)
     old_working_id = socket.assigns[:working_branch] && socket.assigns.working_branch.id
@@ -66,8 +68,6 @@ defmodule DelivestWeb.Hooks.StaffPath do
       {:cont, socket}
     end
   end
-
-  defp refresh_navigation(_message, socket), do: {:cont, socket}
 
   defp set_current_path(params, url, socket) do
     path = URI.parse(url).path

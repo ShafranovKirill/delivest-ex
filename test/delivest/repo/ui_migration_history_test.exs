@@ -57,6 +57,19 @@ defmodule Delivest.Repo.UiMigrationHistoryTest do
              end)
   end
 
+  test "post-move canonical history remains stable without segment_branches" do
+    assert {:ok, :ok} =
+             isolated_schema(fn ->
+               history(@old ++ [20_261_231_160_000])
+               tables(~w(feature_gates background_schedules segments marketing_policies))
+
+               assert :ok = UiMigrationHistory.prepare!(Repo)
+               assert :ok = UiMigrationHistory.prepare!(Repo)
+               assert versions() == @old ++ [20_261_231_160_000]
+               :ok
+             end)
+  end
+
   test "seven-task history moves only version metadata and preserves inserted_at" do
     assert {:ok, :ok} =
              isolated_schema(fn ->

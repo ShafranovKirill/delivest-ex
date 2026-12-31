@@ -1,35 +1,40 @@
 defmodule Delivest.Relations.Registry do
-  @moduledoc """
-  Directed catalog ownership contracts. Domain commands authorize all affected
-  owners and publish after commit. Trusted imports use the same endpoint checks.
-  """
+  @moduledoc "Compatibility view of the Relix ownership directory."
+  alias Delivest.Relations.{Directory, Ownership}
 
-  @common %{
-    source: "branches",
-    source_delete: :keep_on_soft_delete,
-    cardinality: :many_to_many,
-    authorization: :all_affected_branches_or_admin_if_unowned
-  }
+  def fetch("Branch", to_type) do
+    case Enum.find(Ownership.pairs(), &(legacy_type(&1.type) == to_type)) do
+      nil ->
+        :error
 
-  @pairs %{
-    {"Branch", "Product"} =>
-      Map.merge(@common, %{
-        target: "products",
-        target_delete: :keep_on_soft_delete,
-        notify: [:menu, :dependent_stories]
-      }),
-    {"Branch", "Category"} =>
-      Map.merge(@common, %{
-        target: "categories",
-        target_delete: :detach_on_delete,
-        notify: [:menu]
-      }),
-    {"Branch", "Stock"} =>
-      Map.merge(@common, %{target: "stocks", target_delete: :detach_on_delete, notify: [:stories]})
-  }
+      pair ->
+        case Relix.Relations.lookup(Directory, {:ownership, pair.forward}) do
+          {:ok, definition} ->
+            {:ok,
+             %{
+               source: "branches",
+               source_delete: :keep_on_soft_delete,
+               cardinality: definition.cardinality,
+               authorization: :all_affected_branches_or_admin_if_unowned,
+               target: pair.table,
+               target_delete: pair.target_delete,
+               notify: pair.effects
+             }}
 
-  @target_types Map.new(@pairs, fn {{_, type}, contract} -> {contract.target, type} end)
+          _ ->
+            :error
+        end
+    end
+  end
 
-  def fetch(from_type, to_type), do: Map.fetch(@pairs, {from_type, to_type})
-  def target_type(table), do: Map.fetch(@target_types, table)
+  def fetch(_, _), do: :error
+
+  def target_type(table) do
+    case Enum.find(Ownership.pairs(), &(&1.table == table)) do
+      nil -> :error
+      pair -> {:ok, legacy_type(pair.type)}
+    end
+  end
+
+  defp legacy_type(type), do: type |> Atom.to_string() |> String.capitalize()
 end

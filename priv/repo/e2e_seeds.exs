@@ -107,33 +107,34 @@ for {login, name, role_name} <- [
     })
 end
 
-category_ids = Relations.list_target_ids("Branch", branch.id, "Category")
+category_ids = Relations.targets(branch.id, :category)
 
 unless Repo.exists?(from c in Category, where: c.id in ^category_ids) do
-  Repo.transaction(fn ->
-    category =
-      %Category{}
-      |> Category.changeset(%{name: "Пицца", order: 1.0, is_active: true})
-      |> Repo.insert!()
-
-    {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
-
-    for {name, price, order} <- [{"Маргарита", 59_000, 1.0}, {"Пепперони", 69_000, 2.0}] do
-      product =
-        %Product{order: order}
-        |> Product.changeset(%{
-          name: name,
-          price: price,
-          weight: 450,
-          category_id: category.id,
-          slug: "e2e-#{order |> trunc()}",
-          is_active: true
-        })
+  {:ok, _} =
+    Repo.transaction(fn ->
+      category =
+        %Category{}
+        |> Category.changeset(%{name: "Пицца", order: 1.0, is_active: true})
         |> Repo.insert!()
 
-      {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
-    end
-  end)
+      {:ok, _} = Relations.attach(Repo, branch.id, :category, category.id)
+
+      for {name, price, order} <- [{"Маргарита", 59_000, 1.0}, {"Пепперони", 69_000, 2.0}] do
+        product =
+          %Product{order: order}
+          |> Product.changeset(%{
+            name: name,
+            price: price,
+            weight: 450,
+            category_id: category.id,
+            slug: "e2e-#{order |> trunc()}",
+            is_active: true
+          })
+          |> Repo.insert!()
+
+        {:ok, _} = Relations.attach(Repo, branch.id, :product, product.id)
+      end
+    end)
 end
 
 # Opt-in isolated media fixture for the report-only storefront performance workflow.
@@ -212,9 +213,9 @@ end
 Repo.get_by(ProductModifierGroup, product_id: modifier_product.id, group_id: group.id) ||
   Repo.insert!(%ProductModifierGroup{product_id: modifier_product.id, group_id: group.id})
 
-unless Relations.related?("Branch", board_branch.id, "Product", product.id) do
+unless Relations.member?(board_branch.id, :product, product.id) do
   {:ok, _} =
-    Relations.create_relation(Repo, "Branch", board_branch.id, "Product", product.id)
+    Relations.attach(Repo, board_branch.id, :product, product.id)
 end
 
 order_count = 40
@@ -294,9 +295,9 @@ pagination_categories =
         |> Category.changeset(%{name: name, order: order, is_active: true})
         |> Repo.insert!()
 
-    unless Relations.related?("Branch", pagination_branch.id, "Category", category.id) do
+    unless Relations.member?(pagination_branch.id, :category, category.id) do
       {:ok, _} =
-        Relations.create_relation(Repo, "Branch", pagination_branch.id, "Category", category.id)
+        Relations.attach(Repo, pagination_branch.id, :category, category.id)
     end
 
     category
@@ -323,9 +324,9 @@ for index <- 1..21 do
       })
       |> Repo.insert!()
 
-  unless Relations.related?("Branch", pagination_branch.id, "Product", product.id) do
+  unless Relations.member?(pagination_branch.id, :product, product.id) do
     {:ok, _} =
-      Relations.create_relation(Repo, "Branch", pagination_branch.id, "Product", product.id)
+      Relations.attach(Repo, pagination_branch.id, :product, product.id)
   end
 end
 
@@ -340,15 +341,9 @@ other_product =
     })
     |> Repo.insert!()
 
-unless Relations.related?("Branch", other_pagination_branch.id, "Product", other_product.id) do
+unless Relations.member?(other_pagination_branch.id, :product, other_product.id) do
   {:ok, _} =
-    Relations.create_relation(
-      Repo,
-      "Branch",
-      other_pagination_branch.id,
-      "Product",
-      other_product.id
-    )
+    Relations.attach(Repo, other_pagination_branch.id, :product, other_product.id)
 end
 
 IO.puts("E2E data is ready")

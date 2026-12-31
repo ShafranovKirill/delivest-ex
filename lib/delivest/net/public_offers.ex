@@ -2,7 +2,7 @@ defmodule Delivest.Net.PublicOffers do
   @moduledoc "Branch-scoped public catalog projection shared by menu, direct entry and feeds."
   import Ecto.Query
 
-  alias Delivest.{Identity, Net, Popular, Promo, Repo}
+  alias Delivest.{Identity, Net, Popular, Promo, Relations, Repo}
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Crm
   alias Delivest.Net.ComboAvailability
@@ -17,7 +17,6 @@ defmodule Delivest.Net.PublicOffers do
     ProductTag
   }
 
-  alias Delivest.Relations.EntityRelation
   alias Delivest.Net.PublicOffer
 
   @batch_size 200
@@ -317,7 +316,7 @@ defmodule Delivest.Net.PublicOffers do
 
       %{show_in_cart: true, mode: :manual} ->
         Repo.all(
-          from(e in Popular.Entry,
+          from(e in subquery(Delivest.Relations.Links.query(:popular_products)),
             where: e.branch_id == ^branch_id and e.product_id in ^ids,
             select: e.product_id
           )
@@ -387,17 +386,13 @@ defmodule Delivest.Net.PublicOffers do
   # Both memberships must belong to the same branch, even for a multi-owner query.
   defp catalog_products(branch_ids) do
     from(p in Product,
-      join: r in EntityRelation,
+      join: r in subquery(Relations.edges("Product")),
       as: :product_membership,
-      on:
-        r.to_id == p.id and r.to_entity_type == "Product" and r.from_entity_type == "Branch" and
-          r.from_id in ^branch_ids,
+      on: r.to_id == p.id and r.from_id in ^branch_ids,
       join: c in Category,
       on: c.id == p.category_id,
-      join: cr in EntityRelation,
-      on:
-        cr.to_id == c.id and cr.to_entity_type == "Category" and cr.from_entity_type == "Branch" and
-          cr.from_id == r.from_id,
+      join: cr in subquery(Relations.edges("Category")),
+      on: cr.to_id == c.id and cr.from_id == r.from_id,
       where: p.is_active and is_nil(p.deleted_at) and c.is_active
     )
   end
@@ -411,10 +406,8 @@ defmodule Delivest.Net.PublicOffers do
 
   defp category_query(branch_id) do
     from(c in Category,
-      join: r in EntityRelation,
-      on:
-        r.to_id == c.id and r.to_entity_type == "Category" and r.from_entity_type == "Branch" and
-          r.from_id == ^branch_id,
+      join: r in subquery(Relations.edges("Category")),
+      on: r.to_id == c.id and r.from_id == ^branch_id,
       where: c.is_active
     )
   end

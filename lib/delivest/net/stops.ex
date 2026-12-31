@@ -210,20 +210,13 @@ defmodule Delivest.Net.Stops do
 
   def replace_external(branch_id, source, product_ids) do
     product_ids = MapSet.new(product_ids)
-
-    if MapSet.subset?(
-         product_ids,
-         MapSet.new(Relations.list_target_ids("Branch", branch_id, "Product"))
-       ) do
-      do_replace_external(branch_id, source, product_ids)
-    else
-      {:error, :invalid_product_branch}
-    end
+    do_replace_external(branch_id, source, product_ids)
   end
 
   defp do_replace_external(branch_id, source, product_ids) do
     Repo.transaction(fn ->
-      with :ok <- lock_branch(branch_id) do
+      with :ok <- lock_branch(branch_id),
+           :ok <- validate_products(branch_id, product_ids) do
         current =
           branch_id
           |> source_query(source)
@@ -253,6 +246,34 @@ defmodule Delivest.Net.Stops do
       {:ok, true} -> changed(branch_id)
       _ -> :ok
     end)
+  end
+
+  defp validate_products(branch_id, product_ids) do
+    ids = MapSet.to_list(product_ids)
+
+    if ids == [] do
+      :ok
+    else
+      validate_nonempty_products(branch_id, ids, product_ids)
+    end
+  end
+
+  defp validate_nonempty_products(branch_id, ids, product_ids) do
+    if Enum.all?(ids, &(Relations.uuid(&1) == {:ok, &1})) do
+      found =
+        from(product in Product,
+          where:
+            product.id in ^ids and
+              product.id in subquery(Relations.branch_targets_query("Product", [branch_id])),
+          select: product.id
+        )
+        |> Repo.all()
+        |> MapSet.new()
+
+      if found == product_ids, do: :ok, else: {:error, :invalid_product_branch}
+    else
+      {:error, :invalid_product_branch}
+    end
   end
 
   defp external_row(branch_id, source, product_id) do

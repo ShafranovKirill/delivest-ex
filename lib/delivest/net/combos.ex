@@ -4,7 +4,7 @@ defmodule Delivest.Net.Combos do
   import Ecto.Query
 
   alias Delivest.{Identity, Money, Relations, Repo}
-  alias Delivest.Net.{Catalogs, Modifier, ModifierGroup, Product, ProductModifierGroup, Products}
+  alias Delivest.Net.{Catalogs, Modifier, ModifierGroup, Product, ProductModifierGroup}
   alias Delivest.Net.SharedOwnership
 
   def load(nil), do: []
@@ -48,11 +48,15 @@ defmodule Delivest.Net.Combos do
   end
 
   defp eligible_products(branch_id, product_id) do
-    ids = Relations.list_target_ids("Branch", branch_id, "Product")
-
-    branch_id
-    |> Products.list_branch_menu_products_by_ids(ids)
-    |> Map.values()
+    Product
+    |> join(:inner, [p], c in Delivest.Net.Category, on: c.id == p.category_id)
+    |> where(
+      [p, c],
+      p.id in subquery(Relations.branch_targets_query("Product", [branch_id])) and
+        c.id in subquery(Relations.branch_targets_query("Category", [branch_id])) and
+        p.is_active and is_nil(p.deleted_at) and c.is_active
+    )
+    |> Repo.all()
     |> Enum.reject(&(&1.is_combo or &1.id == product_id))
     |> Enum.sort_by(&{&1.name, &1.id})
   end

@@ -5,14 +5,40 @@ defmodule Delivest.Net.Catalogs do
   alias Delivest.Integrations.Channels
   alias Delivest.Net
   alias Delivest.Net.{MenuView, ModifierGroup, Product, ProductModifierGroup}
-  alias Delivest.Relations.EntityRelation
-  alias Delivest.Repo
+  alias Delivest.{Relations, Repo}
   alias Delivest.Popular
+  alias Delivest.Audit
 
   @popular_category_id "00000000-0000-4000-8000-000000000001"
 
   @cache :menu_cache
   @ttl :timer.hours(1)
+
+  @doc false
+  def audit_transaction(fun, actor, action, opts \\ []) when is_function(fun, 0) do
+    Repo.transaction(fn ->
+      case fun.() do
+        {:ok, subject} ->
+          case Audit.record(actor, action, subject, Keyword.put(opts, :publish, false)) do
+            {:ok, event} ->
+              Repo.after_commit(
+                {:audit_event, event.id},
+                event,
+                fn _, latest -> latest end,
+                &Audit.publish/1
+              )
+
+              subject
+
+            {:error, reason} ->
+              Repo.rollback(reason)
+          end
+
+        {:error, reason} ->
+          Repo.rollback(reason)
+      end
+    end)
+  end
 
   def get_menu_for_branch(branch_id) do
     case Ecto.UUID.cast(branch_id) do
@@ -38,8 +64,20 @@ defmodule Delivest.Net.Catalogs do
   def invalidate_menu_caches([]), do: :ok
 
   def invalidate_menu_caches(branch_ids) do
-    scope = MapSet.new(branch_ids)
+    if Repo.in_transaction?() do
+      Repo.after_commit(
+        :menu_invalidation,
+        MapSet.new(branch_ids),
+        &MapSet.union/2,
+        &flush_menu_invalidations/1
+      )
+    else
+      branch_ids |> MapSet.new() |> flush_menu_invalidations()
+    end
+  end
 
+  @doc false
+  def flush_menu_invalidations(scope) do
     safe_cache(fn ->
       with {:ok, keys} <- Cachex.keys(@cache) do
         Enum.each(keys, fn
@@ -75,12 +113,10 @@ defmodule Delivest.Net.Catalogs do
 
   def branches_using_modifier_groups(group_ids) do
     Repo.all(
-      from(r in EntityRelation,
+      from(r in subquery(Relations.edges("Product")),
         join: link in ProductModifierGroup,
         on: r.to_id == link.product_id,
-        where:
-          r.from_entity_type == "Branch" and r.to_entity_type == "Product" and
-            link.group_id in ^group_ids,
+        where: link.group_id in ^group_ids,
         distinct: true,
         select: r.from_id
       )
@@ -109,11 +145,10 @@ defmodule Delivest.Net.Catalogs do
 
   def branches_using_tag(tag_id) do
     Repo.all(
-      from(r in EntityRelation,
+      from(r in subquery(Relations.edges("Product")),
         join: p in Product,
         on: r.to_id == p.id,
-        where:
-          r.from_entity_type == "Branch" and r.to_entity_type == "Product" and ^tag_id in p.tags,
+        where: ^tag_id in p.tags,
         distinct: true,
         select: r.from_id
       )

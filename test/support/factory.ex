@@ -101,13 +101,7 @@ defmodule Delivest.Factory do
     product = insert(:product, attrs)
 
     {:ok, _relation} =
-      Delivest.Relations.create_relation(
-        Delivest.Repo,
-        "Branch",
-        branch_id,
-        "Product",
-        product.id
-      )
+      Delivest.Relations.attach(Delivest.Repo, branch_id, :product, product.id)
 
     if external_id do
       Delivest.Repo.insert!(%Delivest.Net.ProductExternalId{

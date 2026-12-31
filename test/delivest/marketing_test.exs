@@ -551,9 +551,12 @@ defmodule Delivest.MarketingTest do
             message_body: "Text"
           })
 
-        Repo.insert_all("marketing_policy_branches", [
-          %{policy_id: Ecto.UUID.dump!(policy.id), branch_id: Ecto.UUID.dump!(ctx.branch.id)}
-        ])
+        {:ok, _} =
+          Repo.transaction(fn ->
+            Delivest.Relations.Links.attach!(Repo, :marketing_policy_branches, policy.id, [
+              ctx.branch.id
+            ])
+          end)
 
         Repo.insert!(%Issue{
           policy_id: policy.id,

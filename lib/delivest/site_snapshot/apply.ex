@@ -279,8 +279,7 @@ defmodule Delivest.SiteSnapshot.Apply do
 
   defp put_relations(entries) do
     Enum.each(entries, fn entry ->
-      Enum.each(~w(categories products), fn table ->
-        {:ok, type} = Relations.target_type(table)
+      Enum.each([{"categories", :category}, {"products", :product}], fn {table, type} ->
         Enum.each(entry.data[table] || [], &relate(entry.target_id, type, &1["id"]))
       end)
     end)
@@ -392,7 +391,7 @@ defmodule Delivest.SiteSnapshot.Apply do
   end
 
   defp relate(branch_id, type, id) do
-    case Relations.create_relation(Repo, "Branch", branch_id, type, id) do
+    case Relations.attach(Repo, branch_id, type, id) do
       {:ok, _} -> :ok
       {:error, reason} -> abort!(reason)
     end

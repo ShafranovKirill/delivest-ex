@@ -6,6 +6,7 @@ defmodule Delivest.Segments do
   alias Delivest.Features.Gate
   alias Delivest.Identity.{Branch, Client, Staff}
   alias Delivest.Oms.Order
+  alias Delivest.Relations.Links
   alias Delivest.Segments.{OrderMetrics, Rules, Segment}
 
   @page_size 50
@@ -55,7 +56,7 @@ defmodule Delivest.Segments do
 
     membership =
       if segment.kind == :manual do
-        from m in "segment_manual_members",
+        from m in subquery(Links.query(:segment_manual_members)),
           where: m.segment_id == type(^segment.id, :binary_id),
           select: m.client_id
       else
@@ -80,7 +81,7 @@ defmodule Delivest.Segments do
   def published_member?(%Segment{} = segment, client_id) do
     if segment.kind == :manual do
       Repo.exists?(
-        from m in "segment_manual_members",
+        from m in subquery(Links.query(:segment_manual_members)),
           where:
             m.segment_id == type(^segment.id, :binary_id) and
               m.client_id == type(^client_id, :binary_id)
@@ -125,27 +126,25 @@ defmodule Delivest.Segments do
          {:ok, after_id} <- cursor(Keyword.get(opts, :after)),
          {:ok, limit} <- limit(Keyword.get(opts, :limit, @page_size)) do
       allowed = allowed_branch_ids(staff)
-      allowed_raw = Enum.map(allowed, &Ecto.UUID.dump!/1)
 
       branch_links =
-        from sb in "segment_branches",
+        from sb in subquery(Links.query(:segment_branches)),
           where: sb.segment_id == parent_as(:segment).id,
           select: 1
 
       hidden_links =
-        from sb in "segment_branches",
+        from sb in subquery(Links.query(:segment_branches)),
           left_join: g in Gate,
           on:
             g.feature == "segments" and
               g.scope_key == fragment("'branch:' || ?::text", sb.branch_id),
           where: sb.segment_id == parent_as(:segment).id,
-          where: sb.branch_id not in ^allowed_raw or is_nil(g.feature) or g.enabled == false,
+          where: sb.branch_id not in ^allowed or is_nil(g.feature) or g.enabled == false,
           select: 1
 
       entries =
         Segment
         |> from(as: :segment)
-        |> preload(:branches)
         |> where([s], s.id > ^after_id)
         |> where(
           [s],
@@ -155,6 +154,7 @@ defmodule Delivest.Segments do
         |> order_by([s], asc: s.id)
         |> limit(^(limit + 1))
         |> Repo.all()
+        |> preload_branches()
 
       {page, overflow} = Enum.split(entries, limit)
       next_cursor = if overflow == [], do: nil, else: List.last(page).id
@@ -169,12 +169,36 @@ defmodule Delivest.Segments do
     with :ok <- authorize(staff, "segments.read"),
          true <- available?(staff),
          {:ok, id} <- uuid(id),
-         %Segment{} = segment <- Repo.get(Segment, id) |> Repo.preload(:branches),
+         %Segment{} = segment <- Repo.get(Segment, id) |> preload_branches(),
          true <- visible?(staff, segment, allowed_branch_ids(staff)) do
       {:ok, segment}
     else
       _ -> {:error, :not_found}
     end
+  end
+
+  @doc "Load segment branch links in one query for a bounded page."
+  def preload_branches(nil), do: nil
+
+  def preload_branches(%Segment{} = segment),
+    do: segment |> List.wrap() |> preload_branches() |> hd()
+
+  def preload_branches([]), do: []
+
+  def preload_branches(segments) when is_list(segments) do
+    ids = Enum.map(segments, & &1.id)
+
+    grouped =
+      Repo.all(
+        from b in Branch,
+          join: link in subquery(Links.query(:segment_branches)),
+          on: link.branch_id == b.id,
+          where: link.segment_id in ^ids,
+          select: {link.segment_id, b}
+      )
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    Enum.map(segments, &%{&1 | branches: Map.get(grouped, &1.id, [])})
   end
 
   def recalculate_now(%Staff{} = staff, id) do
@@ -204,31 +228,18 @@ defmodule Delivest.Segments do
          {:ok, ids} <- validate_scope(staff, attrs, branch_ids),
          {:ok, initial_ids} <- validate_initial_ids(attrs, client_ids),
          {:ok, branches} <- fetch_branches(ids) do
-      changeset =
-        %Segment{}
-        |> Segment.create_changeset(attrs)
-        |> Ecto.Changeset.put_assoc(:branches, branches)
+      changeset = Segment.create_changeset(%Segment{}, attrs)
 
       case Features.with_enabled("segments", :franchise, token, fn ->
              if not initial_ids_eligible?(attrs, ids, initial_ids),
                do: Repo.rollback(:invalid_members)
 
              case Repo.insert(changeset) do
-               {:ok, segment} = result ->
-                 if initial_ids != [] do
-                   now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+               {:ok, segment} ->
+                 if ids != [], do: Links.attach!(Repo, :segment_branches, segment.id, ids)
 
-                   Repo.insert_all(
-                     "segment_manual_members",
-                     Enum.map(initial_ids, fn client_id ->
-                       %{
-                         segment_id: Ecto.UUID.dump!(segment.id),
-                         client_id: Ecto.UUID.dump!(client_id),
-                         inserted_at: now,
-                         updated_at: now
-                       }
-                     end)
-                   )
+                 if initial_ids != [] do
+                   Links.attach!(Repo, :segment_manual_members, segment.id, initial_ids)
                  end
 
                  {:ok, _} =
@@ -244,7 +255,7 @@ defmodule Delivest.Segments do
                      }
                    )
 
-                 result
+                 {:ok, %{segment | branches: branches}}
 
                error ->
                  error
@@ -317,7 +328,7 @@ defmodule Delivest.Segments do
       else
         membership_query =
           if segment.kind == :manual do
-            from m in "segment_manual_members",
+            from m in subquery(Links.query(:segment_manual_members)),
               where: m.segment_id == type(^segment.id, :binary_id),
               select: m.client_id
           else
@@ -426,7 +437,7 @@ defmodule Delivest.Segments do
   defp client_page_query(segment, mode, search) do
     membership_query =
       if segment.kind == :manual do
-        from m in "segment_manual_members",
+        from m in subquery(Links.query(:segment_manual_members)),
           where: m.segment_id == type(^segment.id, :binary_id),
           select: m.client_id
       else
@@ -643,7 +654,7 @@ defmodule Delivest.Segments do
 
           member? =
             Repo.exists?(
-              from m in "segment_manual_members",
+              from m in subquery(Links.query(:segment_manual_members)),
                 where:
                   m.segment_id == type(^segment.id, :binary_id) and
                     m.client_id == type(^client_id, :binary_id)
@@ -656,28 +667,10 @@ defmodule Delivest.Segments do
           outcome =
             case {action, changes?} do
               {:add, true} ->
-                now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
-
-                Repo.insert_all(
-                  "segment_manual_members",
-                  [
-                    %{
-                      segment_id: Ecto.UUID.dump!(segment.id),
-                      client_id: Ecto.UUID.dump!(client_id),
-                      inserted_at: now,
-                      updated_at: now
-                    }
-                  ],
-                  on_conflict: :nothing
-                )
+                Links.attach!(Repo, :segment_manual_members, segment.id, [client_id])
 
               {:remove, true} ->
-                Repo.delete_all(
-                  from m in "segment_manual_members",
-                    where:
-                      m.segment_id == type(^segment.id, :binary_id) and
-                        m.client_id == type(^client_id, :binary_id)
-                )
+                Links.detach!(Repo, :segment_manual_members, segment.id, [client_id])
 
               {_, false} ->
                 {0, nil}

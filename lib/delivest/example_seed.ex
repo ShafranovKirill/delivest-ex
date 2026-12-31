@@ -124,9 +124,12 @@ defmodule Delivest.ExampleSeed do
   end
 
   defp category(branch_id, name, order) do
-    ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
-    case Repo.one(from c in Category, where: c.id in ^ids and c.name == ^name, limit: 1) do
+    case Repo.one(
+           from c in Category,
+             where: c.id in subquery(Relations.targets_query(branch_id, :category)),
+             where: c.name == ^name,
+             limit: 1
+         ) do
       %Category{} = category ->
         category
 
@@ -139,7 +142,7 @@ defmodule Delivest.ExampleSeed do
               |> Repo.insert!()
 
             {:ok, _} =
-              Relations.create_relation(Repo, "Branch", branch_id, "Category", category.id)
+              Relations.attach(Repo, branch_id, :category, category.id)
 
             category
           end)
@@ -176,7 +179,7 @@ defmodule Delivest.ExampleSeed do
             |> Repo.insert!()
 
           {:ok, _} =
-            Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id)
+            Relations.attach(Repo, branch_id, :product, product.id)
 
           product
         end)
@@ -192,29 +195,33 @@ defmodule Delivest.ExampleSeed do
     stock_id = Ecto.UUID.generate()
     media_id = upload(Path.join("stocks", row["photo"]), :stock, stock_id)
 
-    Repo.transaction(fn ->
-      product_id =
-        Repo.one(
-          from p in Delivest.Net.stock_products_query(branch_id),
-            where: p.name == ^row["product"],
-            order_by: p.id,
-            select: p.id,
-            limit: 1,
-            lock: fragment("FOR UPDATE OF ?", p)
-        )
+    {:ok, _} =
+      Repo.transaction(fn ->
+        product_id =
+          Repo.one(
+            from p in Delivest.Net.stock_products_query(branch_id),
+              where: p.name == ^row["product"],
+              order_by: p.id,
+              select: p.id,
+              limit: 1,
+              lock: fragment("FOR UPDATE OF ?", p)
+          )
 
-      %Stock{id: stock_id}
-      |> Stock.changeset(%{
-        media_id: media_id,
-        text: row["text"],
-        product_id: product_id,
-        order: order,
-        is_active: true
-      })
-      |> Repo.insert!()
+        if is_nil(product_id),
+          do: raise("Seed banner product is missing from branch catalog: #{row["product"]}")
 
-      {:ok, _} = Relations.create_relation(Repo, "Branch", branch_id, "Stock", stock_id)
-    end)
+        %Stock{id: stock_id}
+        |> Stock.changeset(%{
+          media_id: media_id,
+          text: row["text"],
+          product_id: product_id,
+          order: order,
+          is_active: true
+        })
+        |> Repo.insert!()
+
+        {:ok, _} = Relations.attach(Repo, branch_id, :stock, stock_id)
+      end)
 
     info("Created promotion #{row["text"]}")
   end
@@ -263,13 +270,21 @@ defmodule Delivest.ExampleSeed do
   end
 
   defp existing_stock_texts(branch_id) do
-    ids = Relations.list_target_ids("Branch", branch_id, "Stock")
-    Repo.all(from s in Stock, where: s.id in ^ids, select: s.text)
+    Repo.all(
+      from s in Stock,
+        where: s.id in subquery(Relations.targets_query(branch_id, :stock)),
+        select: s.text
+    )
   end
 
   defp next_stock_order(branch_id) do
-    ids = Relations.list_target_ids("Branch", branch_id, "Stock")
-    max = Repo.one(from s in Stock, where: s.id in ^ids, select: max(s.order))
+    max =
+      Repo.one(
+        from s in Stock,
+          where: s.id in subquery(Relations.targets_query(branch_id, :stock)),
+          select: max(s.order)
+      )
+
     trunc(max || 0) + 1
   end
 

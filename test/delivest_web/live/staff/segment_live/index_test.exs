@@ -79,7 +79,7 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
 
     local |> element("#segment-save") |> render_click()
     assert_redirect(local)
-    group = Repo.get_by!(Segment, name: "Local audience") |> Repo.preload(:branches)
+    group = Repo.get_by!(Segment, name: "Local audience") |> Segments.preload_branches()
     assert Enum.map(group.branches, & &1.id) == [ctx.branch.id]
 
     {:ok, edit, _} = live(ctx.conn, "/staff/segments/#{group.id}/edit?branch=#{other.slug}")
@@ -384,8 +384,9 @@ defmodule DelivestWeb.Staff.SegmentLive.IndexTest do
         id,
         [:delivest, :repo, :query],
         fn _, _, metadata, _ ->
-          if String.contains?(metadata.query, "segment_manual_members"),
-            do: send(pid, {:membership_query, id})
+          if String.contains?(metadata.query, "entity_relations") and
+               String.contains?(metadata.query, "clients"),
+             do: send(pid, {:membership_query, id})
         end,
         nil
       )

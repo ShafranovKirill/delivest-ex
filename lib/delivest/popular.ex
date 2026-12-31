@@ -12,6 +12,7 @@ defmodule Delivest.Popular do
   alias Delivest.{Analytics, Audit, Identity, Repo}
   alias Delivest.Net.Catalogs
   alias Delivest.Popular.{Entry, Settings}
+  alias Delivest.Relations.Links
 
   @auto_period_days 30
 
@@ -99,11 +100,17 @@ defmodule Delivest.Popular do
   end
 
   def list_entries(branch_id) do
-    from(e in Entry,
+    from(e in subquery(Links.query(:popular_products)),
       where: e.branch_id == ^branch_id,
       order_by: [asc: e.position, asc: e.inserted_at, asc: e.id]
     )
     |> Repo.all()
+    |> Enum.map(fn row ->
+      row
+      |> Map.update!(:inserted_at, &DateTime.from_naive!(&1, "Etc/UTC"))
+      |> Map.update!(:updated_at, &DateTime.from_naive!(&1, "Etc/UTC"))
+      |> then(&struct(Entry, &1))
+    end)
   end
 
   def list_product_ids(branch_id), do: Enum.map(list_entries(branch_id), & &1.product_id)
@@ -135,11 +142,12 @@ defmodule Delivest.Popular do
   def add_product(staff, branch_id, product_id) do
     with :ok <- Identity.authorize(staff, "products.update", branch_id),
          {:ok, _product} <- fetch_branch_product(branch_id, product_id) do
-      position = length(list_entries(branch_id))
-
-      %Entry{}
-      |> Entry.changeset(%{branch_id: branch_id, product_id: product_id, position: position})
-      |> Repo.insert(on_conflict: :nothing, conflict_target: [:branch_id, :product_id])
+      Repo.transaction(fn ->
+        lock_branch(branch_id)
+        position = length(list_entries(branch_id))
+        Links.popular_add!(Repo, product_id, branch_id, position)
+        Enum.find(list_entries(branch_id), &(&1.product_id == product_id))
+      end)
     end
     |> Audit.track(staff, "popular.product_added")
     |> invalidate_after_success(branch_id)
@@ -156,14 +164,7 @@ defmodule Delivest.Popular do
       result =
         Repo.transaction(fn ->
           lock_branch(branch_id)
-          Repo.delete_all(from e in Entry, where: e.branch_id == ^branch_id)
-
-          Enum.with_index(ids)
-          |> Enum.each(fn {id, position} ->
-            %Entry{}
-            |> Entry.changeset(%{branch_id: branch_id, product_id: id, position: position})
-            |> Repo.insert!()
-          end)
+          Links.popular_replace!(Repo, branch_id, ids)
 
           get_settings(branch_id)
         end)
@@ -179,11 +180,11 @@ defmodule Delivest.Popular do
 
   def remove_product(staff, branch_id, product_id) do
     with :ok <- Identity.authorize(staff, "products.update", branch_id) do
-      {_count, _} =
-        from(e in Entry, where: e.branch_id == ^branch_id and e.product_id == ^product_id)
-        |> Repo.delete_all()
-
-      {:ok, :removed}
+      Repo.transaction(fn ->
+        lock_branch(branch_id)
+        Links.popular_remove!(Repo, product_id, branch_id)
+        :removed
+      end)
     end
     |> Audit.track(staff, "popular.product_removed")
     |> invalidate_after_success(branch_id)
@@ -206,8 +207,7 @@ defmodule Delivest.Popular do
         end
 
         Enum.each(Enum.with_index(ids), fn {id, position} ->
-          from(e in Entry, where: e.branch_id == ^branch_id and e.product_id == ^id)
-          |> Repo.update_all(set: [position: position])
+          Links.popular_reorder!(Repo, id, branch_id, position)
         end)
       end)
       |> case do

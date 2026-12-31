@@ -743,9 +743,10 @@ defmodule Delivest.NotificationsTest do
         message_body: "Text"
       })
 
-    Repo.insert_all("marketing_policy_branches", [
-      %{policy_id: Ecto.UUID.dump!(policy.id), branch_id: Ecto.UUID.dump!(branch.id)}
-    ])
+    {:ok, _} =
+      Repo.transaction(fn ->
+        Delivest.Relations.Links.attach!(Repo, :marketing_policy_branches, policy.id, [branch.id])
+      end)
 
     now = DateTime.utc_now(:second)
 

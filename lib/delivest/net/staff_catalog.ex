@@ -1,8 +1,11 @@
 defmodule Delivest.Net.StaffCatalog do
   @moduledoc "Fresh, branch scoped catalog reads for staff pages."
 
+  import Ecto.Query
+
+  alias Delivest.{Relations, Repo}
   alias Delivest.Identity
-  alias Delivest.Net.{BranchScope, Categories, Category, Product, Products, SharedOwnership}
+  alias Delivest.Net.{BranchScope, Categories, Category, Product, Products}
 
   def authorized?(staff, branch_id, permission) do
     Identity.authorize(Identity.fresh_staff(staff), permission, branch_id) == :ok
@@ -36,9 +39,30 @@ defmodule Delivest.Net.StaffCatalog do
   end
 
   defp scoped_snapshot(schema, branch_id, id, opts) do
-    with {:ok, record} <- BranchScope.fetch(schema, branch_id, id, opts) do
-      snapshot = SharedOwnership.snapshot(record)
-      if branch_id in snapshot.owner_snapshot, do: {:ok, snapshot}, else: {:error, :not_found}
+    with {:ok, uuid} <- Relations.uuid(id),
+         {:ok, type} <- Relations.target_type(schema.__schema__(:source)),
+         record when not is_nil(record) <-
+           scoped_query(schema, type, branch_id, uuid) |> Repo.one(),
+         true <- branch_id in record.owner_snapshot do
+      {:ok,
+       Repo.preload(
+         record,
+         BranchScope.preloads(schema, branch_id, Keyword.get(opts, :preload, []))
+       )}
+    else
+      _ -> {:error, :not_found}
     end
+  end
+
+  defp scoped_query(schema, type, branch_id, id) do
+    query =
+      from(row in schema,
+        join: owners in subquery(Relations.owners_query(type)),
+        on: owners.id == row.id,
+        where: row.id == ^id and type(^branch_id, :binary_id) in owners.owner_ids,
+        select: %{row | owner_snapshot: owners.owner_ids}
+      )
+
+    if schema == Product, do: where(query, [row], is_nil(row.deleted_at)), else: query
   end
 end

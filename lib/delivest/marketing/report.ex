@@ -621,7 +621,7 @@ defmodule Delivest.Marketing.Report do
         WHERE i.id=$2 AND o.id=ANY($3::uuid[]) AND t.inserted_at>i.issued_at
           AND t.inserted_at<=i.attribution_until
           AND t.inserted_at<=$4
-          AND (p.scope='franchise' OR EXISTS (SELECT 1 FROM marketing_policy_branches b
+          AND (p.scope='franchise' OR EXISTS (SELECT 1 FROM #{Delivest.Relations.Links.sql(:marketing_policy_branches)} b
             WHERE b.policy_id=p.id AND b.branch_id=o.branch_id))
         ORDER BY o.id, i.issued_at, i.id
       ), inserted AS (
@@ -665,7 +665,7 @@ defmodule Delivest.Marketing.Report do
 
   defp branch_allowed?(%Policy{id: policy_id}, branch_id) do
     Repo.exists?(
-      from b in "marketing_policy_branches",
+      from b in subquery(Delivest.Relations.Links.query(:marketing_policy_branches)),
         where:
           b.policy_id == type(^policy_id, :binary_id) and
             b.branch_id == type(^branch_id, :binary_id)

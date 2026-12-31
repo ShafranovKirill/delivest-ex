@@ -8,6 +8,35 @@ defmodule DelivestWeb.Staff.IntegrationLive.FrontpadTest do
   alias Delivest.Integrations.Health
   alias Delivest.Integrations.Frontpad
 
+  @doc false
+  def count_select(_event, _measurements, %{query: query}, owner) do
+    if self() == owner and Regex.match?(~r/^\s*SELECT\b/i, query),
+      do: Process.put(:owner_selects, Process.get(:owner_selects, 0) + 1)
+  end
+
+  test "price mismatches read owners of several products in one SELECT" do
+    a = insert(:branch)
+    b = insert(:branch)
+    first = insert_branch_product(a.id)
+    second = insert_branch_product(b.id)
+    {:ok, _} = Delivest.Relations.attach(Delivest.Repo, b.id, :product, first.id)
+    handler = {__MODULE__, make_ref()}
+    Process.put(:owner_selects, 0)
+
+    :ok =
+      :telemetry.attach(handler, [:delivest, :repo, :query], &__MODULE__.count_select/4, self())
+
+    try do
+      assert DelivestWeb.Staff.IntegrationLive.Frontpad.shared_product_ids([first.id, second.id]) ==
+               MapSet.new([first.id])
+
+      assert Process.get(:owner_selects) == 1
+    after
+      :telemetry.detach(handler)
+      Process.delete(:owner_selects)
+    end
+  end
+
   defp sign_in(conn, branch, permissions) do
     staff = insert(:staff, role: insert(:role, permissions: permissions))
     insert(:staff_branch, staff: staff, branch: branch)

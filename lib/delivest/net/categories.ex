@@ -4,26 +4,23 @@ defmodule Delivest.Net.Categories do
   alias Delivest.{Repo, Identity, Relations}
   alias Delivest.Net.{Category, Neighbors, Product}
   alias Delivest.Net.SharedOwnership
-  alias Delivest.Relations.EntityRelation
   alias Delivest.Identity.Staff
   alias Delivest.Audit
 
   @spec list_category_for_branch(binary(), keyword()) :: [Category.t()]
   def list_category_for_branch(branch_id, _opts \\ []) do
-    category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
     products_query =
       from p in Delivest.Net.Product,
-        join: r in EntityRelation,
+        join: r in subquery(Relations.edges("Product")),
         on:
-          r.to_entity_type == "Product" and r.to_id == p.id and
-            r.from_entity_type == "Branch" and r.from_id == ^branch_id,
+          r.to_id == p.id and
+            r.from_id == ^branch_id,
         where: p.is_active == true and is_nil(p.deleted_at),
         order_by: [asc_nulls_last: p.order, asc: p.name],
         preload: [:media]
 
     Category
-    |> where([c], c.id in ^category_ids)
+    |> where([c], c.id in subquery(Relations.branch_membership_query("Category", branch_id)))
     |> where([c], c.is_active == true)
     |> order_by([c], asc: c.order, asc: c.id)
     |> preload(products: ^products_query)
@@ -31,10 +28,8 @@ defmodule Delivest.Net.Categories do
   end
 
   def list_branch_categories(branch_id) do
-    category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
     Category
-    |> where([c], c.id in ^category_ids)
+    |> where([c], c.id in subquery(Relations.branch_membership_query("Category", branch_id)))
     |> order_by([c], asc: c.order, asc: c.id)
     |> Repo.all()
   end
@@ -75,15 +70,16 @@ defmodule Delivest.Net.Categories do
   @spec create_category(Staff.t(), binary(), map()) ::
           {:ok, Category.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
   def create_category(staff, branch_id, attrs) do
-    result = persist_create(staff, branch_id, attrs)
+    result =
+      Delivest.Net.Catalogs.audit_transaction(
+        fn -> persist_create(staff, branch_id, attrs) end,
+        staff,
+        "category.created",
+        branch_id: branch_id
+      )
 
-    if match?({:ok, _}, result) and not Repo.in_transaction?(),
-      do: invalidate_menu_cache(branch_id)
-
-    Audit.track(result, staff, "category.created",
-      branch_id: branch_id,
-      publish: not Repo.in_transaction?()
-    )
+    if match?({:ok, _}, result), do: invalidate_menu_cache(branch_id)
+    result
   end
 
   defp persist_create(staff, branch_id, attrs) do
@@ -97,7 +93,12 @@ defmodule Delivest.Net.Categories do
              |> Ecto.Changeset.put_change(:order, calculate_next_order(branch_id))
              |> Repo.insert(),
            {:ok, _} <-
-             Relations.create_relation(Repo, "Branch", branch_id, "Category", category.id) do
+             Relations.command(Relations.Context.creator(Repo, staff, branch_id, category.id), %{
+               key: :branch_categories,
+               from: branch_id,
+               to: category.id,
+               action: {:attach, :preserve}
+             }) do
         Delivest.Net.Catalogs.bump_versions([branch_id])
         category
       else
@@ -107,18 +108,35 @@ defmodule Delivest.Net.Categories do
   end
 
   def find_or_create_category_by_name(staff, branch_id, name) do
-    case import_category(staff, branch_id, name) do
-      {:created, category} ->
-        unless Repo.in_transaction?(), do: invalidate_menu_cache(branch_id)
+    Repo.transaction(fn ->
+      case import_category(staff, branch_id, name) do
+        {:created, category} ->
+          case Audit.record(staff, "category.created", category,
+                 branch_id: branch_id,
+                 publish: false
+               ) do
+            {:ok, event} ->
+              Repo.after_commit(
+                {:audit_event, event.id},
+                event,
+                fn _, latest -> latest end,
+                &Audit.publish/1
+              )
 
-        Audit.track({:ok, category}, staff, "category.created",
-          branch_id: branch_id,
-          publish: not Repo.in_transaction?()
-        )
+              invalidate_menu_cache(branch_id)
+              category
 
-      result ->
-        result
-    end
+            {:error, reason} ->
+              Repo.rollback(reason)
+          end
+
+        {:ok, category} ->
+          category
+
+        {:error, reason} ->
+          Repo.rollback(reason)
+      end
+    end)
   end
 
   @doc false
@@ -128,11 +146,9 @@ defmodule Delivest.Net.Categories do
     if name == "" do
       {:ok, nil}
     else
-      category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
       existing =
         Category
-        |> where([c], c.id in ^category_ids)
+        |> where([c], c.id in subquery(Relations.branch_membership_query("Category", branch_id)))
         |> where([c], fragment("lower(?) = lower(?)", c.name, ^name))
         |> Repo.one()
 
@@ -153,68 +169,78 @@ defmodule Delivest.Net.Categories do
   def import_category(_staff, _branch_id, _), do: {:ok, nil}
 
   def update_category(staff, %Category{} = category, attrs) do
-    change_category(staff, category, "categories.update", [], fn current, _owners ->
-      current |> Category.changeset(Map.drop(attrs, ["order", :order])) |> Repo.update()
-    end)
-    |> Audit.track(staff, "category.updated", publish: not Repo.in_transaction?())
+    Delivest.Net.Catalogs.audit_transaction(
+      fn ->
+        change_category(staff, category, "categories.update", [], fn current, _owners ->
+          current |> Category.changeset(Map.drop(attrs, ["order", :order])) |> Repo.update()
+        end)
+      end,
+      staff,
+      "category.updated"
+    )
   end
 
   def delete_category(staff, %Category{} = category) do
-    Repo.transaction(fn ->
-      # Lock products before the category, matching product edits. The FK SET NULL
-      # changes these products even when their owners differ from the category's.
-      product_ids =
-        Repo.all(
-          from p in Product,
-            where: p.category_id == ^category.id,
-            order_by: p.id,
-            select: p.id,
-            lock: "FOR UPDATE"
-        )
+    Delivest.Net.Catalogs.audit_transaction(
+      fn ->
+        Repo.transaction(fn ->
+          # Lock products before the category, matching product edits. The FK SET NULL
+          # changes these products even when their owners differ from the category's.
+          product_ids =
+            Repo.all(
+              from p in Product,
+                where: p.category_id == ^category.id,
+                order_by: p.id,
+                select: p.id,
+                lock: "FOR UPDATE"
+            )
 
-      {current, owners} = SharedOwnership.current!(category)
+          {current, owners} = SharedOwnership.current!(category)
 
-      if category_product_ids(current.id) != product_ids, do: Repo.rollback(:conflict)
+          if category_product_ids(current.id) != product_ids, do: Repo.rollback(:conflict)
 
-      product_ownership =
-        Repo.all(
-          from r in EntityRelation,
-            where:
-              r.from_entity_type == "Branch" and r.to_entity_type == "Product" and
-                r.to_id in ^product_ids,
-            select: {r.to_id, r.from_id}
-        )
+          product_ownership =
+            Repo.all(
+              from r in subquery(Relations.edges("Product")),
+                where: r.to_id in ^product_ids,
+                select: {r.to_id, r.from_id}
+            )
 
-      product_owners = product_ownership |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
-      owned_product_ids = product_ownership |> Enum.map(&elem(&1, 0)) |> MapSet.new()
-      has_unowned_product? = Enum.any?(product_ids, &(not MapSet.member?(owned_product_ids, &1)))
+          product_owners = product_ownership |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+          owned_product_ids = product_ownership |> Enum.map(&elem(&1, 0)) |> MapSet.new()
 
-      affected = Enum.uniq(owners ++ product_owners) |> Enum.sort()
-      SharedOwnership.lock_branches!(affected)
-      staff = Identity.fresh_staff(staff)
+          has_unowned_product? =
+            Enum.any?(product_ids, &(not MapSet.member?(owned_product_ids, &1)))
 
-      with :ok <- SharedOwnership.authorize(staff, "categories.delete", owners),
-           true <-
-             product_owners == [] or
-               SharedOwnership.authorize(staff, "products.update", product_owners) == :ok,
-           true <- not has_unowned_product? or Identity.can?(staff, "admin"),
-           {:ok, deleted} <- Repo.delete(current) do
-        Delivest.Net.Catalogs.bump_versions(affected)
-        {deleted, affected}
-      else
-        false -> Repo.rollback(:forbidden)
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
-    |> case do
-      {:ok, {deleted, affected}} ->
-        unless Repo.in_transaction?(), do: Delivest.Net.Catalogs.invalidate_menu_caches(affected)
-        {:ok, deleted}
+          affected = Enum.uniq(owners ++ product_owners) |> Enum.sort()
+          SharedOwnership.lock_branches!(affected)
+          staff = Identity.fresh_staff(staff)
 
-      error ->
-        error
-    end
-    |> Audit.track(staff, "category.deleted", publish: not Repo.in_transaction?())
+          with :ok <- SharedOwnership.authorize(staff, "categories.delete", owners),
+               true <-
+                 product_owners == [] or
+                   SharedOwnership.authorize(staff, "products.update", product_owners) == :ok,
+               true <- not has_unowned_product? or Identity.can?(staff, "admin"),
+               {:ok, deleted} <- Repo.delete(current) do
+            Delivest.Net.Catalogs.bump_versions(affected)
+            {deleted, affected}
+          else
+            false -> Repo.rollback(:forbidden)
+            {:error, reason} -> Repo.rollback(reason)
+          end
+        end)
+        |> case do
+          {:ok, {deleted, affected}} ->
+            Delivest.Net.Catalogs.invalidate_menu_caches(affected)
+            {:ok, deleted}
+
+          error ->
+            error
+        end
+      end,
+      staff,
+      "category.deleted"
+    )
   end
 
   defp category_product_ids(category_id) do
@@ -253,7 +279,7 @@ defmodule Delivest.Net.Categories do
     end)
     |> case do
       {:ok, {result, owners}} ->
-        unless Repo.in_transaction?(), do: Enum.each(owners, &invalidate_menu_cache/1)
+        Enum.each(owners, &invalidate_menu_cache/1)
         {:ok, result}
 
       error ->
@@ -303,11 +329,9 @@ defmodule Delivest.Net.Categories do
   end
 
   defp calculate_next_order(branch_id) when not is_nil(branch_id) do
-    category_ids = Relations.list_target_ids("Branch", branch_id, "Category")
-
     max_order =
       Category
-      |> where([c], c.id in ^category_ids)
+      |> where([c], c.id in subquery(Relations.branch_membership_query("Category", branch_id)))
       |> select([c], max(c.order))
       |> Repo.one()
 

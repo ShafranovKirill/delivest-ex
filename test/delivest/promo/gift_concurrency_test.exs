@@ -2,7 +2,7 @@ defmodule Delivest.Promo.GiftConcurrencyTest do
   use ExUnit.Case, async: false
   import Delivest.Factory
   import Ecto.Query
-  alias Delivest.{Oms, Repo}
+  alias Delivest.{Oms, Repo, Relations}
   alias Delivest.Oms.{Cart, Carts}
   alias Ecto.Adapters.SQL.Sandbox
 
@@ -57,5 +57,26 @@ defmodule Delivest.Promo.GiftConcurrencyTest do
       Cachex.del(:cart_cache, cart.id)
       Sandbox.unboxed_run(Repo, fn -> Delivest.Promo.Catalog.invalidate(branch.id) end)
     end
+  end
+
+  test "gift choice rejects a shared product after branch ownership is removed" do
+    :ok = Sandbox.checkout(Repo)
+    branch = insert(:branch)
+    other = insert(:branch)
+    product = insert_branch_product(branch.id, slug: "gift-#{Ecto.UUID.generate()}")
+    {:ok, _} = Relations.attach(Repo, other.id, :product, product.id)
+    promotion = insert_promotion(branch.id, rules: ~s|then gift ("#{product.slug}") x1|)
+    {:ok, cart} = Carts.create_cart(%{branch_id: branch.id})
+    on_exit(fn -> Cachex.del(:cart_cache, cart.id) end)
+    {:ok, _, _} = Carts.add_item(cart.id, product.id)
+    assert {:ok, _} = Oms.choose_promotion_gifts(cart.id, promotion.id, [product.id])
+
+    assert {1, nil} =
+             Relations.delete_relation(Repo, "Branch", branch.id, "Product", product.id)
+
+    assert Relations.member?(other.id, :product, product.id)
+
+    assert {:error, {:promo, :gift_not_available}} =
+             Oms.choose_promotion_gifts(cart.id, promotion.id, [product.id])
   end
 end

@@ -105,6 +105,24 @@ defmodule Delivest.Net.StocksTest do
   end
 
   describe "list_stocks_for_branch/1" do
+    test "a shared stock is visible in both branches without leaking a foreign stock" do
+      first = insert(:branch)
+      second = insert(:branch)
+      shared = insert_stock(%{"text" => "Shared"})
+      foreign = insert_stock(%{"text" => "Foreign"})
+
+      for branch <- [first, second] do
+        assert {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Stock", shared.id)
+      end
+
+      assert {:ok, _} = Relations.create_relation(Repo, "Branch", second.id, "Stock", foreign.id)
+
+      assert Enum.map(Net.list_stocks_for_branch(first.id), & &1.id) == [shared.id]
+
+      assert Enum.sort(Enum.map(Net.list_stocks_for_branch(second.id), & &1.id)) ==
+               Enum.sort([shared.id, foreign.id])
+    end
+
     test "returns only active stocks ordered by order and caches them" do
       branch = insert(:branch)
       staff = staff_with_permissions(["stocks.read"])

@@ -1,6 +1,7 @@
 defmodule Mix.Tasks.Delivest.CreateMenu do
   use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
+  import Ecto.Query
 
   alias Delivest.Repo
   alias Delivest.Identity.Branch
@@ -97,7 +98,12 @@ defmodule Mix.Tasks.Delivest.CreateMenu do
   end
 
   defp get_or_create_category(branch_id, name, order) do
-    case Repo.get_by(Category, name: name) do
+    case Repo.one(
+           from c in Category,
+             where: c.id in subquery(Relations.targets_query(branch_id, :category)),
+             where: c.name == ^name,
+             limit: 1
+         ) do
       %Category{} = category ->
         Mix.shell().info("  Category '#{name}' already exists")
         category
@@ -112,7 +118,7 @@ defmodule Mix.Tasks.Delivest.CreateMenu do
         Multi.new()
         |> Multi.insert(:category, Category.changeset(%Category{}, category_params))
         |> Multi.run(:relation, fn repo, %{category: category} ->
-          Relations.create_relation(repo, "Branch", branch_id, "Category", category.id)
+          Relations.attach(repo, branch_id, :category, category.id)
         end)
         |> Repo.transaction()
         |> case do
@@ -129,7 +135,12 @@ defmodule Mix.Tasks.Delivest.CreateMenu do
   end
 
   defp get_or_create_product(branch_id, category_id, name, description, price) do
-    case Repo.get_by(Product, category_id: category_id, name: name) do
+    case Repo.one(
+           from p in Product,
+             where: p.id in subquery(Relations.targets_query(branch_id, :product)),
+             where: p.category_id == ^category_id and p.name == ^name,
+             limit: 1
+         ) do
       %Product{} = product ->
         Mix.shell().info("    Product '#{name}' already exists")
         product
@@ -148,7 +159,7 @@ defmodule Mix.Tasks.Delivest.CreateMenu do
         Multi.new()
         |> Multi.insert(:product, Product.changeset(%Product{}, product_params))
         |> Multi.run(:relation_branch, fn repo, %{product: product} ->
-          Relations.create_relation(repo, "Branch", branch_id, "Product", product.id)
+          Relations.attach(repo, branch_id, :product, product.id)
         end)
         |> Repo.transaction()
         |> case do

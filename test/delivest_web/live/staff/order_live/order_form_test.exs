@@ -26,12 +26,13 @@ defmodule DelivestWeb.Staff.OrderLive.OrderFormTest do
   end
 
   test "popular and category catalog tiles have unique IDs and share cart quantity", ctx do
-    alias Delivest.Popular.{Entry, Settings}
+    alias Delivest.Popular.Settings
+    alias Delivest.Relations.Links
 
     category = menu_category(ctx.branch)
     product = menu_product(ctx.branch, category, price: 25_000)
     Repo.insert!(%Settings{branch_id: ctx.branch.id, mode: :manual, show_in_menu: true})
-    Repo.insert!(%Entry{branch_id: ctx.branch.id, product_id: product.id})
+    {:ok, _} = Repo.transaction(fn -> Links.popular_add!(Repo, product.id, ctx.branch.id, 0) end)
     Delivest.Net.Catalogs.clear_menu_cache(ctx.branch.id)
 
     {:ok, view, _} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/orders/new")

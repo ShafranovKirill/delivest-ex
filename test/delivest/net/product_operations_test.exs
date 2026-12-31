@@ -181,6 +181,35 @@ defmodule Delivest.Net.ProductOperationsTest do
     assert Repo.preload(Repo.get!(Product, target_id), :external_ids).external_ids == []
   end
 
+  test "copy reuses one newly cloned category for two products", ctx do
+    {:ok, category} =
+      Delivest.Net.Categories.create_category(ctx.staff, ctx.source.id, %{
+        "name" => "Shared source category",
+        "is_active" => true
+      })
+
+    first = insert_branch_product(ctx.source.id, name: "First", category_id: category.id)
+    second = insert_branch_product(ctx.source.id, name: "Second", category_id: category.id)
+
+    assert {:ok, 2} =
+             ProductOperations.copy(
+               ctx.staff,
+               [first.id, second.id],
+               ctx.source.id,
+               ctx.target.id
+             )
+
+    copied =
+      Product
+      |> where([p], p.id in subquery(Relations.branch_targets_query("Product", [ctx.target.id])))
+      |> Repo.all()
+
+    assert length(copied) == 2
+    assert [cloned_category_id] = copied |> Enum.map(& &1.category_id) |> Enum.uniq()
+    refute is_nil(cloned_category_id)
+    assert cloned_category_id != category.id
+  end
+
   test "import preview offers per-row skip or update and repeat skips", ctx do
     row = Map.new(ProductWorkbook.headers(), &{&1, ""})
 
@@ -426,6 +455,14 @@ defmodule Delivest.Net.ProductOperationsTest do
              ProductOperations.copy_preview(
                ctx.staff,
                [foreign_product.id],
+               ctx.source.id,
+               ctx.target.id
+             )
+
+    assert {:error, :forbidden} =
+             ProductOperations.copy_preview(
+               ctx.staff,
+               ["invalid-id"],
                ctx.source.id,
                ctx.target.id
              )

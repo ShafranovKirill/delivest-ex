@@ -153,8 +153,11 @@ defmodule Delivest.Media.Thumbnails do
   end
 
   defp invalidate_products(file_id) do
-    Repo.all(from(p in Product, where: p.media_id == ^file_id, select: p.id))
-    |> Enum.flat_map(&SharedOwnership.branches("Product", &1))
+    ids = Repo.all(from(p in Product, where: p.media_id == ^file_id, select: p.id))
+
+    owner_branches(ids)
+    |> Map.values()
+    |> List.flatten()
     |> Enum.uniq()
     |> then(fn branches ->
       if branches != [] do
@@ -163,6 +166,9 @@ defmodule Delivest.Media.Thumbnails do
       end
     end)
   end
+
+  @doc false
+  def owner_branches(ids), do: SharedOwnership.branches_by_id("Product", ids)
 
   def delete(%File{} = file) do
     keys = [

@@ -5,23 +5,17 @@ defmodule Delivest.Net.SharedOwnership do
 
   alias Delivest.{Identity, Relations, Repo}
 
-  def branches(type, id),
-    do: Relations.list_source_ids(type, id, "Branch") |> Enum.uniq() |> Enum.sort()
+  def branches(type, id) do
+    case Relations.uuid(id) do
+      {:ok, canonical} -> branches_by_id(type, [canonical]) |> Map.fetch!(canonical)
+      :error -> raise ArgumentError, "invalid ownership source"
+    end
+  end
 
   def branches_by_id(_type, []), do: %{}
 
   def branches_by_id(type, ids) when is_list(ids) do
-    ids = Enum.uniq(ids)
-
-    owners =
-      from(o in subquery(Relations.owners_query(type)),
-        where: o.id in ^ids,
-        select: {o.id, o.owner_ids}
-      )
-      |> Repo.all()
-      |> Map.new()
-
-    Map.new(ids, &{&1, Map.get(owners, &1, [])})
+    Relations.owners_by_id(type, ids)
   end
 
   def lock!(schema, ids) do
@@ -49,7 +43,7 @@ defmodule Delivest.Net.SharedOwnership do
 
   def snapshot(%schema{} = row) do
     {:ok, type} = Relations.target_type(schema.__schema__(:source))
-    %{row | owner_snapshot: branches(type, row.id)}
+    %{row | owner_snapshot: row.owner_snapshot || branches(type, row.id)}
   end
 
   def current!(%schema{} = previous, neighbors \\ []) do

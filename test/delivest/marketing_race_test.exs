@@ -35,14 +35,12 @@ defmodule Delivest.MarketingRaceTest do
         promotion = insert_promotion(branch.id, kind: :personal_code, rules: "then discount 10%")
         segment = Repo.insert!(%Segment{name: "Race audience", kind: :manual, scope: :branches})
 
-        Repo.insert_all("segment_manual_members", [
-          %{
-            segment_id: Ecto.UUID.dump!(segment.id),
-            client_id: Ecto.UUID.dump!(client.id),
-            inserted_at: NaiveDateTime.utc_now(:second),
-            updated_at: NaiveDateTime.utc_now(:second)
-          }
-        ])
+        {:ok, _} =
+          Repo.transaction(fn ->
+            Delivest.Relations.Links.attach!(Repo, :segment_manual_members, segment.id, [
+              client.id
+            ])
+          end)
 
         {order, cart} = order(branch.id, client.id, :completed, 31)
         {fresh, fresh_cart} = order(branch.id, client.id, :created, 0)
@@ -62,12 +60,12 @@ defmodule Delivest.MarketingRaceTest do
             message_body: "Offer"
           })
 
-        Repo.insert_all("marketing_policy_branches", [
-          %{
-            policy_id: Ecto.UUID.dump!(policy.id),
-            branch_id: Ecto.UUID.dump!(branch.id)
-          }
-        ])
+        {:ok, _} =
+          Repo.transaction(fn ->
+            Delivest.Relations.Links.attach!(Repo, :marketing_policy_branches, policy.id, [
+              branch.id
+            ])
+          end)
 
         {:ok, generation} = Features.snapshot("marketing_policies", :franchise)
         schedule = Repo.get_by!(Schedule, kind: "marketing.evaluate", scope_key: "franchise")
@@ -128,17 +126,27 @@ defmodule Delivest.MarketingRaceTest do
         Repo.delete!(fixture.cart)
         Repo.delete!(fixture.fresh_cart)
 
-        Repo.delete_all(
-          from b in "marketing_policy_branches",
-            where: b.policy_id == type(^fixture.policy.id, :binary_id)
-        )
+        {:ok, _} =
+          Repo.transaction(fn ->
+            Delivest.Relations.Links.replace!(
+              Repo,
+              :marketing_policy_branches,
+              fixture.policy.id,
+              []
+            )
+          end)
 
         Repo.delete!(fixture.policy)
 
-        Repo.delete_all(
-          from m in "segment_manual_members",
-            where: m.segment_id == type(^fixture.segment.id, :binary_id)
-        )
+        {:ok, _} =
+          Repo.transaction(fn ->
+            Delivest.Relations.Links.replace!(
+              Repo,
+              :segment_manual_members,
+              fixture.segment.id,
+              []
+            )
+          end)
 
         Repo.delete!(fixture.segment)
         Repo.delete!(fixture.promotion)

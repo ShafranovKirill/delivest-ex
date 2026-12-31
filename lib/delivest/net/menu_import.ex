@@ -12,12 +12,13 @@ defmodule Delivest.Net.MenuImport do
   def diff(branch_id, provider, %{products: products}) do
     linked = linked(branch_id, provider, "product")
 
-    ids = Relations.list_target_ids("Branch", branch_id, "Product")
-
     ours =
       Repo.all(
         from(p in Product,
-          where: p.id in ^Map.values(linked) and p.id in ^ids and is_nil(p.deleted_at)
+          where:
+            p.id in ^Map.values(linked) and
+              p.id in subquery(Relations.branch_targets_query("Product", [branch_id])) and
+              is_nil(p.deleted_at)
         )
       )
       |> Map.new(&{&1.id, &1})
@@ -108,6 +109,7 @@ defmodule Delivest.Net.MenuImport do
         |> Map.new(fn {category, index} ->
           id =
             upsert_category(
+              staff,
               branch_id,
               provider,
               category,
@@ -129,7 +131,7 @@ defmodule Delivest.Net.MenuImport do
             do: Repo.rollback(:forbidden)
         end
 
-        id = upsert_product(branch_id, provider, product, product_links, category_map)
+        id = upsert_product(staff, branch_id, provider, product, product_links, category_map)
         Enum.each(Enum.with_index(product.groups), &upsert_group(branch_id, provider, id, &1))
       end)
 
@@ -145,21 +147,30 @@ defmodule Delivest.Net.MenuImport do
         hidden: length(hidden_ids)
       }
 
+      branch = Repo.get!(Delivest.Identity.Branch, branch_id)
+
+      case Audit.record(staff, "menu.imported", branch, metadata: summary, publish: false) do
+        {:ok, event} ->
+          Repo.after_commit(
+            {:audit_event, event.id},
+            event,
+            fn _, latest -> latest end,
+            &Audit.publish/1
+          )
+
+        {:error, reason} ->
+          Repo.rollback(reason)
+      end
+
       {summary, affected, staff}
     end)
     |> case do
-      {:ok, {summary, affected, actor}} ->
-        unless Repo.in_transaction?() do
-          Catalogs.invalidate_menu_caches(affected)
-          Enum.each(affected, &invalidate_offers/1)
-        end
+      {:ok, {summary, affected, _actor}} ->
+        Catalogs.invalidate_menu_caches(affected)
 
-        branch = Repo.get(Delivest.Identity.Branch, branch_id)
-
-        Audit.record(actor, "menu.imported", branch,
-          metadata: summary,
-          publish: not Repo.in_transaction?()
-        )
+        Repo.after_commit(:menu_import_offers, MapSet.new(affected), &MapSet.union/2, fn ids ->
+          Enum.each(ids, &invalidate_offers/1)
+        end)
 
         {:ok, summary}
 
@@ -241,14 +252,25 @@ defmodule Delivest.Net.MenuImport do
     |> Enum.map(&elem(&1, 0))
   end
 
-  defp attach_to_branch(branch_id, type, id) do
-    case Relations.create_relation(Repo, "Branch", branch_id, type, id) do
+  defp attach_to_branch(staff, branch_id, type, id) do
+    key =
+      case type do
+        "Category" -> :branch_categories
+        "Product" -> :branch_products
+      end
+
+    case Relations.command(Relations.Context.creator(Repo, staff, branch_id, id), %{
+           key: key,
+           from: branch_id,
+           to: id,
+           action: {:attach, :preserve}
+         }) do
       {:ok, _} -> :ok
       {:error, reason} -> Repo.rollback(reason)
     end
   end
 
-  defp upsert_category(branch_id, provider, category, index, category_id) do
+  defp upsert_category(staff, branch_id, provider, category, index, category_id) do
     case category_id do
       nil ->
         created =
@@ -259,7 +281,7 @@ defmodule Delivest.Net.MenuImport do
             })
           )
 
-        attach_to_branch(branch_id, "Category", created.id)
+        attach_to_branch(staff, branch_id, "Category", created.id)
 
         link(branch_id, provider, "category", created.id, category.external_id)
         created.id
@@ -270,7 +292,7 @@ defmodule Delivest.Net.MenuImport do
     end
   end
 
-  defp upsert_product(branch_id, provider, product, linked, category_ids) do
+  defp upsert_product(staff, branch_id, provider, product, linked, category_ids) do
     attrs =
       %{
         name: product.name,
@@ -288,7 +310,7 @@ defmodule Delivest.Net.MenuImport do
           |> Product.changeset(Map.put(attrs, :slug, slug(product)))
           |> Repo.insert!()
 
-        attach_to_branch(branch_id, "Product", created.id)
+        attach_to_branch(staff, branch_id, "Product", created.id)
 
         link(branch_id, provider, "product", created.id, product.external_id)
         created.id

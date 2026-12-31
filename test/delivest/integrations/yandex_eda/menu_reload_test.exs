@@ -7,7 +7,7 @@ defmodule Delivest.Integrations.YandexEda.MenuReloadTest do
 
   alias Delivest.Integrations.YandexEda
   alias Delivest.Features.Gate
-  alias Delivest.Integrations.YandexEda.{MenuReloadWorker, Settings}
+  alias Delivest.Integrations.YandexEda.{BranchSettings, Menu, MenuReloadWorker, Settings}
   alias Delivest.Net.Stops
 
   defp stop(branch) do
@@ -15,6 +15,20 @@ defmodule Delivest.Integrations.YandexEda.MenuReloadTest do
     insert(:staff_branch, staff: staff, branch: branch)
     product = menu_product(branch, menu_category(branch))
     {:ok, _stop} = Stops.stop(staff, branch.id, product, :today)
+  end
+
+  test "shared category includes shared products but excludes products of another branch" do
+    first = yandex_branch()
+    second = yandex_branch()
+    category = menu_category(first)
+    {:ok, _} = Delivest.Relations.attach(Repo, second.id, :category, category.id)
+    shared = menu_product(first, category)
+    {:ok, _} = Delivest.Relations.attach(Repo, second.id, :product, shared.id)
+    foreign = menu_product(second, category)
+    settings = %BranchSettings{enabled: true}
+
+    assert Menu.product_ids(first, settings) == [shared.id]
+    assert MapSet.new(Menu.product_ids(second, settings)) == MapSet.new([shared.id, foreign.id])
   end
 
   test "a stop asks yandex to reload the stop list of the branch" do

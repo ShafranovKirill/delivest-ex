@@ -34,9 +34,10 @@ defmodule Delivest.Marketing.ReportTest do
         message_body: "Text"
       })
 
-    Repo.insert_all("marketing_policy_branches", [
-      %{policy_id: Ecto.UUID.dump!(policy.id), branch_id: Ecto.UUID.dump!(branch.id)}
-    ])
+    {:ok, _} =
+      Repo.transaction(fn ->
+        Delivest.Relations.Links.attach!(Repo, :marketing_policy_branches, policy.id, [branch.id])
+      end)
 
     schedule =
       Repo.get_by(Schedule, kind: "marketing.report", scope_key: "franchise") ||
@@ -86,9 +87,12 @@ defmodule Delivest.Marketing.ReportTest do
         message_body: "Text"
       })
 
-    Repo.insert_all("marketing_policy_branches", [
-      %{policy_id: Ecto.UUID.dump!(other_policy.id), branch_id: Ecto.UUID.dump!(other_branch.id)}
-    ])
+    {:ok, _} =
+      Repo.transaction(fn ->
+        Delivest.Relations.Links.attach!(Repo, :marketing_policy_branches, other_policy.id, [
+          other_branch.id
+        ])
+      end)
 
     assert {:ok, %{status: :pending, id: first_id}} = Report.request(policy)
     assert {:ok, %{status: :pending, id: second_id}} = Report.request(other_policy)
@@ -333,9 +337,10 @@ defmodule Delivest.Marketing.ReportTest do
         message_body: "Text"
       })
 
-    Repo.insert_all("marketing_policy_branches", [
-      %{policy_id: Ecto.UUID.dump!(second.id), branch_id: Ecto.UUID.dump!(branch.id)}
-    ])
+    {:ok, _} =
+      Repo.transaction(fn ->
+        Delivest.Relations.Links.attach!(Repo, :marketing_policy_branches, second.id, [branch.id])
+      end)
 
     base =
       completed_order(branch, client, DateTime.add(DateTime.utc_now(:second), -3_600, :second))

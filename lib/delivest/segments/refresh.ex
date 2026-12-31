@@ -27,7 +27,9 @@ defmodule Delivest.Segments.Refresh do
   def perform(_, _), do: {:error, :invalid_scope}
 
   defp refresh(context) do
-    groups = Repo.all(from s in Segment, where: s.kind == :dynamic, preload: [:branches])
+    groups =
+      Repo.all(from s in Segment, where: s.kind == :dynamic)
+      |> Delivest.Segments.preload_branches()
 
     if groups == [] do
       :ok
