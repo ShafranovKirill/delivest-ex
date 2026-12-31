@@ -5054,12 +5054,32 @@ msgstr ""
 
 #: lib/delivest_web/live/staff/product_live/stop_control.ex
 #, elixir-autogen, elixir-format
-msgid "Add %{name} to the stop list"
+msgid "Available"
 msgstr ""
 
 #: lib/delivest_web/live/staff/product_live/stop_control.ex
 #, elixir-autogen, elixir-format
-msgid "Lift %{name} from the stop list"
+msgid "In stop list until end of day"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "In stop list without an end time"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Remove from stop list"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Lift manual stop"
+msgstr ""
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Without an end time"
 msgstr ""
 
 #: lib/delivest_web/live/staff/integration_live/frontpad.ex:765

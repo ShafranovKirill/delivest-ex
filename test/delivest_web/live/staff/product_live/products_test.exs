@@ -1090,15 +1090,32 @@ defmodule DelivestWeb.Staff.ProductLive.ProductsTest do
       insert_branch_product(branch.id, name: "Tea")
       {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/products")
 
+      assert has_element?(
+               lv,
+               "#product-stop-#{soup.id} .product-stop-trigger[data-stopped=false]",
+               "Available"
+             )
+
       lv
       |> element("#product-stop-#{soup.id} button[phx-value-period=today]")
       |> render_click()
 
-      assert has_element?(lv, "#product-stop-#{soup.id} span.text-error")
-      assert render(lv) =~ ~r/Until \d{2}:\d{2}/
+      assert has_element?(
+               lv,
+               "#product-stop-#{soup.id} .product-stop-trigger[data-stopped=true]",
+               "In stop list"
+             )
+
       assert Delivest.Net.Stops.stopped?(branch.id, soup.id)
 
       lv |> element("#product-stop-#{soup.id} button[phx-click=resume]") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#product-stop-#{soup.id} .product-stop-trigger[data-stopped=false]",
+               "Available"
+             )
+
       refute Delivest.Net.Stops.stopped?(branch.id, soup.id)
     end
 

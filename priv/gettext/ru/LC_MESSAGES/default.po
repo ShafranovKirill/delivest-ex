@@ -5059,13 +5059,33 @@ msgstr "До %{time}"
 
 #: lib/delivest_web/live/staff/product_live/stop_control.ex
 #, elixir-autogen, elixir-format
-msgid "Add %{name} to the stop list"
-msgstr "Добавить %{name} в стоп-лист"
+msgid "Available"
+msgstr "Доступен"
 
 #: lib/delivest_web/live/staff/product_live/stop_control.ex
 #, elixir-autogen, elixir-format
-msgid "Lift %{name} from the stop list"
-msgstr "Снять %{name} со стоп-листа"
+msgid "In stop list until end of day"
+msgstr "В стоп-лист до конца дня"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "In stop list without an end time"
+msgstr "В стоп-лист без срока"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Remove from stop list"
+msgstr "Убрать из стоп-листа"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Lift manual stop"
+msgstr "Снять ручное ограничение"
+
+#: lib/delivest_web/live/staff/product_live/stop_control.ex
+#, elixir-autogen, elixir-format
+msgid "Without an end time"
+msgstr "Без срока"
 
 #: lib/delivest_web/live/staff/integration_live/frontpad.ex:765
 #, elixir-autogen, elixir-format
