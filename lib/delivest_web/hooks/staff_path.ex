@@ -62,6 +62,7 @@ defmodule DelivestWeb.Hooks.StaffPath do
 
     if old_working_id != (working_branch && working_branch.id) and
          not String.starts_with?(path, "/staff/b/") and
+         path != "/staff/marketing" and
          not DelivestWeb.StaffNav.network_report_path?(path) do
       {:halt, redirect(socket, to: socket.assigns[:current_uri] || path)}
     else

@@ -224,6 +224,11 @@
 
 #staff-context-navigation .staff-subsection-tabs > a {
   white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+
+#staff-context-navigation .staff-subsection-tabs > a[aria-current="page"] {
+  border-bottom-color: var(--staff-foreground);
 }
 
 .staff-toolbar-dropdown summary { list-style: none; }
