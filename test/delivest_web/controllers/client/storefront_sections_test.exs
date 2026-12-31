@@ -183,17 +183,7 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
       {:ok, _} = Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
     end
 
-    media =
-      Repo.insert!(%Delivest.Media.File{
-        bucket: "delivest",
-        key: "stock/shared-#{a.id}.png",
-        original_name: "shared.png",
-        mime_type: "image/png",
-        size: 100,
-        context: :stock,
-        owner_id: staff.id,
-        is_private: false
-      })
+    media = story_media(a, staff)
 
     {:ok, stock} =
       Net.create_stock(staff, a.id, %{
@@ -253,11 +243,36 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
     assert manifest["revisions"]["stories"] == changed["revision"]
   end
 
+  defp story_media(branch, staff) do
+    Repo.insert!(%Delivest.Media.File{
+      bucket: "delivest",
+      key: "stock/shared-#{branch.id}.png",
+      original_name: "shared.png",
+      mime_type: "image/png",
+      size: 100,
+      context: :stock,
+      owner_id: staff.id,
+      is_private: false
+    })
+  end
+
   test "CRM route changes menu revision, section ETag and manifest", %{conn: conn} do
     branch = insert(:branch, is_active: true)
     category = insert(:category)
-    combo = insert_branch_product(branch.id, category: category, is_combo: true)
+
+    combo =
+      insert_branch_product(branch.id, category: category, is_combo: true, slug: "crm-combo")
+
     Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+
+    {:ok, _} =
+      Delivest.Net.create_stock(staff, branch.id, %{
+        "media_id" => story_media(branch, staff).id,
+        "text" => "Combo",
+        "product_id" => combo.id
+      })
+
     refresh_worker()
 
     bootstrap_path = "/client/storefront/v1/bootstrap?slug=#{branch.slug}"
@@ -265,6 +280,7 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
     manifest_path = "/client/storefront/v1/manifest?branch_id=#{branch.id}"
 
     initial = conn |> get(bootstrap_path) |> json_response(200)
+    assert [%{"product_slug" => "crm-combo"}] = initial["stories"]
     assert Enum.any?(Enum.flat_map(initial["menu"], & &1["products"]), &(&1["id"] == combo.id))
     first = conn |> recycle() |> get(section_path)
     [old_tag] = get_resp_header(first, "etag")
@@ -285,6 +301,7 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
     refresh_worker()
 
     changed = conn |> recycle() |> get(bootstrap_path) |> json_response(200)
+    assert [%{"product_slug" => nil}] = changed["stories"]
     refute Enum.any?(Enum.flat_map(changed["menu"], & &1["products"]), &(&1["id"] == combo.id))
     refute changed["revisions"]["menu"] == initial["revisions"]["menu"]
 
