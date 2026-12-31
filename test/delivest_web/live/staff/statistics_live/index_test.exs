@@ -49,6 +49,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
   test "shows sales, products and categories of the branch", %{conn: conn} do
     {conn, branch} = login(conn, ["statistics.read"])
     category = insert(:category, name: "Горячее")
+    {:ok, _} = Delivest.Relations.attach(Delivest.Repo, branch.id, :category, category.id)
 
     product =
       insert_branch_product(branch.id, name: "Хинкали", price: 30_000, category_id: category.id)

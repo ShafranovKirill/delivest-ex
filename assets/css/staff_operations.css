@@ -391,6 +391,7 @@ article:has(> .order-card-header .order-card-printer[open]) {
 #orders-filters .orders-search-field input { width: 100%; padding-inline: .625rem; }
 #orders-filters #orders-period { flex: 1 1 0; width: 0; padding-inline: .5rem 1.25rem; }
 #orders-filters #order-status-select { gap: .25rem; padding-inline: .5rem; }
+#orders-filters #order-status-select { scroll-margin-top: calc(var(--staff-header-height, 72px) + .5rem); }
 #orders-filters .orders-status-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #orders-filters .orders-status-icon { display: none; }
 #orders-filters .orders-status-chevron { width: .875rem; height: .875rem; }

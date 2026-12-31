@@ -657,6 +657,10 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
     end
   end
 
+  def handle_event("overdue_confirm", _, socket) do
+    {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
+  end
+
   defp heatmap_order_links(assigns, rows, hour) do
     branch =
       if Identity.can?(assigns.current_staff, "orders.read") do

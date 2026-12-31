@@ -458,7 +458,8 @@ defmodule DelivestWeb.Staff.StaffShellTest do
     conn = init_test_session(conn, %{"staff_id" => staff.id, "active_branch_id" => branch.id})
 
     {:ok, network, _} = live(conn, ~p"/staff/network")
-    assert has_element?(network, "#staff-section-navigation .staff-header-route-tab", "Sales")
+    assert has_element?(network, "#staff-header-page-title", "Network overview")
+    assert has_element?(network, "#statistics-sales-detail")
     refute has_element?(network, "#new-orders-notifier")
     {:ok, scoped, _} = live(conn, ~p"/staff/b/#{branch}/dashboard")
     assert has_element?(scoped, "#new-orders-notifier[hidden][data-count='0']")

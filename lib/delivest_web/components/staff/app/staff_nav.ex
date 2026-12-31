@@ -188,8 +188,10 @@ defmodule DelivestWeb.StaffNav do
   defp integration_label(provider), do: provider |> Atom.to_string() |> String.replace("_", " ")
 
   def catalog(staff, branch) do
-    features = navigation_features(branch)
+    catalog(staff, branch, navigation_features(branch))
+  end
 
+  def catalog(staff, branch, features) do
     legacy =
       staff
       |> legacy_entries(branch, branch, features)
@@ -501,7 +503,10 @@ defmodule DelivestWeb.StaffNav do
   end
 
   def entries(staff, branch, marketing_branch) do
-    features = navigation_features(branch)
+    entries(staff, branch, marketing_branch, navigation_features(branch))
+  end
+
+  def entries(staff, branch, marketing_branch, features) do
     raw = legacy_entries(staff, branch, marketing_branch, features)
 
     items =
@@ -1226,6 +1231,8 @@ defmodule DelivestWeb.StaffNav do
     scope = if branch, do: {:branch, branch.id}, else: :franchise
     Features.snapshots(Registry.features(), scope)
   end
+
+  def feature_snapshots(branch), do: navigation_features(branch)
 
   defp feature_enabled?(features, key), do: match?({:ok, _}, Map.get(features, key))
 

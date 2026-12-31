@@ -159,7 +159,11 @@ defmodule DelivestWeb.Staff.BranchLive.BranchSelectTest do
     source = "/staff/b/#{branch.slug}/menu/popular"
     chooser = DelivestWeb.StaffBranchPath.selection_path(source, "/staff/segments")
 
-    assert {:error, {:redirect, %{to: ^source}}} = live(conn, chooser)
+    assert {:error, {:redirect, %{to: redirected}}} = live(conn, chooser)
+    assert URI.parse(redirected).path == URI.parse(source).path
+
+    assert URI.decode_query(URI.parse(redirected).query) ==
+             URI.decode_query(URI.parse(source).query)
   end
 
   test "chooser preserves the collections destination", %{conn: conn} do
