@@ -4,7 +4,15 @@ defmodule Delivest.Relations do
   of archived entities. The caller checks access and current visibility.
   """
 
-  alias Delivest.Relations.{EntityRelation, EntityRelations, Ownership, Query, Reads, Registry}
+  alias Delivest.Relations.{
+    EntityRelation,
+    EntityRelations,
+    Ownership,
+    Query,
+    Reads,
+    Registry
+  }
+
   alias Delivest.Repo
 
   defdelegate owners_query(target_type), to: Query
@@ -14,6 +22,9 @@ defmodule Delivest.Relations do
   defdelegate owners_by_id(target_type, ids), to: Query
   defdelegate uuid(id), to: EntityRelation
   defdelegate target_type(table), to: Registry
+
+  @doc "Execute a protected catalog ownership command in the caller's repository."
+  defdelegate command(context, intent), to: Ownership
 
   @doc "Attach, retaining metadata on an existing relation."
   defdelegate create_relation(repo, from_type, from_id, to_type, to_id), to: EntityRelations

@@ -186,7 +186,7 @@ defmodule Delivest.Relations.Ownership do
 
   def load_set(_context, _input), do: {:error, :forbidden}
   @impl true
-  def command(_context, _input), do: {:error, :forbidden}
+  def command(context, input), do: Delivest.Relations.Command.command(context, input)
 
   defp valid_sources(type, sources) do
     if Enum.all?(sources, &(valid_ref(type, &1) == :ok)) and

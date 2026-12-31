@@ -3,6 +3,64 @@ defmodule Delivest.Storefront.RevisionsTest do
 
   alias Delivest.Repo
   alias Delivest.Storefront.Revisions
+  alias Delivest.{Relations, Net.Catalogs}
+  alias Delivest.Relations.Context
+
+  test "nested catalog command publishes after outer commit and stays silent on rollback" do
+    Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
+      {:ok, {branch, product, role, staff}} =
+        Repo.transaction(fn ->
+          role = Delivest.Factory.insert(:role, permissions: ["admin"])
+
+          {Delivest.Factory.insert(:branch), Delivest.Factory.insert(:product), role,
+           Delivest.Factory.insert(:staff, role: role)}
+        end)
+
+      Phoenix.PubSub.subscribe(Delivest.PubSub, "branch_products:#{branch.id}")
+      context = Context.editor(Repo, staff, branch.id)
+
+      intent = %{
+        key: :branch_products,
+        from: branch.id,
+        to: product.id,
+        action: {:attach, :preserve}
+      }
+
+      assert {:error, :cancel} =
+               Repo.transaction(fn ->
+                 assert {:ok, _} =
+                          Catalogs.write_scoped(
+                            fn -> [branch.id] end,
+                            fn -> Relations.command(context, intent) end
+                          )
+
+                 refute_receive :catalog_changed
+                 Repo.rollback(:cancel)
+               end)
+
+      refute Relations.related?("Branch", branch.id, "Product", product.id)
+      refute_receive :catalog_changed
+
+      assert {:ok, _} =
+               Repo.transaction(fn ->
+                 assert {:ok, _} =
+                          Catalogs.write_scoped(
+                            fn -> [branch.id] end,
+                            fn -> Relations.command(context, intent) end
+                          )
+               end)
+
+      assert_receive :catalog_changed, 1_000
+      assert Relations.related?("Branch", branch.id, "Product", product.id)
+
+      Repo.transaction(fn ->
+        Repo.delete!(product)
+        Repo.delete!(branch)
+        Repo.delete!(staff)
+        Repo.delete!(role)
+      end)
+    end)
+  end
 
   test "shared product revisions reach only its owner branches" do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->

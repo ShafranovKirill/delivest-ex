@@ -176,6 +176,7 @@ defmodule Delivest.Net.ProductOperations do
 
             if summary.created + summary.updated > 0 do
               Catalogs.bump_versions([branch_id])
+              Catalogs.invalidate_menu_cache(branch_id)
 
               branch = Repo.get!(Delivest.Identity.Branch, branch_id)
 
@@ -203,7 +204,15 @@ defmodule Delivest.Net.ProductOperations do
       end)
       |> case do
         {:ok, {summary, event}} ->
-          if event && not Repo.in_transaction?(), do: notify_after_commit(event, branch_id)
+          if event do
+            Repo.after_commit(
+              {:product_bulk_event, event.id},
+              event,
+              fn _, latest -> latest end,
+              &notify_after_commit(&1, branch_id)
+            )
+          end
+
           {:ok, summary}
 
         {:error, reason} ->
@@ -236,7 +245,6 @@ defmodule Delivest.Net.ProductOperations do
 
   defp notify_after_commit(event, branch_id) do
     safe_notify(fn -> Audit.publish(event) end)
-    safe_notify(fn -> Catalogs.invalidate_menu_cache(branch_id) end)
     safe_notify(fn -> Cachex.del(:stock_cache, branch_id) end)
   end
 
@@ -530,7 +538,12 @@ defmodule Delivest.Net.ProductOperations do
                  Category.changeset(%Category{}, Map.take(source, [:name, :order, :is_active]))
                  |> Repo.insert(),
                {:ok, _} <-
-                 Relations.create_relation(Repo, "Branch", branch_id, "Category", copy.id),
+                 Relations.command(Relations.Context.creator(Repo, staff, branch_id, copy.id), %{
+                   key: :branch_categories,
+                   from: branch_id,
+                   to: copy.id,
+                   action: {:attach, :preserve}
+                 }),
                {:ok, _} <- map_source(source_id, branch_id, "category", copy.id) do
             {:ok, copy.id}
           end
@@ -725,7 +738,13 @@ defmodule Delivest.Net.ProductOperations do
     with {:ok, attrs} <- resolved_attrs(staff, branch_id, row, ctx),
          attrs = Map.put(attrs, :slug, unique_slug(attrs.name)),
          {:ok, product} <- Product.changeset(%Product{}, attrs) |> Repo.insert(),
-         {:ok, _} <- Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id),
+         {:ok, _} <-
+           Relations.command(Relations.Context.creator(Repo, staff, branch_id, product.id), %{
+             key: :branch_products,
+             from: branch_id,
+             to: product.id,
+             action: {:attach, :preserve}
+           }),
          {:ok, _} <- map_source(row.values["source_key"], branch_id, "product", product.id),
          :ok <- replace_groups(product.id, row.group_ids) do
       {:ok, :created, attrs.category_id}

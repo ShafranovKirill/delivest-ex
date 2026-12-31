@@ -1,7 +1,7 @@
 defmodule Delivest.Net.Stocks do
   import Ecto.Query
-  alias Delivest.Net.{Neighbors, Product, SharedOwnership, Stock, StockProducts}
-  alias Delivest.{Audit, Features, Identity, Repo, Relations}
+  alias Delivest.Net.{Catalogs, Neighbors, Product, SharedOwnership, Stock, StockProducts}
+  alias Delivest.{Features, Identity, Repo, Relations}
 
   def list_staff_stocks_for_branch(staff, branch_id) when not is_nil(branch_id) do
     with {:ok, id} <- Relations.uuid(branch_id),
@@ -57,10 +57,10 @@ defmodule Delivest.Net.Stocks do
   def list_stocks_uncached_for_branch(_), do: []
 
   def create_stock(staff, branch_id, attrs) do
-    staff
-    |> do_create_stock(branch_id, attrs)
-    |> Audit.track(staff, "stock.created",
-      publish: not Repo.in_transaction?(),
+    Catalogs.audit_transaction(
+      fn -> do_create_stock(staff, branch_id, attrs) end,
+      staff,
+      "stock.created",
       branch_id: branch_id
     )
   end
@@ -75,18 +75,29 @@ defmodule Delivest.Net.Stocks do
            :ok <- validate_product(changeset, [branch_id]),
            ordered = Ecto.Changeset.put_change(changeset, :order, calculate_next_order(branch_id)),
            {:ok, stock} <- Repo.insert(ordered),
-           {:ok, _} <- Relations.create_relation(Repo, "Branch", branch_id, "Stock", stock.id) do
+           {:ok, _} <-
+             Relations.command(Relations.Context.creator(Repo, staff, branch_id, stock.id), %{
+               key: :branch_stocks,
+               from: branch_id,
+               to: stock.id,
+               action: {:attach, :preserve}
+             }) do
         {:ok, {stock, [branch_id]}}
       end
     end)
   end
 
   def update_stock(staff, %Stock{} = stock, attrs) do
-    mutate(staff, stock, "stocks.update", [], attrs, fn current, owners ->
-      changeset = changeset(current, attrs)
-      with :ok <- validate_product(changeset, owners), do: Repo.update(changeset)
-    end)
-    |> Audit.track(staff, "stock.updated", publish: not Repo.in_transaction?())
+    Catalogs.audit_transaction(
+      fn ->
+        mutate(staff, stock, "stocks.update", [], attrs, fn current, owners ->
+          changeset = changeset(current, attrs)
+          with :ok <- validate_product(changeset, owners), do: Repo.update(changeset)
+        end)
+      end,
+      staff,
+      "stock.updated"
+    )
   end
 
   def update_stock_order(staff, %Stock{} = stock, branch_id, {above, below}) do
@@ -113,8 +124,15 @@ defmodule Delivest.Net.Stocks do
   def update_stock_order(_, _, _, _), do: {:error, :forbidden}
 
   def delete_stock(staff, %Stock{} = stock) do
-    mutate(staff, stock, "stocks.delete", [], nil, fn current, _owners -> Repo.delete(current) end)
-    |> Audit.track(staff, "stock.deleted", publish: not Repo.in_transaction?())
+    Catalogs.audit_transaction(
+      fn ->
+        mutate(staff, stock, "stocks.delete", [], nil, fn current, _owners ->
+          Repo.delete(current)
+        end)
+      end,
+      staff,
+      "stock.deleted"
+    )
   end
 
   defp mutate(staff, stock, permission, neighbors, attrs, operation) do
@@ -154,7 +172,10 @@ defmodule Delivest.Net.Stocks do
   defp write(fun) do
     case Repo.transact(fun) do
       {:ok, {stock, owners}} ->
-        unless Repo.in_transaction?(), do: Enum.each(owners, &Cachex.del(:stock_cache, &1))
+        Repo.after_commit(:stock_cache, MapSet.new(owners), &MapSet.union/2, fn ids ->
+          Enum.each(ids, &Cachex.del(:stock_cache, &1))
+        end)
+
         {:ok, %{stock | owner_snapshot: owners}}
 
       error ->

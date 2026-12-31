@@ -210,13 +210,16 @@ defmodule Delivest.Net.Products do
   end
 
   def create_product(staff, branch_id, attrs) do
-    result = persist_create(staff, branch_id, attrs)
-    with {:ok, product} <- result, do: publish_created(branch_id, product)
+    result =
+      Catalogs.audit_transaction(
+        fn -> persist_create(staff, branch_id, attrs) end,
+        staff,
+        "product.created",
+        branch_id: branch_id
+      )
 
-    Audit.track(result, staff, "product.created",
-      branch_id: branch_id,
-      publish: not Repo.in_transaction?()
-    )
+    with {:ok, product} <- result, do: publish_created(branch_id, product)
+    result
   end
 
   @doc false
@@ -234,7 +237,13 @@ defmodule Delivest.Net.Products do
              |> put_slug()
              |> put_order()
              |> Repo.insert(),
-           {:ok, _} <- Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id) do
+           {:ok, _} <-
+             Relations.command(Relations.Context.creator(Repo, staff, branch_id, product.id), %{
+               key: :branch_products,
+               from: branch_id,
+               to: product.id,
+               action: {:attach, :preserve}
+             }) do
         Catalogs.bump_versions([branch_id])
         product
       else
@@ -277,29 +286,17 @@ defmodule Delivest.Net.Products do
           Enum.map_reduce(rows, %{}, &import_row(staff, branch_id, &1, &2))
 
         Delivest.Net.Catalogs.bump_versions([branch_id])
+        invalidate_menu_cache(branch_id)
+
+        for {_, {:created, category}} <- categories,
+            do: record_import!(staff, "category.created", category, branch_id)
+
+        for product <- products, do: record_import!(staff, "product.created", product, branch_id)
+        Enum.each(products, &publish_created(branch_id, &1))
         {products, categories}
       end)
       |> case do
-        {:ok, {products, categories}} ->
-          for {_, {:created, category}} <- categories do
-            Audit.record(staff, "category.created", category,
-              branch_id: branch_id,
-              publish: not Repo.in_transaction?()
-            )
-          end
-
-          unless Repo.in_transaction?(), do: invalidate_menu_cache(branch_id)
-
-          Enum.each(products, fn product ->
-            unless Repo.in_transaction?(),
-              do: broadcast_change(branch_id, {:product_created, product})
-
-            Audit.record(staff, "product.created", product,
-              branch_id: branch_id,
-              publish: not Repo.in_transaction?()
-            )
-          end)
-
+        {:ok, {products, _categories}} ->
           {:ok, products}
 
         error ->
@@ -307,6 +304,21 @@ defmodule Delivest.Net.Products do
       end
     else
       {:error, :forbidden}
+    end
+  end
+
+  defp record_import!(staff, action, subject, branch_id) do
+    case Audit.record(staff, action, subject, branch_id: branch_id, publish: false) do
+      {:ok, event} ->
+        Repo.after_commit(
+          {:audit_event, event.id},
+          event,
+          fn _, latest -> latest end,
+          &Audit.publish/1
+        )
+
+      {:error, reason} ->
+        Repo.rollback(reason)
     end
   end
 
@@ -339,7 +351,12 @@ defmodule Delivest.Net.Products do
            |> put_order()
            |> Repo.insert(),
          {:ok, _relation} <-
-           Relations.create_relation(Repo, "Branch", branch_id, "Product", product.id) do
+           Relations.command(Relations.Context.creator(Repo, staff, branch_id, product.id), %{
+             key: :branch_products,
+             from: branch_id,
+             to: product.id,
+             action: {:attach, :preserve}
+           }) do
       {product, categories}
     else
       {:error, reason} -> Repo.rollback(reason)
@@ -372,16 +389,22 @@ defmodule Delivest.Net.Products do
 
   def update_product(staff, %Product{} = product, attrs) do
     result =
-      case persist_update(staff, product, attrs) do
-        {:ok, {product, branch_ids}} ->
-          publish_updated(branch_ids, product)
-          {:ok, product}
+      Catalogs.audit_transaction(
+        fn ->
+          case persist_update(staff, product, attrs) do
+            {:ok, {updated, branch_ids}} ->
+              publish_updated(branch_ids, updated)
+              {:ok, updated}
 
-        error ->
-          error
-      end
+            error ->
+              error
+          end
+        end,
+        staff,
+        "product.updated"
+      )
 
-    Audit.track(result, staff, "product.updated", publish: not Repo.in_transaction?())
+    result
   end
 
   @doc "Atomically accepts a fresh CRM price for a product owned only by the selected branch."
@@ -434,7 +457,13 @@ defmodule Delivest.Net.Products do
         {:ok, :unchanged}
 
       {:ok, {:updated, updated, event}} ->
-        unless Repo.in_transaction?(), do: Audit.publish(event)
+        Repo.after_commit(
+          {:audit_event, event.id},
+          event,
+          fn _, latest -> latest end,
+          &Audit.publish/1
+        )
+
         notify_product_changed(branch_id, updated)
         {:ok, updated}
 
@@ -444,18 +473,30 @@ defmodule Delivest.Net.Products do
   end
 
   def notify_product_changed(branch_id, product) do
-    unless Repo.in_transaction?() do
-      invalidate_menu_cache(branch_id)
-      broadcast_change(branch_id, {:product_updated, product})
-    end
+    invalidate_menu_cache(branch_id)
+
+    Repo.after_commit(
+      {:product_updated, branch_id, product.id},
+      product,
+      fn _, latest -> latest end,
+      fn product ->
+        broadcast_change(branch_id, {:product_updated, product})
+      end
+    )
   end
 
   @doc false
   def publish_created(branch_id, product) do
-    unless Repo.in_transaction?() do
-      invalidate_menu_cache(branch_id)
-      broadcast_change(branch_id, {:product_created, product})
-    end
+    invalidate_menu_cache(branch_id)
+
+    Repo.after_commit(
+      {:product_created, branch_id, product.id},
+      product,
+      fn _, latest -> latest end,
+      fn product ->
+        broadcast_change(branch_id, {:product_created, product})
+      end
+    )
   end
 
   @doc false
@@ -463,12 +504,17 @@ defmodule Delivest.Net.Products do
 
   @doc false
   def publish_updates(updates) do
-    unless Repo.in_transaction?() do
-      updates |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq() |> invalidate_menu_caches()
+    updates |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq() |> invalidate_menu_caches()
 
-      for {product, branch_ids} <- updates, branch_id <- branch_ids do
-        broadcast_change(branch_id, {:product_updated, product})
-      end
+    for {product, branch_ids} <- updates, branch_id <- branch_ids do
+      Repo.after_commit(
+        {:product_updated, branch_id, product.id},
+        product,
+        fn _, latest -> latest end,
+        fn product ->
+          broadcast_change(branch_id, {:product_updated, product})
+        end
+      )
     end
 
     :ok
@@ -689,9 +735,11 @@ defmodule Delivest.Net.Products do
   defp calculate_new_order(nil, nil), do: 1.0
 
   def soft_delete_product(staff, %Product{} = product) do
-    staff
-    |> do_soft_delete_product(product)
-    |> Audit.track(staff, "product.deleted", publish: not Repo.in_transaction?())
+    Catalogs.audit_transaction(
+      fn -> do_soft_delete_product(staff, product) end,
+      staff,
+      "product.deleted"
+    )
   end
 
   defp do_soft_delete_product(staff, product) do
@@ -722,10 +770,18 @@ defmodule Delivest.Net.Products do
   end
 
   defp publish_deleted(product, owners) do
-    unless Repo.in_transaction?() do
-      invalidate_menu_caches(owners)
-      Enum.each(owners, &broadcast_change(&1, {:product_deleted, product}))
-    end
+    invalidate_menu_caches(owners)
+
+    Enum.each(owners, fn branch_id ->
+      Repo.after_commit(
+        {:product_deleted, branch_id, product.id},
+        product,
+        fn _, latest -> latest end,
+        fn product ->
+          broadcast_change(branch_id, {:product_deleted, product})
+        end
+      )
+    end)
   end
 
   def soft_delete_products(staff, branch_id, ids) when is_list(ids) do
@@ -749,19 +805,16 @@ defmodule Delivest.Net.Products do
         |> Repo.update_all(set: [deleted_at: now, updated_at: now])
 
       Catalogs.bump_versions(owners)
+
+      Enum.each(deleted, fn product ->
+        publish_deleted(product, Map.fetch!(affected, product.id))
+        record_import!(staff, "product.deleted", product, branch_id)
+      end)
+
       {deleted, affected}
     end)
     |> case do
-      {:ok, {deleted, affected}} ->
-        Enum.each(deleted, fn product ->
-          publish_deleted(product, Map.fetch!(affected, product.id))
-
-          Audit.record(staff, "product.deleted", product,
-            branch_id: branch_id,
-            publish: not Repo.in_transaction?()
-          )
-        end)
-
+      {:ok, {deleted, _affected}} ->
         {:ok, deleted}
 
       error ->
@@ -794,9 +847,11 @@ defmodule Delivest.Net.Products do
   defp invalidate_menu_caches(branch_ids) do
     Delivest.Net.Catalogs.invalidate_menu_caches(branch_ids)
 
-    Enum.each(branch_ids, fn branch_id ->
-      Cachex.del(:stock_cache, branch_id)
-      Cachex.del(:promo_cache, branch_id)
+    Repo.after_commit(:product_related_caches, MapSet.new(branch_ids), &MapSet.union/2, fn ids ->
+      Enum.each(ids, fn branch_id ->
+        Cachex.del(:stock_cache, branch_id)
+        Cachex.del(:promo_cache, branch_id)
+      end)
     end)
   end
 
