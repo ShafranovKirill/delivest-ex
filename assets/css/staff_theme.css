@@ -263,6 +263,10 @@ html[data-staff-ui] .foundation-shell .staff-header {
   border-bottom: 1px solid var(--staff-line);
   font-size: 14px;
 }
+@media (scripting: none) {
+  html[data-staff-ui] .foundation-shell .staff-header { position: static; }
+  html[data-staff-ui] .foundation-shell .staff-shell-content { padding-top: 0; }
+}
 html[data-staff-ui] #staff-header-separator { display: none; }
 html[data-staff-ui] .foundation-shell .staff-header:has(#staff-header-navigation .staff-header-route-tabs) {
   padding-bottom: 0;
