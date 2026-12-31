@@ -4,14 +4,18 @@ defmodule Delivest.AnalyticsTest do
   import Delivest.Factory
 
   alias Delivest.Analytics
+  alias Delivest.Relations
   alias Delivest.Oms.{Carts, Order, Orders}
 
   @branch_id "00000000-0000-4000-8000-0000000000a1"
   @other_branch_id "00000000-0000-4000-8000-0000000000b2"
 
   setup do
+    insert(:branch, id: @branch_id)
     drinks = insert(:category, name: "Напитки")
     food = insert(:category, name: "Горячее")
+    {:ok, _} = Relations.attach(Repo, @branch_id, :category, drinks.id)
+    {:ok, _} = Relations.attach(Repo, @branch_id, :category, food.id)
 
     %{
       tea: insert_branch_product(@branch_id, name: "Чай", price: 100, category_id: drinks.id),

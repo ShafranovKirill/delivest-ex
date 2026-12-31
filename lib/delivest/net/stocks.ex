@@ -74,14 +74,8 @@ defmodule Delivest.Net.Stocks do
       with :ok <- Identity.authorize(Identity.fresh_staff(staff), "stocks.create", branch_id),
            :ok <- validate_product(changeset, [branch_id]),
            ordered = Ecto.Changeset.put_change(changeset, :order, calculate_next_order(branch_id)),
-           {:ok, stock} <- Repo.insert(ordered),
-           {:ok, _} <-
-             Relations.command(Relations.Context.creator(Repo, staff, branch_id, stock.id), %{
-               key: :branch_stocks,
-               from: branch_id,
-               to: stock.id,
-               action: {:attach, :preserve}
-             }) do
+           {:ok, stock} <-
+             Relations.insert_and_attach(ordered, Repo, staff, branch_id, :branch_stocks) do
         {:ok, {stock, [branch_id]}}
       end
     end)

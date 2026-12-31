@@ -122,6 +122,7 @@ defmodule DelivestWeb.Staff.ProductLive.StopListTest do
 
   test "stop-list search and category persist in the URL", ctx do
     category = insert(:category)
+    {:ok, _} = Delivest.Relations.attach(Delivest.Repo, ctx.branch.id, :category, category.id)
     soup = Delivest.Repo.update!(Ecto.Changeset.change(ctx.soup, category_id: category.id))
     other = insert_branch_product(ctx.branch.id, name: "Суп", category_id: category.id)
     {:ok, _} = Stops.replace_external(ctx.branch.id, :frontpad, [soup.id, other.id])

@@ -252,20 +252,15 @@ defmodule Delivest.Net.MenuImport do
     |> Enum.map(&elem(&1, 0))
   end
 
-  defp attach_to_branch(staff, branch_id, type, id) do
+  defp insert_and_attach!(staff, branch_id, type, changeset) do
     key =
       case type do
         "Category" -> :branch_categories
         "Product" -> :branch_products
       end
 
-    case Relations.command(Relations.Context.creator(Repo, staff, branch_id, id), %{
-           key: key,
-           from: branch_id,
-           to: id,
-           action: {:attach, :preserve}
-         }) do
-      {:ok, _} -> :ok
+    case Relations.insert_and_attach(changeset, Repo, staff, branch_id, key) do
+      {:ok, created} -> created
       {:error, reason} -> Repo.rollback(reason)
     end
   end
@@ -274,14 +269,15 @@ defmodule Delivest.Net.MenuImport do
     case category_id do
       nil ->
         created =
-          Repo.insert!(
+          insert_and_attach!(
+            staff,
+            branch_id,
+            "Category",
             Category.changeset(%Category{is_active: true}, %{
               name: category.name,
               order: index * 1.0
             })
           )
-
-        attach_to_branch(staff, branch_id, "Category", created.id)
 
         link(branch_id, provider, "category", created.id, category.external_id)
         created.id
@@ -308,9 +304,7 @@ defmodule Delivest.Net.MenuImport do
         created =
           %Product{}
           |> Product.changeset(Map.put(attrs, :slug, slug(product)))
-          |> Repo.insert!()
-
-        attach_to_branch(staff, branch_id, "Product", created.id)
+          |> then(&insert_and_attach!(staff, branch_id, "Product", &1))
 
         link(branch_id, provider, "product", created.id, product.external_id)
         created.id

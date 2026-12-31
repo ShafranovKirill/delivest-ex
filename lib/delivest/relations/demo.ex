@@ -2,7 +2,7 @@ defmodule Delivest.Relations.Demo do
   @moduledoc "Restricted catalog ownership access for the local demo menu."
 
   import Ecto.Query
-  alias Delivest.Net.Product
+
   alias Delivest.Relations.{Context, Directory, EntityRelation, Ownership, Query}
 
   @types ["Category", "Product", "Stock"]
@@ -22,18 +22,13 @@ defmodule Delivest.Relations.Demo do
     )
   end
 
-  def active_products(repo, branch_id, ids) when is_list(ids) do
+  def product_edges(repo, branch_id, ids) when is_list(ids) do
     :ok = Context.authorize(Context.service(repo), :service)
     checked_pair!("Product", :grouped)
     branch_id = uuid!(branch_id)
     ids = Enum.map(ids, &uuid!/1)
 
-    repo.all(
-      from p in Product,
-        join: r in subquery(Query.edges("Product")),
-        on: r.from_id == ^branch_id and r.to_id == p.id,
-        where: p.id in ^ids and p.is_active and is_nil(p.deleted_at)
-    )
+    {Query.edges("Product"), branch_id, ids}
   end
 
   defp checked_pair!(type, action) do

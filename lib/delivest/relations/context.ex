@@ -2,7 +2,7 @@ defmodule Delivest.Relations.Context do
   @moduledoc "Context for catalog ownership reads and protected commands."
 
   @enforce_keys [:repo, :purpose]
-  defstruct [:repo, :purpose, :actor, :scope]
+  defstruct [:repo, :purpose, :actor, :scope, :proof]
 
   def service(repo),
     do: %__MODULE__{repo: repo, purpose: :service, actor: :service, scope: :installation}
@@ -10,8 +10,14 @@ defmodule Delivest.Relations.Context do
   def editor(repo, staff, branch_id),
     do: %__MODULE__{repo: repo, purpose: :editor, actor: staff, scope: branch_id}
 
-  def creator(repo, staff, branch_id, target_id),
-    do: %__MODULE__{repo: repo, purpose: :creator, actor: staff, scope: {branch_id, target_id}}
+  def creator(repo, staff, branch_id, target_id, proof),
+    do: %__MODULE__{
+      repo: repo,
+      purpose: :creator,
+      actor: staff,
+      scope: {branch_id, target_id},
+      proof: proof
+    }
 
   def maintenance(repo),
     do: %__MODULE__{repo: repo, purpose: :maintenance, actor: :service, scope: :installation}

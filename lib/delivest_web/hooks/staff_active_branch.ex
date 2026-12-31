@@ -4,14 +4,14 @@ defmodule DelivestWeb.Hooks.StaffActiveBranch do
   use Gettext, backend: DelivestWeb.Gettext
   alias Delivest.Identity
   alias Delivest.Features
-  alias Delivest.Oms.Kitchen
+  alias Delivest.Oms
 
   def working_branch(staff, branches \\ nil)
   def working_branch(nil, _branches), do: nil
 
   def working_branch(staff, branches) do
     branches = branches || Identity.list_branch_for_staff(staff, preload: :info)
-    kitchen? = Kitchen.account?(staff)
+    kitchen? = Oms.kitchen_account?(staff)
 
     enabled_kitchens =
       if kitchen? do
@@ -26,7 +26,7 @@ defmodule DelivestWeb.Hooks.StaffActiveBranch do
       Identity.has_branch_access?(staff, branch.id) and
         (not kitchen? or
            (Identity.can?(staff, "orders.cook") and
-              Kitchen.working?(branch, MapSet.member?(enabled_kitchens, branch.id))))
+              Oms.kitchen_working?(branch, MapSet.member?(enabled_kitchens, branch.id))))
     end)
     |> Enum.sort_by(fn branch -> {String.downcase(branch.name || ""), branch.id} end)
     |> then(fn authorized ->

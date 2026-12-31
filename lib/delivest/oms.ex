@@ -3,6 +3,9 @@ defmodule Delivest.Oms do
   alias Delivest.Oms.{CartPromo, OrderFlow, OrderRepeat, Orders, Carts}
   alias Delivest.Oms.Orders.ScheduleGuard
 
+  defdelegate kitchen_account?(staff), to: Delivest.Oms.Kitchen, as: :account?
+  defdelegate kitchen_working?(branch, enabled?), to: Delivest.Oms.Kitchen, as: :working?
+
   defdelegate create_order(attrs, opts \\ []), to: Creation
   defdelegate order_short_number(order), to: Delivest.Oms.Order, as: :short_number
   defdelegate update_order(order, attrs, opts \\ []), to: Orders

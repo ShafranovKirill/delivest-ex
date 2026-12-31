@@ -103,6 +103,8 @@ defmodule DelivestWeb.Staff.OrderLive.Components.CatalogComponent do
 
       <div
         id="catalog-products"
+        phx-hook="CatalogScroll"
+        data-mobile-cart-expanded={to_string(@mobile_cart_expanded)}
         class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-2 lg:p-3"
       >
         <% products = filtered_products(@categories, @selected_category_id, @search_query) %>

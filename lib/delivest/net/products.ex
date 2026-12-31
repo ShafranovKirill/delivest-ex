@@ -236,14 +236,7 @@ defmodule Delivest.Net.Products do
              |> ProductCrmIds.put(branch_id)
              |> put_slug()
              |> put_order()
-             |> Repo.insert(),
-           {:ok, _} <-
-             Relations.command(Relations.Context.creator(Repo, staff, branch_id, product.id), %{
-               key: :branch_products,
-               from: branch_id,
-               to: product.id,
-               action: {:attach, :preserve}
-             }) do
+             |> Relations.insert_and_attach(Repo, staff, branch_id, :branch_products) do
         Catalogs.bump_versions([branch_id])
         product
       else
@@ -349,14 +342,7 @@ defmodule Delivest.Net.Products do
            |> ProductCrmIds.put(branch_id)
            |> put_slug()
            |> put_order()
-           |> Repo.insert(),
-         {:ok, _relation} <-
-           Relations.command(Relations.Context.creator(Repo, staff, branch_id, product.id), %{
-             key: :branch_products,
-             from: branch_id,
-             to: product.id,
-             action: {:attach, :preserve}
-           }) do
+           |> Relations.insert_and_attach(Repo, staff, branch_id, :branch_products) do
       {product, categories}
     else
       {:error, reason} -> Repo.rollback(reason)

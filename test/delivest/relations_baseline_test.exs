@@ -166,6 +166,6 @@ defmodule Delivest.RelationsBaselineTest do
         owner_id: insert(:staff).id
       })
 
-    %Stock{id: id, media_id: media.id, text: "Baseline stock"} |> Repo.insert!()
+    %Stock{id: id, media_id: media.id, text: "Baseline stock", order: 0.0} |> Repo.insert!()
   end
 end

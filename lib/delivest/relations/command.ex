@@ -1,30 +1,32 @@
 defmodule Delivest.Relations.Command do
   @moduledoc "Protected Relix Direct adapter."
   import Ecto.Query
-  alias Delivest.Identity
-  alias Delivest.Identity.Staff
-  alias Delivest.Net.StockProducts
-  alias Delivest.Net.{Product, Stock}
-  alias Delivest.Identity.Branch
-  alias Delivest.Relations.{Context, Directory, EntityRelation, Ownership}
+  alias Delivest.Relations.{Context, Creator, Directory, EntityRelation, Ownership}
   alias Ecto.Changeset
   alias Relix.Relations.Direct
 
   @row_fields EntityRelation.__schema__(:fields) -- [:payload]
 
   def command(%Context{repo: repo, purpose: :editor, actor: staff, scope: scope}, input)
-      when is_atom(repo) and is_map(input) and (is_binary(staff) or is_struct(staff, Staff)) do
+      when is_atom(repo) and is_map(input) and (is_binary(staff) or is_struct(staff)) do
     command(%Context{repo: repo, purpose: :editor, actor: staff, scope: scope}, input, false)
   end
 
   def command(
-        %Context{repo: repo, purpose: :creator, actor: staff, scope: {branch, target}},
+        %Context{
+          repo: repo,
+          purpose: :creator,
+          actor: staff,
+          scope: {branch, target},
+          proof: proof
+        },
         input
       )
-      when is_atom(repo) and is_map(input) and (is_binary(staff) or is_struct(staff, Staff)) do
+      when is_atom(repo) and is_map(input) and is_reference(proof) and
+             (is_binary(staff) or is_struct(staff)) do
     case input do
       %{from: ^branch, to: ^target, action: {:attach, _}} ->
-        command(%Context{repo: repo, purpose: :editor, actor: staff, scope: branch}, input, true)
+        command(%Context{repo: repo, purpose: :editor, actor: staff, scope: branch}, input, proof)
 
       _ ->
         {:error, :forbidden}
@@ -134,12 +136,18 @@ defmodule Delivest.Relations.Command do
   end
 
   defp execute(repo, staff, pair, intent, creator) do
+    with {:ok, policy} <- ownership_policy() do
+      execute_with_policy(repo, staff, pair, intent, creator, policy)
+    end
+  end
+
+  defp execute_with_policy(repo, staff, pair, intent, creator, policy) do
     {:branch, branch_id} = intent.from
     {_, target_id} = intent.to
     type = Macro.camelize(to_string(pair.type))
 
     before_lock = owners(repo, type, target_id)
-    product_id = stock_product(repo, pair, target_id)
+    product_id = policy.stock_product(repo, pair, target_id)
 
     target_query =
       from e in pair.table,
@@ -148,24 +156,30 @@ defmodule Delivest.Relations.Command do
         lock: "FOR UPDATE"
 
     target = repo.one(target_query)
-    product_lock = lock_stock_product(repo, product_id)
+    product_lock = policy.lock_stock_product(repo, product_id)
 
     with :ok <- product_lock,
          :ok <- target_state(repo, pair, target, target_id, intent.action, creator, staff),
          owners <- owners(repo, type, target_id),
          true <- staff in [:service, :catalog] or owners == before_lock,
-         true <- pair.type != :stock or product_id == stock_product(repo, pair, target_id),
-         true <- not creator or owners == [],
+         true <- pair.type != :stock or product_id == policy.stock_product(repo, pair, target_id),
+         true <- not is_reference(creator) or owners == [],
          :ok <-
-           lock_branches(
+           policy.lock_branches(
              repo,
              Enum.uniq([branch_id | owners]),
              staff == :service and intent.action == :detach
            ),
          true <-
-           staff == :service or pair.type != :stock or intent.action == :detach or
-             StockProducts.available?(repo, product_id, Enum.uniq([branch_id | owners])),
-         :ok <- authorize(repo, staff, pair, owners, branch_id, creator),
+           policy.available?(
+             repo,
+             pair,
+             product_id,
+             Enum.uniq([branch_id | owners]),
+             intent.action,
+             staff
+           ),
+         :ok <- policy.authorize(repo, staff, pair, owners, branch_id, creator),
          {:ok, current} <- current(repo, type, branch_id, target_id),
          {:ok, plan} <- Direct.plan(intent, current),
          {:ok, evidence, result, verified_plan} <- perform(repo, pair, intent, plan),
@@ -174,6 +188,27 @@ defmodule Delivest.Relations.Command do
     else
       false -> {:error, :forbidden}
       error -> error
+    end
+  end
+
+  defp ownership_policy do
+    required = [
+      stock_product: 3,
+      lock_stock_product: 2,
+      lock_branches: 3,
+      available?: 6,
+      authorize: 6
+    ]
+
+    case Application.fetch_env(:delivest, :ownership_policy) do
+      {:ok, module} when is_atom(module) ->
+        if Code.ensure_loaded?(module) and
+             Enum.all?(required, fn {name, arity} -> function_exported?(module, name, arity) end),
+           do: {:ok, module},
+           else: {:error, :forbidden}
+
+      _ ->
+        {:error, :forbidden}
     end
   end
 
@@ -186,20 +221,6 @@ defmodule Delivest.Relations.Command do
         order_by: er.from_id,
         select: er.from_id
     )
-  end
-
-  defp stock_product(_repo, %{type: type}, _id) when type != :stock, do: nil
-
-  defp stock_product(repo, _pair, id),
-    do: repo.one(from s in Stock, where: s.id == ^id, select: s.product_id)
-
-  defp lock_stock_product(_repo, nil), do: :ok
-
-  defp lock_stock_product(repo, id) do
-    case repo.one(from p in Product, where: p.id == ^id, select: p.id, lock: "FOR UPDATE") do
-      nil -> {:error, :forbidden}
-      _ -> :ok
-    end
   end
 
   defp target_state(_repo, _pair, nil, _id, _action, _creator, _staff), do: {:error, :forbidden}
@@ -217,79 +238,14 @@ defmodule Delivest.Relations.Command do
       end
 
     cond do
-      archived and not (action == :detach and staff == :service) -> {:error, :forbidden}
-      creator and not created_here?(repo, pair.table, id) -> {:error, :forbidden}
-      true -> :ok
-    end
-  end
-
-  defp created_here?(repo, table, id) do
-    # Tables come only from the closed Ownership registry. This excludes an
-    # existing orphan from the special new-entity permission path.
-    repo.exists?(
-      from e in table,
-        where: e.id == type(^id, :binary_id),
-        where: fragment("xmin::text = (txid_current() % 4294967296)::text")
-    )
-  end
-
-  defp lock_branches(repo, ids, allow_archived) do
-    rows =
-      repo.all(
-        from b in Branch,
-          where: b.id in ^ids,
-          order_by: b.id,
-          select: {b.id, b.deleted_at},
-          lock: "FOR NO KEY UPDATE"
-      )
-
-    if length(rows) == length(ids) and
-         (allow_archived or Enum.all?(rows, &match?({_, nil}, &1))),
-       do: :ok,
-       else: {:error, :forbidden}
-  end
-
-  defp authorize(_repo, :service, _pair, _owners, _branch_id, _creator), do: :ok
-  defp authorize(_repo, :catalog, _pair, _owners, _branch_id, _creator), do: :ok
-
-  defp authorize(repo, staff, pair, owners, branch_id, creator) do
-    staff_id = if is_map(staff), do: Map.get(staff, :id), else: staff
-
-    staff =
-      case Ecto.UUID.cast(staff_id) do
-        {:ok, id} ->
-          repo.one(from s in Staff, where: s.id == ^id and is_nil(s.deleted_at))
-          |> case do
-            nil -> nil
-            row -> repo.preload(row, [:role, :branches])
-          end
-
-        _ ->
-          nil
-      end
-
-    permission =
-      case pair.type do
-        :category -> "categories.update"
-        :product -> "products.update"
-        :stock -> "stocks.update"
-      end
-
-    ids = Enum.uniq([branch_id | owners])
-
-    cond do
-      creator ->
-        create_permission = String.replace_suffix(permission, ".update", ".create")
-        Identity.authorize(staff, create_permission, branch_id)
-
-      owners == [] and not Identity.can?(staff, "admin") ->
+      archived and not (action == :detach and staff == :service) ->
         {:error, :forbidden}
 
-      Enum.all?(ids, &(Identity.authorize(staff, permission, &1) == :ok)) ->
-        :ok
+      is_reference(creator) and not Creator.valid?(creator, repo, pair.type, id) ->
+        {:error, :forbidden}
 
       true ->
-        {:error, :forbidden}
+        :ok
     end
   end
 

@@ -536,14 +536,12 @@ defmodule Delivest.Net.ProductOperations do
 
           with {:ok, copy} <-
                  Category.changeset(%Category{}, Map.take(source, [:name, :order, :is_active]))
-                 |> Repo.insert(),
-               {:ok, _} <-
-                 Relations.command(Relations.Context.creator(Repo, staff, branch_id, copy.id), %{
-                   key: :branch_categories,
-                   from: branch_id,
-                   to: copy.id,
-                   action: {:attach, :preserve}
-                 }),
+                 |> Relations.insert_and_attach(
+                   Repo,
+                   staff,
+                   branch_id,
+                   :branch_categories
+                 ),
                {:ok, _} <- map_source(source_id, branch_id, "category", copy.id) do
             {:ok, copy.id}
           end
@@ -737,14 +735,9 @@ defmodule Delivest.Net.ProductOperations do
   defp apply_row(staff, branch_id, %{status: :new} = row, _choice, _owners, ctx) do
     with {:ok, attrs} <- resolved_attrs(staff, branch_id, row, ctx),
          attrs = Map.put(attrs, :slug, unique_slug(attrs.name)),
-         {:ok, product} <- Product.changeset(%Product{}, attrs) |> Repo.insert(),
-         {:ok, _} <-
-           Relations.command(Relations.Context.creator(Repo, staff, branch_id, product.id), %{
-             key: :branch_products,
-             from: branch_id,
-             to: product.id,
-             action: {:attach, :preserve}
-           }),
+         {:ok, product} <-
+           Product.changeset(%Product{}, attrs)
+           |> Relations.insert_and_attach(Repo, staff, branch_id, :branch_products),
          {:ok, _} <- map_source(row.values["source_key"], branch_id, "product", product.id),
          :ok <- replace_groups(product.id, row.group_ids) do
       {:ok, :created, attrs.category_id}

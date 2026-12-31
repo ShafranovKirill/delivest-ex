@@ -14,8 +14,7 @@ defmodule DelivestWeb.NewOrdersBell do
       data-notice-body={@branch.name}
       hidden
       aria-hidden="true"
-    >
-    </span>
+    ></span>
 
     <script :type={Phoenix.LiveView.ColocatedHook} name=".NewOrdersBell">
       const titlePrefix = /^\(\d+\) /

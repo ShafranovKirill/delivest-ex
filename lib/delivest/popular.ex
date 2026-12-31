@@ -12,7 +12,7 @@ defmodule Delivest.Popular do
   alias Delivest.{Analytics, Audit, Identity, Repo}
   alias Delivest.Net.Catalogs
   alias Delivest.Popular.{Entry, Settings}
-  alias Delivest.Relations.Links
+  alias Delivest.Relations
 
   @auto_period_days 30
 
@@ -100,7 +100,7 @@ defmodule Delivest.Popular do
   end
 
   def list_entries(branch_id) do
-    from(e in subquery(Links.query(:popular_products)),
+    from(e in subquery(Relations.link_query(:popular_products)),
       where: e.branch_id == ^branch_id,
       order_by: [asc: e.position, asc: e.inserted_at, asc: e.id]
     )
@@ -145,7 +145,7 @@ defmodule Delivest.Popular do
       Repo.transaction(fn ->
         lock_branch(branch_id)
         position = length(list_entries(branch_id))
-        Links.popular_add!(Repo, product_id, branch_id, position)
+        Relations.popular_add!(Repo, product_id, branch_id, position)
         Enum.find(list_entries(branch_id), &(&1.product_id == product_id))
       end)
     end
@@ -164,7 +164,7 @@ defmodule Delivest.Popular do
       result =
         Repo.transaction(fn ->
           lock_branch(branch_id)
-          Links.popular_replace!(Repo, branch_id, ids)
+          Relations.popular_replace!(Repo, branch_id, ids)
 
           get_settings(branch_id)
         end)
@@ -182,7 +182,7 @@ defmodule Delivest.Popular do
     with :ok <- Identity.authorize(staff, "products.update", branch_id) do
       Repo.transaction(fn ->
         lock_branch(branch_id)
-        Links.popular_remove!(Repo, product_id, branch_id)
+        Relations.popular_remove!(Repo, product_id, branch_id)
         :removed
       end)
     end
@@ -207,7 +207,7 @@ defmodule Delivest.Popular do
         end
 
         Enum.each(Enum.with_index(ids), fn {id, position} ->
-          Links.popular_reorder!(Repo, id, branch_id, position)
+          Relations.popular_reorder!(Repo, id, branch_id, position)
         end)
       end)
       |> case do

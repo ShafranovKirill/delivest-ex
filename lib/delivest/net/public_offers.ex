@@ -316,7 +316,7 @@ defmodule Delivest.Net.PublicOffers do
 
       %{show_in_cart: true, mode: :manual} ->
         Repo.all(
-          from(e in subquery(Delivest.Relations.Links.query(:popular_products)),
+          from(e in subquery(Delivest.Relations.link_query(:popular_products)),
             where: e.branch_id == ^branch_id and e.product_id in ^ids,
             select: e.product_id
           )

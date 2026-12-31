@@ -6,7 +6,7 @@ defmodule Delivest.Marketing.Queries do
   alias Delivest.Identity.{Branch, Client, Staff}
   alias Delivest.Marketing.Policy
   alias Delivest.Oms.Order
-  alias Delivest.Relations.Links
+  alias Delivest.Relations
   alias Delivest.Segments.Segment
 
   def list(%Staff{} = staff, opts \\ []) do
@@ -24,12 +24,12 @@ defmodule Delivest.Marketing.Queries do
           )
 
         links =
-          from b in subquery(Links.query(:marketing_policy_branches)),
+          from b in subquery(Relations.link_query(:marketing_policy_branches)),
             where: b.policy_id == parent_as(:policy).id,
             select: 1
 
         hidden =
-          from b in subquery(Links.query(:marketing_policy_branches)),
+          from b in subquery(Relations.link_query(:marketing_policy_branches)),
             where: b.policy_id == parent_as(:policy).id and b.branch_id not in ^allowed,
             select: 1
 
@@ -88,7 +88,7 @@ defmodule Delivest.Marketing.Queries do
     grouped =
       Repo.all(
         from b in Branch,
-          join: link in subquery(Links.query(:marketing_policy_branches)),
+          join: link in subquery(Relations.link_query(:marketing_policy_branches)),
           on: link.branch_id == b.id,
           where: link.policy_id in ^ids,
           select: {link.policy_id, b}
@@ -103,7 +103,7 @@ defmodule Delivest.Marketing.Queries do
          {:ok, audience} <- Segments.get(staff, policy.segment_id) do
       client_ids =
         Repo.all(
-          from e in subquery(Links.query(:marketing_policy_excluded_clients)),
+          from e in subquery(Relations.link_query(:marketing_policy_excluded_clients)),
             where: e.policy_id == type(^policy.id, :binary_id),
             order_by: e.client_id,
             select: type(e.client_id, :binary_id)
@@ -111,7 +111,7 @@ defmodule Delivest.Marketing.Queries do
 
       segment_ids =
         Repo.all(
-          from e in subquery(Links.query(:marketing_policy_excluded_segments)),
+          from e in subquery(Relations.link_query(:marketing_policy_excluded_segments)),
             where: e.policy_id == type(^policy.id, :binary_id),
             order_by: e.segment_id,
             select: type(e.segment_id, :binary_id)
@@ -198,12 +198,12 @@ defmodule Delivest.Marketing.Queries do
         |> Enum.filter(&Features.enabled?("segments", {:branch, &1}))
 
       links =
-        from b in subquery(Links.query(:segment_branches)),
+        from b in subquery(Relations.link_query(:segment_branches)),
           where: b.segment_id == parent_as(:segment).id,
           select: 1
 
       hidden =
-        from b in subquery(Links.query(:segment_branches)),
+        from b in subquery(Relations.link_query(:segment_branches)),
           where: b.segment_id == parent_as(:segment).id and b.branch_id not in ^allowed,
           select: 1
 
