@@ -207,6 +207,42 @@ defmodule Delivest.Net.ProductOperationsTest do
              ProductOperations.apply_changes(ctx.staff, repeat, %{"sku-1" => "update"})
   end
 
+  test "preview batches group and media references", ctx do
+    group =
+      %Delivest.Net.ModifierGroup{}
+      |> Delivest.Net.ModifierGroup.changeset(%{name: "Batch", min: 0, max: 1})
+      |> Repo.insert!()
+
+    file =
+      %Delivest.Media.File{}
+      |> Delivest.Media.File.changeset(%{
+        bucket: "products",
+        key: "test/batch",
+        original_name: "batch.png",
+        mime_type: "image/png",
+        size: 10,
+        context: :product,
+        owner_id: ctx.staff.id
+      })
+      |> Repo.insert!()
+
+    single = preview_reference_queries(ctx, group.id, file.id, 1)
+    many = preview_reference_queries(ctx, group.id, file.id, 8)
+
+    for sql <- [
+          ~s(FROM "modifier_groups"),
+          ~s(FROM "media_files"),
+          ~s(FROM "entity_relations"),
+          ~s(FROM "products")
+        ] do
+      one = Enum.count(single, &String.contains?(&1, sql))
+      eight = Enum.count(many, &String.contains?(&1, sql))
+      IO.puts("preview query count #{sql}: one=#{one}, eight=#{eight}")
+      assert one > 0
+      assert eight == one
+    end
+  end
+
   test "disabled workbook import rejects preview and stale apply while copy and export remain available",
        ctx do
     source = insert_branch_product(ctx.source.id, name: "Copy source", price: 125)
@@ -611,5 +647,49 @@ defmodule Delivest.Net.ProductOperationsTest do
              ProductOperations.apply_changes(ctx.staff, preview)
 
     assert Relations.list_target_ids("Branch", ctx.target.id, "Product") == []
+  end
+
+  defp preview_reference_queries(ctx, group_id, media_id, count) do
+    rows =
+      for index <- 1..count do
+        Map.new(ProductWorkbook.headers(), &{&1, ""})
+        |> Map.merge(%{
+          "source_key" => "batch-#{index}",
+          "name" => "Batch #{index}",
+          "price_rub" => "1",
+          "measure_unit" => "g",
+          "is_active" => "true",
+          "suggested" => "false",
+          "modifier_group_ids" => group_id,
+          "media_id" => media_id
+        })
+      end
+
+    {:ok, workbook} = ProductWorkbook.encode(rows)
+    handler = "product-operations-#{System.unique_integer([:positive])}"
+    owner = self()
+    Process.put(:preview_queries, [])
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:delivest, :repo, :query],
+        fn _, _, metadata, owner ->
+          if self() == owner do
+            Process.put(:preview_queries, [metadata.query | Process.get(:preview_queries, [])])
+          end
+        end,
+        owner
+      )
+
+    try do
+      assert {:ok, %{counts: %{new: ^count}}} =
+               ProductOperations.import_preview(ctx.staff, ctx.target.id, workbook)
+
+      Process.get(:preview_queries)
+    after
+      :telemetry.detach(handler)
+      Process.delete(:preview_queries)
+    end
   end
 end

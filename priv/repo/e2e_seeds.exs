@@ -312,11 +312,13 @@ for index <- 1..21 do
         name: "Pagination #{String.pad_leading(to_string(index), 2, "0")}",
         price: 10_000,
         slug: slug,
+        # Keep one legacy product assigned to another branch's category for isolation checks.
         category_id:
-          if(index <= 6,
-            do: hd(pagination_categories).id,
-            else: List.last(pagination_categories).id
-          ),
+          cond do
+            index == 21 -> category.id
+            index <= 6 -> hd(pagination_categories).id
+            true -> List.last(pagination_categories).id
+          end,
         is_active: rem(index, 2) == 1
       })
       |> Repo.insert!()

@@ -3,7 +3,6 @@ defmodule Delivest.Net.BranchScope do
 
   alias Delivest.Net.{Category, Product, Stock}
   alias Delivest.{Relations, Repo}
-  alias Delivest.Relations.EntityRelation
 
   def fetch(schema, branch_id, id, opts \\ []) do
     with {:ok, uuid} <- Relations.uuid(id),
@@ -19,10 +18,7 @@ defmodule Delivest.Net.BranchScope do
   def preloads(Product, branch_id, requested) do
     categories =
       from(c in Category,
-        join: r in EntityRelation,
-        on:
-          r.to_id == c.id and r.to_entity_type == "Category" and
-            r.from_entity_type == "Branch" and r.from_id == ^branch_id
+        where: c.id in subquery(Relations.branch_targets_query("Category", [branch_id]))
       )
 
     requested = List.wrap(requested)

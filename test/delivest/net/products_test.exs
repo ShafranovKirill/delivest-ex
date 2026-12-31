@@ -67,6 +67,18 @@ defmodule Delivest.Net.ProductsTest do
       assert {:ok, {staff_rows, _}} =
                Net.list_staff_products_for_branch(staff, branch.id, %{}, preload: :category)
 
+      assert {:ok, {[], _}} =
+               Net.list_staff_products_for_branch(staff, branch.id, %{
+                 filters: [%{field: :category_id, op: :==, value: foreign.id}]
+               })
+
+      assert {:ok, {[filtered_local], _}} =
+               Net.list_staff_products_for_branch(staff, branch.id, %{
+                 filters: [%{field: :category_id, op: :==, value: local.id}]
+               })
+
+      assert filtered_local.id == local_product.id
+
       for rows <- [
             staff_rows,
             Net.list_branch_products(branch.id, preload: :category),

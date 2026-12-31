@@ -172,6 +172,16 @@ defmodule Delivest.Relations.EntityRelations do
       }
   end
 
+  @doc "Distinct target IDs belonging to the given branches, as a composable query."
+  def branch_targets_query(target_type, branch_ids) do
+    {:ok, _} = Registry.fetch("Branch", target_type)
+
+    from er in pair("Branch", target_type),
+      where: er.from_id in ^branch_ids,
+      select: er.to_id,
+      distinct: true
+  end
+
   def list_target_ids(repo \\ Repo, from_type, from_id, target_type) do
     with {:ok, _} <- Registry.fetch(from_type, target_type),
          {:ok, source} <- EntityRelation.uuid(from_id) do

@@ -13,15 +13,11 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
   alias Delivest.{Repo, Relations}
   alias Delivest.Delivery.Zone
   alias Delivest.Identity.Branch
-  alias Delivest.Media.File, as: MediaFile
 
   alias Delivest.Net.{
-    Category,
     Modifier,
-    ModifierGroup,
     Product,
-    ProductModifierGroup,
-    ProductTag
+    ProductModifierGroup
   }
 
   alias Delivest.Relations.EntityRelation
@@ -85,7 +81,7 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
       end)
     end)
 
-    Enum.each(plan.entries, &assert_zones!(&1.data, &1.target_id))
+    assert_zones!(plan.entries)
     plan
   end
 
@@ -225,23 +221,30 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
                                                               {catalog, counts} ->
       resolution = resolution_context(source, type, entries)
 
-      {targets, counts} =
-        Enum.reduce(entries, {%{}, counts}, fn {source_id, group}, {targets, counts} ->
+      {targets, counts, _resolution} =
+        Enum.reduce(entries, {%{}, counts, resolution}, fn {source_id, group},
+                                                           {targets, counts, resolution} ->
           target_id = resolve_target(type, group, branches, target_ids, resolution)
 
-          group.branches
-          |> Enum.each(fn branch_source ->
-            put_catalog_mapping!(
-              source,
-              type,
-              Map.fetch!(branches, branch_source),
-              source_id,
-              target_id
-            )
-          end)
+          resolution =
+            Enum.reduce(group.branches, resolution, fn branch_source, resolution ->
+              put_catalog_mapping!(
+                resolution,
+                source,
+                type,
+                Map.fetch!(branches, branch_source),
+                source_id,
+                target_id
+              )
+            end)
 
-          state = if Repo.get(group.schema, target_id), do: :updated, else: :created
-          {Map.put(targets, source_id, target_id), Map.update!(counts, state, &(&1 + 1))}
+          state =
+            if MapSet.member?(resolution.existing, canonical_id(target_id)),
+              do: :updated,
+              else: :created
+
+          {Map.put(targets, source_id, target_id), Map.update!(counts, state, &(&1 + 1)),
+           resolution}
         end)
 
       {Map.put(catalog, type, targets),
@@ -252,7 +255,7 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
   defp resolution_context(source, type, entries) do
     source_ids = Map.keys(entries)
 
-    mappings =
+    source_mappings =
       Repo.all(
         from m in Mapping,
           where:
@@ -275,12 +278,33 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
       end
 
     candidate_ids =
-      (source_ids ++ Enum.map(mappings, & &1.target_id) ++ Enum.map(slugs, fn {_, p} -> p.id end))
+      (source_ids ++
+         Enum.map(source_mappings, & &1.target_id) ++ Enum.map(slugs, fn {_, p} -> p.id end))
       |> Enum.map(&canonical_id/1)
       |> Enum.uniq()
 
+    mappings =
+      Repo.all(
+        from m in Mapping,
+          where:
+            m.source_installation_id == ^source and m.entity_type == ^type and
+              (m.source_id in ^source_ids or m.target_id in ^candidate_ids)
+      )
+
+    schema = Map.fetch!(Fields.catalog_schemas(), type)
+
+    existing =
+      Repo.all(from entity in schema, where: entity.id in ^candidate_ids, select: entity.id)
+      |> Enum.map(&canonical_id/1)
+      |> MapSet.new()
+
     %{
-      mappings: Enum.group_by(mappings, & &1.source_id),
+      mappings: Enum.group_by(mappings, &canonical_id(&1.source_id)),
+      by_source:
+        Map.new(mappings, &{{&1.target_branch_id, canonical_id(&1.source_id)}, &1.target_id}),
+      by_target:
+        Map.new(mappings, &{{&1.target_branch_id, canonical_id(&1.target_id)}, &1.source_id}),
+      existing: existing,
       slugs: slugs,
       owners: branch_owners(type, candidate_ids)
     }
@@ -377,11 +401,11 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
     end
   end
 
-  defp candidate_id("zones", group, branches, _target_ids, _resolution) do
+  defp candidate_id("zones", group, branches, _target_ids, resolution) do
     target_branch = branches |> Map.fetch!(Enum.at(group.branches, 0))
 
-    case Repo.get(Zone, group.item["id"]) do
-      %Zone{branch_id: ^target_branch} -> group.item["id"]
+    case Map.get(resolution.owners, canonical_id(group.item["id"])) do
+      [^target_branch] -> group.item["id"]
       _ -> Ecto.UUID.generate()
     end
   end
@@ -391,7 +415,7 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
 
     case Map.get(resolution.slugs, item["slug"]) do
       nil ->
-        candidate_by_source_id("products", Product, item["id"], target_ids, resolution.owners)
+        candidate_by_source_id("products", item["id"], target_ids, resolution)
 
       %Product{id: id} ->
         if any_plan_branch?("Product", id, target_ids, resolution.owners) do
@@ -403,78 +427,20 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
   end
 
   defp candidate_id("categories", group, _branches, target_ids, resolution),
-    do:
-      candidate_by_source_id(
-        "categories",
-        Category,
-        group.item["id"],
-        target_ids,
-        resolution.owners
-      )
+    do: candidate_by_source_id("categories", group.item["id"], target_ids, resolution)
 
-  defp candidate_id("groups", group, _branches, target_ids, resolution) do
-    id = group.item["id"]
-
-    case Repo.get(ModifierGroup, id) do
-      nil ->
-        id
-
-      _existing ->
-        if any_plan_branch?("groups", id, target_ids, resolution.owners),
-          do: id,
-          else: Ecto.UUID.generate()
-    end
+  defp candidate_id(type, group, _branches, target_ids, resolution)
+       when type in ~w(groups modifiers tags media) do
+    candidate_by_source_id(type, group.item["id"], target_ids, resolution)
   end
 
-  defp candidate_id("modifiers", group, _branches, target_ids, resolution) do
-    id = group.item["id"]
-
-    case Repo.get(Modifier, id) do
-      nil ->
-        id
-
-      _existing ->
-        if any_plan_branch?("modifiers", id, target_ids, resolution.owners),
-          do: id,
-          else: Ecto.UUID.generate()
-    end
-  end
-
-  defp candidate_id("tags", group, _branches, target_ids, resolution) do
-    id = group.item["id"]
-
-    case Repo.get(ProductTag, id) do
-      nil ->
-        id
-
-      _existing ->
-        if any_plan_branch?("tags", id, target_ids, resolution.owners),
-          do: id,
-          else: Ecto.UUID.generate()
-    end
-  end
-
-  defp candidate_id("media", group, _branches, target_ids, resolution) do
-    id = group.item["id"]
-
-    case Repo.get(MediaFile, id) do
-      nil ->
-        id
-
-      %MediaFile{} ->
-        if any_plan_branch?("media", id, target_ids, resolution.owners),
-          do: id,
-          else: Ecto.UUID.generate()
-    end
-  end
-
-  defp candidate_by_source_id(type, schema, source_id, target_ids, owners) do
-    case Repo.get(schema, source_id) do
-      nil ->
+  defp candidate_by_source_id(type, source_id, target_ids, resolution) do
+    case MapSet.member?(resolution.existing, canonical_id(source_id)) do
+      false ->
         source_id
 
-      _existing ->
-        if any_plan_branch?(type, source_id, target_ids, owners),
+      true ->
+        if any_plan_branch?(type, source_id, target_ids, resolution.owners),
           do: source_id,
           else: Ecto.UUID.generate()
     end
@@ -498,28 +464,19 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
     end
   end
 
-  defp put_catalog_mapping!(source, type, target_branch_id, source_id, target_id) do
-    existing =
-      Repo.get_by(Mapping,
-        source_installation_id: source,
-        target_branch_id: target_branch_id,
-        entity_type: type,
-        source_id: source_id
-      )
+  defp put_catalog_mapping!(resolution, source, type, target_branch_id, source_id, target_id) do
+    source_key = canonical_id(source_id)
+    target_key = canonical_id(target_id)
+    existing = Map.get(resolution.by_source, {target_branch_id, source_key})
 
     cond do
-      existing && existing.target_id == target_id ->
-        :ok
+      existing && canonical_id(existing) == target_key ->
+        resolution
 
       existing ->
-        abort!({:conflicting_mapping, type, source_id, [existing.target_id, target_id]})
+        abort!({:conflicting_mapping, type, source_id, [existing, target_id]})
 
-      Repo.get_by(Mapping,
-        source_installation_id: source,
-        target_branch_id: target_branch_id,
-        entity_type: type,
-        target_id: target_id
-      ) ->
+      Map.has_key?(resolution.by_target, {target_branch_id, target_key}) ->
         abort!({:conflicting_mapping, type, source_id, [target_branch_id]})
 
       true ->
@@ -530,6 +487,10 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
           source_id: source_id,
           target_id: target_id
         })
+
+        resolution
+        |> Map.update!(:by_source, &Map.put(&1, {target_branch_id, source_key}, target_id))
+        |> Map.update!(:by_target, &Map.put(&1, {target_branch_id, target_key}, source_id))
     end
   end
 
@@ -620,13 +581,21 @@ defmodule Delivest.SiteSnapshot.ImportPlan do
   defp mapped_id(catalog, type, source_id),
     do: Map.fetch!(catalog, type) |> Map.fetch!(source_id)
 
-  defp assert_zones!(data, target_branch_id) do
-    Enum.each(data["zones"] || [], fn zone ->
-      case Repo.get(Zone, zone["id"]) do
-        %Zone{branch_id: ^target_branch_id} -> :ok
-        nil -> :ok
-        _ -> abort!(:zone_conflict)
-      end
+  defp assert_zones!(entries) do
+    ids = for entry <- entries, zone <- entry.data["zones"] || [], do: zone["id"]
+
+    owners =
+      Repo.all(from zone in Zone, where: zone.id in ^ids, select: {zone.id, zone.branch_id})
+      |> Map.new(fn {id, branch_id} -> {canonical_id(id), branch_id} end)
+
+    Enum.each(entries, fn entry ->
+      Enum.each(entry.data["zones"] || [], fn zone ->
+        case Map.get(owners, canonical_id(zone["id"])) do
+          nil -> :ok
+          owner when owner == entry.target_id -> :ok
+          _ -> abort!(:zone_conflict)
+        end
+      end)
     end)
   end
 

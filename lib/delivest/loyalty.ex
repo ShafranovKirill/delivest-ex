@@ -85,7 +85,11 @@ defmodule Delivest.Loyalty do
   defp update_rewards(staff, branch_id, products) do
     Repo.transaction(fn ->
       rows = Delivest.Net.SharedOwnership.lock!(Delivest.Net.Product, Map.keys(products))
-      owners = Enum.map(rows, &Delivest.Net.SharedOwnership.branches("Product", &1.id))
+
+      owners_by_id =
+        Delivest.Net.SharedOwnership.branches_by_id("Product", Enum.map(rows, & &1.id))
+
+      owners = Enum.map(rows, &Map.fetch!(owners_by_id, &1.id))
       ids = Enum.uniq([branch_id | List.flatten(owners)])
       Delivest.Net.SharedOwnership.lock_branches!(ids)
       actor = Identity.fresh_staff(staff)

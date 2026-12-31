@@ -4,12 +4,34 @@ defmodule Delivest.SiteSnapshotTest do
   import Delivest.Factory
 
   alias Delivest.{Relations, Repo, SiteSnapshot}
+  alias Delivest.Delivery.Zone
+  alias Delivest.SiteSnapshot.ImportPlan
   alias Delivest.Net.{Product, Modifier, ModifierGroup, ProductModifierGroup}
   alias Delivest.Media.File, as: MediaFile
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Printing.{Preset, Settings}
   alias Delivest.Franchise.Settings, as: FranchiseSettings
   alias Delivest.Relations.EntityRelation
+
+  test "snapshot preflight rejects a zone moved to another branch even with uppercase UUID" do
+    target = insert(:branch)
+    other = insert(:branch)
+
+    polygon = %{
+      "type" => "Polygon",
+      "coordinates" => [[[37.0, 55.0], [38.0, 55.0], [38.0, 56.0], [37.0, 56.0], [37.0, 55.0]]]
+    }
+
+    zone = Repo.insert!(%Zone{name: "Moved zone", branch_id: other.id, polygon: polygon})
+
+    plan = %{
+      branches: %{},
+      catalog: %{},
+      entries: [%{target_id: target.id, data: %{"zones" => [%{"id" => String.upcase(zone.id)}]}}]
+    }
+
+    assert catch_throw(ImportPlan.preflight!(plan)) == {:snapshot_abort, :zone_conflict}
+  end
 
   test "exports a branch and imports its catalog idempotently" do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))

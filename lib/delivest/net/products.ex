@@ -26,15 +26,26 @@ defmodule Delivest.Net.Products do
       |> where([p], is_nil(p.deleted_at))
       |> only_ids(Keyword.get(opts, :only_ids))
       |> maybe_preload_branch_query(opts, branch_id)
-      |> run_staff_product_page(params)
+      |> run_staff_product_page(params, branch_id)
     else
       {:error, :forbidden}
     end
   end
 
-  defp run_staff_product_page(query, params) do
+  defp run_staff_product_page(query, params, branch_id) do
     case Flop.validate(params, for: Product) do
       {:ok, flop} ->
+        query =
+          if Enum.any?(flop.filters || [], &(&1.field == :category_id)) do
+            where(
+              query,
+              [p],
+              p.category_id in subquery(Relations.branch_targets_query("Category", [branch_id]))
+            )
+          else
+            query
+          end
+
         {:ok, Flop.run(query, stable_product_order(flop), for: Product)}
 
       {:error, meta} ->

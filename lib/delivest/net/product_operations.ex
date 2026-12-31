@@ -246,10 +246,11 @@ defmodule Delivest.Net.ProductOperations do
 
       true ->
         lookup = preview_lookup(rows, branch_id)
+        refs = reference_lookup(staff, rows, source_id)
 
         evaluated =
           Enum.map(rows, fn row ->
-            case validate_row(staff, branch_id, source_id, row, lookup) do
+            case validate_row(staff, branch_id, source_id, row, lookup, refs) do
               {:ok, attrs, group_ids, target, resolved_category} ->
                 Map.merge(row, %{
                   resolved_category: resolved_category,
@@ -283,15 +284,15 @@ defmodule Delivest.Net.ProductOperations do
     end
   end
 
-  defp validate_row(staff, branch_id, source_id, %{values: values} = row, lookup) do
+  defp validate_row(staff, branch_id, source_id, %{values: values} = row, lookup, refs) do
     with :ok <-
            validate_source(source_id, values["source_key"], Map.get(row, :source_version), lookup),
          {:ok, attrs} <- parse_values(values),
          {:ok, target} <- target_for(values["source_key"], branch_id, lookup),
          {:ok, category} <-
            category_ref_preview(staff, branch_id, source_id, attrs[:category_id], lookup),
-         {:ok, groups} <- group_refs(staff, branch_id, values["modifier_group_ids"]),
-         :ok <- media_ref(staff, source_id, attrs[:media_id]) do
+         {:ok, groups} <- group_refs(staff, branch_id, values["modifier_group_ids"], refs),
+         :ok <- media_ref(staff, attrs[:media_id], refs) do
       {:ok, attrs, groups, target, category}
     end
   end
@@ -531,19 +532,89 @@ defmodule Delivest.Net.ProductOperations do
     end
   end
 
-  defp group_refs(_staff, _branch_id, value) when value in [nil, ""], do: {:ok, []}
+  defp reference_lookup(staff, rows, source_id) do
+    group_ids =
+      rows
+      |> Enum.flat_map(fn row ->
+        case row.values["modifier_group_ids"] do
+          value when is_binary(value) ->
+            String.split(value, ",", trim: true) |> Enum.map(&String.trim/1)
 
-  defp group_refs(staff, branch_id, value) when is_binary(value) do
-    ids = String.split(value, ",", trim: true) |> Enum.map(&String.trim/1)
+          _ ->
+            []
+        end
+      end)
+      |> Enum.map(&uuid/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+
+    media_ids =
+      rows |> Enum.map(&uuid(&1.values["media_id"])) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+    groups =
+      if group_ids == [],
+        do: MapSet.new(),
+        else:
+          ModifierGroup
+          |> where([g], g.id in ^group_ids)
+          |> select([g], g.id)
+          |> Repo.all()
+          |> MapSet.new()
+
+    files =
+      if media_ids == [],
+        do: %{},
+        else: MediaFile |> where([f], f.id in ^media_ids) |> Repo.all() |> Map.new(&{&1.id, &1})
+
+    branches =
+      if media_ids == [] do
+        []
+      else
+        accessible_media_branches(staff, source_id)
+      end
+
+    %{groups: groups, files: files, attached: attached_media(media_ids, branches)}
+  end
+
+  defp accessible_media_branches(staff, source_id) do
+    if source_id do
+      [source_id]
+    else
+      staff
+      |> Identity.list_branch_for_staff()
+      |> Enum.filter(&(Identity.authorize(staff, "products.read", &1.id) == :ok))
+      |> Enum.map(& &1.id)
+    end
+  end
+
+  defp attached_media([], _branches), do: MapSet.new()
+  defp attached_media(_media_ids, []), do: MapSet.new()
+
+  defp attached_media(media_ids, branches) do
+    from(p in Product,
+      where:
+        p.media_id in ^media_ids and
+          p.id in subquery(Relations.branch_targets_query("Product", branches)),
+      select: p.media_id,
+      distinct: true
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  defp group_refs(_staff, _branch_id, value, _refs) when value in [nil, ""], do: {:ok, []}
+
+  defp group_refs(staff, branch_id, value, refs) when is_binary(value) do
+    ids = String.split(value, ",", trim: true) |> Enum.map(&String.trim/1) |> Enum.map(&uuid/1)
 
     cond do
       Identity.authorize(staff, "products.read", branch_id) != :ok ->
         {:error, :forbidden_modifier_reference}
 
-      length(ids) == length(Enum.uniq(ids)) and
+      not Enum.any?(ids, &is_nil/1) and length(ids) == length(Enum.uniq(ids)) and
           Enum.all?(
             ids,
-            &(match?({:ok, _}, Ecto.UUID.cast(&1)) and Repo.get(ModifierGroup, &1) != nil)
+            &MapSet.member?(refs.groups, &1)
           ) ->
         {:ok, ids}
 
@@ -552,32 +623,16 @@ defmodule Delivest.Net.ProductOperations do
     end
   end
 
-  defp group_refs(_, _, _), do: {:error, :invalid_modifier_reference}
+  defp group_refs(_, _, _, _), do: {:error, :invalid_modifier_reference}
 
-  defp media_ref(_staff, _source_id, nil), do: :ok
+  defp media_ref(_staff, nil, _refs), do: :ok
 
-  defp media_ref(staff, source_id, media_id) do
-    file = if match?({:ok, _}, Ecto.UUID.cast(media_id)), do: Repo.get(MediaFile, media_id)
+  defp media_ref(staff, media_id, refs) do
+    id = uuid(media_id)
+    file = Map.get(refs.files, id)
 
-    accessible_branches =
-      if source_id do
-        [source_id]
-      else
-        staff
-        |> Identity.list_branch_for_staff()
-        |> Enum.filter(&(Identity.authorize(staff, "products.read", &1.id) == :ok))
-        |> Enum.map(& &1.id)
-      end
-
-    product_ids =
-      Enum.flat_map(accessible_branches, &Relations.list_target_ids("Branch", &1, "Product"))
-
-    attached? =
-      product_ids != [] and
-        Repo.exists?(from p in Product, where: p.id in ^product_ids and p.media_id == ^media_id)
-
-    if file && file.context == :product && not file.is_private &&
-         (attached? or file.owner_id == staff.id),
+    if id && file && file.context == :product && not file.is_private &&
+         (MapSet.member?(refs.attached, id) or file.owner_id == staff.id),
        do: :ok,
        else: {:error, :invalid_media_reference}
   end
@@ -588,9 +643,11 @@ defmodule Delivest.Net.ProductOperations do
   defp apply_row(_staff, _branch_id, %{status: :match}, "skip"), do: {:ok, :skipped}
 
   defp apply_row(staff, branch_id, %{status: :match, target_id: id} = row, "update") do
-    with :ok <- validate_target(staff, branch_id, Repo.get!(Product, id)),
+    product = Repo.get!(Product, id)
+
+    with :ok <- validate_target(staff, branch_id, product),
          {:ok, attrs} <- resolved_attrs(staff, branch_id, row),
-         {:ok, _} <- Product.changeset(Repo.get!(Product, id), attrs) |> Repo.update(),
+         {:ok, _} <- Product.changeset(product, attrs) |> Repo.update(),
          :ok <- replace_groups(id, row.group_ids) do
       {:ok, :updated}
     end
