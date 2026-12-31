@@ -4,10 +4,22 @@ defmodule Delivest.RelationsDirectoryTest do
   alias Delivest.Relations.{Directory, Ownership, Registry}
 
   test "the catalog declares exactly six directions and only forward writes" do
-    assert :ok = Relix.Relations.Registry.check!(Directory, [Directory, Ownership])
-    assert Directory.__relix__(:providers) == [ownership: Ownership]
+    assert :ok =
+             Relix.Relations.Registry.check!(Directory, [
+               Directory,
+               Ownership,
+               Delivest.Relations.Links
+             ])
 
-    assert Directory.__relix__(:questions) |> Enum.map(& &1.key) |> Enum.sort() ==
+    assert Directory.__relix__(:providers) == [
+             ownership: Ownership,
+             links: Delivest.Relations.Links
+           ]
+
+    assert Directory.__relix__(:questions)
+           |> Enum.filter(&(elem(&1.key, 0) == :ownership))
+           |> Enum.map(& &1.key)
+           |> Enum.sort() ==
              Enum.sort([
                {:ownership, :branch_products},
                {:ownership, :product_owners},

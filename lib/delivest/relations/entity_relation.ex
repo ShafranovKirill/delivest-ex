@@ -54,8 +54,13 @@ defmodule Delivest.Relations.EntityRelation do
     to = get_field(changeset, :to_entity_type)
 
     case Delivest.Relations.Registry.fetch(from, to) do
-      {:ok, _} -> changeset
-      :error -> add_error(changeset, :to_entity_type, "unsupported relation")
+      {:ok, _} ->
+        changeset
+
+      :error ->
+        if Delivest.Relations.Links.allowed_pair?(from, to),
+          do: changeset,
+          else: add_error(changeset, :to_entity_type, "unsupported relation")
     end
   end
 

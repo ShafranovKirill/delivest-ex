@@ -1,6 +1,7 @@
 defmodule Delivest.Marketing.Report.Snapshot do
   @moduledoc false
   alias Delivest.Repo
+  alias Delivest.Relations.Links
 
   def publish_snapshot(request) do
     [
@@ -148,7 +149,7 @@ defmodule Delivest.Marketing.Report.Snapshot do
             AND t.inserted_at<=a.inserted_at + a.attribution_days * INTERVAL '1 day'
             AND t.inserted_at<=$5
             AND (a.scope='franchise' OR EXISTS (
-              SELECT 1 FROM marketing_policy_branches b
+              SELECT 1 FROM #{Links.sql(:marketing_policy_branches)} b
               WHERE b.policy_id=a.policy_id AND b.branch_id=o.branch_id))
           ORDER BY o.id, a.inserted_at, a.id
         )

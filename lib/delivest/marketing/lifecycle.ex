@@ -6,6 +6,7 @@ defmodule Delivest.Marketing.Lifecycle do
   alias Delivest.Identity.{Branch, Client, Staff}
   alias Delivest.Marketing.{Issue, Policy, Queries}
   alias Delivest.Promo.Promotion
+  alias Delivest.Relations.Links
   alias Delivest.Segments.Segment
 
   def create(
@@ -21,15 +22,23 @@ defmodule Delivest.Marketing.Lifecycle do
          {:ok, branches, segment} <- validate_policy(staff, attrs, branch_ids),
          {:ok, excludes} <-
            validate_exclusions(excluded_client_ids, excluded_segment_ids, segment) do
-      policy =
-        %Policy{} |> Policy.changeset(attrs) |> Ecto.Changeset.put_assoc(:branches, branches)
+      policy = Policy.changeset(%Policy{}, attrs)
 
       case Features.with_enabled("marketing_policies", :franchise, token, fn ->
              case Repo.insert(policy) do
                {:ok, saved} ->
+                 if branches != [],
+                   do:
+                     Links.attach!(
+                       Repo,
+                       :marketing_policy_branches,
+                       saved.id,
+                       Enum.map(branches, & &1.id)
+                     )
+
                  save_exclusions(saved.id, excludes)
                  audit(saved, staff.id, "created", %{})
-                 saved
+                 %{saved | branches: branches}
 
                {:error, changeset} ->
                  Repo.rollback(changeset)
@@ -69,9 +78,7 @@ defmodule Delivest.Marketing.Lifecycle do
 
              changeset =
                locked
-               |> Repo.preload(:branches)
                |> Policy.changeset(attrs)
-               |> Ecto.Changeset.put_assoc(:branches, branches)
                |> Ecto.Changeset.put_change(:revision, locked.revision + 1)
 
              changeset =
@@ -88,10 +95,12 @@ defmodule Delivest.Marketing.Lifecycle do
 
              case Repo.update(changeset) do
                {:ok, saved} ->
+                 sync_branches(saved.id, branches)
+
                  clear_exclusions(saved.id)
                  save_exclusions(saved.id, excludes)
                  audit(saved, staff.id, "updated", %{})
-                 saved
+                 %{saved | branches: branches}
 
                {:error, changeset} ->
                  Repo.rollback(changeset)
@@ -144,6 +153,7 @@ defmodule Delivest.Marketing.Lifecycle do
 
         if unstarted? do
           clear_exclusions(locked.id)
+          Links.replace!(Repo, :marketing_policy_branches, locked.id, [])
 
           for table <- [
                 "marketing_suppressions",
@@ -302,7 +312,7 @@ defmodule Delivest.Marketing.Lifecycle do
 
     with true <- Identity.can?(staff, "marketing.manage"),
          {:ok, segment_uuid} <- Ecto.UUID.cast(segment_id),
-         %Segment{} = segment <- Repo.get(Segment, segment_uuid) |> Repo.preload(:branches),
+         %Segment{} = segment <- Repo.get(Segment, segment_uuid) |> Segments.preload_branches(),
          {:ok, reward_uuid} <- Ecto.UUID.cast(reward_branch_id),
          %Branch{deleted_at: nil} <- Repo.get(Branch, reward_uuid),
          :ok <- Identity.authorize(staff, "marketing.manage", reward_uuid),
@@ -389,31 +399,33 @@ defmodule Delivest.Marketing.Lifecycle do
   defp canonical_ids(_), do: {:error, :invalid_id}
 
   defp save_exclusions(policy_id, {clients, segments}) do
-    for id <- clients,
-        do:
-          Repo.insert_all(
-            "marketing_policy_excluded_clients",
-            [%{policy_id: Ecto.UUID.dump!(policy_id), client_id: Ecto.UUID.dump!(id)}]
-          )
+    if clients != [],
+      do: Links.attach!(Repo, :marketing_policy_excluded_clients, policy_id, clients)
 
-    for id <- segments,
-        do:
-          Repo.insert_all(
-            "marketing_policy_excluded_segments",
-            [%{policy_id: Ecto.UUID.dump!(policy_id), segment_id: Ecto.UUID.dump!(id)}]
-          )
+    if segments != [],
+      do: Links.attach!(Repo, :marketing_policy_excluded_segments, policy_id, segments)
+  end
+
+  defp sync_branches(policy_id, branches) do
+    desired = MapSet.new(Enum.map(branches, & &1.id))
+
+    existing =
+      Repo.all(
+        from link in subquery(Links.query(:marketing_policy_branches)),
+          where: link.policy_id == ^policy_id,
+          select: link.branch_id
+      )
+      |> MapSet.new()
+
+    removed = MapSet.to_list(MapSet.difference(existing, desired))
+    added = MapSet.to_list(MapSet.difference(desired, existing))
+    if removed != [], do: Links.detach!(Repo, :marketing_policy_branches, policy_id, removed)
+    if added != [], do: Links.attach!(Repo, :marketing_policy_branches, policy_id, added)
   end
 
   defp clear_exclusions(policy_id) do
-    Repo.delete_all(
-      from e in "marketing_policy_excluded_clients",
-        where: e.policy_id == type(^policy_id, :binary_id)
-    )
-
-    Repo.delete_all(
-      from e in "marketing_policy_excluded_segments",
-        where: e.policy_id == type(^policy_id, :binary_id)
-    )
+    Links.replace!(Repo, :marketing_policy_excluded_clients, policy_id, [])
+    Links.replace!(Repo, :marketing_policy_excluded_segments, policy_id, [])
   end
 
   defp audit(policy, actor_id, action, details) do

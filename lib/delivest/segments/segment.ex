@@ -14,7 +14,7 @@ defmodule Delivest.Segments.Segment do
     field :published_snapshot_id, :binary_id
     field :last_refreshed_at, :utc_datetime
     field :last_refresh_error, :string
-    many_to_many :branches, Delivest.Identity.Branch, join_through: "segment_branches"
+    field :branches, :any, virtual: true, default: []
     timestamps(type: :utc_datetime)
   end
 

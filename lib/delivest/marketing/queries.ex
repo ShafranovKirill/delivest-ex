@@ -6,6 +6,7 @@ defmodule Delivest.Marketing.Queries do
   alias Delivest.Identity.{Branch, Client, Staff}
   alias Delivest.Marketing.Policy
   alias Delivest.Oms.Order
+  alias Delivest.Relations.Links
   alias Delivest.Segments.Segment
 
   def list(%Staff{} = staff, opts \\ []) do
@@ -22,16 +23,14 @@ defmodule Delivest.Marketing.Queries do
                 Features.enabled?("marketing_policies", {:branch, &1}))
           )
 
-        allowed_raw = Enum.map(allowed, &Ecto.UUID.dump!/1)
-
         links =
-          from b in "marketing_policy_branches",
+          from b in subquery(Links.query(:marketing_policy_branches)),
             where: b.policy_id == parent_as(:policy).id,
             select: 1
 
         hidden =
-          from b in "marketing_policy_branches",
-            where: b.policy_id == parent_as(:policy).id and b.branch_id not in ^allowed_raw,
+          from b in subquery(Links.query(:marketing_policy_branches)),
+            where: b.policy_id == parent_as(:policy).id and b.branch_id not in ^allowed,
             select: 1
 
         policies =
@@ -46,8 +45,8 @@ defmodule Delivest.Marketing.Queries do
           )
           |> order_by([p], asc: p.id)
           |> limit(^limit)
-          |> preload(:branches)
           |> Repo.all()
+          |> preload_branches()
 
         {:ok, policies}
       else
@@ -67,7 +66,7 @@ defmodule Delivest.Marketing.Queries do
              Features.enabled?("marketing_policies", :franchise),
          {:ok, uuid} <- Ecto.UUID.cast(id),
          %Policy{} = policy <-
-           Repo.get(Policy, uuid) |> Repo.preload([:branches, :segment, :promotion]),
+           Repo.get(Policy, uuid) |> Repo.preload([:segment, :promotion]) |> preload_branches(),
          true <- visible?(staff, policy) do
       {:ok, policy}
     else
@@ -75,12 +74,36 @@ defmodule Delivest.Marketing.Queries do
     end
   end
 
+  @doc "Load policy branches for a bounded page in one query."
+  def preload_branches(nil), do: nil
+
+  def preload_branches(%Policy{} = policy),
+    do: policy |> List.wrap() |> preload_branches() |> hd()
+
+  def preload_branches([]), do: []
+
+  def preload_branches(policies) when is_list(policies) do
+    ids = Enum.map(policies, & &1.id)
+
+    grouped =
+      Repo.all(
+        from b in Branch,
+          join: link in subquery(Links.query(:marketing_policy_branches)),
+          on: link.branch_id == b.id,
+          where: link.policy_id in ^ids,
+          select: {link.policy_id, b}
+      )
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    Enum.map(policies, &%{&1 | branches: Map.get(grouped, &1.id, [])})
+  end
+
   def exclusions(%Staff{} = staff, id) do
     with {:ok, policy} <- get(staff, id),
          {:ok, audience} <- Segments.get(staff, policy.segment_id) do
       client_ids =
         Repo.all(
-          from e in "marketing_policy_excluded_clients",
+          from e in subquery(Links.query(:marketing_policy_excluded_clients)),
             where: e.policy_id == type(^policy.id, :binary_id),
             order_by: e.client_id,
             select: type(e.client_id, :binary_id)
@@ -88,7 +111,7 @@ defmodule Delivest.Marketing.Queries do
 
       segment_ids =
         Repo.all(
-          from e in "marketing_policy_excluded_segments",
+          from e in subquery(Links.query(:marketing_policy_excluded_segments)),
             where: e.policy_id == type(^policy.id, :binary_id),
             order_by: e.segment_id,
             select: type(e.segment_id, :binary_id)
@@ -173,15 +196,14 @@ defmodule Delivest.Marketing.Queries do
         audience.branches
         |> Enum.map(& &1.id)
         |> Enum.filter(&Features.enabled?("segments", {:branch, &1}))
-        |> Enum.map(&Ecto.UUID.dump!/1)
 
       links =
-        from b in "segment_branches",
+        from b in subquery(Links.query(:segment_branches)),
           where: b.segment_id == parent_as(:segment).id,
           select: 1
 
       hidden =
-        from b in "segment_branches",
+        from b in subquery(Links.query(:segment_branches)),
           where: b.segment_id == parent_as(:segment).id and b.branch_id not in ^allowed,
           select: 1
 

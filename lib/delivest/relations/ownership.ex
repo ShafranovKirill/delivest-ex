@@ -131,7 +131,7 @@ defmodule Delivest.Relations.Ownership do
   def read(
         context,
         %{
-          key: key,
+          key: {:ownership, _} = key,
           version: 1,
           scope: :installation,
           order: order,
@@ -159,7 +159,7 @@ defmodule Delivest.Relations.Ownership do
   def load_set(
         context,
         %{
-          key: key,
+          key: {:ownership, _} = key,
           version: 1,
           scope: :installation,
           order: order,

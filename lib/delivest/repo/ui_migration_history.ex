@@ -29,7 +29,7 @@ defmodule Delivest.Repo.UiMigrationHistory do
           versions =
             SQL.query!(
               Repo,
-              "SELECT version FROM schema_migrations WHERE version IN (20261210000022, 20261210000023, 20261210000024, 20261210000035, 20261210000036, 20261210000037) FOR UPDATE",
+              "SELECT version FROM schema_migrations WHERE version IN (20261210000022, 20261210000023, 20261210000024, 20261210000035, 20261210000036, 20261210000037, 20261231160000) FOR UPDATE",
               []
             ).rows
             |> Enum.map(&hd/1)
@@ -52,6 +52,12 @@ defmodule Delivest.Repo.UiMigrationHistory do
       task_table? = table_exists?(task_table)
       f04_count = Enum.count(f04_tables, &table_exists?/1)
       new? = MapSet.member?(versions, new)
+      moved_relations? = MapSet.member?(versions, 20_261_231_160_000)
+
+      complete_f04? =
+        f04_count == length(f04_tables) or
+          (moved_relations? and old == 20_261_210_000_023 and
+             table_exists?("segments") and not table_exists?("segment_branches"))
 
       case {task_table?, f04_count, new?} do
         {true, 0, false} ->
@@ -60,10 +66,10 @@ defmodule Delivest.Repo.UiMigrationHistory do
             old
           ])
 
-        {false, count, false} when count == length(f04_tables) ->
+        {false, _, false} when complete_f04? ->
           :ok
 
-        {true, count, true} when count == length(f04_tables) ->
+        {true, _, true} when complete_f04? ->
           :ok
 
         _ ->

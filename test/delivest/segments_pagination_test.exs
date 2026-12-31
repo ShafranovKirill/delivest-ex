@@ -6,7 +6,9 @@ defmodule Delivest.SegmentsPaginationTest do
 
   alias Delivest.{Features, OrderFixtures, Repo, Segments}
   alias Delivest.Oms.Order
+  alias Delivest.Relations.{Context, Directory, Links}
   alias Delivest.Segments.Segment
+  alias Relix.Relations.Sets
 
   setup do
     branch = insert(:branch, is_active: true)
@@ -59,12 +61,10 @@ defmodule Delivest.SegmentsPaginationTest do
       |> Enum.sort_by(& &1.id)
 
     for {segment, branch_id} <- [{first, branch.id}, {hidden, other.id}, {last, branch.id}] do
-      Repo.insert_all("segment_branches", [
-        %{
-          segment_id: Ecto.UUID.dump!(segment.id),
-          branch_id: Ecto.UUID.dump!(branch_id)
-        }
-      ])
+      {:ok, _} =
+        Repo.transaction(fn ->
+          Delivest.Relations.Links.attach!(Repo, :segment_branches, segment.id, [branch_id])
+        end)
     end
 
     assert {:ok, %{entries: [listed], next_cursor: cursor}} =
@@ -78,6 +78,68 @@ defmodule Delivest.SegmentsPaginationTest do
     assert listed.id == last.id
     assert {:ok, [legacy]} = Segments.list(viewer, limit: 1)
     assert legacy.id == first.id
+  end
+
+  test "typed branch and member links give exact grouped results, deduplicate and roll back", %{
+    branch: branch,
+    staff: staff
+  } do
+    segment = Repo.insert!(%Segment{name: "Typed links", kind: :manual, scope: :branches})
+    empty = Repo.insert!(%Segment{name: "Empty links", kind: :manual, scope: :branches})
+    client = insert(:client, id: branch.id)
+
+    assert {:ok, {1, nil}} =
+             Repo.transaction(fn ->
+               Links.attach!(Repo, :segment_branches, segment.id, [branch.id])
+             end)
+
+    assert {:ok, {1, nil}} =
+             Repo.transaction(fn ->
+               Links.attach!(Repo, :segment_manual_members, segment.id, [client.id])
+             end)
+
+    assert {:ok, {0, nil}} =
+             Repo.transaction(fn ->
+               Links.attach!(Repo, :segment_manual_members, segment.id, [client.id, client.id])
+             end)
+
+    assert {:ok,
+            %{
+              {:segment, segment.id} => [{:client, client.id}],
+              {:segment, empty.id} => []
+            }} ==
+             Sets.load(
+               Directory,
+               Context.service(Repo),
+               {:links, :segment_manual_members},
+               :grouped,
+               [{:segment, segment.id}, {:segment, empty.id}]
+             )
+
+    assert {:ok, %{{:segment, segment.id} => [{:branch, branch.id}]}} ==
+             Sets.load(Directory, Context.service(Repo), {:links, :segment_branches}, :grouped, [
+               {:segment, segment.id}
+             ])
+
+    assert {:error, :rolled_back} =
+             Repo.transaction(fn ->
+               Links.attach!(Repo, :segment_manual_members, empty.id, [client.id])
+               Repo.rollback(:rolled_back)
+             end)
+
+    assert {:ok, %{{:segment, empty.id} => []}} ==
+             Sets.load(
+               Directory,
+               Context.service(Repo),
+               {:links, :segment_manual_members},
+               :grouped,
+               [{:segment, empty.id}]
+             )
+
+    denied = insert(:staff, role: insert(:role, permissions: []))
+    assert {:error, :forbidden} = Segments.list_page(denied)
+    assert {:ok, %{entries: entries}} = Segments.list_page(staff)
+    assert Enum.any?(entries, &(&1.id == segment.id))
   end
 
   defp insert_list_segments(count) do
@@ -278,27 +340,21 @@ defmodule Delivest.SegmentsPaginationTest do
   end
 
   defp insert_members(segment, clients) do
-    now = DateTime.utc_now(:second)
-
-    Repo.insert_all(
-      "segment_manual_members",
-      Enum.map(clients, fn client ->
-        %{
-          segment_id: Ecto.UUID.dump!(segment.id),
-          client_id: Ecto.UUID.dump!(client.id),
-          inserted_at: now,
-          updated_at: now
-        }
+    {:ok, _} =
+      Repo.transaction(fn ->
+        Delivest.Relations.Links.attach!(
+          Repo,
+          :segment_manual_members,
+          segment.id,
+          Enum.map(clients, & &1.id)
+        )
       end)
-    )
   end
 
   defp remove_member(segment, client) do
-    Repo.delete_all(
-      from m in "segment_manual_members",
-        where:
-          m.segment_id == type(^segment.id, :binary_id) and
-            m.client_id == type(^client.id, :binary_id)
-    )
+    {:ok, _} =
+      Repo.transaction(fn ->
+        Delivest.Relations.Links.detach!(Repo, :segment_manual_members, segment.id, [client.id])
+      end)
   end
 end

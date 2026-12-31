@@ -75,10 +75,14 @@ defmodule DelivestWeb.Staff.PosLive.IndexTest do
   end
 
   test "popular and category tiles have unique IDs but add the same product", ctx do
-    alias Delivest.Popular.{Entry, Settings}
+    alias Delivest.Popular.Settings
+    alias Delivest.Relations.Links
 
     Repo.insert!(%Settings{branch_id: ctx.branch.id, mode: :manual, show_in_menu: true})
-    Repo.insert!(%Entry{branch_id: ctx.branch.id, product_id: ctx.product.id})
+
+    {:ok, _} =
+      Repo.transaction(fn -> Links.popular_add!(Repo, ctx.product.id, ctx.branch.id, 0) end)
+
     Delivest.Net.Catalogs.clear_menu_cache(ctx.branch.id)
 
     {:ok, lv, _html} = live(ctx.conn, ~p"/staff/b/#{ctx.branch}/pos")

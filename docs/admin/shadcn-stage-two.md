@@ -15,10 +15,10 @@
 
 Админка работает на [localhost:4000](http://localhost:4000/staff/b/demo-center/products), витрина того же экземпляра — на [localhost:3000](http://localhost:3000/demo-center). Фикстуры используют базу `delivest_f01_demo_local`. Вход для демонстрации — `demo_admin` / `DemoPassword123!`.
 
-В каталоге 40 товаров, 30 из них с изображениями, 9 категорий и 3 группы модификаторов. В CRM 187 клиентов, 6 сегментов и 2 111 заказов. [SQL для повторного заполнения каталога](../../scripts/local_admin_catalog_demo.sql) добавляет остатки, позиции стоп-листа, популярные и рекомендованные товары. Скрипт проверяет имя и маркеры демобазы и выполняется одной транзакцией.
+В каталоге 40 товаров, 30 из них с изображениями, 9 категорий и 3 группы модификаторов. В CRM 187 клиентов, 6 сегментов и 2 111 заказов. [Скрипт для повторного заполнения каталога](../../scripts/local_admin_catalog_demo.exs) добавляет остатки, позиции стоп-листа, популярные и рекомендованные товары. Скрипт проверяет имя и маркеры демобазы и выполняется одной транзакцией.
 
 ```sh
-docker exec -i delivest-postgres psql -U postgres -d delivest_f01_demo_local < scripts/local_admin_catalog_demo.sql
+DEV_DATABASE=delivest_f01_demo_local MIX_ENV=dev mix run scripts/local_admin_catalog_demo.exs
 ```
 
 ## Проверка маршрутов

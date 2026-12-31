@@ -71,8 +71,27 @@ defmodule DelivestWeb.Client.CatalogLinksTest do
 
     queries = collect_menu_sql([])
     refute Enum.any?(queries, &String.contains?(&1, "popular_settings"))
-    refute Enum.any?(queries, &String.contains?(&1, "popular_products"))
+
+    refute Enum.any?(queries, fn query ->
+             String.contains?(query, "entity_relations") and
+               String.contains?(query, "->>'position'")
+           end)
+
     refute Enum.any?(queries, &String.contains?(&1, "order_items"))
+  end
+
+  test "manual popular membership reads typed entity relations" do
+    {sql, _params} =
+      Ecto.Adapters.SQL.to_sql(
+        :all,
+        Delivest.Repo,
+        Delivest.Relations.Links.query(:popular_products)
+      )
+
+    assert sql =~ "entity_relations"
+    assert sql =~ "Product"
+    assert sql =~ "Branch"
+    assert sql =~ "->>'position'"
   end
 
   defp collect_menu_sql(acc) do

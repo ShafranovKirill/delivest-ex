@@ -32,7 +32,7 @@ defmodule Delivest.Marketing.Policy do
     field :deleted_at, :utc_datetime
     belongs_to :segment, Delivest.Segments.Segment
     belongs_to :promotion, Delivest.Promo.Promotion
-    many_to_many :branches, Delivest.Identity.Branch, join_through: "marketing_policy_branches"
+    field :branches, :any, virtual: true, default: []
     timestamps(type: :utc_datetime)
   end
 
