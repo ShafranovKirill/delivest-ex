@@ -131,7 +131,6 @@ defmodule Delivest.Integrations.Crm.Catalog do
         save(snapshot, branch_id, provider, catalog)
       else
         {:error, reason} -> Repo.rollback(reason)
-        _ -> Repo.rollback(:settings_changed)
       end
     end)
   end
