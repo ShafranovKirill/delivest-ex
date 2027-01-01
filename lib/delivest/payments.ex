@@ -344,7 +344,10 @@ defmodule Delivest.Payments do
 
   def capture_amount_valid?(%Payment{amount: amount}, amount), do: true
 
-  def capture_amount_valid?(%Payment{status: :authorized, amount: expected, details: details}, amount)
+  def capture_amount_valid?(
+        %Payment{status: :authorized, amount: expected, details: details},
+        amount
+      )
       when is_integer(amount) and amount > expected do
     hold = get_in(details, ["hold_amount"])
     is_integer(hold) and amount <= hold

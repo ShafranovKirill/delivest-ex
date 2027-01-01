@@ -51,7 +51,7 @@ defmodule Delivest.PopularBatchTest do
     end
   end
 
-  test "reorder distinguishes missing manual settings from an archived manual branch", %{
+  test "reorder distinguishes missing manual settings from unauthorized branches", %{
     branch: branch,
     admin: admin
   } do
@@ -60,7 +60,7 @@ defmodule Delivest.PopularBatchTest do
     assert {:error, :invalid_mode} = Popular.reorder(admin, unconfigured.id, [])
 
     Repo.update!(Ecto.Changeset.change(branch, deleted_at: DateTime.utc_now(:second)))
-    assert {:error, :invalid_order} = Popular.reorder(admin, branch.id, [])
+    assert {:error, :forbidden} = Popular.reorder(admin, branch.id, [])
   end
 
   test "reorder uses live branch grants and preserves unchanged entries", %{

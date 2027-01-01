@@ -244,7 +244,7 @@ defmodule Delivest.Storefront.BranchProjection do
     fulfillment = info.fulfillment || %FulfillmentSettings{}
 
     intake_decision =
-      Delivest.OrderIntake.decide(%{info: info}, %{maintenance_enabled: franchise_maintenance},
+      Delivest.Oms.intake_decision(%{info: info}, %{maintenance_enabled: franchise_maintenance},
         now: DateTime.utc_now(),
         route: routes[id],
         source: Gateway.source_provider(branch, :app, routes[id])

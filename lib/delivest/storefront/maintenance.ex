@@ -10,7 +10,7 @@ defmodule Delivest.Storefront.Maintenance do
   @franchise_lock "storefront-maintenance:franchise"
 
   def status_of(franchise_enabled, branch_enabled),
-    do: Delivest.OrderIntake.maintenance(franchise_enabled, branch_enabled)
+    do: Delivest.Oms.intake_maintenance(franchise_enabled, branch_enabled)
 
   def status(branch_id) do
     franchise_enabled = Repo.one(from s in Settings, select: s.maintenance_enabled) || false

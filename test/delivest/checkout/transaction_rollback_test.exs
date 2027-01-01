@@ -145,6 +145,7 @@ defmodule Delivest.Checkout.TransactionRollbackTest do
       }
     })
 
+    {:ok, _} = Features.configure("loyalty", :franchise, true, actor: "test")
     {:ok, _} = Features.configure("loyalty", {:branch, branch.id}, true, actor: "test")
 
     {:ok, _} = Loyalty.adjust(staff, branch, client.id, 1, "checkout rollback")

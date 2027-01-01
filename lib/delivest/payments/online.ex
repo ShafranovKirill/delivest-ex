@@ -196,8 +196,12 @@ defmodule Delivest.Checkout.PaymentConfirmation do
 
     case Api.parse_amount(remote["amount"]) do
       {:ok, amount} when amount > 0 ->
-        if (remote["status"] == "succeeded" and
-              Payments.capture_amount_valid?(payment, amount)) or amount == expected,
+        valid? =
+          if remote["status"] == "succeeded",
+            do: Payments.capture_amount_valid?(payment, amount),
+            else: amount == expected
+
+        if valid?,
           do: {:ok, amount},
           else: {:error, :amount_mismatch}
 
