@@ -6,7 +6,7 @@ defmodule Delivest.SiteSnapshot.Apply do
 
   import Ecto.Query
 
-  alias Delivest.{Delivery, Media, Relations, Repo}
+  alias Delivest.{Delivery, Media, Repo}
   alias Delivest.Delivery.{Settings, Zone}
   alias Delivest.Franchise.LegalDocument
   alias Delivest.Franchise.Settings, as: FranchiseSettings
@@ -15,14 +15,7 @@ defmodule Delivest.SiteSnapshot.Apply do
   alias Delivest.Integrations.Health
   alias Delivest.Media.File, as: MediaFile
 
-  alias Delivest.Net.{
-    Catalogs,
-    Modifier,
-    ModifierGroup,
-    ProductExternalId,
-    ProductModifierGroup,
-    ProductTag
-  }
+  alias Delivest.Net.Catalogs
 
   alias Delivest.SiteSnapshot.{Branches, Fields, MediaTransfer}
 
@@ -150,12 +143,7 @@ defmodule Delivest.SiteSnapshot.Apply do
     end)
 
     Enum.each(unique_items(entries, "groups"), fn item ->
-      put_identified(
-        ModifierGroup,
-        item,
-        Fields.catalog_fields("groups"),
-        &ModifierGroup.changeset/2
-      )
+      Delivest.Net.snapshot_put_group(item, Fields.catalog_fields("groups"))
     end)
 
     Enum.each(unique_items(entries, "media"), &put_media(&1, uploaded))
@@ -164,10 +152,7 @@ defmodule Delivest.SiteSnapshot.Apply do
       attrs =
         Map.put(item, "icon_key", mapped_key(item["icon_key"], uploaded, plan.public_bucket))
 
-      put_identified(ProductTag, attrs, Fields.catalog_fields("tags"), &ProductTag.changeset/2, [
-        :icon_key,
-        :order
-      ])
+      Delivest.Net.snapshot_put_tag(attrs, Fields.catalog_fields("tags"))
     end)
 
     Enum.each(unique_items(entries, "products"), fn item ->
@@ -187,37 +172,20 @@ defmodule Delivest.SiteSnapshot.Apply do
       attrs =
         Map.put(item, "photo_key", mapped_key(item["photo_key"], uploaded, plan.public_bucket))
 
-      put_identified(
-        Modifier,
+      Delivest.Net.snapshot_put_modifier(
         attrs,
-        Fields.catalog_fields("modifiers") ++ [:group_id],
-        &Modifier.changeset/2,
-        [:photo_key]
+        Fields.catalog_fields("modifiers") ++ [:group_id]
       )
     end)
 
-    Enum.each(plan.links, &put_link/1)
+    Enum.each(plan.links, &Delivest.Net.snapshot_put_link/1)
     put_relations(entries)
 
     Enum.each(entries, fn entry ->
-      Enum.each(entry.data["frontpad_ids"], &put_frontpad_id(entry.target_id, &1))
+      Enum.each(entry.data["frontpad_ids"],
+        &Delivest.Net.snapshot_put_frontpad_id(entry.target_id, &1)
+      )
     end)
-  end
-
-  defp put_frontpad_id(branch_id, binding) do
-    attrs = %{branch_id: branch_id, provider: "frontpad", external_id: binding["external_id"]}
-
-    changeset =
-      %ProductExternalId{entity_type: binding["entity_type"], entity_id: binding["entity_id"]}
-      |> ProductExternalId.changeset(attrs)
-
-    case Repo.insert(changeset,
-           on_conflict: {:replace, [:branch_id, :external_id, :updated_at]},
-           conflict_target: [:entity_type, :entity_id, :branch_id, :provider]
-         ) do
-      {:ok, _binding} -> :ok
-      {:error, changeset} -> abort!({:invalid_record, changeset})
-    end
   end
 
   defp unique_items(entries, type) do
@@ -257,30 +225,12 @@ defmodule Delivest.SiteSnapshot.Apply do
     save!(changes)
   end
 
-  defp put_link(item) do
-    existing =
-      Repo.get_by(ProductModifierGroup,
-        product_id: item["product_id"],
-        group_id: item["group_id"]
-      )
-
-    changes =
-      Ecto.Changeset.change(
-        existing ||
-          %ProductModifierGroup{
-            product_id: item["product_id"],
-            group_id: item["group_id"]
-          },
-        position: item["position"]
-      )
-
-    save!(changes)
-  end
-
   defp put_relations(entries) do
     Enum.each(entries, fn entry ->
       Enum.each([{"categories", :category}, {"products", :product}], fn {table, type} ->
-        Enum.each(entry.data[table] || [], &relate(entry.target_id, type, &1["id"]))
+        Enum.each(entry.data[table] || [],
+          &Delivest.Net.snapshot_attach(entry.target_id, type, &1["id"])
+        )
       end)
     end)
   end
@@ -375,26 +325,6 @@ defmodule Delivest.SiteSnapshot.Apply do
 
   defp put_record(record, attrs, fun) do
     record |> fun.(attrs) |> save!()
-  end
-
-  defp put_identified(schema, item, fields, fun, extra \\ []) do
-    old = Repo.get(schema, item["id"])
-    attrs = Fields.take(item, fields)
-    changes = fun.(old || struct(schema, id: item["id"]), attrs)
-
-    changes =
-      Enum.reduce(extra, changes, fn field, acc ->
-        Ecto.Changeset.put_change(acc, field, Map.get(attrs, Atom.to_string(field)))
-      end)
-
-    save!(changes)
-  end
-
-  defp relate(branch_id, type, id) do
-    case Relations.attach(Repo, branch_id, type, id) do
-      {:ok, _} -> :ok
-      {:error, reason} -> abort!(reason)
-    end
   end
 
   defp mapped_key(nil, _uploaded, _source_bucket), do: nil
