@@ -687,6 +687,458 @@ defmodule Delivest.EventsRemoteRecoveryTest do
     end)
   end
 
+  test "cancelled hold is claimed before HTTP and released with one stable key" do
+    with_cancel_fixture(fn %{event: event, job: job, next_job: next_job, payment: payment} ->
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+
+        assert String.ends_with?(
+                 conn.request_path,
+                 "/payments/#{payment.external_id}" <>
+                   if(conn.method == "POST", do: "/cancel", else: "")
+               )
+
+        send(
+          self(),
+          {:release_http, conn.method, Plug.Conn.get_req_header(conn, "idempotence-key")}
+        )
+
+        status = if conn.method == "GET", do: "waiting_for_capture", else: "canceled"
+        Req.Test.json(conn, capture_response(payment, status))
+      end)
+
+      assert :ok = DeliverWorker.perform(job)
+      assert_received {:release_http, "GET", []}
+      assert_received {:release_http, "POST", [key]}
+      assert key == "#{payment.id}:cancel"
+      assert %Payment{status: :cancelled, details: %{"released" => true}} = Repo.reload!(payment)
+      assert %Delivery{status: "delivered"} = payment_delivery(event)
+      assert :ok = DeliverWorker.perform(next_job)
+      refute_received {:release_http, _, _}
+    end)
+  end
+
+  test "a remote pending hold defers while another cancelled hold is released" do
+    with_cancel_fixture(fn %{
+                             event: event,
+                             job: job,
+                             next_event: next_event,
+                             next_job: next_job,
+                             payment: first
+                           } ->
+      second =
+        %Payment{}
+        |> Payment.changeset(%{
+          order_id: first.order_id,
+          branch_id: first.branch_id,
+          method: :online,
+          amount: first.amount,
+          status: :cancelled,
+          provider: "yookassa",
+          external_id: "second-#{first.id}"
+        })
+        |> Repo.insert!()
+        |> Ecto.Changeset.change(inserted_at: DateTime.add(first.inserted_at, 1, :second))
+        |> Repo.update!()
+
+      calls = start_supervised!({Agent, fn -> [] end})
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+        id = conn.request_path |> String.split("/") |> Enum.at(-1)
+
+        id =
+          if id == "cancel", do: conn.request_path |> String.split("/") |> Enum.at(-2), else: id
+
+        Agent.update(calls, &[{id, conn.method} | &1])
+
+        status =
+          cond do
+            id == first.external_id and conn.method == "GET" and
+                Agent.get(calls, &Enum.count(&1, fn {item, _} -> item == id end)) == 1 ->
+              "pending"
+
+            conn.method == "POST" ->
+              "canceled"
+
+            id == first.external_id ->
+              "canceled"
+
+            true ->
+              "waiting_for_capture"
+          end
+
+        Req.Test.json(
+          conn,
+          capture_response(if(id == first.external_id, do: first, else: second), status)
+        )
+      end)
+
+      try do
+        assert :ok = DeliverWorker.perform(job)
+        assert %Payment{details: first_details} = Repo.reload!(first)
+        refute first_details["released"]
+        assert %Payment{details: %{"released" => true}} = Repo.reload!(second)
+        assert %Delivery{status: "delivered"} = payment_delivery(event)
+        assert :ok = DeliverWorker.perform(next_job)
+        assert %Payment{details: %{"released" => true}} = Repo.reload!(first)
+        assert %Delivery{status: "delivered"} = payment_delivery(next_event)
+
+        assert [
+                 {first_id, "GET"},
+                 {second_id, "GET"},
+                 {second_id, "POST"},
+                 {first_id, "GET"}
+               ] = Agent.get(calls, &Enum.reverse/1)
+
+        assert first_id == first.external_id and second_id == second.external_id
+      after
+        Repo.query!(
+          "DELETE FROM integration_requests WHERE provider = 'yookassa' AND url LIKE $1",
+          ["%/payments/#{second.external_id}%"]
+        )
+      end
+    end)
+  end
+
+  test "a cancelled hold resumes a committed claim after the worker stops before HTTP" do
+    with_cancel_fixture(fn %{event: event, job: job, payment: payment} ->
+      parent = self()
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+
+        send(
+          parent,
+          {:release_http, conn.method, Plug.Conn.get_req_header(conn, "idempotence-key")}
+        )
+
+        status = if conn.method == "GET", do: "waiting_for_capture", else: "canceled"
+        Req.Test.json(conn, capture_response(payment, status))
+      end)
+
+      stop_capture_before_http(job)
+      refute_received {:release_http, _, _}
+      assert %Delivery{status: "pending"} = payment_delivery(event)
+
+      assert %Payment{details: %{"release_intent" => %{"idempotency_key" => key}}} =
+               Repo.reload!(payment)
+
+      assert key == "#{payment.id}:cancel"
+      expire_release_claim(payment)
+      assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+      assert_received {:release_http, "GET", []}
+      assert_received {:release_http, "POST", [^key]}
+      assert %Payment{details: %{"released" => true}} = Repo.reload!(payment)
+      assert %Delivery{status: "delivered"} = payment_delivery(event)
+    end)
+  end
+
+  test "a lost cancel response is resolved by GET without a second POST" do
+    with_cancel_fixture(fn %{event: event, job: job, next_job: next_job, payment: payment} ->
+      calls = start_supervised!({Agent, fn -> [] end})
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+
+        previous =
+          Agent.get_and_update(calls, fn history ->
+            {history,
+             [{conn.method, Plug.Conn.get_req_header(conn, "idempotence-key")} | history]}
+          end)
+
+        case {conn.method, length(previous)} do
+          {"GET", 0} -> Req.Test.json(conn, capture_response(payment, "waiting_for_capture"))
+          {"POST", 1} -> Req.Test.transport_error(conn, :timeout)
+          {"GET", _} -> Req.Test.json(conn, capture_response(payment, "canceled"))
+        end
+      end)
+
+      assert :ok = DeliverWorker.perform(job)
+      assert %Payment{details: %{"released" => true}} = Repo.reload!(payment)
+      assert %Delivery{status: "delivered"} = payment_delivery(event)
+      assert :ok = DeliverWorker.perform(next_job)
+
+      assert [{"GET", []}, {"POST", [key]}, {"GET", []}] =
+               Agent.get(calls, &Enum.reverse/1)
+
+      assert key == "#{payment.id}:cancel"
+    end)
+  end
+
+  test "an unknown cancel outcome retries by GET and keeps the original key" do
+    with_cancel_fixture(fn %{event: event, job: job, payment: payment} ->
+      calls = start_supervised!({Agent, fn -> [] end})
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+
+        previous =
+          Agent.get_and_update(calls, fn history ->
+            {length(history),
+             [{conn.method, Plug.Conn.get_req_header(conn, "idempotence-key")} | history]}
+          end)
+
+        case {conn.method, previous} do
+          {"GET", 0} -> Req.Test.json(conn, capture_response(payment, "waiting_for_capture"))
+          {"POST", 1} -> Req.Test.transport_error(conn, :timeout)
+          {"GET", 2} -> Req.Test.transport_error(conn, :timeout)
+          {"GET", 3} -> Req.Test.json(conn, capture_response(payment, "canceled"))
+        end
+      end)
+
+      assert {:error, _reason} = DeliverWorker.perform(job)
+      assert %Delivery{status: "pending"} = payment_delivery(event)
+      assert %Payment{details: %{"release_intent" => intent}} = Repo.reload!(payment)
+      assert intent["idempotency_key"] == "#{payment.id}:cancel"
+      assert intent["token"] == nil
+      assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+      assert %Payment{details: %{"released" => true}} = Repo.reload!(payment)
+
+      assert [{"GET", []}, {"POST", [key]}, {"GET", []}, {"GET", []}] =
+               Agent.get(calls, &Enum.reverse/1)
+
+      assert key == intent["idempotency_key"]
+    end)
+  end
+
+  test "a pending response to cancel keeps delivery pending until provider confirms" do
+    with_cancel_fixture(fn %{event: event, job: job, payment: payment} ->
+      calls = start_supervised!({Agent, fn -> [] end})
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+
+        previous =
+          Agent.get_and_update(calls, fn history -> {length(history), [conn.method | history]} end)
+
+        status =
+          case {conn.method, previous} do
+            {"GET", 0} -> "waiting_for_capture"
+            {"POST", 1} -> "pending"
+            {"GET", 2} -> "canceled"
+          end
+
+        Req.Test.json(conn, capture_response(payment, status))
+      end)
+
+      assert {:error, :release_not_confirmed} = DeliverWorker.perform(job)
+      assert %Delivery{status: "pending"} = payment_delivery(event)
+      assert %Payment{details: details} = Repo.reload!(payment)
+      refute details["released"]
+      assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+      assert %Payment{details: %{"released" => true}} = Repo.reload!(payment)
+      assert Agent.get(calls, &Enum.reverse/1) == ["GET", "POST", "GET"]
+    end)
+  end
+
+  test "a successful cancel is recovered after the worker dies before the local commit" do
+    with_cancel_fixture(fn %{event: event, job: job, payment: payment} ->
+      parent = self()
+      calls = start_supervised!({Agent, fn -> [] end})
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+
+        previous =
+          Agent.get_and_update(calls, fn history -> {history, [conn.method | history]} end)
+
+        status = if previous == [], do: "waiting_for_capture", else: "canceled"
+        Req.Test.json(conn, capture_response(payment, status))
+      end)
+
+      {pid, monitor} = spawn_capture_worker(job)
+      handler = "release-after-http-#{payment.id}"
+
+      :ok =
+        :telemetry.attach(
+          handler,
+          [:delivest, :repo, :query],
+          fn _, _, metadata, _ ->
+            if Process.get(:capture_test_worker) == true and Agent.get(calls, &length/1) == 2 and
+                 String.contains?(metadata.query || "", "UPDATE \"order_payments\"") do
+              send(parent, {:release_before_commit, self()})
+              receive do: (:release -> :ok)
+            end
+          end,
+          nil
+        )
+
+      try do
+        send(pid, :go)
+        assert_receive {:release_before_commit, ^pid}, 5_000
+        assert Agent.get(calls, &Enum.reverse/1) == ["GET", "POST"]
+        Process.exit(pid, :kill)
+        assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, 5_000
+        assert %Payment{details: details} = Repo.reload!(payment)
+        refute details["released"]
+        assert %Delivery{status: "pending"} = payment_delivery(event)
+        expire_release_claim(payment)
+        assert :ok = DeliverWorker.perform(%{job | attempt: 2})
+        assert Agent.get(calls, &Enum.reverse/1) == ["GET", "POST", "GET"]
+        assert %Payment{details: %{"released" => true}} = Repo.reload!(payment)
+      after
+        Process.exit(pid, :kill)
+        :telemetry.detach(handler)
+      end
+    end)
+  end
+
+  test "a release rejects a response for another provider payment" do
+    with_cancel_fixture(fn %{event: event, job: job, payment: payment} ->
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+        send(self(), {:release_http, conn.method})
+
+        Req.Test.json(
+          conn,
+          capture_response(payment, "canceled") |> Map.put("id", "another-payment")
+        )
+      end)
+
+      assert {:error, _reason} = DeliverWorker.perform(job)
+      assert_received {:release_http, "GET"}
+      refute_received {:release_http, "POST"}
+      assert %Payment{details: details} = Repo.reload!(payment)
+      refute details["released"]
+      assert %Delivery{status: "pending"} = payment_delivery(event)
+    end)
+  end
+
+  test "a release rejects a different provider shop before cancel" do
+    with_cancel_fixture(fn %{event: event, job: job, payment: payment} ->
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+        send(self(), {:release_http, conn.method})
+
+        Req.Test.json(
+          conn,
+          capture_response(payment, "waiting_for_capture")
+          |> Map.put("recipient", %{"account_id" => "another-shop"})
+        )
+      end)
+
+      assert {:error, :shop_mismatch} = DeliverWorker.perform(job)
+      assert_received {:release_http, "GET"}
+      refute_received {:release_http, "POST"}
+      assert %Payment{details: details} = Repo.reload!(payment)
+      refute details["released"]
+      assert %Delivery{status: "pending"} = payment_delivery(event)
+    end)
+  end
+
+  test "an expired release claim cannot apply a stale worker response" do
+    with_cancel_fixture(fn %{event: event, job: job, payment: payment} ->
+      parent = self()
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+        send(parent, {:release_lookup, self()})
+
+        if self() != parent do
+          receive do
+            :provider_canceled -> :ok
+          end
+        end
+
+        Req.Test.json(conn, capture_response(payment, "canceled"))
+      end)
+
+      {first_pid, first_monitor} = spawn_capture_worker(job)
+      {next_pid, next_monitor} = spawn_capture_worker(%{job | attempt: 2})
+
+      try do
+        send(first_pid, :go)
+        assert_receive {:release_lookup, ^first_pid}, 5_000
+        first_token = Repo.reload!(payment).details["release_intent"]["token"]
+        expire_release_claim(payment)
+
+        send(next_pid, :go)
+        assert_receive {:release_lookup, ^next_pid}, 5_000
+        next_token = Repo.reload!(payment).details["release_intent"]["token"]
+        assert first_token != next_token
+
+        send(first_pid, :provider_canceled)
+        assert_receive {:capture_worker_result, ^first_pid, {:snooze, 5}}, 5_000
+        assert_receive {:DOWN, ^first_monitor, :process, ^first_pid, :normal}, 5_000
+        assert %Payment{details: details} = Repo.reload!(payment)
+        refute details["released"]
+        assert %Delivery{status: "pending"} = payment_delivery(event)
+
+        send(next_pid, :provider_canceled)
+        assert_receive {:capture_worker_result, ^next_pid, :ok}, 5_000
+        assert_receive {:DOWN, ^next_monitor, :process, ^next_pid, :normal}, 5_000
+        assert %Payment{details: %{"released" => true}} = Repo.reload!(payment)
+      after
+        Process.exit(first_pid, :kill)
+        Process.exit(next_pid, :kill)
+      end
+    end)
+  end
+
+  test "two delivery workers and a successful webhook reconcile one late payment" do
+    with_cancel_fixture(fn %{event: event, job: job, payment: payment} ->
+      parent = self()
+      remote = capture_response(payment, "succeeded")
+      calls = start_supervised!({Agent, fn -> [] end})
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+        Agent.update(calls, &[conn.method | &1])
+        send(parent, {:release_lookup, self()})
+
+        receive do
+          :provider_success -> Req.Test.json(conn, remote)
+        end
+      end)
+
+      {pid, monitor} = spawn_capture_worker(job)
+
+      try do
+        send(pid, :go)
+        assert_receive {:release_lookup, ^pid}, 5_000
+        assert {:snooze, 5} = DeliverWorker.perform(%{job | attempt: 2})
+        assert {:ok, :refunded_paid} = Online.apply_remote(remote)
+        send(pid, :provider_success)
+        assert_receive {:capture_worker_result, ^pid, :ok}, 5_000
+        assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 5_000
+        assert :ok = DeliverWorker.perform(%{job | attempt: 3})
+        assert %Delivery{status: "delivered"} = payment_delivery(event)
+
+        assert [%Payment{status: :paid, refunds: [%{amount: amount}]}] =
+                 Payments.list(payment.order_id)
+
+        assert amount == payment.amount
+        assert Agent.get(calls, &Enum.reverse/1) == ["GET"]
+      after
+        Process.exit(pid, :kill)
+      end
+    end)
+  end
+
+  test "a succeeded provider lookup followed by a webhook refunds only once" do
+    with_cancel_fixture(fn %{event: event, job: job, payment: payment} ->
+      remote = capture_response(payment, "succeeded")
+
+      Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+        refute Repo.in_transaction?()
+        send(self(), {:release_http, conn.method})
+        Req.Test.json(conn, remote)
+      end)
+
+      assert :ok = DeliverWorker.perform(job)
+      assert_received {:release_http, "GET"}
+      refute_received {:release_http, "POST"}
+      assert %Delivery{status: "delivered"} = payment_delivery(event)
+      assert {:ok, _} = Online.apply_remote(remote)
+
+      assert [%Payment{status: :paid, refunds: [%{amount: amount}]}] =
+               Payments.list(payment.order_id)
+
+      assert amount == payment.amount
+    end)
+  end
+
   defp with_capture_fixture(fun) do
     Ecto.Adapters.SQL.Sandbox.unboxed_run(Repo, fn ->
       fixture = capture_fixture()
@@ -697,6 +1149,33 @@ defmodule Delivest.EventsRemoteRecoveryTest do
         cleanup_capture_fixture(fixture)
       end
     end)
+  end
+
+  defp with_cancel_fixture(fun) do
+    with_capture_fixture(fn fixture ->
+      %{order: order, payment: payment, event: event, next_event: next_event} = fixture
+      order |> Ecto.Changeset.change(status: :cancelled) |> Repo.update!()
+      payment |> Ecto.Changeset.change(status: :cancelled) |> Repo.update!()
+      event |> Ecto.Changeset.change(payload: %{"to" => "cancelled"}) |> Repo.update!()
+      next_event |> Ecto.Changeset.change(payload: %{"to" => "cancelled"}) |> Repo.update!()
+      fun.(fixture)
+    end)
+  end
+
+  defp expire_release_claim(payment) do
+    current = Repo.reload!(payment)
+    intent = Map.fetch!(current.details, "release_intent")
+
+    current
+    |> Payment.link_changeset(current.external_id, %{
+      "release_intent" =>
+        Map.put(
+          intent,
+          "lease_until",
+          DateTime.utc_now() |> DateTime.add(-1) |> DateTime.to_iso8601()
+        )
+    })
+    |> Repo.update!()
   end
 
   defp spawn_capture_worker(job) do

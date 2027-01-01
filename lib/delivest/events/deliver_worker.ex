@@ -44,6 +44,9 @@ defmodule Delivest.Events.DeliverWorker do
             delivery_result(other, id, key, module)
         end
 
+      {:ok, {:release, claim, settings}} ->
+        deliver_release(id, key, module, claim, settings)
+
       {:ok, :continue} ->
         deliver(id, key, module)
 
@@ -52,10 +55,19 @@ defmodule Delivest.Events.DeliverWorker do
     end
   end
 
+  defp deliver_release(id, key, module, claim, settings) do
+    remote = OrderSubscriber.request_release(claim, settings)
+
+    case delivery_transaction(id, key, &OrderSubscriber.finish_release(&1, claim, remote), 15_000) do
+      {:ok, :continue} -> deliver(id, key, module)
+      other -> delivery_result(other, id, key, module)
+    end
+  end
+
   defp delivery_transaction(id, key, handler, timeout \\ nil) do
     Repo.transaction(
       fn ->
-        # Payment release and refunds still use the existing delivery transaction.
+        # Remote payment requests run between delivery transactions.
         Repo.query!("SET LOCAL statement_timeout = '175s'")
         Repo.query!("SET LOCAL idle_in_transaction_session_timeout = '175s'")
 
@@ -132,6 +144,7 @@ defmodule Delivest.Events.DeliverWorker do
             case handler.(event) do
               :ok -> acknowledge(event, key)
               {:capture, _, _, _} = capture -> capture
+              {:release, _, _} = release -> release
               {:retry, _} = error -> error
               result when result in [:busy, :continue] -> result
               {:ok, _} -> acknowledge(event, key)

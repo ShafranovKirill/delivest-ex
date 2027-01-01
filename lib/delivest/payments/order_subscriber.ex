@@ -31,13 +31,29 @@ defmodule Delivest.Payments.OrderSubscriber do
     end
   end
 
+  defdelegate request_release(claim, settings), to: Online
+  defdelegate finish_release(event, claim, result), to: Online
+
   defp prepare_current(%{payload: %{"to" => "completed", "settle_on_completion" => false}}),
     do: :ok
 
   defp prepare_current(event) do
     case Repo.get(Order, event.aggregate_id) do
       %Order{deleted_at: nil, status: :cancelled} = order ->
-        order |> payments() |> run(order)
+        payments = payments(order)
+
+        case Enum.find(payments, fn payment ->
+               payment.status == :cancelled and payment.details["released"] != true and
+                 get_in(payment.details, ["release_intent", "pending_event_id"]) != event.id
+             end) do
+          nil ->
+            payments
+            |> Enum.reject(&(&1.status == :cancelled))
+            |> run(order)
+
+          payment ->
+            Online.prepare_release(event, payment)
+        end
 
       %Order{deleted_at: nil} = order ->
         case Enum.find(payments(order), &CaptureAttempt.eligible?(order, &1)) do
