@@ -4635,13 +4635,6 @@
   },
   {
     "consumer": "lib/delivest/oms/order_timing.ex",
-    "target": "lib/delivest/identity/branch.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/order_timing.ex",
     "target": "lib/delivest/identity/branch/branch_info.ex",
     "reason": "internal_context",
     "owner": "oms",
@@ -6113,13 +6106,6 @@
   {
     "consumer": "lib/delivest/storefront/branch_projection.ex",
     "target": "lib/delivest/identity/branch/fulfillment_settings.ex",
-    "reason": "internal_context",
-    "owner": "storefront",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/storefront/branch_projection.ex",
-    "target": "lib/delivest/identity/branch/intake_settings.ex",
     "reason": "internal_context",
     "owner": "storefront",
     "remove_when": "consumer uses the target context facade or shared policy"

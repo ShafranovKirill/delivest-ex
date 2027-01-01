@@ -24,10 +24,15 @@ defmodule Delivest.Storefront.BranchProjection do
     integration_access = StaffAccess.snapshot()
     yandex_delivery_enabled = Map.fetch!(integration_access, :yandex_delivery)
 
+    routes =
+      Map.new(with_info, fn %{id: id} = branch ->
+        {id, Gateway.mode(branch, integration_access)}
+      end)
+
     own_loyalty =
-      with_info
-      |> Enum.filter(&(Gateway.mode(&1, integration_access).areas.loyalty == :own))
-      |> MapSet.new(& &1.id)
+      routes
+      |> Enum.filter(fn {_id, route} -> route.areas.loyalty == :own end)
+      |> MapSet.new(fn {id, _route} -> id end)
 
     franchise = SettingsStore.get_uncached()
 
@@ -60,6 +65,7 @@ defmodule Delivest.Storefront.BranchProjection do
       links_capabilities: Map.fetch!(gates, "analytics_links"),
       optional_capabilities: Map.take(gates, ~w(stocks promotions couriers loyalty)),
       own_loyalty: own_loyalty,
+      routes: routes,
       yandex_delivery_enabled: yandex_delivery_enabled,
       delivery_settings: delivery,
       payment_ready: payment_ready,
@@ -76,6 +82,7 @@ defmodule Delivest.Storefront.BranchProjection do
         links_capabilities: links,
         optional_capabilities: optional,
         own_loyalty: own_loyalty,
+        routes: routes,
         yandex_delivery_enabled: yandex_delivery_enabled,
         delivery_settings: delivery,
         payment_ready: payment_ready,
@@ -85,7 +92,7 @@ defmodule Delivest.Storefront.BranchProjection do
       }) do
     prepared =
       {delivery, payment_ready, loyalty_policy, timezones, franchise_maintenance, optional,
-       own_loyalty, yandex_delivery_enabled}
+       own_loyalty, yandex_delivery_enabled, routes}
 
     Enum.map(branches, &branch_data(&1, capabilities, analytics, links, prepared))
   end
@@ -97,6 +104,7 @@ defmodule Delivest.Storefront.BranchProjection do
         links_capabilities: links,
         optional_capabilities: optional,
         own_loyalty: own_loyalty,
+        routes: routes,
         yandex_delivery_enabled: yandex_delivery_enabled,
         delivery_settings: delivery,
         payment_ready: payment_ready,
@@ -110,7 +118,7 @@ defmodule Delivest.Storefront.BranchProjection do
       analytics,
       links,
       {delivery, payment_ready, loyalty_policy, timezones, franchise_maintenance, optional,
-       own_loyalty, yandex_delivery_enabled}
+       own_loyalty, yandex_delivery_enabled, routes}
     )
   end
 
@@ -135,31 +143,23 @@ defmodule Delivest.Storefront.BranchProjection do
     }
   end
 
-  defp effective_time(%{timing: %Delivest.Oms.OrderTiming.Settings{mode: :calculated}} = info) do
+  defp effective_time(
+         %{timing: %Delivest.Oms.OrderTiming.Settings{mode: :calculated}} = info,
+         intake
+       ) do
     settings = timing(info)
 
     settings.kitchen_minutes + settings.packing_minutes + settings.travel_minutes +
-      intake(info).extra_minutes
+      intake.extra_minutes
   end
 
-  defp effective_time(%{delivery_time: time}) when is_integer(time) and time > 0, do: time
-  defp effective_time(_info), do: 60
+  defp effective_time(%{delivery_time: time}, _intake) when is_integer(time) and time > 0,
+    do: time
+
+  defp effective_time(_info, _intake), do: 60
 
   defp fixed_time(%{delivery_time: time}) when is_integer(time) and time > 0, do: time
   defp fixed_time(_info), do: 60
-
-  defp intake(%{intake: %Delivest.Identity.Branch.IntakeSettings{} = intake}) do
-    status = Delivest.Intake.status_of(intake, DateTime.utc_now())
-
-    %{
-      mode: status.mode,
-      extra_minutes: status.extra_minutes,
-      until: status.until,
-      reason: status.reason
-    }
-  end
-
-  defp intake(_info), do: %{mode: :normal, extra_minutes: 0, until: nil, reason: nil}
 
   defp payment_methods(
          %{payments: %Delivest.Identity.Branch.PaymentSettings{} = payments},
@@ -234,14 +234,21 @@ defmodule Delivest.Storefront.BranchProjection do
 
   defp branch_info(
          info,
-         branch,
+         %{id: id} = branch,
          capabilities,
          analytics,
          links,
          {delivery, payment_ready, loyalty_policy, timezones, franchise_maintenance, optional,
-          own_loyalty, yandex_delivery_enabled}
+          own_loyalty, yandex_delivery_enabled, routes}
        ) do
     fulfillment = info.fulfillment || %FulfillmentSettings{}
+
+    intake_decision =
+      Delivest.OrderIntake.decide(%{info: info}, %{maintenance_enabled: franchise_maintenance},
+        now: DateTime.utc_now(),
+        route: routes[id],
+        source: Gateway.source_provider(branch, :app, routes[id])
+      )
 
     %{
       id: info.id,
@@ -251,17 +258,17 @@ defmodule Delivest.Storefront.BranchProjection do
       latitude: info.latitude,
       longitude: info.longitude,
       phone_number: info.phone_number,
-      delivery_time: effective_time(info),
+      delivery_time: effective_time(info, intake_decision.intake),
       timing_mode: timing(info).mode,
       fixed_delivery_minutes: fixed_time(info),
       kitchen_minutes: timing(info).kitchen_minutes,
       packing_minutes: timing(info).packing_minutes,
       travel_minutes: timing(info).travel_minutes,
       manual_rating: info.manual_rating,
-      intake: intake(info),
-      maintenance:
-        Delivest.Storefront.Maintenance.status_of(franchise_maintenance, info.maintenance_enabled),
-      fulfillment_methods: FulfillmentSettings.enabled(fulfillment),
+      intake: intake_decision.intake,
+      maintenance: intake_decision.maintenance,
+      fulfillment_methods:
+        Enum.filter([:delivery, :pickup, :dine_in], &intake_decision.methods[&1].configured?),
       preorder_enabled: fulfillment.preorder_enabled,
       preorder_when_closed: fulfillment.preorder_when_closed,
       preorder_days: fulfillment.preorder_days,

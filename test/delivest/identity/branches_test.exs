@@ -2,6 +2,7 @@ defmodule Delivest.Identity.BranchesTest do
   use Delivest.DataCase, async: true
 
   alias Delivest.Identity.{Branches, Branch}
+  alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Relations
   alias Delivest.Relations.EntityRelation
   import Delivest.Factory
@@ -156,6 +157,27 @@ defmodule Delivest.Identity.BranchesTest do
              Repo.preload(branch, :info, force: true).info.ycart_settings
 
     assert {:error, :forbidden} = Branches.update_integrations(branch_editor, branch, attrs)
+  end
+
+  test "generic branch edit cannot write intake or integration sections" do
+    branch = insert(:branch)
+    Repo.insert!(%BranchInfo{branch_id: branch.id})
+    staff = insert(:staff, role: insert(:role, permissions: ["branches.update"]))
+    insert(:staff_branch, staff: staff, branch: branch)
+
+    assert {:ok, _} =
+             Branches.update_branch(staff, branch, %{}, %{
+               "city" => "Kazan",
+               "intake" => %{"load_minutes" => 30},
+               "crm" => %{"enabled" => true},
+               "frontpad_stop_request_id" => 700
+             })
+
+    info = Repo.get_by!(BranchInfo, branch_id: branch.id)
+    assert info.city == "Kazan"
+    assert info.intake.load_minutes == 0
+    assert is_nil(info.crm)
+    assert is_nil(info.frontpad_stop_request_id)
   end
 
   test "bulk special day writes authorized branches and rejects missing permission" do

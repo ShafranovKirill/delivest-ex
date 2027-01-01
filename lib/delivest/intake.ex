@@ -1,5 +1,5 @@
 defmodule Delivest.Intake do
-  alias Delivest.{Audit, Identity, LocalTime, Repo}
+  alias Delivest.{Audit, Identity, LocalTime}
   alias Delivest.Identity.Branch
   alias Delivest.Identity.Branch.{BranchInfo, IntakeSettings}
   alias Delivest.Oms.Orders.Notifier
@@ -43,98 +43,81 @@ defmodule Delivest.Intake do
   end
 
   def pause(staff, %Branch{} = branch, duration, reason \\ nil) do
-    pause(staff, branch, duration, reason, true)
-  end
-
-  defp pause(staff, branch, duration, reason, notify?) do
-    until = pause_until(duration, branch.id)
-
     update(
       staff,
       branch,
       "intake.paused",
-      %{
-        paused_until: until,
-        pause_reason: blank_to_nil(reason)
-      },
-      notify?
+      fn info ->
+        %{
+          paused_until: pause_until(duration, info),
+          pause_reason: blank_to_nil(reason)
+        }
+      end
     )
   end
 
   def start_load(staff, %Branch{} = branch, minutes, duration) when is_integer(minutes) do
-    start_load(staff, branch, minutes, duration, true)
-  end
-
-  defp start_load(staff, branch, minutes, duration, notify?) do
     update(
       staff,
       branch,
       "intake.load_started",
-      %{
-        load_minutes: minutes,
-        load_until: pause_until(duration, branch.id)
-      },
-      notify?
+      fn info ->
+        %{
+          load_minutes: minutes,
+          load_until: pause_until(duration, info)
+        }
+      end
     )
   end
 
   def resume(staff, %Branch{} = branch) do
-    update(staff, branch, "intake.resumed", %{
-      paused_until: nil,
-      pause_reason: nil,
-      load_minutes: 0,
-      load_until: nil
-    })
+    update(staff, branch, "intake.resumed", fn _info ->
+      %{
+        paused_until: nil,
+        pause_reason: nil,
+        load_minutes: 0,
+        load_until: nil
+      }
+    end)
   end
 
   @doc "Top-level bulk update; do not nest in another transaction because notification follows this commit."
   def pause_many(staff, %Branch{} = branch, selected_ids, duration, reason) do
-    update_many(staff, branch, selected_ids, fn target ->
-      pause(staff, target, duration, reason, false)
+    update_many(staff, branch, selected_ids, "intake.paused", fn info ->
+      %{paused_until: pause_until(duration, info), pause_reason: blank_to_nil(reason)}
     end)
   end
 
   @doc "Top-level bulk update; do not nest in another transaction because notification follows this commit."
   def start_load_many(staff, %Branch{} = branch, selected_ids, minutes, duration) do
-    update_many(staff, branch, selected_ids, fn target ->
-      start_load(staff, target, minutes, duration, false)
+    update_many(staff, branch, selected_ids, "intake.load_started", fn info ->
+      %{load_minutes: minutes, load_until: pause_until(duration, info)}
     end)
   end
 
-  defp update_many(staff, branch, selected_ids, action) when is_list(selected_ids) do
-    staff = Repo.preload(staff, :branches)
-    accessible = Identity.list_branch_for_staff(staff)
-    ids = Enum.map(accessible, & &1.id)
-
-    if branch.id in ids and Enum.all?(selected_ids, &(&1 in ids)) do
-      targets = [
-        branch | Enum.filter(accessible, &(&1.id in selected_ids and &1.id != branch.id))
-      ]
-
-      result =
-        Repo.transaction(fn ->
-          Enum.each(targets, fn target ->
-            case action.(target) do
-              {:ok, _} -> :ok
-              {:error, reason} -> Repo.rollback(reason)
-            end
-          end)
+  defp update_many(staff, branch, selected_ids, action, attrs_for_branch)
+       when is_list(selected_ids) do
+    case Identity.update_intake_many(staff, branch, selected_ids, action, attrs_for_branch) do
+      {:ok, updated} ->
+        Enum.each(updated, fn {target, event} ->
+          notify_changed(target.id)
+          Audit.publish(event)
         end)
 
-      if match?({:ok, _}, result), do: Enum.each(targets, &notify_changed(&1.id))
-      result
-    else
-      {:error, :forbidden}
+        {:ok, :ok}
+
+      error ->
+        error
     end
   end
 
-  defp update_many(_staff, _branch, _selected_ids, _action), do: {:error, :forbidden}
+  defp update_many(_staff, _branch, _selected_ids, _action, _attrs_for_branch),
+    do: {:error, :forbidden}
 
-  defp update(staff, branch, action, attrs, notify? \\ true) do
-    with :ok <- Identity.authorize(staff, "orders.update", branch.id),
-         %BranchInfo{} = info <- Repo.preload(branch, :info, force: true).info,
-         {:ok, info} <- info |> change_intake(attrs) |> Repo.update() do
-      if notify?, do: notify_changed(branch.id)
+  defp update(staff, branch, action, attrs_for_info) do
+    with {:ok, {%{info: %BranchInfo{} = info}, attrs}} <-
+           Identity.update_intake(staff, branch, attrs_for_info) do
+      notify_changed(branch.id)
 
       Audit.record(staff, action, branch,
         metadata: Map.new(attrs, fn {k, v} -> {k, to_string(v)} end)
@@ -155,19 +138,13 @@ defmodule Delivest.Intake do
 
   defp topic(branch_id), do: "intake:#{branch_id}"
 
-  defp change_intake(info, attrs) do
-    info
-    |> Ecto.Changeset.cast(%{intake: attrs}, [])
-    |> Ecto.Changeset.cast_embed(:intake, with: &IntakeSettings.changeset/2)
-  end
-
-  defp pause_until(:end_of_day, branch_id) do
-    zone = LocalTime.timezone(branch_id)
+  defp pause_until(:end_of_day, %BranchInfo{} = info) do
+    zone = LocalTime.timezone(info)
     today = DateTime.utc_now() |> DateTime.shift_zone!(zone) |> DateTime.to_date()
     today |> LocalTime.end_of_day_utc(zone) |> DateTime.truncate(:second)
   end
 
-  defp pause_until(minutes, _branch_id) when is_integer(minutes),
+  defp pause_until(minutes, _info) when is_integer(minutes),
     do: DateTime.utc_now() |> DateTime.add(minutes, :minute) |> DateTime.truncate(:second)
 
   defp active?(%DateTime{} = until, now), do: DateTime.compare(until, now) == :gt

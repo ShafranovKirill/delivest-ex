@@ -26,6 +26,7 @@ defmodule Delivest.Oms do
   defdelegate ahead?(from, to), to: OrderFlow
   defdelegate next_opening(info, now, cook_by), to: ScheduleGuard
   defdelegate physical_open?(info, now), to: ScheduleGuard
+  defdelegate ordering_open?(info, now), to: ScheduleGuard
   defdelegate payment_confirmed(order, change), to: Orders
   defdelegate open_after_payment(repo, order), to: Orders
   defdelegate record_payment_event(repo, order, payment, change, by), to: Orders

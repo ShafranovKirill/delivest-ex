@@ -24,7 +24,8 @@ defmodule Delivest.Identity.Branches do
     :fiscal,
     :printing
   ]
-  @own_settings @integrations ++ ["couriers", :couriers]
+  @branch_info_fields ~w(address city latitude longitude phone_number delivery_time manual_rating timezone working_hours vk_url whatsapp_url instagram_url fulfillment kitchen maintenance_enabled)
+  @timing_fields ~w(mode travel_minutes kitchen_minutes packing_minutes category_minutes product_minutes)
 
   @spec list_branch_for_staff(Delivest.Identity.Staff.t(), keyword()) :: [Branch.t()]
   def list_branch_for_staff(staff, opts \\ []) do
@@ -153,7 +154,7 @@ defmodule Delivest.Identity.Branches do
       "branches.update",
       branch,
       branch_attrs,
-      Map.drop(info_attrs, @own_settings),
+      take_fields(info_attrs, @branch_info_fields),
       opts
     )
     |> Audit.track(staff, "branch.updated")
@@ -354,6 +355,159 @@ defmodule Delivest.Identity.Branches do
     |> Audit.track(staff, "branch.updated")
   end
 
+  # The branch row serializes all section writers. Always reload the info after
+  # acquiring it so an independent section patch cannot overwrite its neighbour.
+  def update_intake(staff, %Branch{} = branch, attrs_for_info)
+      when is_function(attrs_for_info, 1) do
+    with_locked_branch_access(staff, "orders.update", branch, fn current ->
+      patch_intake(current, attrs_for_info)
+    end)
+  end
+
+  def update_intake_many(staff, %Branch{} = branch, selected_ids, action, attrs_for_info)
+      when is_list(selected_ids) and action in ["intake.paused", "intake.load_started"] and
+             is_function(attrs_for_info, 1) do
+    accessible = list_branch_for_staff(staff)
+    ids = Enum.map(accessible, & &1.id)
+    target_ids = Enum.uniq([branch.id | selected_ids]) |> Enum.sort()
+
+    with true <- Enum.all?(target_ids, &(&1 in ids)),
+         {:ok, _} <- Access.authorize_all(staff, "orders.update", target_ids) do
+      Repo.transaction(fn ->
+        targets =
+          Repo.all(
+            from(b in Branch,
+              where: b.id in ^target_ids and is_nil(b.deleted_at),
+              order_by: b.id,
+              lock: "FOR UPDATE"
+            )
+          )
+
+        if length(targets) != length(target_ids), do: Repo.rollback(:forbidden)
+
+        case Access.authorize_all(staff, "orders.update", target_ids, :after_lock) do
+          {:ok, _} -> :ok
+          {:error, reason} -> Repo.rollback(reason)
+        end
+
+        Enum.map(targets, fn target ->
+          case patch_intake(target, attrs_for_info) do
+            {:ok, {updated, attrs}} ->
+              metadata = Map.new(attrs, fn {k, v} -> {k, to_string(v)} end)
+
+              case Audit.record(staff, action, updated, metadata: metadata, publish: false) do
+                {:ok, event} -> {updated, event}
+                {:error, reason} -> Repo.rollback(reason)
+              end
+
+            {:error, reason} ->
+              Repo.rollback(reason)
+          end
+        end)
+      end)
+    else
+      false -> {:error, :forbidden}
+      error -> error
+    end
+  end
+
+  def update_intake_many(_staff, _branch, _selected_ids, _action, _attrs_for_info),
+    do: {:error, :forbidden}
+
+  defp patch_intake(branch, attrs_for_info) do
+    current =
+      Repo.one(from(i in BranchInfo, where: i.branch_id == ^branch.id, lock: "FOR UPDATE"))
+
+    case current do
+      %BranchInfo{} = info ->
+        attrs = attrs_for_info.(info)
+
+        info
+        |> BranchInfo.changeset(%{intake: attrs})
+        |> Repo.update()
+        |> case do
+          {:ok, updated} -> {:ok, {%{branch | info: updated}, attrs}}
+          error -> error
+        end
+
+      nil ->
+        {:error, :not_found}
+    end
+  end
+
+  def update_timing(
+        staff,
+        branch_id,
+        timing_attrs,
+        fixed_minutes,
+        permission,
+        baseline_current?,
+        validate
+      )
+      when is_binary(branch_id) and permission in ["branches.update", "delivery.update"] and
+             is_map(timing_attrs) and
+             is_function(baseline_current?, 1) and is_function(validate, 1) do
+    branch = %Branch{id: branch_id}
+
+    allowed =
+      if permission == "delivery.update", do: ~w(mode travel_minutes), else: @timing_fields
+
+    with true <- Enum.all?(Map.keys(timing_attrs), &(&1 in allowed)),
+         :ok <- authorize_timing_travel(staff, branch.id, timing_attrs, permission) do
+      with_locked_branch_access(staff, permission, branch, fn current ->
+        info =
+          Repo.one(from(i in BranchInfo, where: i.branch_id == ^current.id, lock: "FOR UPDATE")) ||
+            %BranchInfo{branch_id: current.id}
+
+        cond do
+          Map.has_key?(timing_attrs, "travel_minutes") and permission == "branches.update" and
+              authorize_branch(staff, "delivery.update", current.id) != :ok ->
+            {:error, :forbidden}
+
+          not baseline_current?.(info) ->
+            {:error, :stale}
+
+          true ->
+            validate.(timing_attrs)
+            changes = %{"timing" => timing_attrs}
+
+            changes =
+              if fixed_minutes == :unchanged,
+                do: changes,
+                else: Map.put(changes, "delivery_time", fixed_minutes)
+
+            case info |> BranchInfo.changeset(changes) |> Repo.insert_or_update() do
+              {:ok, updated} -> {:ok, %{current | info: updated}}
+              error -> error
+            end
+        end
+      end)
+    else
+      false -> {:error, :forbidden}
+      error -> error
+    end
+  end
+
+  defp authorize_timing_travel(staff, id, attrs, "branches.update") do
+    if Map.has_key?(attrs, "travel_minutes"),
+      do: authorize_branch(staff, "delivery.update", id),
+      else: :ok
+  end
+
+  defp authorize_timing_travel(_staff, _id, _attrs, _permission), do: :ok
+
+  defp take_fields(attrs, fields) when is_map(attrs) do
+    Enum.reduce(fields, %{}, fn field, selected ->
+      atom = String.to_existing_atom(field)
+
+      cond do
+        Map.has_key?(attrs, field) -> Map.put(selected, field, Map.fetch!(attrs, field))
+        Map.has_key?(attrs, atom) -> Map.put(selected, field, Map.fetch!(attrs, atom))
+        true -> selected
+      end
+    end)
+  end
+
   defp do_update_branch(
          staff,
          permission,
@@ -535,7 +689,7 @@ defmodule Delivest.Identity.Branches do
       |> Ecto.Multi.insert(:branch_info, fn %{branch: branch} ->
         branch
         |> Ecto.build_assoc(:info)
-        |> BranchInfo.changeset(info_attrs)
+        |> BranchInfo.changeset(Map.drop(info_attrs, [:branch_id, "branch_id"]))
       end)
       |> Repo.transaction()
       |> case do

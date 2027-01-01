@@ -128,6 +128,22 @@ defmodule Delivest.Identity do
   defdelegate update_couriers(staff, branch, attrs), to: Branches
   defdelegate update_payments(staff, branch, attrs), to: Branches
   defdelegate update_loyalty(staff, branch, attrs), to: Branches
+  defdelegate update_intake(staff, branch, attrs_for_info), to: Branches
+
+  defdelegate update_intake_many(staff, branch, selected_ids, action, attrs_for_info),
+    to: Branches
+
+  defdelegate update_timing(
+                staff,
+                branch,
+                timing_attrs,
+                fixed_minutes,
+                permission,
+                baseline_current?,
+                validate
+              ),
+              to: Branches
+
   defdelegate get_branch_by_board_token(token), to: Branches
   defdelegate reset_board_token(staff, branch), to: Branches
   defdelegate set_special_day(staff, branch, date, attrs), to: Branches
