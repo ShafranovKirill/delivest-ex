@@ -65,16 +65,14 @@ defmodule Delivest.ManagedStorage do
   end
 
   defp cleanup(bucket, key) do
-    try do
-      delete =
-        Application.get_env(:delivest, :managed_storage_cleanup_fun, fn bucket, key ->
-          ExAws.S3.delete_object(bucket, key) |> ExAws.request()
-        end)
+    delete =
+      Application.get_env(:delivest, :managed_storage_cleanup_fun, fn bucket, key ->
+        ExAws.S3.delete_object(bucket, key) |> ExAws.request()
+      end)
 
-      delete.(bucket, key)
-    rescue
-      _ -> :error
-    end
+    delete.(bucket, key)
+  rescue
+    _ -> :error
   end
 
   defp request!(operation, stage) do

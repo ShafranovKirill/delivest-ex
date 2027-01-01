@@ -145,8 +145,12 @@ defmodule Delivest.Checkout.TransactionRollbackTest do
       }
     })
 
+    Cachex.del(:branch_cache, branch.id)
+
     {:ok, _} = Features.configure("loyalty", :franchise, true, actor: "test")
     {:ok, _} = Features.configure("loyalty", {:branch, branch.id}, true, actor: "test")
+    assert Loyalty.settings(branch.id).spend_enabled
+    assert Loyalty.enabled?(branch.id)
 
     {:ok, _} = Loyalty.adjust(staff, branch, client.id, 1, "checkout rollback")
     {:ok, _} = Features.configure("analytics_funnel", :franchise, true, actor: "test")
@@ -173,6 +177,7 @@ defmodule Delivest.Checkout.TransactionRollbackTest do
 
     before = table_counts()
     balance_before = Loyalty.balance(client.id)
+    assert balance_before == 1
 
     assert {:error, :forced_failure, :forced_rollback, _changes} =
              Transaction.multi(attrs, opts, nil)

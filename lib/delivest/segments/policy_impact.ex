@@ -7,8 +7,7 @@ defmodule Delivest.Segments.PolicyImpact do
   @callback for_segment(Ecto.UUID.t()) :: map()
 
   def for_segment(segment_id) do
-    :delivest
-    |> Application.fetch_env!(:segments_policy_impact)
-    |> apply(:for_segment, [segment_id])
+    module = Application.fetch_env!(:delivest, :segments_policy_impact)
+    module.for_segment(segment_id)
   end
 end
