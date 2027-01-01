@@ -24,6 +24,8 @@ defmodule Delivest.Relations do
   defdelegate owners_by_id(target_type, ids), to: Query
   defdelegate uuid(id), to: EntityRelation
   defdelegate target_type(table), to: Registry
+  defdelegate valid_owner_snapshot?(type_string, target_uuid, owner_ids), to: Ownership
+  defdelegate covers?(repo, type_string, branch_ids, target_ids), to: Query
 
   defdelegate insert_and_attach(changeset, repo, staff, branch_id, key),
     to: Delivest.Relations.Creator

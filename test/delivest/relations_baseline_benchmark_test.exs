@@ -4,10 +4,10 @@ if System.get_env("RELIX_BASELINE_PATH") do
 
     import Delivest.Factory
     alias Delivest.Relations
-    alias Delivest.Net.SharedOwnership
+    alias Delivest.Net.{BranchScope, Product, SharedOwnership}
     @moduletag timeout: 600_000
-    @repeats 20
-    @warmups 5
+    @repeats 100
+    @warmups 10
 
     test "records the legacy ownership read baseline" do
       branch = insert(:branch)
@@ -63,7 +63,32 @@ if System.get_env("RELIX_BASELINE_PATH") do
 
           assert length(batch.result) == size
 
-          {products, samples ++ [direct, aggregate, batch]}
+          card =
+            case System.get_env("RELIX_CARD_SQL") do
+              value when value in ["1", "2"] ->
+                id = List.last(products).id
+
+                reading =
+                  measure(
+                    "product_card",
+                    size,
+                    fn ->
+                      case BranchScope.fetch(Product, branch.id, id) do
+                        {:ok, product} -> [product.id]
+                        other -> other
+                      end
+                    end,
+                    String.to_integer(value)
+                  )
+
+                assert reading.result == [id]
+                [reading]
+
+              _ ->
+                []
+            end
+
+          {products, samples ++ [direct, aggregate, batch] ++ card}
         end)
 
       empty =
@@ -89,8 +114,18 @@ if System.get_env("RELIX_BASELINE_PATH") do
 
       plans =
         readings
-        |> Enum.filter(& &1.plan)
-        |> Enum.map(&%{name: &1.sample.name, size: &1.sample.size, plan: &1.plan})
+        |> Enum.flat_map(fn reading ->
+          reading.plans
+          |> Enum.with_index(1)
+          |> Enum.map(fn {plan, index} ->
+            %{
+              name: reading.sample.name,
+              size: reading.sample.size,
+              query_index: index,
+              plan: plan
+            }
+          end)
+        end)
 
       report = %{
         fixture: %{
@@ -110,7 +145,8 @@ if System.get_env("RELIX_BASELINE_PATH") do
         gaps: [
           "menu and import end-to-end plans",
           "lock wait distribution on independent connections",
-          "row and buffer counts for complete workflows"
+          "row and buffer counts for complete workflows",
+          "process memory is a net heap delta after each operation; it can be negative after GC"
         ]
       }
 
@@ -137,32 +173,37 @@ if System.get_env("RELIX_BASELINE_PATH") do
       try do
         runs =
           Enum.map(1..@repeats, fn _ ->
+            before_memory = :erlang.process_info(self(), :memory) |> elem(1)
             started = System.monotonic_time()
             result = operation.()
 
             micros =
               System.convert_time_unit(System.monotonic_time() - started, :native, :microsecond)
 
-            {result, micros, drain_sql(id, [])}
+            after_memory = :erlang.process_info(self(), :memory) |> elem(1)
+            {result, micros, after_memory - before_memory, drain_sql(id, [])}
           end)
 
-        {result, _, _} = hd(runs)
+        {result, _, _, _} = hd(runs)
 
-        assert Enum.all?(runs, &(length(elem(&1, 2)) == expected_queries)),
+        assert Enum.all?(runs, &(length(elem(&1, 3)) == expected_queries)),
                "expected #{expected_queries} SQL queries per #{name} read"
 
         times = runs |> Enum.map(&elem(&1, 1)) |> Enum.sort()
+        memory = runs |> Enum.map(&elem(&1, 2)) |> Enum.sort()
 
         %{
           result: result,
-          plan: runs |> hd() |> elem(2) |> List.first() |> explain_select(),
+          plans: runs |> hd() |> elem(3) |> Enum.map(&explain_select/1),
           sample: %{
             name: name,
             size: size,
             returned_rows: if(is_map(result), do: map_size(result), else: length(result)),
             p50_us: percentile(times, 0.50),
             p95_us: percentile(times, 0.95),
-            sql_counts: Enum.map(runs, &length(elem(&1, 2)))
+            process_memory_delta_p50_bytes: percentile(memory, 0.50),
+            process_memory_delta_p95_bytes: percentile(memory, 0.95),
+            sql_counts: Enum.map(runs, &length(elem(&1, 3)))
           }
         }
       after

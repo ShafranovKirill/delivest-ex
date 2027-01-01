@@ -18,7 +18,20 @@ defmodule Delivest.MixProject do
             Application.spec(:delivest, :modules)
           end,
           markdown: "docs/relations.md",
-          manifest: "docs/relations.json"
+          manifest: "docs/relations.json",
+          transitions:
+            Map.new(
+              ~w(ownership.branch_products ownership.product_owners ownership.branch_categories ownership.category_owners),
+              fn key ->
+                {key,
+                 %{
+                   from: 1,
+                   to: 2,
+                   plan:
+                     "Deploy ownership readers and providers together. No stored cursors or schema changes."
+                 }}
+              end
+            )
         ]
       ],
       elixirc_paths: elixirc_paths(Mix.env()),
@@ -99,7 +112,7 @@ defmodule Delivest.MixProject do
       {:vix, "~> 0.35"},
       {:igniter, "~> 0.5", only: [:dev]},
       {:boundary, "== 0.11.0", runtime: false},
-      {:relix_relations, github: "ShafranovKirill/relix", tag: "v0.1.0"}
+      {:relix_relations, "~> 0.2.0"}
     ]
   end
 

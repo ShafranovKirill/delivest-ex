@@ -2,6 +2,7 @@ defmodule Delivest.Relations.Ownership do
   @moduledoc "The single declaration of catalog ownership pairs."
   @behaviour Relix.Relations.Provider
   import Ecto.Query
+  alias Relix.Relations.Preloaded
   alias Delivest.Relations.{Context, Directory, EntityRelation}
 
   @pairs [
@@ -61,7 +62,7 @@ defmodule Delivest.Relations.Ownership do
     questions =
       Enum.flat_map(@pairs, fn pair ->
         base = %{
-          version: 1,
+          version: if(pair.type in [:product, :category], do: 2, else: 1),
           scope: :installation,
           policy: :service,
           cardinality: :many_to_many,
@@ -93,7 +94,8 @@ defmodule Delivest.Relations.Ownership do
               attach: %{write | effects: pair.effects},
               detach: %{write | archive: :maintenance, effects: pair.effects}
             }
-          }),
+          })
+          |> maybe_forward_search(pair, read),
           Map.merge(base, %{
             key: pair.reverse,
             inverse: pair.forward,
@@ -101,6 +103,7 @@ defmodule Delivest.Relations.Ownership do
             to: :branch,
             operations: %{grouped: read, exists: read}
           })
+          |> maybe_reverse_preloaded(pair, read)
         ]
       end)
 
@@ -109,10 +112,20 @@ defmodule Delivest.Relations.Ownership do
       scopes: [:installation],
       policies: [:service, :edit_all],
       lifecycles: [:retained, :active, :maintenance],
-      projections: %{},
+      projections: %{owner_ids: %{}},
       filters: %{},
       questions: questions,
       limits: %{
+        snapshot: %{
+          string_bytes: 4096,
+          token_bytes: 64,
+          page_default: 20,
+          page_max: 100,
+          sources_max: 256,
+          group_default: 20,
+          group_max: 20,
+          items_max: 67_108_864
+        },
         internal: %{
           string_bytes: 4096,
           token_bytes: 64,
@@ -127,12 +140,51 @@ defmodule Delivest.Relations.Ownership do
     }
   end
 
+  defp maybe_forward_search(question, %{type: type}, read)
+       when type in [:product, :category] do
+    profile =
+      Map.merge(read, %{
+        denial_test: "test/delivest/relations_020_contract_test.exs",
+        modes: [:any, :all],
+        targets_max: 256,
+        input_bytes: 65_536,
+        output_bytes: 65_536,
+        timeout_ms: 5_000
+      })
+
+    put_in(question, [:operations, :search_set], profile)
+  end
+
+  defp maybe_forward_search(question, _, _), do: question
+
+  defp maybe_reverse_preloaded(question, %{type: type}, read)
+       when type in [:product, :category] do
+    Map.merge(question, %{
+      projection: :owner_ids,
+      traversal: :stable,
+      preloaded: %{
+        operations: %{
+          sequence: %{
+            read
+            | limits: :snapshot,
+              denial_test: "test/delivest/relations_020_contract_test.exs"
+          }
+        },
+        required: [],
+        optional: [],
+        comparison: :native
+      }
+    })
+  end
+
+  defp maybe_reverse_preloaded(question, _, _), do: question
+
   @impl true
   def read(
         context,
         %{
           key: {:ownership, _} = key,
-          version: 1,
+          version: version,
           scope: :installation,
           order: order,
           filters: %{},
@@ -142,7 +194,9 @@ defmodule Delivest.Relations.Ownership do
     with :ok <- Context.authorize(context, :service),
          {:ok, q} <- Relix.Relations.lookup(Directory, key),
          {:ok, _} <- Relix.Relations.operation(q, :exists),
-         true <- map_size(input) == 6 and input.filters == %{} and order == q.ordering,
+         true <-
+           map_size(input) == 6 and input.filters == %{} and order == q.ordering and
+             version == q.version,
          :ok <- valid_ref(q.from, source),
          :ok <- valid_ref(q.to, target) do
       exists(context.repo, q, source, target)
@@ -160,7 +214,7 @@ defmodule Delivest.Relations.Ownership do
         context,
         %{
           key: {:ownership, _} = key,
-          version: 1,
+          version: version,
           scope: :installation,
           order: order,
           operation: {action, sources},
@@ -172,7 +226,7 @@ defmodule Delivest.Relations.Ownership do
          {:ok, q} <- Relix.Relations.lookup(Directory, key),
          {:ok, profile} <- Relix.Relations.operation(q, action),
          true <-
-           map_size(input) == 6 and order == q.ordering and
+           map_size(input) == 6 and version == q.version and order == q.ordering and
              max == profile.limits.items_max and length(sources) <= profile.limits.sources_max,
          :ok <- valid_sources(q.from, sources) do
       fetch_set(context.repo, q, action, sources, max)
@@ -185,6 +239,141 @@ defmodule Delivest.Relations.Ownership do
   end
 
   def load_set(_context, _input), do: {:error, :forbidden}
+
+  @impl true
+  def authorize_projection(grant, request) do
+    case Process.get({__MODULE__, grant}) do
+      {pid, ^request} when pid == self() -> :ok
+      _ -> {:error, :forbidden}
+    end
+  end
+
+  @doc "Check one complete owner array returned by a fresh ordered JOIN."
+  def valid_owner_snapshot?(type_string, target_uuid, owner_ids)
+      when type_string in ["Product", "Category"] and is_list(owner_ids) do
+    with pair when not is_nil(pair) <- pair(type_string),
+         {:ok, target} <- EntityRelation.uuid(target_uuid),
+         :ok <- Context.authorize(Context.service(Delivest.Repo), :service) do
+      key = {:ownership, pair.reverse}
+      source = {pair.type, target}
+      origin = %{kind: :direct}
+      query = %{key: key, scope: :installation}
+      op = {:sequence, source}
+      grant = make_ref()
+
+      case Preloaded.prepare(Directory, grant, query, op) do
+        {:ok, request} ->
+          Process.put({__MODULE__, grant}, {self(), Map.put(request, :origin, origin)})
+          stream = Stream.concat(owner_ids, [{:done, origin}])
+
+          try do
+            Preloaded.validate(Directory, grant, query, op, {:sequence, stream, origin},
+              project: fn id, _ -> %{target: {:branch, id}, fields: %{}} end,
+              expected_count: length(owner_ids)
+            ) == :ok
+          after
+            Process.delete({__MODULE__, grant})
+          end
+
+        _ ->
+          false
+      end
+    else
+      _ -> false
+    end
+  end
+
+  def valid_owner_snapshot?(_, _, _), do: false
+
+  @impl true
+  def search(
+        context,
+        %{
+          action: :search_set,
+          directory: Directory,
+          key: {:ownership, key},
+          version: 2,
+          policy: :service,
+          from: :branch,
+          to: target_type,
+          sources: sources,
+          targets: targets,
+          mode: mode,
+          filters: %{},
+          scope: :installation,
+          order: [{:target_id, :asc, :last}],
+          timeout_ms: timeout,
+          budget: 1,
+          limit: limit
+        } = request
+      )
+      when key in [:branch_products, :branch_categories] and mode in [:any, :all] do
+    with :ok <- Context.authorize(context, :service),
+         {:ok, q} <- Relix.Relations.lookup(Directory, {:ownership, key}),
+         {:ok, profile} <- Relix.Relations.operation(q, :search_set),
+         true <-
+           q.version == 2 and q.from == :branch and q.to == target_type and
+             q.to in [:product, :category] and map_size(request) == 16 and
+             map_size(request.filters) == 0,
+         true <-
+           is_list(sources) and length(sources) <= profile.limits.sources_max and
+             valid_sources(:branch, sources) == :ok,
+         true <-
+           (targets == :any or
+              (is_list(targets) and length(targets) <= profile.targets_max and
+                 valid_sources(q.to, targets) == :ok)) and
+             limit == profile.limits.items_max and timeout == profile.timeout_ms and
+             request.budget == profile.budget do
+      search_rows(context.repo, q, sources, targets, mode, limit, timeout)
+    else
+      _ -> {:error, :forbidden}
+    end
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> {:error, :unavailable}
+  end
+
+  def search(_, _), do: {:error, :forbidden}
+
+  defp search_rows(_repo, _q, [], _targets, _mode, _limit, _timeout), do: {:ok, []}
+  defp search_rows(_repo, _q, _sources, [], _mode, _limit, _timeout), do: {:ok, []}
+
+  defp search_rows(repo, q, sources, targets, mode, limit, timeout) do
+    branch_ids = Enum.map(sources, &elem(&1, 1))
+    type = Macro.camelize(Atom.to_string(q.to))
+
+    base =
+      from er in EntityRelation,
+        where: er.from_entity_type == "Branch" and er.to_entity_type == ^type,
+        where: er.from_id in ^branch_ids
+
+    base =
+      if targets == :any,
+        do: base,
+        else: from(er in base, where: er.to_id in ^Enum.map(targets, &elem(&1, 1)))
+
+    base = from er in base, order_by: er.to_id, limit: ^(limit + 1), select: er.to_id
+
+    query =
+      cond do
+        length(branch_ids) == 1 ->
+          base
+
+        mode == :any ->
+          distinct(base, true)
+
+        true ->
+          from er in base,
+            group_by: er.to_id,
+            having: count(er.from_id) == ^length(branch_ids)
+      end
+
+    rows = repo.all(query, timeout: timeout)
+
+    if length(rows) > limit,
+      do: {:error, :unavailable},
+      else: {:ok, Enum.map(rows, &{q.to, &1})}
+  end
+
   @impl true
   def command(context, input), do: Delivest.Relations.Command.command(context, input)
 

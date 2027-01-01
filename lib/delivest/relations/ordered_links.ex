@@ -200,12 +200,7 @@ defmodule Delivest.Relations.OrderedLinks do
     if branch.num_rows != 1, do: repo.rollback(error)
 
     if check_owners do
-      owned =
-        Query.branch_membership_query("Product", branch_id)
-        |> where([r], r.to_id in ^products)
-        |> repo.all()
-
-      if MapSet.new(owned) != MapSet.new(products), do: repo.rollback(error)
+      unless Query.covers?(repo, "Product", [branch_id], products), do: repo.rollback(error)
     end
   end
 

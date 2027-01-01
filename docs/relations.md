@@ -82,7 +82,7 @@ Scope `installation` · Policy `service` · Lifecycle `retained` · Sources `dir
 - `exists` for `service` via `read/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_links_test.exs)
 - `grouped` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_links_test.exs)
 
-## `ownership.branch_categories` (v1)
+## `ownership.branch_categories` (v2)
 
 `branch` → `category` · `many_to_many` · [Definition](../lib/delivest/relations/ownership.ex)
 
@@ -92,9 +92,10 @@ Scope `installation` · Policy `service` · Lifecycle `retained` · Sources `dir
 - `detach` for `editor` via `command/2`, profile `internal`, archive policy `maintenance`, requires `edit_all`, affects menu. [Denial test](../test/delivest/relations_directory_test.exs)
 - `exists` for `service` via `read/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
 - `grouped` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
+- `search_set` for `service` via `search/2`, profile `internal`, archive policy `retained`, at most 1 source calls, modes any, all, up to 256 candidates, 65536/65536 input/output bytes, 5000 ms. [Denial test](../test/delivest/relations_020_contract_test.exs)
 - `union` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
 
-## `ownership.branch_products` (v1)
+## `ownership.branch_products` (v2)
 
 `branch` → `product` · `many_to_many` · [Definition](../lib/delivest/relations/ownership.ex)
 
@@ -104,6 +105,7 @@ Scope `installation` · Policy `service` · Lifecycle `retained` · Sources `dir
 - `detach` for `editor` via `command/2`, profile `internal`, archive policy `maintenance`, requires `edit_all`, affects dependent_stories, menu. [Denial test](../test/delivest/relations_directory_test.exs)
 - `exists` for `service` via `read/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
 - `grouped` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
+- `search_set` for `service` via `search/2`, profile `internal`, archive policy `retained`, at most 1 source calls, modes any, all, up to 256 candidates, 65536/65536 input/output bytes, 5000 ms. [Denial test](../test/delivest/relations_020_contract_test.exs)
 - `union` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
 
 ## `ownership.branch_stocks` (v1)
@@ -118,7 +120,7 @@ Scope `installation` · Policy `service` · Lifecycle `retained` · Sources `dir
 - `grouped` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
 - `union` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
 
-## `ownership.category_owners` (v1)
+## `ownership.category_owners` (v2)
 
 `category` → `branch` · `many_to_many` · [Definition](../lib/delivest/relations/ownership.ex)
 
@@ -126,8 +128,9 @@ Scope `installation` · Policy `service` · Lifecycle `retained` · Sources `dir
 
 - `exists` for `service` via `read/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
 - `grouped` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
+- `preloaded.sequence` for `service` via `authorize_projection/2`, profile `snapshot`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_020_contract_test.exs)
 
-## `ownership.product_owners` (v1)
+## `ownership.product_owners` (v2)
 
 `product` → `branch` · `many_to_many` · [Definition](../lib/delivest/relations/ownership.ex)
 
@@ -135,6 +138,7 @@ Scope `installation` · Policy `service` · Lifecycle `retained` · Sources `dir
 
 - `exists` for `service` via `read/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
 - `grouped` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
+- `preloaded.sequence` for `service` via `authorize_projection/2`, profile `snapshot`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_020_contract_test.exs)
 
 ## `ownership.stock_owners` (v1)
 
@@ -144,4 +148,3 @@ Scope `installation` · Policy `service` · Lifecycle `retained` · Sources `dir
 
 - `exists` for `service` via `read/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
 - `grouped` for `service` via `load_set/2`, profile `internal`, archive policy `retained`, at most 1 source calls. [Denial test](../test/delivest/relations_directory_test.exs)
-
