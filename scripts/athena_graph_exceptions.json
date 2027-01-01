@@ -323,13 +323,6 @@
   },
   {
     "consumer": "analytics",
-    "target": "integrations",
-    "reason": "context_cycle",
-    "owner": "analytics",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "analytics",
     "target": "local_time",
     "reason": "context_cycle",
     "owner": "analytics",
@@ -435,13 +428,6 @@
   },
   {
     "consumer": "background",
-    "target": "analytics",
-    "reason": "context_cycle",
-    "owner": "background",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "background",
     "target": "availability",
     "reason": "context_cycle",
     "owner": "background",
@@ -471,27 +457,6 @@
   {
     "consumer": "background",
     "target": "local_time",
-    "reason": "context_cycle",
-    "owner": "background",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "background",
-    "target": "marketing",
-    "reason": "context_cycle",
-    "owner": "background",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "background",
-    "target": "notifications",
-    "reason": "context_cycle",
-    "owner": "background",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "background",
-    "target": "segments",
     "reason": "context_cycle",
     "owner": "background",
     "remove_when": "break cycle or remove direction"
@@ -1078,13 +1043,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/analytics.ex",
-    "target": "lib/delivest/oms/order_scopes.ex",
-    "reason": "internal_context",
-    "owner": "analytics",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/analytics/network_operations.ex",
     "target": "lib/delivest/fiscal/receipt.ex",
     "reason": "internal_context",
@@ -1136,13 +1094,6 @@
   {
     "consumer": "lib/delivest/analytics/order_receipts.ex",
     "target": "lib/delivest/funnel/order_capture.ex",
-    "reason": "internal_context",
-    "owner": "analytics",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/analytics/order_receipts.ex",
-    "target": "lib/delivest/integrations/yandex_ads.ex",
     "reason": "internal_context",
     "owner": "analytics",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -1442,13 +1393,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/background.ex",
-    "target": "lib/delivest/notifications/source_registry.ex",
-    "reason": "internal_context",
-    "owner": "background",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/background/daily_schedule.ex",
     "target": "lib/delivest/franchise/settings_store.ex",
     "reason": "internal_context",
@@ -1458,48 +1402,6 @@
   {
     "consumer": "lib/delivest/background/daily_schedule.ex",
     "target": "lib/delivest/identity/branch/branch_info.ex",
-    "reason": "internal_context",
-    "owner": "background",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/background/registry.ex",
-    "target": "lib/delivest/analytics/reports/refresh.ex",
-    "reason": "internal_context",
-    "owner": "background",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/background/registry.ex",
-    "target": "lib/delivest/marketing/evaluate.ex",
-    "reason": "internal_context",
-    "owner": "background",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/background/registry.ex",
-    "target": "lib/delivest/marketing/preview.ex",
-    "reason": "internal_context",
-    "owner": "background",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/background/registry.ex",
-    "target": "lib/delivest/marketing/report.ex",
-    "reason": "internal_context",
-    "owner": "background",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/background/registry.ex",
-    "target": "lib/delivest/notifications/dispatch.ex",
-    "reason": "internal_context",
-    "owner": "background",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/background/registry.ex",
-    "target": "lib/delivest/segments/refresh.ex",
     "reason": "internal_context",
     "owner": "background",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -3416,48 +3318,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/maintenance/registry.ex",
-    "target": "lib/delivest/integrations/crm/frontpad_stop_refresh.ex",
-    "reason": "internal_context",
-    "owner": "maintenance",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/maintenance/registry.ex",
-    "target": "lib/delivest/integrations/crm/frontpad_stop_refresh/daily_adapter.ex",
-    "reason": "internal_context",
-    "owner": "maintenance",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/maintenance/registry.ex",
-    "target": "lib/delivest/logs/prune_worker.ex",
-    "reason": "internal_context",
-    "owner": "maintenance",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/maintenance/registry.ex",
-    "target": "lib/delivest/loyalty/expire_worker.ex",
-    "reason": "internal_context",
-    "owner": "maintenance",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/maintenance/registry.ex",
-    "target": "lib/delivest/media/workers/thumbnail_backfill_worker.ex",
-    "reason": "internal_context",
-    "owner": "maintenance",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/maintenance/registry.ex",
-    "target": "lib/delivest/oms/workers/cart_cleanup_worker.ex",
-    "reason": "internal_context",
-    "owner": "maintenance",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/marketing.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
@@ -3495,13 +3355,6 @@
   {
     "consumer": "lib/delivest/marketing.ex",
     "target": "lib/delivest/oms/order_transition.ex",
-    "reason": "internal_context",
-    "owner": "marketing",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/marketing.ex",
-    "target": "lib/delivest/promo/issuing.ex",
     "reason": "internal_context",
     "owner": "marketing",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -4181,13 +4034,6 @@
   {
     "consumer": "lib/delivest/oms/order_events.ex",
     "target": "lib/delivest/identity/staff.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/order_events.ex",
-    "target": "lib/delivest/integrations/yandex_ads.ex",
     "reason": "internal_context",
     "owner": "oms",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -5140,13 +4986,6 @@
   {
     "consumer": "lib/delivest/segments.ex",
     "target": "lib/delivest/identity/staff.ex",
-    "reason": "internal_context",
-    "owner": "segments",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/segments.ex",
-    "target": "lib/delivest/marketing/segment_impact.ex",
     "reason": "internal_context",
     "owner": "segments",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -9038,13 +8877,6 @@
   },
   {
     "consumer": "notifications",
-    "target": "marketing",
-    "reason": "context_cycle",
-    "owner": "notifications",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "notifications",
     "target": "mobile",
     "reason": "context_cycle",
     "owner": "notifications",
@@ -9557,13 +9389,6 @@
   {
     "consumer": "segments",
     "target": "identity",
-    "reason": "context_cycle",
-    "owner": "segments",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "segments",
-    "target": "marketing",
     "reason": "context_cycle",
     "owner": "segments",
     "remove_when": "break cycle or remove direction"

@@ -42,6 +42,27 @@ EVENT_HANDLER_INTERNALS = {
 
 
 def kind(source, target):
+    # D11 providers are selected in the application assembly, never from their
+    # former consumer's private implementation.
+    if (source == "lib/delivest/background.ex" or source.startswith("lib/delivest/background/")) and (
+        target in {"lib/delivest/analytics.ex", "lib/delivest/segments.ex",
+                   "lib/delivest/marketing.ex", "lib/delivest/notifications.ex"}
+        or target.startswith(("lib/delivest/analytics/", "lib/delivest/segments/",
+                              "lib/delivest/marketing/", "lib/delivest/notifications/"))
+    ):
+        return "background_provider_internal"
+    if source == "lib/delivest/maintenance/registry.ex" and target.startswith("lib/delivest/integrations/"):
+        return "maintenance_provider_internal"
+    if source == "lib/delivest/oms/order_events.ex" and target == "lib/delivest/integrations/yandex_ads.ex":
+        return "order_event_attribution_internal"
+    if source == "lib/delivest/analytics.ex" and target == "lib/delivest/oms/order_scopes.ex":
+        return "analytics_order_scope_internal"
+    if (source == "lib/delivest/segments.ex" or source.startswith("lib/delivest/segments/")) and (target == "lib/delivest/marketing.ex" or target.startswith("lib/delivest/marketing/")):
+        return "segments_marketing_internal"
+    if (source == "lib/delivest/notifications.ex" or source.startswith("lib/delivest/notifications/")) and (target == "lib/delivest/marketing.ex" or target.startswith("lib/delivest/marketing/")):
+        return "notifications_marketing_internal"
+    if source == "lib/delivest/marketing.ex" and target == "lib/delivest/promo/issuing.ex":
+        return "marketing_promo_issuing_internal"
     if source.startswith("lib/delivest/HTTP/") and (
         target == "lib/delivest/integrations.ex" or target.startswith("lib/delivest/integrations/")
     ):
@@ -203,6 +224,26 @@ def owner(source):
 
 
 def selftest():
+    for source, target, reason in (
+        ("background.ex", "analytics/reports/refresh.ex", "background_provider_internal"),
+        ("background/registry.ex", "analytics.ex", "background_provider_internal"),
+        ("background/worker.ex", "notifications.ex", "background_provider_internal"),
+        ("background.ex", "segments/refresh.ex", "background_provider_internal"),
+        ("background.ex", "marketing/worker.ex", "background_provider_internal"),
+        ("background.ex", "notifications/source_registry.ex", "background_provider_internal"),
+        ("maintenance/registry.ex", "integrations/crm/frontpad_stop_refresh.ex", "maintenance_provider_internal"),
+        ("oms/order_events.ex", "integrations/yandex_ads.ex", "order_event_attribution_internal"),
+        ("analytics.ex", "oms/order_scopes.ex", "analytics_order_scope_internal"),
+        ("segments/registry.ex", "marketing/segment_impact.ex", "segments_marketing_internal"),
+        ("segments.ex", "marketing.ex", "segments_marketing_internal"),
+        ("notifications/source_registry.ex", "marketing.ex", "notifications_marketing_internal"),
+        ("notifications.ex", "marketing.ex", "notifications_marketing_internal"),
+        ("marketing.ex", "promo/issuing.ex", "marketing_promo_issuing_internal"),
+    ):
+        assert kind("lib/delivest/" + source, "lib/delivest/" + target) == reason
+    assert kind("lib/delivest/notifications/source_registry.ex",
+                "lib/delivest/marketing/segment_impact.ex") == "notifications_marketing_internal"
+    assert kind("config/config.exs", "lib/delivest/analytics/reports/refresh.ex") is None
     for target in ("integrations.ex", "integrations/journal.ex", "integrations/journal/mask.ex"):
         assert kind("lib/delivest/HTTP/client.ex", "lib/delivest/" + target) == "transport_to_integrations"
     for source in ("catalogs.ex", "stops.ex"):
