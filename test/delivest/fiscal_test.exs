@@ -35,6 +35,7 @@ defmodule Delivest.FiscalTest do
     })
 
     order = order_fixture(branch.id, price: 59_000)
+    {:ok, _} = Payments.collect(Repo, order, :system)
     %{order: order, payments: Payments.list(order.id)}
   end
 

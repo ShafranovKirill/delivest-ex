@@ -192,14 +192,14 @@ defmodule Delivest.Checkout.PaymentConfirmation do
   defp publish(_order, _changed), do: :ok
 
   defp check_amount(payment, remote) do
-    expected =
-      if remote["status"] == "succeeded",
-        do: payment.amount,
-        else: get_in(payment.details, ["hold_amount"]) || payment.amount
+    expected = get_in(payment.details, ["hold_amount"]) || payment.amount
 
     case Api.parse_amount(remote["amount"]) do
       {:ok, amount} when amount > 0 ->
-        if amount == expected, do: {:ok, amount}, else: {:error, :amount_mismatch}
+        if (remote["status"] == "succeeded" and
+              Payments.capture_amount_valid?(payment, amount)) or amount == expected,
+          do: {:ok, amount},
+          else: {:error, :amount_mismatch}
 
       other ->
         Logger.error(

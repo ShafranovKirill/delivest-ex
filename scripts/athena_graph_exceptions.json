@@ -9099,13 +9099,6 @@
   },
   {
     "consumer": "storefront",
-    "target": "intake",
-    "reason": "context_cycle",
-    "owner": "storefront",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "storefront",
     "target": "integrations",
     "reason": "context_cycle",
     "owner": "storefront",

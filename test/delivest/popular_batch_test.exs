@@ -56,7 +56,7 @@ defmodule Delivest.PopularBatchTest do
     admin: admin
   } do
     unconfigured = insert(:branch)
-    assert {:error, :invalid_mode} = Popular.reorder(admin, Ecto.UUID.generate(), [])
+    assert {:error, :forbidden} = Popular.reorder(admin, Ecto.UUID.generate(), [])
     assert {:error, :invalid_mode} = Popular.reorder(admin, unconfigured.id, [])
 
     Repo.update!(Ecto.Changeset.change(branch, deleted_at: DateTime.utc_now(:second)))

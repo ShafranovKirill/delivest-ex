@@ -10,6 +10,7 @@ defmodule Delivest.BackgroundTest do
   test "application assembly registers the persisted calculation and maintenance keys" do
     tasks = Application.fetch_env!(:delivest, :background_tasks)
     assert Registry.all() == tasks
+
     assert Enum.sort(Map.keys(tasks)) ==
              Enum.sort(
                ~w(analytics.extended analytics.funnel analytics.links marketing.evaluate marketing.preview marketing.report notifications.dispatch segments.refresh)
@@ -44,6 +45,7 @@ defmodule Delivest.BackgroundTest do
     end)
 
     assert Delivest.Maintenance.Registry.tasks() == []
+
     assert Delivest.Maintenance.Registry.resolve("frontpad_stop_refresh", "branch") ==
              {:error, :unknown_task}
   end

@@ -1235,6 +1235,19 @@ defmodule DelivestWeb.Client.OnlineOrderTest do
       assert {:ok, _} = Payments.sync(Repo, %{Repo.get!(Order, order.id) | total_amount: 200})
       assert [%{amount: 200}] = Payments.list(order.id)
 
+      for value <- ["1.00", "4.00"] do
+        Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+          Req.Test.json(conn, %{
+            "id" => id,
+            "status" => "succeeded",
+            "amount" => %{"value" => value, "currency" => "RUB"}
+          })
+        end)
+
+        assert {:error, :amount_mismatch} = Delivest.Payments.Online.sync(id)
+        assert [%{status: :authorized, amount: 200}] = Payments.list(order.id)
+      end
+
       Req.Test.stub(Delivest.HTTP.Client, fn conn ->
         Req.Test.json(conn, %{
           "id" => id,

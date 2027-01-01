@@ -819,6 +819,8 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
       socket =
         Phoenix.Component.assign(state.socket,
           period: {yesterday, yesterday},
+          refresh_context:
+            put_elem(state.socket.assigns.refresh_context, 4, {yesterday, yesterday}),
           comparison_draft: "custom",
           comparison_draft_from: "2026-10-01",
           comparison_draft_to: "2026-10-07"

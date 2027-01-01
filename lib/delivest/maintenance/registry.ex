@@ -25,7 +25,12 @@ defmodule Delivest.Maintenance.Registry do
   end
 
   def tasks,
-    do: Application.get_env(:delivest, __MODULE__, Application.fetch_env!(:delivest, :maintenance_tasks))
+    do:
+      Application.get_env(
+        :delivest,
+        __MODULE__,
+        Application.fetch_env!(:delivest, :maintenance_tasks)
+      )
 
   def task(key), do: Enum.find(tasks(), &(&1.key == key))
 

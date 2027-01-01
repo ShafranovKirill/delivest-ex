@@ -753,6 +753,7 @@ defmodule Delivest.NotificationsTest do
              )
 
     assert Repo.get_by!(Intent, notification_id: notice.id, channel: "push").status == "skipped"
+
     assert Repo.get_by!(Intent, notification_id: notice.id, channel: "native_push").status ==
              "pending"
 

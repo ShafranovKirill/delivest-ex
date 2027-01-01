@@ -27,7 +27,8 @@ defmodule Delivest.Oms.Carts do
                 modifiers,
                 session_id,
                 pricing \\ []
-              ), to: Commands
+              ),
+              to: Commands
 
   defdelegate add_star_item(cart_id, product_id, quantity \\ 1), to: Commands
 

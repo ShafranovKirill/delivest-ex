@@ -342,6 +342,16 @@ defmodule Delivest.Payments do
   def advance(repo, %Order{} = order, %Payment{} = payment, to, by, attrs \\ %{}),
     do: move(repo, order, payment, to, by, attrs)
 
+  def capture_amount_valid?(%Payment{amount: amount}, amount), do: true
+
+  def capture_amount_valid?(%Payment{status: :authorized, amount: expected, details: details}, amount)
+      when is_integer(amount) and amount > expected do
+    hold = get_in(details, ["hold_amount"])
+    is_integer(hold) and amount <= hold
+  end
+
+  def capture_amount_valid?(_payment, _amount), do: false
+
   @doc "Records a confirmed online capture under the coordinator's order and payment locks."
   def record_online_capture(
         _repo,
@@ -360,11 +370,18 @@ defmodule Delivest.Payments do
       )
       when status in [:pending, :authorized, :cancelled] and
              is_integer(amount) and amount > 0 do
-    if payment.amount == amount do
-      advance(repo, order, payment, :paid, :system, %{
-        paid_at: DateTime.utc_now(:second),
-        fiscalized_by: if(order.crm, do: :crm)
-      })
+    if capture_amount_valid?(payment, amount) do
+      updated =
+        if payment.amount == amount,
+          do: {:ok, payment},
+          else: payment |> Payment.resize_changeset(amount) |> repo.update()
+
+      with {:ok, payment} <- updated do
+        advance(repo, order, payment, :paid, :system, %{
+          paid_at: DateTime.utc_now(:second),
+          fiscalized_by: if(order.crm, do: :crm)
+        })
+      end
     else
       {:error, :amount_mismatch}
     end

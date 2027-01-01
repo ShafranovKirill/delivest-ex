@@ -162,6 +162,7 @@ defmodule Delivest.Identity.BranchesTest do
   test "generic branch edit cannot write intake or integration sections" do
     branch = insert(:branch)
     Repo.insert!(%BranchInfo{branch_id: branch.id})
+    original_crm = Repo.get_by!(BranchInfo, branch_id: branch.id).crm
     staff = insert(:staff, role: insert(:role, permissions: ["branches.update"]))
     insert(:staff_branch, staff: staff, branch: branch)
 
@@ -176,7 +177,7 @@ defmodule Delivest.Identity.BranchesTest do
     info = Repo.get_by!(BranchInfo, branch_id: branch.id)
     assert info.city == "Kazan"
     assert info.intake.load_minutes == 0
-    assert is_nil(info.crm)
+    assert info.crm == original_crm
     assert is_nil(info.frontpad_stop_request_id)
   end
 

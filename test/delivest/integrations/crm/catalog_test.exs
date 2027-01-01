@@ -188,13 +188,9 @@ defmodule Delivest.Integrations.Crm.CatalogTest do
     Req.Test.stub(Delivest.HTTP.Client, fn conn ->
       info = Repo.get_by!(BranchInfo, branch_id: branch.id)
 
-      rotated = %{
-        info.crm
-        | generation: info.crm.generation + 1,
-          frontpad: %Frontpad.Settings{api_key: "new-key"}
-      }
-
-      info |> Ecto.Changeset.change(crm: rotated) |> Repo.update!()
+      info
+      |> BranchInfo.changeset(%{crm: %{frontpad: %{api_key: "new-key"}}})
+      |> Repo.update!()
 
       Req.Test.json(conn, %{
         "result" => "success",

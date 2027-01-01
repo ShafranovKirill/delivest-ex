@@ -172,7 +172,7 @@ defmodule Delivest.Oms.OnlineHandoverGateTest do
   end
 
   test "operator and courier share an actionable Russian error" do
-    Gettext.with_locale(Delivest.Gettext, "ru", fn ->
+    Gettext.with_locale(DelivestWeb.Gettext, "ru", fn ->
       assert StatusErrors.message({:error, :online_payment_not_captured}) ==
                "Дождитесь подтверждения оплаты от ЮKassa и повторите действие."
 

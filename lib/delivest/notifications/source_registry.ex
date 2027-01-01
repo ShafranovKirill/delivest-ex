@@ -7,7 +7,7 @@ defmodule Delivest.Notifications.SourceRegistry do
 
   def feature_disabled(feature, scope) do
     if Enum.any?(@sources, fn {_type, {_module, source_feature}} -> source_feature == feature end),
-      do: Delivest.Notifications.Dispatch.on_source_disable(scope)
+       do: Delivest.Notifications.Dispatch.on_source_disable(scope)
 
     :ok
   end
@@ -46,9 +46,7 @@ defmodule Delivest.Notifications.SourceRegistry do
                    function_exported?(module, :notification_current_many?, 3) do
                 module.notification_current_many?(ids, client_id, phase)
               else
-                MapSet.new(
-                  Enum.filter(ids, &module.notification_current?(&1, client_id, phase))
-                )
+                MapSet.new(Enum.filter(ids, &module.notification_current?(&1, client_id, phase)))
               end
 
             :error ->
