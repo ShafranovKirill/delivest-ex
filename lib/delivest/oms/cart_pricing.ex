@@ -4,6 +4,11 @@ defmodule Delivest.Oms.CartPricing do
 
   def apply(%CartView{} = view, overrides \\ []) do
     overrides = Map.new(overrides)
+
+    :telemetry.execute([:delivest, :oms, :cart, :pricing], %{count: 1}, %{
+      checkout_platform: overrides[:checkout_platform]
+    })
+
     now = overrides[:now] || DateTime.utc_now(:second)
 
     result =
