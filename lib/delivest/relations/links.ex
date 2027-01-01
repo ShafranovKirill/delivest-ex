@@ -317,16 +317,7 @@ defmodule Delivest.Relations.Links do
   def query(:popular_products) do
     check!(:popular_products, :grouped)
 
-    from r in EntityRelation,
-      where: r.from_entity_type == "Product" and r.to_entity_type == "Branch",
-      select: %{
-        id: r.id,
-        product_id: type(r.from_id, :binary_id),
-        branch_id: type(r.to_id, :binary_id),
-        inserted_at: r.inserted_at,
-        updated_at: r.updated_at,
-        position: type(fragment("(?->>'position')::integer", r.payload), :integer)
-      }
+    OrderedLinks.popular_query()
   end
 
   def sql(key) do
@@ -353,6 +344,7 @@ defmodule Delivest.Relations.Links do
   defdelegate popular_remove!(repo, product_id, branch_id), to: OrderedLinks
   defdelegate popular_clear!(repo, branch_id), to: OrderedLinks
   defdelegate popular_replace!(repo, branch_id, product_ids), to: OrderedLinks
+  defdelegate popular_reorder_entries!(repo, branch_id, ids, expected, check!), to: OrderedLinks
   defdelegate popular_reorder!(repo, branch_id, product_ids), to: OrderedLinks
   defdelegate popular_reorder!(repo, product_id, branch_id, position), to: OrderedLinks
 

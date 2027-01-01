@@ -33,6 +33,60 @@ defmodule Delivest.Relations.OrderedLinks do
   def popular_reorder!(repo, product_id, branch_id, position),
     do: write!(repo, branch_id, :move, [product_id], position)
 
+  def popular_query do
+    from r in EntityRelation,
+      where: r.from_entity_type == "Product" and r.to_entity_type == "Branch",
+      select: %{
+        id: r.id,
+        product_id: type(r.from_id, :binary_id),
+        branch_id: type(r.to_id, :binary_id),
+        inserted_at: r.inserted_at,
+        updated_at: r.updated_at,
+        position: type(fragment("(?->>'position')::integer", r.payload), :integer)
+      }
+  end
+
+  def popular_reorder_entries!(repo, branch_id, ids, expected, check!) do
+    branch_id = popular_lock!(repo, branch_id)
+    :ok = check!.(branch_id)
+    lock_and_validate!(repo, branch_id, [], false, :invalid_order)
+
+    rows =
+      repo.all(
+        from e in subquery(popular_query()),
+          where: e.branch_id == ^branch_id,
+          order_by: [asc: e.position, asc: e.inserted_at, asc: e.id]
+      )
+
+    if expected != :any and expected != Enum.map(rows, & &1.product_id),
+      do: repo.rollback(:invalid_order)
+
+    by_id = Map.new(rows, &{&1.product_id, &1})
+    unless is_list(ids) and length(ids) == length(rows), do: repo.rollback(:invalid_order)
+    desired = Map.new(Enum.with_index(ids))
+    if map_size(desired) != length(ids), do: repo.rollback(:invalid_order)
+    target_positions(repo, :reorder, desired, by_id)
+
+    changes = Enum.reject(desired, fn {id, pos} -> by_id[id].position == pos end)
+    {:ok, %{from: :product, to: :branch} = definition} = Relix.Relations.lookup(Directory, @key)
+
+    Enum.each(changes, fn {id, position} ->
+      prepare!(definition, branch_id, id, {:attach, {:replace, %{"position" => position}}})
+    end)
+
+    now = NaiveDateTime.utc_now(:second)
+    changes |> Enum.chunk_every(1000) |> Enum.each(&update!(repo, branch_id, &1, now))
+
+    entries =
+      Enum.map(ids, fn id ->
+        row = by_id[id]
+        position = desired[id]
+        if position == row.position, do: row, else: %{row | position: position, updated_at: now}
+      end)
+
+    {length(changes), entries}
+  end
+
   defp write!(repo, branch_id, action, ids, offset)
        when is_list(ids) and is_integer(offset) and offset >= 0 and
               offset + length(ids) <= 2_147_483_648 do

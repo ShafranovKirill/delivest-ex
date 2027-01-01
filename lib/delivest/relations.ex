@@ -38,6 +38,7 @@ defmodule Delivest.Relations do
   defdelegate link_detach!(repo, key, source_id, target_ids), to: Links, as: :detach!
   defdelegate link_replace!(repo, key, source_id, target_ids), to: Links, as: :replace!
   defdelegate popular_lock!(repo, branch_id), to: Links
+  defdelegate popular_reorder_entries!(repo, branch_id, ids, expected, check!), to: Links
   defdelegate popular_reorder!(repo, branch_id, product_ids), to: Links
   defdelegate popular_add!(repo, product_id, branch_id, position), to: Links
   defdelegate popular_remove!(repo, product_id, branch_id), to: Links

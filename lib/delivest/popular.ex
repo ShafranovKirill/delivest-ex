@@ -28,7 +28,11 @@ defmodule Delivest.Popular.Read do
     branch_id
     |> ordered_entries()
     |> Repo.all()
-    |> Enum.map(fn row ->
+    |> entries()
+  end
+
+  def entries(rows) do
+    Enum.map(rows, fn row ->
       row
       |> Map.update!(:inserted_at, &DateTime.from_naive!(&1, "Etc/UTC"))
       |> Map.update!(:updated_at, &DateTime.from_naive!(&1, "Etc/UTC"))
@@ -111,9 +115,11 @@ defmodule Delivest.Popular do
     end
   end
 
-  defp lock_branch!(branch_id) do
+  defp lock_branch!(branch_id), do: Relations.popular_lock!(Repo, branch_uuid!(branch_id))
+
+  defp branch_uuid!(branch_id) do
     case Ecto.UUID.cast(branch_id) do
-      {:ok, id} -> Relations.popular_lock!(Repo, id)
+      {:ok, id} -> id
       :error -> Repo.rollback(:forbidden)
     end
   end
@@ -233,18 +239,28 @@ defmodule Delivest.Popular do
   end
 
   def reorder(staff, branch_id, ids, expected \\ :any) do
-    edit(staff, branch_id, fn branch_id ->
-      current = check_manual_selection!(get_settings(branch_id), expected)
+    Repo.transaction(fn ->
+      branch_id = branch_uuid!(branch_id)
 
-      unless is_list(ids) and length(ids) == length(current) and
-               MapSet.new(ids) == MapSet.new(current),
-             do: Repo.rollback(:invalid_order)
+      check! = fn id ->
+        authorize_reorder!(staff, id)
+        if get_settings(id).mode != :manual, do: Repo.rollback(:invalid_mode)
+        :ok
+      end
 
-      Relations.popular_reorder!(Repo, branch_id, ids)
-      |> invalidate_changes(branch_id)
-
-      list_entries(branch_id)
+      {count, rows} = Relations.popular_reorder_entries!(Repo, branch_id, ids, expected, check!)
+      invalidate_changes({count, nil}, branch_id)
+      entries = Read.entries(rows)
+      authorize_reorder!(staff, branch_id)
+      entries
     end)
+  end
+
+  defp authorize_reorder!(staff, branch_id) do
+    case Identity.authorize_fresh(staff, "products.update", branch_id) do
+      :ok -> :ok
+      {:error, reason} -> Repo.rollback(reason)
+    end
   end
 
   defp valid_id?(id),
