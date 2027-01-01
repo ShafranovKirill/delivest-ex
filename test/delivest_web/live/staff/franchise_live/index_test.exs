@@ -8,6 +8,7 @@ defmodule DelivestWeb.Staff.FranchiseLive.IndexTest do
 
   setup %{conn: conn} do
     Cachex.clear(:franchise_cache)
+    on_exit(fn -> Delivest.Franchise.SettingsStore.invalidate_cache() end)
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     %{conn: init_test_session(conn, %{"staff_id" => staff.id}), staff: staff}
   end
