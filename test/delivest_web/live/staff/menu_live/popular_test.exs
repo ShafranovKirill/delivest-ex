@@ -169,6 +169,37 @@ defmodule DelivestWeb.Staff.MenuLive.PopularTest do
     assert Popular.list_product_ids(branch.id) == auto_ids
   end
 
+  test "catalog refresh during reorder does not overwrite another editor's order", %{conn: conn} do
+    branch = insert(:branch)
+    staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    original = for _ <- 1..3, do: insert_branch_product(branch.id).id
+    [a, b, c] = original
+    {:ok, _} = Popular.update_settings(staff, branch.id, %{"mode" => "manual"})
+    {:ok, _} = Popular.replace_products(staff, branch.id, original)
+
+    {:ok, lv, _} =
+      live(
+        sign_in(conn, branch, ["products.read", "products.update"]),
+        ~p"/staff/b/#{branch}/menu/popular"
+      )
+
+    {:ok, _} = Popular.reorder(staff, branch.id, [c, a, b])
+    send(lv.pid, :catalog_changed)
+    assert has_element?(lv, "#popular-picked-#{c} + #popular-picked-#{a}")
+
+    lv
+    |> element("#popular-positions")
+    |> render_hook("reorder_popular", %{"ids" => [b, a, c], "expected" => original})
+
+    assert Popular.list_product_ids(branch.id) == [c, a, b]
+
+    lv
+    |> element("#popular-positions")
+    |> render_hook("move", %{"id" => b, "direction" => "up", "expected" => original})
+
+    assert Popular.list_product_ids(branch.id) == [c, a, b]
+  end
+
   test "the page is read-only without products.update", %{conn: conn} do
     branch = insert(:branch)
 

@@ -1,6 +1,10 @@
 // Keep the event contracts at the boundary while each hook owns its Sortable instance.
 export function sortableHooks(SortableClass) {
-  function keyboardMove(hook, moveEvent) {
+  function rowIds(hook) {
+    return [...hook.el.querySelectorAll(":scope > [data-id]")].map((row) => row.dataset.id);
+  }
+
+  function keyboardMove(hook, moveEvent, captureOrder = false) {
     if (!moveEvent) return;
     hook.onMoveKeydown = (keyboardEvent) => {
       if (keyboardEvent.key !== "ArrowUp" && keyboardEvent.key !== "ArrowDown") return;
@@ -11,6 +15,7 @@ export function sortableHooks(SortableClass) {
       keyboardEvent.preventDefault();
       hook.pushEvent(moveEvent, {
         id: row.dataset.id,
+        ...(captureOrder ? { expected: rowIds(hook) } : {}),
         direction: keyboardEvent.key === "ArrowUp" ? "up" : "down",
       });
     };
@@ -58,21 +63,28 @@ export function sortableHooks(SortableClass) {
     };
   }
 
-  function orderedArray(event, moveEvent) {
+  function orderedArray(event, moveEvent, captureOrder = false) {
     return {
       mounted() {
         const hook = this;
-        keyboardMove(this, moveEvent);
+        let initialOrder;
+        keyboardMove(this, moveEvent, captureOrder);
         this.sortable = new SortableClass(this.el, {
           animation: 150,
           handle: ".drag-handle",
           ghostClass: "bg-base-200",
+          // Touch fallback adds a duplicate row before onStart.
+          onChoose() {
+            if (captureOrder) initialOrder = rowIds(hook);
+          },
           onEnd({ item, oldIndex, newIndex } = {}) {
+            const expected = initialOrder;
+            initialOrder = undefined;
             if (Number.isInteger(oldIndex) && oldIndex === newIndex) return;
-            const ids = [...hook.el.querySelectorAll(":scope > [data-id]")].map((row) => row.dataset.id);
+            const ids = rowIds(hook);
             // LiveView owns the DOM; put it back before waiting for the server response.
             restoreDom(hook, item, oldIndex);
-            hook.pushEvent(event, { ids });
+            hook.pushEvent(event, expected ? { ids, expected } : { ids });
           },
         });
       },
@@ -85,6 +97,6 @@ export function sortableHooks(SortableClass) {
     SortableStocks: orderedList("reorder_stock", "move_stock"),
     SortableProducts: orderedList("reorder_product", "move_product"),
     SortableZones: orderedArray("reorder_zones", "move_zone"),
-    SortablePopular: orderedArray("reorder_popular", "move"),
+    SortablePopular: orderedArray("reorder_popular", "move", true),
   };
 }

@@ -2,10 +2,11 @@ defmodule Delivest.Net.PublicOffers do
   @moduledoc "Branch-scoped public catalog projection shared by menu, direct entry and feeds."
   import Ecto.Query
 
-  alias Delivest.{Identity, Net, Popular, Promo, Relations, Repo}
+  alias Delivest.{Identity, Net, Promo, Relations, Repo}
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Crm
   alias Delivest.Net.ComboAvailability
+  alias Delivest.Popular.Read, as: PopularRead
 
   alias Delivest.Net.{
     Catalogs,
@@ -318,17 +319,12 @@ defmodule Delivest.Net.PublicOffers do
   end
 
   defp popular_ids(branch_id, ids) do
-    case Popular.get_settings(branch_id) do
+    case PopularRead.get_settings(branch_id) do
       %{show_in_cart: true, mode: :auto, auto_product_ids: auto} ->
         MapSet.new(auto || [])
 
       %{show_in_cart: true, mode: :manual} ->
-        Repo.all(
-          from(e in subquery(Delivest.Relations.link_query(:popular_products)),
-            where: e.branch_id == ^branch_id and e.product_id in ^ids,
-            select: e.product_id
-          )
-        )
+        PopularRead.list_product_ids(branch_id, ids)
         |> MapSet.new()
 
       _ ->

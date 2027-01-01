@@ -1,3 +1,49 @@
+defmodule Delivest.Popular.Read do
+  @moduledoc "Branch settings and ordered manual selections shared by Popular and Net."
+
+  import Ecto.Query
+
+  alias Delivest.Popular.{Entry, Settings}
+  alias Delivest.{Relations, Repo}
+
+  def get_settings(branch_id),
+    do: Repo.get_by(Settings, branch_id: branch_id) || %Settings{branch_id: branch_id}
+
+  def list_product_ids(branch_id) do
+    branch_id
+    |> ordered_entries()
+    |> select([e], e.product_id)
+    |> Repo.all()
+  end
+
+  def list_product_ids(branch_id, ids) do
+    branch_id
+    |> ordered_entries()
+    |> where([e], e.product_id in ^ids)
+    |> select([e], e.product_id)
+    |> Repo.all()
+  end
+
+  def list_entries(branch_id) do
+    branch_id
+    |> ordered_entries()
+    |> Repo.all()
+    |> Enum.map(fn row ->
+      row
+      |> Map.update!(:inserted_at, &DateTime.from_naive!(&1, "Etc/UTC"))
+      |> Map.update!(:updated_at, &DateTime.from_naive!(&1, "Etc/UTC"))
+      |> then(&struct(Entry, &1))
+    end)
+  end
+
+  defp ordered_entries(branch_id) do
+    from(e in subquery(Relations.link_query(:popular_products)),
+      where: e.branch_id == ^branch_id,
+      order_by: [asc: e.position, asc: e.inserted_at, asc: e.id]
+    )
+  end
+end
+
 defmodule Delivest.Popular do
   @moduledoc """
   Popular products of a branch, shown to customers in the app.
@@ -7,73 +53,104 @@ defmodule Delivest.Popular do
   even while another mode is active, so switching back does not lose it.
   """
 
-  import Ecto.Query
-
-  alias Delivest.{Analytics, Audit, Identity, Repo}
+  alias Delivest.{Analytics, Audit, Identity, Net, Repo}
   alias Delivest.Net.Catalogs
-  alias Delivest.Popular.{Entry, Settings}
+  alias Delivest.Popular.{Read, Settings}
   alias Delivest.Relations
 
   @auto_period_days 30
 
-  def get_settings(branch_id),
-    do: Repo.get_by(Settings, branch_id: branch_id) || %Settings{branch_id: branch_id}
+  defdelegate get_settings(branch_id), to: Read
+  defdelegate list_entries(branch_id), to: Read
+  defdelegate list_product_ids(branch_id), to: Read
 
   def change_settings(%Settings{} = settings, attrs \\ %{}),
     do: Settings.changeset(settings, attrs)
 
   def update_settings(staff, branch_id, attrs) do
-    with :ok <- Identity.authorize(staff, "products.update", branch_id) do
-      result =
-        Repo.transaction(fn ->
-          lock_branch(branch_id)
-          old = get_settings(branch_id)
+    edit(staff, branch_id, fn branch_id ->
+      old = get_settings(branch_id)
 
-          case old |> Settings.changeset(attrs) |> Repo.insert_or_update() do
-            {:ok, settings} ->
-              if refresh_on_update?(old, settings),
-                do: refresh_snapshot!(settings),
-                else: settings
+      case old |> Settings.changeset(attrs) |> Repo.insert_or_update() do
+        {:ok, settings} ->
+          settings =
+            if refresh_on_update?(old, settings), do: refresh_snapshot!(settings), else: settings
 
-            {:error, changeset} ->
-              Repo.rollback(changeset)
-          end
-        end)
+          if old != settings, do: Catalogs.clear_menu_cache(branch_id)
+          settings
 
-      if match?({:ok, _}, result), do: Catalogs.clear_menu_cache(branch_id)
-      result
-    end
-    |> Audit.track(staff, "popular.settings_updated")
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
+    |> track(staff, "popular.settings_updated")
   end
 
   def recalculate(staff, branch_id) do
-    with :ok <- Identity.authorize(staff, "products.update", branch_id) do
-      recalculate_branch(branch_id)
-    end
-    |> Audit.track(staff, "popular.recalculated")
+    edit(staff, branch_id, &recalculate_locked(&1, true))
+    |> track(staff, "popular.recalculated")
   end
 
   def recalculate_branch(branch_id, force? \\ true) do
-    result =
-      Repo.transaction(fn ->
-        lock_branch(branch_id)
-        settings = get_settings(branch_id)
+    Repo.transaction(fn ->
+      branch_id = lock_branch!(branch_id)
+      recalculate_locked(branch_id, force?)
+    end)
+  end
 
-        if settings.mode == :auto and
-             (force? or Delivest.Popular.RefreshWorker.due?(settings, DateTime.utc_now())) do
-          refresh_snapshot!(settings)
-        else
-          settings
-        end
-      end)
+  defp recalculate_locked(branch_id, force?) do
+    settings = get_settings(branch_id)
 
-    if match?({:ok, _}, result), do: Catalogs.clear_menu_cache(branch_id)
+    if settings.mode == :auto and
+         (force? or Delivest.Popular.RefreshWorker.due?(settings, DateTime.utc_now())) do
+      refreshed = refresh_snapshot!(settings)
+      if refreshed != settings, do: Catalogs.clear_menu_cache(branch_id)
+      refreshed
+    else
+      settings
+    end
+  end
+
+  defp lock_branch!(branch_id) do
+    case Ecto.UUID.cast(branch_id) do
+      {:ok, id} -> Relations.popular_lock!(Repo, id)
+      :error -> Repo.rollback(:forbidden)
+    end
+  end
+
+  defp edit(staff, branch_id, fun) do
+    Repo.transaction(fn ->
+      branch_id = lock_branch!(branch_id)
+
+      authorize!(staff, branch_id)
+      result = fun.(branch_id)
+      # Permissions may have changed while waiting for ownership locks.
+      authorize!(staff, branch_id)
+      result
+    end)
+  end
+
+  defp authorize!(staff, branch_id) do
+    case Identity.authorize(Identity.fresh_staff(staff), "products.update", branch_id) do
+      :ok -> :ok
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  defp track({:ok, subject} = result, staff, action) do
+    with {:ok, event} <- Audit.record(staff, action, subject, publish: false) do
+      Repo.after_commit(
+        {__MODULE__, :audit, event.id},
+        event,
+        fn _, latest -> latest end,
+        &Audit.publish/1
+      )
+    end
+
     result
   end
 
-  defp lock_branch(branch_id) do
-    Repo.query!("SELECT pg_advisory_xact_lock(hashtext($1))", [branch_id])
-  end
+  defp track(error, staff, action), do: Audit.track(error, staff, action)
 
   defp refresh_on_update?(old, settings) do
     settings.mode == :auto and (settings.show_in_menu or settings.show_in_cart) and
@@ -99,142 +176,93 @@ defmodule Delivest.Popular do
     |> Repo.update!()
   end
 
-  def list_entries(branch_id) do
-    from(e in subquery(Relations.link_query(:popular_products)),
-      where: e.branch_id == ^branch_id,
-      order_by: [asc: e.position, asc: e.inserted_at, asc: e.id]
-    )
-    |> Repo.all()
-    |> Enum.map(fn row ->
-      row
-      |> Map.update!(:inserted_at, &DateTime.from_naive!(&1, "Etc/UTC"))
-      |> Map.update!(:updated_at, &DateTime.from_naive!(&1, "Etc/UTC"))
-      |> then(&struct(Entry, &1))
+  @doc "Products of the branch shown as popular, in display order."
+  def list_products(branch_id) do
+    ids =
+      case get_settings(branch_id) do
+        %{mode: :off} -> []
+        %{mode: :auto, auto_product_ids: ids} -> ids
+        %{mode: :manual} -> list_product_ids(branch_id)
+      end
+
+    products = Net.list_branch_products_by_ids(branch_id, ids)
+    for id <- ids, product = Map.get(products, id), do: product
+  end
+
+  def add_product(staff, branch_id, product_id, expected \\ :any) do
+    edit(staff, branch_id, fn branch_id ->
+      unless valid_id?(product_id), do: Repo.rollback(:product_not_found)
+      current = check_selection!(branch_id, expected) || list_product_ids(branch_id)
+
+      Relations.popular_add!(Repo, product_id, branch_id, length(current))
+      |> invalidate_changes(branch_id)
+
+      Enum.find(list_entries(branch_id), &(&1.product_id == product_id))
+    end)
+    |> track(staff, "popular.product_added")
+  end
+
+  def replace_products(staff, branch_id, ids, expected \\ :any) do
+    edit(staff, branch_id, fn branch_id ->
+      unless is_list(ids) and Enum.all?(ids, &valid_id?/1) and
+               length(ids) == MapSet.size(MapSet.new(ids)),
+             do: Repo.rollback(:invalid_products)
+
+      settings = get_settings(branch_id)
+      if expected != :any, do: check_manual_selection!(settings, expected)
+
+      Relations.popular_replace!(Repo, branch_id, ids)
+      |> invalidate_changes(branch_id)
+
+      settings
+    end)
+    |> track(staff, "popular.products_replaced")
+  end
+
+  def remove_product(staff, branch_id, product_id, expected \\ :any) do
+    edit(staff, branch_id, fn branch_id ->
+      unless valid_id?(product_id), do: Repo.rollback(:product_not_found)
+      check_selection!(branch_id, expected)
+
+      Relations.popular_remove!(Repo, product_id, branch_id)
+      |> invalidate_changes(branch_id)
+
+      :removed
+    end)
+    |> track(staff, "popular.product_removed")
+  end
+
+  def reorder(staff, branch_id, ids, expected \\ :any) do
+    edit(staff, branch_id, fn branch_id ->
+      current = check_manual_selection!(get_settings(branch_id), expected)
+
+      unless is_list(ids) and length(ids) == length(current) and
+               MapSet.new(ids) == MapSet.new(current),
+             do: Repo.rollback(:invalid_order)
+
+      Relations.popular_reorder!(Repo, branch_id, ids)
+      |> invalidate_changes(branch_id)
+
+      list_entries(branch_id)
     end)
   end
 
-  def list_product_ids(branch_id), do: Enum.map(list_entries(branch_id), & &1.product_id)
+  defp valid_id?(id),
+    do: is_binary(id) and byte_size(id) == 36 and Ecto.UUID.cast(id) == {:ok, id}
 
-  @doc "Products of the branch shown as popular, in display order."
-  def list_products(branch_id) do
-    case get_settings(branch_id).mode do
-      :off -> []
-      :auto -> products_by_ids(branch_id, get_settings(branch_id).auto_product_ids)
-      :manual -> manual_products(branch_id)
-    end
+  defp check_selection!(_branch_id, :any), do: nil
+
+  defp check_selection!(branch_id, expected),
+    do: check_manual_selection!(get_settings(branch_id), expected)
+
+  defp check_manual_selection!(settings, expected) do
+    if settings.mode != :manual, do: Repo.rollback(:invalid_mode)
+    current = list_product_ids(settings.branch_id)
+    if expected != :any and expected != current, do: Repo.rollback(:invalid_order)
+    current
   end
 
-  defp manual_products(branch_id) do
-    products_by_ids(branch_id, list_product_ids(branch_id))
-  end
-
-  defp products_by_ids(branch_id, ids) do
-    products =
-      branch_id
-      |> Delivest.Net.list_branch_products()
-      |> Map.new(&{&1.id, &1})
-
-    ids
-    |> Enum.map(&Map.get(products, &1))
-    |> Enum.reject(&is_nil/1)
-  end
-
-  def add_product(staff, branch_id, product_id) do
-    with :ok <- Identity.authorize(staff, "products.update", branch_id),
-         {:ok, _product} <- fetch_branch_product(branch_id, product_id) do
-      Repo.transaction(fn ->
-        lock_branch(branch_id)
-        position = length(list_entries(branch_id))
-        Relations.popular_add!(Repo, product_id, branch_id, position)
-        Enum.find(list_entries(branch_id), &(&1.product_id == product_id))
-      end)
-    end
-    |> Audit.track(staff, "popular.product_added")
-    |> invalidate_after_success(branch_id)
-  end
-
-  def replace_products(staff, branch_id, ids) when is_list(ids) do
-    with :ok <- Identity.authorize(staff, "products.update", branch_id),
-         true <-
-           length(ids) == length(Enum.uniq(ids)) and
-             MapSet.subset?(
-               MapSet.new(ids),
-               MapSet.new(Enum.map(Delivest.Net.list_branch_products(branch_id), & &1.id))
-             ) do
-      result =
-        Repo.transaction(fn ->
-          lock_branch(branch_id)
-          Relations.popular_replace!(Repo, branch_id, ids)
-
-          get_settings(branch_id)
-        end)
-
-      result
-      |> Audit.track(staff, "popular.products_replaced")
-      |> invalidate_after_success(branch_id)
-    else
-      false -> {:error, :invalid_products}
-      error -> error
-    end
-  end
-
-  def remove_product(staff, branch_id, product_id) do
-    with :ok <- Identity.authorize(staff, "products.update", branch_id) do
-      Repo.transaction(fn ->
-        lock_branch(branch_id)
-        Relations.popular_remove!(Repo, product_id, branch_id)
-        :removed
-      end)
-    end
-    |> Audit.track(staff, "popular.product_removed")
-    |> invalidate_after_success(branch_id)
-  end
-
-  def reorder(staff, branch_id, ids) do
-    with :ok <- Identity.authorize(staff, "products.update", branch_id),
-         true <- is_list(ids) and Enum.all?(ids, &is_binary/1) do
-      Repo.transaction(fn ->
-        lock_branch(branch_id)
-
-        if get_settings(branch_id).mode != :manual do
-          Repo.rollback(:invalid_mode)
-        end
-
-        current_ids = list_product_ids(branch_id)
-
-        if length(ids) != length(current_ids) or MapSet.new(ids) != MapSet.new(current_ids) do
-          Repo.rollback(:invalid_order)
-        end
-
-        Enum.each(Enum.with_index(ids), fn {id, position} ->
-          Relations.popular_reorder!(Repo, id, branch_id, position)
-        end)
-      end)
-      |> case do
-        {:ok, _result} -> {:ok, list_entries(branch_id)}
-        other -> other
-      end
-    else
-      false -> {:error, :invalid_order}
-      error -> error
-    end
-    |> invalidate_after_success(branch_id)
-  end
-
-  defp invalidate_after_success({:ok, _} = result, branch_id) do
-    Catalogs.clear_menu_cache(branch_id)
-    result
-  end
-
-  defp invalidate_after_success(result, _branch_id), do: result
-
-  defp fetch_branch_product(branch_id, product_id) do
-    branch_id
-    |> Delivest.Net.list_branch_products()
-    |> Enum.find(&(&1.id == product_id))
-    |> case do
-      nil -> {:error, :product_not_found}
-      product -> {:ok, product}
-    end
+  defp invalidate_changes({count, nil}, branch_id) do
+    if count > 0, do: Catalogs.clear_menu_cache(branch_id)
   end
 end

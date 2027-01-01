@@ -66,6 +66,7 @@ function mount(kind, moveEvent) {
     dataset: { moveEvent },
     closest: (selector) => selector === "tr[data-id]" ? row : handle,
   };
+  el.querySelectorAll = () => [row];
   el.contains = (node) => node === handle;
   const hook = { el, pushEvent: (name, payload) => events.push([name, payload]) };
   const hooks = sortableHooks(FakeSortable);
@@ -82,7 +83,9 @@ for (const [kind, event] of [["SortableCategories", "move_category"], ["Sortable
         key, target: mounted.handle, preventDefault: () => { prevented = true; },
       });
       assert.equal(prevented, true);
-      assert.deepEqual(mounted.events.at(-1), [event, { id: "42", direction }]);
+      const payload = { id: "42", direction };
+      if (kind === "SortablePopular") payload.expected = ["42"];
+      assert.deepEqual(mounted.events.at(-1), [event, payload]);
     }
     mounted.listeners.get("keydown")({ key: "Enter", target: mounted.handle });
     assert.equal(mounted.events.length, 2);
@@ -108,5 +111,24 @@ test("ordered array hooks restore DOM before sending full ids", () => {
     assert.deepEqual(events, [[event, { ids: ["3", "1", "2"] }]]);
     assert.deepEqual(children.map((item) => item.dataset.id), ["1", "3", "2"]);
     sortable.destroyed.call(hook);
+  }
+});
+
+test("only Popular sends the order captured before the touch fallback clone appears", () => {
+  for (const [kind, event] of [["SortablePopular", "reorder_popular"], ["SortableZones", "reorder_zones"]]) {
+    const { el, hook, hooks, events } = mount(kind, "move");
+    const rows = ["1", "2", "3"].map((id) => ({ dataset: { id } }));
+    el.querySelectorAll = () => rows;
+    hook.sortable.options.onChoose();
+    const clone = { dataset: { ...rows[0].dataset } };
+    rows.push(clone);
+    hook.sortable.options.onStart?.();
+    rows.splice(2, 0, rows.shift());
+    rows.pop();
+    hook.sortable.options.onEnd({ oldIndex: 0, newIndex: 2 });
+    const ids = ["2", "3", "1"];
+    const payload = kind === "SortablePopular" ? { ids, expected: ["1", "2", "3"] } : { ids };
+    assert.deepEqual(events, [[event, payload]]);
+    hooks[kind].destroyed.call(hook);
   }
 });
