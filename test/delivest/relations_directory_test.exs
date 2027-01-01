@@ -42,14 +42,19 @@ defmodule Delivest.RelationsDirectoryTest do
       assert forward.to == pair.type
       assert reverse.from == pair.type
       assert reverse.to == :branch
+      assert forward.version == if(pair.type == :stock, do: 1, else: 2)
+      assert reverse.version == forward.version
 
-      assert Map.keys(forward.operations) |> Enum.sort() == [
-               :attach,
-               :detach,
-               :exists,
-               :grouped,
-               :union
-             ]
+      expected_operations =
+        [
+          :attach,
+          :detach,
+          :exists,
+          :grouped,
+          :union
+        ] ++ if(pair.type == :stock, do: [], else: [:search_set])
+
+      assert Enum.sort(Map.keys(forward.operations)) == Enum.sort(expected_operations)
 
       assert Map.keys(reverse.operations) |> Enum.sort() == [:exists, :grouped]
       assert {:error, :unsupported_operation} = Relix.Relations.operation(reverse, :attach)

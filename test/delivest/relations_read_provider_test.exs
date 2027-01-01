@@ -32,7 +32,7 @@ defmodule Delivest.RelationsReadProviderTest do
 
     request = %{
       key: @key,
-      version: 1,
+      version: 2,
       scope: :installation,
       order: [{:target_id, :asc, :last}],
       operation: {:grouped, [{:branch, @branch}]},
@@ -44,7 +44,7 @@ defmodule Delivest.RelationsReadProviderTest do
     assert {:error, :forbidden} =
              Ownership.read(%{}, %{
                key: @key,
-               version: 1,
+               version: 2,
                scope: :installation,
                order: [{:target_id, :asc, :last}],
                filters: %{},
@@ -70,7 +70,7 @@ defmodule Delivest.RelationsReadProviderTest do
     assert {:error, :invalid_input} =
              Ownership.read(ctx, %{
                key: @key,
-               version: 1,
+               version: 2,
                scope: :installation,
                order: [],
                filters: %{},

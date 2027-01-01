@@ -3,7 +3,82 @@ defmodule Delivest.Relations.Query do
 
   import Ecto.Query
   alias Delivest.Relations.{Context, Directory, EntityRelation, Ownership, Reads}
+  alias Relix.Relations
+  alias Relix.Relations.Search
   alias Delivest.Repo
+
+  @doc "Check that every requested target belongs to every requested branch."
+  def covers?(repo, type_string, branch_ids, target_ids)
+      when type_string in ["Product", "Category"] and is_list(branch_ids) and
+             is_list(target_ids) do
+    with :ok <- Context.authorize(Context.service(repo), :service),
+         pair when not is_nil(pair) <- Ownership.pair(type_string),
+         {:ok, q} <- Relations.lookup(Directory, {:ownership, pair.forward}),
+         {:ok, profile} <- Relations.operation(q, :search_set),
+         {:ok, branches} <- normalized_ids(branch_ids),
+         true <- branches != [],
+         true <- Enum.all?(target_ids, &canonical_uuid?/1) do
+      targets = Enum.uniq(target_ids)
+
+      cond do
+        targets == [] ->
+          true
+
+        length(branches) > profile.limits.sources_max or
+            length(targets) > profile.targets_max ->
+          fallback_covers?(repo, type_string, branches, targets)
+
+        true ->
+          search_covers?(repo, pair, branches, targets)
+      end
+    else
+      _ -> false
+    end
+  end
+
+  def covers?(_, _, _, _), do: false
+
+  defp search_covers?(repo, pair, branches, targets) do
+    mode = if length(branches) == 1, do: :any, else: :all
+    refs = Enum.map(branches, &{:branch, &1})
+    candidates = Enum.map(targets, &{pair.type, &1})
+
+    case Search.run(Directory, Context.service(repo), {:ownership, pair.forward}, %{
+           sources: refs,
+           targets: candidates,
+           mode: mode,
+           result: :complete
+         }) do
+      {:ok, found} -> length(found) == length(candidates)
+      _ -> false
+    end
+  end
+
+  defp fallback_covers?(repo, type_string, branches, targets) do
+    query =
+      from er in subquery(edges(type_string)),
+        where: er.from_id in ^branches and er.to_id in ^targets,
+        select: count(er.to_id)
+
+    repo.one(query, timeout: 5_000) == length(branches) * length(targets)
+  rescue
+    _ in [Postgrex.Error, DBConnection.ConnectionError] -> false
+  end
+
+  defp normalized_ids(ids) do
+    Enum.reduce_while(ids, {:ok, []}, fn id, {:ok, acc} ->
+      case EntityRelation.uuid(id) do
+        {:ok, canonical} -> {:cont, {:ok, [canonical | acc]}}
+        _ -> {:halt, :error}
+      end
+    end)
+    |> case do
+      {:ok, acc} -> {:ok, acc |> Enum.reverse() |> Enum.uniq()}
+      error -> error
+    end
+  end
+
+  defp canonical_uuid?(id), do: EntityRelation.uuid(id) == {:ok, id}
 
   def edges(target_type) do
     pair = checked_pair!(target_type, :grouped)
