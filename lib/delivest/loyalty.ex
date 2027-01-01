@@ -1,7 +1,7 @@
 defmodule Delivest.Loyalty do
   import Ecto.Query
 
-  alias Delivest.{Features, Franchise, Gateway, Identity, Repo}
+  alias Delivest.{Audit, Features, Franchise, Gateway, Identity, Repo}
   alias Delivest.Franchise.Settings, as: FranchiseSettings
   alias Delivest.Identity.Branch
   alias Delivest.Identity.Branch.{BranchInfo, LoyaltySettings}
