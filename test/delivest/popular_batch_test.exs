@@ -51,6 +51,18 @@ defmodule Delivest.PopularBatchTest do
     end
   end
 
+  test "reorder distinguishes missing manual settings from an archived manual branch", %{
+    branch: branch,
+    admin: admin
+  } do
+    unconfigured = insert(:branch)
+    assert {:error, :invalid_mode} = Popular.reorder(admin, Ecto.UUID.generate(), [])
+    assert {:error, :invalid_mode} = Popular.reorder(admin, unconfigured.id, [])
+
+    Repo.update!(Ecto.Changeset.change(branch, deleted_at: DateTime.utc_now(:second)))
+    assert {:error, :invalid_order} = Popular.reorder(admin, branch.id, [])
+  end
+
   test "reorder uses live branch grants and preserves unchanged entries", %{
     branch: branch,
     admin: admin
