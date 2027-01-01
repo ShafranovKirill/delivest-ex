@@ -132,12 +132,52 @@ defmodule Delivest.Oms.CartLines do
   end
 
   def append_lines(cart, lines) do
-    Enum.each(lines, fn line ->
-      {product_id, quantity, modifiers} = line_parts(line)
+    valid =
+      for line <- lines,
+          {id, quantity, selection} = line_parts(line),
+          {:ok, uuid} <- [Ecto.UUID.cast(id)],
+          do: {uuid, quantity, selection}
 
-      with {:ok, uuid} <- available_product(product_id, cart.branch_id),
-           {:ok, choices} <- choose(uuid, cart.branch_id, modifiers),
-           do: upsert_item(cart.id, uuid, quantity, choices)
+    ids = valid |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+    available = Net.available_product_combo_flags(ids, cart.branch_id)
+
+    stopped =
+      if cart.branch_id && ids != [],
+        do: Net.Stops.stopped_ids(cart.branch_id),
+        else: MapSet.new()
+
+    allowed =
+      Enum.filter(valid, fn {id, _, _} ->
+        Map.has_key?(available, id) and not MapSet.member?(stopped, id)
+      end)
+
+    choice_ids = for {id, _, selection} <- allowed, selection != :as_sold, uniq: true, do: id
+    groups = if choice_ids == [], do: %{}, else: Modifiers.for_products(choice_ids)
+
+    modifier_stops =
+      if cart.branch_id && choice_ids != [],
+        do: Modifiers.stopped_ids(cart.branch_id),
+        else: MapSet.new()
+
+    unavailable =
+      if cart.branch_id do
+        combos = Map.filter(groups, fn {id, _} -> available[id] end)
+        ComboAvailability.unavailable_component_ids(cart.branch_id, combos, stopped)
+      else
+        MapSet.new()
+      end
+
+    Enum.each(allowed, fn {id, quantity, selection} ->
+      with {:ok, choices} <-
+             resolve_choices(
+               available[id],
+               Map.get(groups, id, []),
+               selection,
+               modifier_stops,
+               unavailable
+             ) do
+        upsert_item(cart.id, id, quantity, choices)
+      end
     end)
   end
 
@@ -156,13 +196,19 @@ defmodule Delivest.Oms.CartLines do
         do: ComboAvailability.unavailable_component_ids(branch_id, %{product_id => groups}),
         else: MapSet.new()
 
+    resolve_choices(product && product.is_combo, groups, modifiers, stopped, unavailable)
+  end
+
+  defp resolve_choices(_, _, :as_sold, _, _), do: {:ok, []}
+
+  defp resolve_choices(combo?, groups, modifiers, stopped, unavailable) do
     cond do
-      product && product.is_combo && not ComboAvailability.valid_groups?(groups) ->
+      combo? && not ComboAvailability.valid_groups?(groups) ->
         {:error, :product_unavailable}
 
       true ->
         stopped =
-          if product && product.is_combo do
+          if combo? do
             Enum.reduce(groups, stopped, fn group, acc ->
               Enum.reduce(group.modifiers, acc, fn modifier, inner ->
                 if MapSet.member?(unavailable, modifier.component_product_id),
@@ -184,7 +230,7 @@ defmodule Delivest.Oms.CartLines do
           _ ->
             case Modifiers.resolve(groups, modifiers, stopped) do
               {:ok, choices} = result ->
-                if product && product.is_combo &&
+                if combo? &&
                      (not ComboAvailability.explicitly_selected?(modifiers, choices) or
                         not ComboAvailability.selected_available?(groups, choices, unavailable)),
                    do: {:error, :modifiers_required},

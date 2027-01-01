@@ -25,19 +25,41 @@ defmodule Delivest.Oms.Carts do
   defdelegate parse_item_key(key), to: CartLines
 
   def get_or_create_cart(opts) when is_list(opts) do
-    case get_cart(opts) do
-      %CartView{} = cart_view ->
-        {:ok, cart_view}
+    with {:ok, snapshot} <- lookup_or_create(opts, :create),
+         do: {:ok, CartPricing.apply(snapshot)}
+  end
 
-      nil ->
-        create_cart(opts)
+  def session_cart(opts, client_id, mode, pricing) do
+    with {:ok, %CartView{} = snapshot} <- lookup_or_create(opts, mode) do
+      if snapshot.client_id == client_id do
+        {:ok, CartPricing.apply(snapshot, pricing)}
+      else
+        update_context_for_session(
+          snapshot.id,
+          %{client_id: client_id},
+          Keyword.fetch!(opts, :session_id),
+          pricing
+        )
+      end
     end
   end
 
-  def get_cart(opts) when is_list(opts) do
+  defp lookup_or_create(opts, mode) do
+    case lookup_snapshot(opts) do
+      nil when mode == :create -> create_snapshot(opts)
+      snapshot -> {:ok, snapshot}
+    end
+  end
+
+  def get_cart(opts) when is_list(opts), do: price_if_present(lookup_snapshot(opts))
+
+  defp price_if_present(nil), do: nil
+  defp price_if_present(snapshot), do: CartPricing.apply(snapshot)
+
+  defp lookup_snapshot(opts) do
     case CartOwnership.lookup(opts) do
       {%Cart{} = cart, version, epoch} ->
-        fetch_cached_or_recalculate(
+        fetch_snapshot(
           cart.id,
           Keyword.get(opts, :force, false),
           {cart, version, epoch}
@@ -49,17 +71,24 @@ defmodule Delivest.Oms.Carts do
   end
 
   def get_cart_by_id(cart_id, opts \\ []) when is_integer(cart_id) or is_binary(cart_id) do
-    force? = Keyword.get(opts, :force, false)
-    fetch_cached_or_recalculate(cart_id, force?)
+    fetch_snapshot(cart_id, Keyword.get(opts, :force, false)) |> price_if_present()
   end
 
-  def get_cart_by_id_for_session(cart_id, session_id, opts \\ [])
-  def get_cart_by_id_for_session(_cart_id, nil, _opts), do: nil
+  def get_cart_by_id_for_session(cart_id, session_id, opts \\ []) do
+    snapshot_for_session(cart_id, session_id, opts) |> price_if_present()
+  end
 
-  def get_cart_by_id_for_session(cart_id, session_id, opts) do
+  @doc false
+  def snapshot_by_id(cart_id), do: fetch_snapshot(cart_id, false)
+
+  @doc false
+  def snapshot_for_session(cart_id, session_id, opts \\ [])
+  def snapshot_for_session(_cart_id, nil, _opts), do: nil
+
+  def snapshot_for_session(cart_id, session_id, opts) do
     case Ecto.UUID.cast(cart_id) do
       {:ok, uuid} ->
-        fetch_cached_or_recalculate(
+        fetch_snapshot(
           uuid,
           Keyword.get(opts, :force, false),
           CartOwnership.by_scope(uuid, {:session, session_id})
@@ -71,6 +100,10 @@ defmodule Delivest.Oms.Carts do
   end
 
   def create_cart(attrs) when is_map(attrs) or is_list(attrs) do
+    with {:ok, snapshot} <- create_snapshot(attrs), do: {:ok, CartPricing.apply(snapshot)}
+  end
+
+  defp create_snapshot(attrs) do
     attrs = Map.new(attrs)
 
     %Cart{}
@@ -78,8 +111,7 @@ defmodule Delivest.Oms.Carts do
     |> Repo.insert()
     |> case do
       {:ok, %Cart{} = cart} ->
-        cart_view = recalculate_and_cache(cart)
-        {:ok, cart_view}
+        {:ok, cache_snapshot(unpriced_snapshot(cart))}
 
       {:error, changeset} ->
         {:error, changeset}
@@ -87,20 +119,19 @@ defmodule Delivest.Oms.Carts do
   end
 
   def clear_cart(cart_id) do
-    clear_cart_owned(cart_id, :any)
+    clear_cart_owned(cart_id, :any, [])
   end
 
-  def clear_cart_for_session(cart_id, session_id),
-    do: clear_cart_owned(cart_id, {:session, session_id})
+  def clear_cart_for_session(cart_id, session_id, pricing \\ []),
+    do: clear_cart_owned(cart_id, {:session, session_id}, pricing)
 
-  defp clear_cart_owned(cart_id, scope) do
+  defp clear_cart_owned(cart_id, scope, pricing) do
     with {:ok, snapshot} <-
            CartOwnership.mutate(cart_id, scope, fn cart ->
              CartLines.clear(cart.id)
              {:ok, unpriced_snapshot(%{cart | promo_gifts: %{}})}
            end) do
-      cache_put(snapshot.id, snapshot)
-      {:ok, CartPricing.apply(snapshot)}
+      {:ok, CartPricing.apply(cache_snapshot(snapshot), pricing)}
     end
   end
 
@@ -114,15 +145,14 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  def add_item_for_session(cart_id, product_id, quantity, modifiers, session_id)
+  def add_item_for_session(cart_id, product_id, quantity, modifiers, session_id, pricing \\ [])
       when is_integer(quantity) and quantity > 0 do
     with {:ok, {item, snapshot}} <-
            CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
              with {:ok, item} <- CartLines.insert_item(cart, product_id, quantity, modifiers),
                   do: {:ok, {item, unpriced_snapshot(cart)}}
            end) do
-      cache_put(snapshot.id, snapshot)
-      {:ok, item, CartPricing.apply(snapshot)}
+      {:ok, item, CartPricing.apply(cache_snapshot(snapshot), pricing)}
     end
   end
 
@@ -134,15 +164,14 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  def add_star_item_for_session(cart_id, product_id, quantity, session_id)
+  def add_star_item_for_session(cart_id, product_id, quantity, session_id, pricing \\ [])
       when is_integer(quantity) and quantity > 0 do
     with {:ok, {item, snapshot}} <-
            CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
              with {:ok, item} <- CartLines.insert_star_item(cart, product_id, quantity),
                   do: {:ok, {item, unpriced_snapshot(cart)}}
            end) do
-      cache_put(snapshot.id, snapshot)
-      {:ok, item, CartPricing.apply(snapshot)}
+      {:ok, item, CartPricing.apply(cache_snapshot(snapshot), pricing)}
     end
   end
 
@@ -153,14 +182,13 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  def replace_item_for_session(cart_id, key, modifiers, session_id) do
+  def replace_item_for_session(cart_id, key, modifiers, session_id, pricing \\ []) do
     with {:ok, snapshot} <-
            CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
              with {:ok, _item} <- CartLines.swap_item(cart, key, modifiers),
                   do: {:ok, unpriced_snapshot(cart)}
            end) do
-      cache_put(snapshot.id, snapshot)
-      {:ok, CartPricing.apply(snapshot)}
+      {:ok, CartPricing.apply(cache_snapshot(snapshot), pricing)}
     end
   end
 
@@ -172,12 +200,12 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  defdelegate repeat_order_for_session(cart_id, session_id, client_id, order_id),
+  defdelegate repeat_order_for_session(cart_id, session_id, client_id, order_id, pricing \\ []),
     to: OrderRepeat,
     as: :run_for_session
 
   @doc false
-  def add_items_for_session(cart_id, session_id, load_lines) do
+  def add_items_for_session(cart_id, session_id, load_lines, pricing \\ []) do
     with {:ok, snapshot} <-
            CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
              with {:ok, lines} <- load_lines.() do
@@ -185,8 +213,7 @@ defmodule Delivest.Oms.Carts do
                {:ok, unpriced_snapshot(cart)}
              end
            end) do
-      cache_put(snapshot.id, snapshot)
-      {:ok, CartPricing.apply(snapshot)}
+      {:ok, CartPricing.apply(cache_snapshot(snapshot), pricing)}
     end
   end
 
@@ -203,7 +230,7 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  def remove_item_for_session(cart_id, key, opts, session_id) do
+  def remove_item_for_session(cart_id, key, opts, session_id, pricing \\ []) do
     with {:ok, {status, snapshot}} <-
            CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
              with {:ok, status} <-
@@ -211,8 +238,7 @@ defmodule Delivest.Oms.Carts do
                {:ok, {status, unpriced_snapshot(cart)}}
              end
            end) do
-      cache_put(snapshot.id, snapshot)
-      {:ok, status, CartPricing.apply(snapshot)}
+      {:ok, status, CartPricing.apply(cache_snapshot(snapshot), pricing)}
     end
   end
 
@@ -399,7 +425,7 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  def update_context_for_session(cart_id, attrs, session_id) do
+  def update_context_for_session(cart_id, attrs, session_id, pricing \\ []) do
     with {:ok, snapshot} <-
            CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
              case cart |> Cart.context_changeset(attrs) |> Repo.update() do
@@ -407,8 +433,7 @@ defmodule Delivest.Oms.Carts do
                error -> error
              end
            end) do
-      cache_put(snapshot.id, snapshot)
-      {:ok, CartPricing.apply(snapshot)}
+      {:ok, CartPricing.apply(cache_snapshot(snapshot), pricing)}
     end
   end
 
@@ -454,7 +479,7 @@ defmodule Delivest.Oms.Carts do
     end
   end
 
-  defp fetch_cached_or_recalculate(cart_id, force?, loaded \\ :fetch) do
+  defp fetch_snapshot(cart_id, force?, loaded \\ :fetch) do
     loaded = if loaded == :fetch, do: CartOwnership.by_scope(cart_id), else: loaded
 
     case loaded do
@@ -483,15 +508,15 @@ defmodule Delivest.Oms.Carts do
               product_stars: _,
               promo_gifts: _
             } = cached_view}} ->
-            CartPricing.apply(%{
+            %{
               cached_view
               | session_id: cart.session_id,
                 promo_gifts: cart.promo_gifts || %{},
                 promo_code: cart.promo_code
-            })
+            }
 
           _ ->
-            recalculate_and_cache(cart, version, epoch)
+            cache_snapshot(unpriced_snapshot(cart, version, epoch))
         end
     end
   end
@@ -524,9 +549,12 @@ defmodule Delivest.Oms.Carts do
   end
 
   defp recalculate_and_cache(%Cart{} = cart, version, epoch) do
-    {cached_view, priced_view} = recalculate_view(cart, version, epoch)
-    cache_put(cart.id, cached_view)
-    priced_view
+    cart |> unpriced_snapshot(version, epoch) |> cache_snapshot() |> CartPricing.apply()
+  end
+
+  defp cache_snapshot(snapshot) do
+    cache_put(snapshot.id, snapshot)
+    snapshot
   end
 
   def unpriced_snapshot(%Cart{} = cart),
@@ -534,11 +562,6 @@ defmodule Delivest.Oms.Carts do
       cart.branch_id
       |> catalog_generation()
       |> then(fn {version, epoch} -> unpriced_snapshot(cart, version, epoch) end)
-
-  defp recalculate_view(%Cart{} = cart, version, epoch) do
-    cart_view = unpriced_snapshot(cart, version, epoch)
-    {cart_view, CartPricing.apply(cart_view)}
-  end
 
   defp unpriced_snapshot(%Cart{} = cart, version, epoch) do
     cart = Repo.preload(cart, :items)

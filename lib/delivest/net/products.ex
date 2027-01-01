@@ -184,21 +184,32 @@ defmodule Delivest.Net.Products do
     |> Map.new(&{&1.id, &1})
   end
 
-  def product_available_in_branch?(product_id, nil),
-    do: product_id |> available_query() |> Repo.exists?()
-
   def product_available_in_branch?(product_id, branch_id) do
-    product_id
+    branch_id
     |> available_query()
-    |> join(:inner, [p], r in subquery(Relations.edges("Product")),
-      on: r.to_id == p.id and r.from_id == ^branch_id
-    )
+    |> where([p], p.id == ^product_id)
     |> Repo.exists?()
   end
 
-  defp available_query(product_id) do
-    from(p in Product,
-      where: p.id == ^product_id and p.is_active == true and is_nil(p.deleted_at)
+  def available_product_combo_flags([], _branch_id), do: %{}
+
+  def available_product_combo_flags(ids, branch_id) do
+    branch_id
+    |> available_query()
+    |> where([p], p.id in ^ids)
+    |> select([p], {p.id, p.is_combo})
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  defp available_query(nil) do
+    from(p in Product, where: p.is_active == true and is_nil(p.deleted_at))
+  end
+
+  defp available_query(branch_id) do
+    available_query(nil)
+    |> join(:inner, [p], r in subquery(Relations.edges("Product")),
+      on: r.to_id == p.id and r.from_id == ^branch_id
     )
   end
 
