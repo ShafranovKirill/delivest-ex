@@ -6476,13 +6476,6 @@
   },
   {
     "consumer": "lib/delivest_web/controllers/client/cart/cart_controller.ex",
-    "target": "lib/delivest/oms/cart_pricing.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/controllers/client/cart/cart_controller.ex",
     "target": "lib/delivest/oms/cart_promo.ex",
     "reason": "web_internal",
     "owner": "Web",
@@ -6715,13 +6708,6 @@
   {
     "consumer": "lib/delivest_web/controllers/client/push/push_controller.ex",
     "target": "lib/delivest/oms/order.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/controllers/client/session/bootstrap_controller.ex",
-    "target": "lib/delivest/oms/cart_pricing.ex",
     "reason": "web_internal",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
