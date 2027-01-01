@@ -99,7 +99,7 @@ defmodule Delivest.MixProject do
       {:vix, "~> 0.35"},
       {:igniter, "~> 0.5", only: [:dev]},
       {:boundary, "== 0.11.0", runtime: false},
-      {:relix_relations, github: "ShafranovKirill/relix", tag: "v0.1.0"}
+      {:relix_relations, "~> 0.2.0"}
     ]
   end
 
