@@ -459,6 +459,89 @@ defmodule Delivest.MarketingTest do
     assert Ecto.UUID.load!(suppressed_raw) == old.id
   end
 
+  test "preview and batch selection exclude direct, manual and published dynamic members", ctx do
+    branches = [ctx.branch.id]
+    allowed = ctx.client
+    direct = insert(:client)
+    manual = insert(:client)
+    published = insert(:client)
+    previous = insert(:client)
+    clients = [allowed, direct, manual, published, previous]
+    ids = Enum.map(clients, & &1.id)
+
+    cycles =
+      Map.new(clients, fn client ->
+        order = completed_order(%{ctx | client: client}, 31)
+        {client.id, order.id}
+      end)
+
+    {:ok, audience} =
+      Segments.create(ctx.staff, %{name: "Audience", kind: :manual, scope: :branches}, branches)
+
+    for id <- ids, do: assert(:ok = Segments.add_member(ctx.staff, audience.id, id))
+
+    {:ok, excluded} =
+      Segments.create(ctx.staff, %{name: "Excluded", kind: :manual, scope: :branches}, branches)
+
+    assert :ok = Segments.add_member(ctx.staff, excluded.id, manual.id)
+
+    rules = %{
+      "version" => 1,
+      "match" => "all",
+      "conditions" => [%{"metric" => "order_count", "op" => "gte", "value" => 1}]
+    }
+
+    {:ok, dynamic} =
+      Segments.create(
+        ctx.staff,
+        %{name: "Dynamic", kind: :dynamic, scope: :branches, rules: rules},
+        branches
+      )
+
+    snapshot = Ecto.UUID.generate()
+
+    Repo.insert_all("segment_dynamic_members", [
+      %{
+        segment_id: Ecto.UUID.dump!(dynamic.id),
+        snapshot_id: Ecto.UUID.dump!(Ecto.UUID.generate()),
+        client_id: Ecto.UUID.dump!(previous.id)
+      },
+      %{
+        segment_id: Ecto.UUID.dump!(dynamic.id),
+        snapshot_id: Ecto.UUID.dump!(snapshot),
+        client_id: Ecto.UUID.dump!(published.id)
+      }
+    ])
+
+    Repo.update!(Ecto.Changeset.change(dynamic, published_snapshot_id: snapshot))
+
+    {:ok, policy} =
+      Marketing.create(
+        ctx.staff,
+        attrs(ctx, audience, "all_current"),
+        branches,
+        [direct.id],
+        [excluded.id, dynamic.id]
+      )
+
+    now = DateTime.utc_now(:second)
+    expected = [allowed.id, previous.id]
+    assert Enum.filter(ids, &Marketing.preview_eligible?(policy, &1, now)) == expected
+
+    assert Marketing.candidate_state(policy, ids, now) == %{
+             eligible_ids: expected,
+             eligible_cycles: [
+               {allowed.id, cycles[allowed.id]},
+               {previous.id, cycles[previous.id]}
+             ],
+             excluded_cycles: [
+               {direct.id, cycles[direct.id]},
+               {manual.id, cycles[manual.id]},
+               {published.id, cycles[published.id]}
+             ]
+           }
+  end
+
   test "candidate selection uses a fixed number of SQL queries for 5 and 50 clients", ctx do
     {:ok, segment} =
       Segments.create(ctx.staff, %{name: "Batch candidates", kind: :manual, scope: :branches}, [
