@@ -34,6 +34,13 @@ def kind(source, target):
         return "core_to_web"
     if not target.startswith("lib/delivest/"):
         return None
+    if target == "lib/delivest/oms/checkout/transaction.ex" and source not in {
+        "lib/delivest/oms/order_service.ex",
+        "lib/delivest/oms/orders.ex",
+    }:
+        return "checkout_internal"
+    if target == "lib/delivest/oms/orders/create.ex" and source != "lib/delivest/oms/checkout/transaction.ex":
+        return "checkout_owner"
     src = source.split("/")[2].split(".")[0]
     dst = target.split("/")[2].split(".")[0]
     if source in {"lib/delivest/oms/cart/read.ex", "lib/delivest/oms/cart/commands.ex"} and (
@@ -156,9 +163,22 @@ def owner(source):
 
 
 def selftest():
+    transaction = "lib/delivest/oms/checkout/transaction.ex"
+    create = "lib/delivest/oms/orders/create.ex"
+    for source in ("lib/delivest/oms/order_service.ex", "lib/delivest/oms/orders.ex"):
+        assert kind(source, transaction) != "checkout_internal"
+    assert kind(transaction, create) != "checkout_owner"
+    for source in ("lib/delivest/oms.ex", "lib/delivest/oms/cart/commands.ex", create):
+        assert kind(source, transaction) == "checkout_internal"
+    for source in ("lib/delivest/oms/orders.ex", "lib/delivest/oms/order_service.ex",
+                   "lib/delivest/oms/cart/commands.ex"):
+        assert kind(source, create) == "checkout_owner"
+    assert kind("lib/delivest_web/live/staff/order.ex", transaction) == "web_internal"
+    assert kind("lib/mix/tasks/order.ex", transaction) == "task_internal"
     for source in ("oms/cart/read.ex", "oms/cart/commands.ex"):
         for target in ("oms/orders/create.ex", "orders/create.ex"):
-            assert kind("lib/delivest/" + source, "lib/delivest/" + target) == "cart_orders_internal"
+            expected = "checkout_owner" if target == "oms/orders/create.ex" else "cart_orders_internal"
+            assert kind("lib/delivest/" + source, "lib/delivest/" + target) == expected
         assert kind("lib/delivest/" + source, "lib/delivest/oms/orders.ex") != "cart_orders_internal"
     for source in ("net.ex", "net/catalogs.ex", "net/public_offers.ex", "menu_cache.ex"):
         for target in ("popular.ex", "popular_selection.ex", "storefront.ex", "storefront/menu.ex"):

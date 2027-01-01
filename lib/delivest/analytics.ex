@@ -16,6 +16,12 @@ defmodule Delivest.Analytics do
 
   def presets, do: @presets
 
+  defdelegate checkout_receipts_cutoff(), to: Delivest.Analytics.OrderReceipts, as: :cutoff
+
+  defdelegate capture_checkout_receipts(order, opts, as_of_at),
+    to: Delivest.Analytics.OrderReceipts,
+    as: :capture
+
   @doc "Ranks authorized branch report buckets for the staff comparison view."
   def branch_comparison_rows(rows, period, metric),
     do: BranchComparison.rows(rows, period, metric)

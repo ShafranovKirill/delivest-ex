@@ -28,6 +28,18 @@ defmodule Delivest.Promo do
   defdelegate overlay_menu_fresh(categories, branch_id), to: MenuPrices, as: :overlay_fresh
   defdelegate redeem(order, result), to: Redemptions, as: :replace
 
+  defdelegate prepare_checkout_certificate(cart, proof),
+    to: Delivest.Promo.CertificateReward,
+    as: :prepare
+
+  defdelegate check_checkout_certificate(promotion),
+    to: Delivest.Promo.CertificateReward,
+    as: :check_promotion
+
+  defdelegate verify_checkout_certificate(order, proof),
+    to: Delivest.Promo.CertificateReward,
+    as: :verify_order
+
   defdelegate list_promotions(staff, branch_id), to: Promotions, as: :list
 
   def list_running_promotions(branch_id),

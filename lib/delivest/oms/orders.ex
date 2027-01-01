@@ -13,7 +13,8 @@ defmodule Delivest.Oms.Orders do
     OrderTransition
   }
 
-  alias Delivest.Oms.Orders.{Create, DraftCart, Filter, Notifier, StatusChange, Update}
+  alias Delivest.Oms.Orders.{DraftCart, Filter, Notifier, StatusChange, Update}
+  alias Delivest.Checkout.Transaction
   alias Delivest.Repo
   alias Delivest.Identity.Branch.BranchInfo
 
@@ -21,7 +22,7 @@ defmodule Delivest.Oms.Orders do
   defdelegate unsubscribe(branch_id), to: Notifier
   defdelegate subscribe_owner(kind, id), to: Notifier
   defdelegate subscribe_branch(branch_id), to: Notifier
-  defdelegate create_order(attrs, opts \\ []), to: Create, as: :run
+  defdelegate create_order(attrs, opts \\ []), to: Transaction, as: :run
   defdelegate update_order(order, attrs, opts \\ []), to: Update, as: :run
   defdelegate create_draft_cart(order), to: DraftCart, as: :create
   defdelegate populate_cart_from_order(order, cart_id), to: DraftCart, as: :populate

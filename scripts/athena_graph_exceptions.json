@@ -4628,13 +4628,6 @@
   },
   {
     "consumer": "lib/delivest/oms/orders/create.ex",
-    "target": "lib/delivest/analytics/order_receipts.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/orders/create.ex",
     "target": "lib/delivest/mobile/campaigns.ex",
     "reason": "internal_context",
     "owner": "oms",
@@ -4643,20 +4636,6 @@
   {
     "consumer": "lib/delivest/oms/orders/create.ex",
     "target": "lib/delivest/mobile/session.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/orders/create.ex",
-    "target": "lib/delivest/promo/certificate_reward.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/orders/create.ex",
-    "target": "lib/delivest/storefront/maintenance.ex",
     "reason": "internal_context",
     "owner": "oms",
     "remove_when": "consumer uses the target context facade or shared policy"

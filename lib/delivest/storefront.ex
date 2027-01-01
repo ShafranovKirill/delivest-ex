@@ -27,6 +27,11 @@ defmodule Delivest.Storefront do
   defdelegate category_preview(branch_id, category_id), to: PublicOffers
   defdelegate batches(branch_id), to: PublicOffers
 
+  @doc "Transaction scoped availability check for public checkout."
+  defdelegate ensure_checkout_available(repo, branch_id),
+    to: Delivest.Storefront.Maintenance,
+    as: :ensure_available
+
   def bootstrap(params), do: retry_stale(fn -> do_bootstrap(params) end, 2)
 
   @sections ~w(franchise branches menu stories advertising)
