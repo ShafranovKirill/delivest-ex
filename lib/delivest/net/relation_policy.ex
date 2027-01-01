@@ -37,6 +37,37 @@ defmodule Delivest.Net.RelationPolicy do
       when staff in [:service, :catalog],
       do: :ok
 
-  def authorize(repo, staff, pair, owners, branch_id, creator),
-    do: Identity.ownership_authorize(repo, staff, pair.type, owners, branch_id, creator)
+  def authorize(repo, staff, %{type: type}, owners, branch_id, creator)
+      when type in [:category, :product, :stock] and is_list(owners) do
+    permission =
+      case type do
+        :category -> "categories.update"
+        :product -> "products.update"
+        :stock -> "stocks.update"
+      end
+
+    current_staff = Identity.ownership_staff(repo, staff)
+
+    cond do
+      is_reference(creator) ->
+        Identity.authorize(
+          current_staff,
+          String.replace_suffix(permission, ".update", ".create"),
+          branch_id
+        )
+
+      owners == [] and not Identity.can?(current_staff, "admin") ->
+        {:error, :forbidden}
+
+      Enum.all?(Enum.uniq([branch_id | owners]),
+        &(Identity.authorize(current_staff, permission, &1) == :ok)
+      ) ->
+        :ok
+
+      true ->
+        {:error, :forbidden}
+    end
+  end
+
+  def authorize(_, _, _, _, _, _), do: {:error, :forbidden}
 end
