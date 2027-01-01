@@ -2,13 +2,11 @@ defmodule DelivestWeb.Plugs.Locale do
   @behaviour Plug
   import Plug.Conn
 
-  @supported_locales ["en", "ru"]
-
   def default_locale do
-    Application.get_env(:delivest, :default_locale, "en")
+    Delivest.Locale.default()
   end
 
-  def supported_locales, do: @supported_locales
+  def supported_locales, do: Delivest.Locale.supported()
 
   @impl Plug
   def init(opts), do: opts
@@ -26,8 +24,9 @@ defmodule DelivestWeb.Plugs.Locale do
     locale
   end
 
-  def set_locale(locale) when locale in @supported_locales do
+  def set_locale(locale) when locale in ["en", "ru"] do
     Gettext.put_locale(DelivestWeb.Gettext, locale)
+    Gettext.put_locale(Delivest.Gettext, locale)
   end
 
   def set_locale(_), do: set_locale(default_locale())

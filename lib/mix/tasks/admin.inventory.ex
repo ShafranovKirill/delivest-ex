@@ -1,6 +1,7 @@
 defmodule Mix.Tasks.Admin.Inventory do
   use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
+  require Delivest.MaintenanceTask
 
   @shortdoc "Generate or check the source-based staff administration inventory"
   @snapshot "docs/admin/inventory.json"
@@ -68,6 +69,12 @@ defmodule Mix.Tasks.Admin.Inventory do
 
   @impl Mix.Task
   def run(args) do
+    Delivest.MaintenanceTask.scoped :admin_inventory do
+      run_authorized(args)
+    end
+  end
+
+  defp run_authorized(args) do
     {opts, _, invalid} = OptionParser.parse(args, strict: [write: :boolean, check: :boolean])
 
     if invalid != [] or opts == [] or (opts[:write] && opts[:check]) do

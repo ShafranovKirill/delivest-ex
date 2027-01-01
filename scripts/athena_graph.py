@@ -55,7 +55,26 @@ D12_PORTS = {
 }
 
 
+# Operators enter through named CLI commands or the trusted release RPC.
+# Apply this before the public-facade shortcut, including indirect core callers.
+RELEASE = "lib/delivest/release.ex"
+SEED = "lib/delivest/example_seed.ex"
+MAINTENANCE = "lib/delivest/maintenance_task.ex"
+OPS_CALLERS = {
+    RELEASE: {"lib/mix/tasks/delivest/create_admin.ex"},
+    SEED: {f"lib/mix/tasks/delivest/seed_{part}.ex" for part in ("branch", "catalog", "stocks")},
+    "lib/delivest/managed_storage.ex": {RELEASE},
+    MAINTENANCE: {RELEASE, SEED},
+}
+
+
 def kind(source, target):
+    if target in OPS_CALLERS:
+        if target == MAINTENANCE and source.startswith("lib/mix/tasks/"):
+            return None  # The macro verifies the task module and operation.
+        return None if source in OPS_CALLERS[target] else "privileged_operation"
+    if target.startswith("lib/mix/tasks/") and source.startswith("lib/delivest") and source != MAINTENANCE:
+        return "privileged_operation"
     if (target, source) in D12_PORTS:
         return None
     # D11 providers are selected in the application assembly, never from their
@@ -219,6 +238,10 @@ def validate(old):
         if not all(isinstance(row.get(field), str) and row[field].strip()
                    for field in ("consumer", "target", "reason", "owner", "remove_when")):
             raise ValueError(f"incomplete graph exception: {row}")
+        if row["reason"] in {"task_internal", "core_to_web"} or row["consumer"] in {RELEASE, SEED}:
+            for field in ("justification", "target_stage", "review_date", "rejection_example"):
+                if not row.get(field):
+                    raise ValueError(f"unreviewed technical exception ({field}): {row}")
         key = (row["consumer"], row["target"], row["reason"])
         if key in keys:
             raise ValueError(f"duplicate graph exception: {key}")
@@ -240,6 +263,12 @@ def owner(source):
 
 
 def selftest():
+    for target, callers in OPS_CALLERS.items():
+        for caller in callers:
+            assert kind(caller, target) is None
+        for caller in (CLIENT_CART, "lib/delivest/oms.ex"):
+            assert kind(caller, target) == "privileged_operation"
+    assert kind(CLIENT_CART, "lib/mix/tasks/delivest/events.ex") == "privileged_operation"
     for target, caller in D12_PORTS:
         assert kind(caller, target) is None
         assert kind(caller + ".other", target) in {"web_internal", "internal_context"}
@@ -326,6 +355,15 @@ def selftest():
     assert compare(cycle_exceptions([["Fiscal", "Payments"]]), [
         {"consumer": "Fiscal", "target": "Payments", "reason": "context_cycle"}]) == ([], [])
     complete = [{**exception[0], "owner": "payments", "remove_when": "move policy"}]
+    try:
+        validate(complete)
+    except ValueError as exc:
+        assert "unreviewed technical exception" in str(exc)
+    else:
+        raise AssertionError("technical edge without review accepted")
+    complete[0].update(justification="fixture", target_stage="D14", review_date="2027-01-01",
+                       rejection_example="extra occurrence")
+    validate(complete)
     try:
         validate(complete + complete)
     except ValueError:

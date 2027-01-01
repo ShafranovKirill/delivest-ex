@@ -1,11 +1,18 @@
 defmodule Mix.Tasks.Delivest.CrmCommands do
   use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
+  require Delivest.MaintenanceTask
 
   @shortdoc "List and resolve durable CRM commands"
 
   @impl Mix.Task
   def run(args) do
+    Delivest.MaintenanceTask.scoped :crm_commands do
+      run_authorized(args)
+    end
+  end
+
+  defp run_authorized(args) do
     Mix.Task.run("app.start")
 
     {opts, rest, invalid} =

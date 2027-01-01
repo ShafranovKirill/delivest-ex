@@ -4,7 +4,7 @@ defmodule Delivest.Oms.Cart do
 
   alias Delivest.Oms.CartItem
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @type t :: %__MODULE__{}
 

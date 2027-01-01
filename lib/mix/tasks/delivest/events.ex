@@ -1,11 +1,18 @@
 defmodule Mix.Tasks.Delivest.Events do
   use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
+  require Delivest.MaintenanceTask
 
   @shortdoc "List and recover event deliveries"
 
   @impl Mix.Task
   def run(args) do
+    Delivest.MaintenanceTask.scoped :events do
+      run_authorized(args)
+    end
+  end
+
+  defp run_authorized(args) do
     Mix.Task.run("app.start")
 
     {opts, rest, invalid} =

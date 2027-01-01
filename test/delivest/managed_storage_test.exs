@@ -10,6 +10,7 @@ defmodule Delivest.ManagedStorageTest do
   setup do
     old_media = Application.get_env(:delivest, Delivest.Media)
     old_adapter = Application.get_env(:delivest, :managed_storage_http_adapter)
+    old_cleanup = Application.get_env(:delivest, :managed_storage_cleanup_fun)
 
     Application.put_env(
       :delivest,
@@ -27,6 +28,10 @@ defmodule Delivest.ManagedStorageTest do
     on_exit(fn ->
       Application.put_env(:delivest, Delivest.Media, old_media)
       Application.put_env(:delivest, :managed_storage_http_adapter, old_adapter)
+
+      if is_nil(old_cleanup),
+        do: Application.delete_env(:delivest, :managed_storage_cleanup_fun),
+        else: Application.put_env(:delivest, :managed_storage_cleanup_fun, old_cleanup)
     end)
 
     :ok
@@ -49,6 +54,22 @@ defmodule Delivest.ManagedStorageTest do
 
     result = capture_io(&Delivest.Release.check_managed_storage/0)
     assert Jason.decode!(result) == %{"storage_error" => "public_get"}
+  end
+
+  test "private cleanup still runs when public cleanup raises" do
+    owner = self()
+
+    Application.put_env(:delivest, :managed_storage_cleanup_fun, fn bucket, _key ->
+      send(owner, {:cleanup, bucket})
+      if bucket == Delivest.Media.public_bucket(), do: raise("public cleanup failed")
+      :ok
+    end)
+
+    assert %{"public_read" => true} = ManagedStorage.run!()
+    public = Delivest.Media.public_bucket()
+    private = Delivest.Media.private_bucket()
+    assert_received {:cleanup, ^public}
+    assert_received {:cleanup, ^private}
   end
 
   test "managed bootstrap rejects missing stable admin password before migration" do

@@ -18,7 +18,9 @@ config :delivest,
   integration_endpoint: DelivestWeb.Endpoint,
   integration_seo_origin: DelivestWeb.Seo.SeoSite,
   integration_advertising_destination: DelivestWeb.AdvertisingDestination,
-  integration_gettext_backend: DelivestWeb.Gettext
+  integration_gettext_backend: Delivest.Gettext
+
+config :delivest, maintenance_release: Delivest.Release
 
 config :delivest, :catalog_product_rewards_policy, Delivest.Loyalty.ProductPolicy
 

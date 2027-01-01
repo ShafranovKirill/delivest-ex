@@ -28,6 +28,12 @@ defmodule Delivest.Identity do
   @doc "Reloads the current staff permissions and branch grants for a write action."
   defdelegate fresh_staff(id), to: Access
 
+  defdelegate snapshot_put_branch_info(branch_id, attrs, special_hours \\ :preserve),
+    to: Branches,
+    as: :snapshot_put_info
+
+  defdelegate snapshot_save_branch(changeset), to: Branches
+
   defdelegate authorize_scopes(actor, required, phase), to: Access
 
   @doc "Check current write permissions for one branch without loading unrelated grants."

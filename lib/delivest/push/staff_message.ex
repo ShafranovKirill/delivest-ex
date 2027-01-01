@@ -1,5 +1,5 @@
 defmodule Delivest.Push.StaffMessage do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   alias Delivest.Oms.Order
 

@@ -173,13 +173,16 @@ defmodule Delivest.SiteSnapshot do
   def import_franchise(_staff, _archive), do: {:error, :invalid_archive}
 
   defp upload_and_apply(plan, blobs, staff) do
+    # ImportPlan.finish already preflights before S3. Refresh permissions here,
+    # then lock and recheck after S3 without holding row locks over IO.
+    staff = reauthorize!(staff, plan)
+
     case MediaTransfer.upload_blobs(blobs) do
       {:ok, uploaded, keys} ->
         try do
           locked_plan = Apply.lock_targets!(plan)
-          staff = Identity.fresh_staff(staff)
-          authorize_plan!(staff, plan)
-          ImportPlan.preflight!(plan)
+          staff = reauthorize!(staff, locked_plan)
+          ImportPlan.preflight!(locked_plan)
           Apply.apply(locked_plan, uploaded, staff)
           plan
         rescue
@@ -212,6 +215,12 @@ defmodule Delivest.SiteSnapshot do
          (global_catalog? and not Identity.can?(staff, "catalog.global.manage")) do
       throw({:snapshot_abort, :forbidden})
     end
+  end
+
+  defp reauthorize!(staff, plan) do
+    current = Identity.fresh_staff(staff)
+    authorize_plan!(current, plan)
+    current
   end
 
   defp lock! do

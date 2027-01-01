@@ -1,257 +1,5 @@
 [
   {
-    "consumer": "Web",
-    "target": "advertising",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "analytics",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "audit",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "availability",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "couriers",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "delivery",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "delivery_measurement",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "events",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "features",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "fiscal",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "franchise",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "funnel",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "gateway",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "identity",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "instance_backup",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "intake",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "integrations",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "local_time",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "logs",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "loyalty",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "marketing",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "media",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "mobile",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "net",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "notifications",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "oms",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "payments",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "popular",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "pos",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "printing",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "promo",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "public_site",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "push",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "segments",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "site_snapshot",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "Web",
-    "target": "storefront",
-    "reason": "context_cycle",
-    "owner": "Web",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
     "consumer": "advertising",
     "target": "audit",
     "reason": "context_cycle",
@@ -463,13 +211,6 @@
   },
   {
     "consumer": "couriers",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "couriers",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "couriers",
     "target": "audit",
     "reason": "context_cycle",
     "owner": "couriers",
@@ -669,13 +410,6 @@
     "target": "payments",
     "reason": "context_cycle",
     "owner": "fiscal",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "franchise",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "franchise",
     "remove_when": "break cycle or remove direction"
   },
   {
@@ -757,13 +491,6 @@
   },
   {
     "consumer": "identity",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "identity",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "identity",
     "target": "audit",
     "reason": "context_cycle",
     "owner": "identity",
@@ -844,13 +571,6 @@
     "target": "storefront",
     "reason": "context_cycle",
     "owner": "identity",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "instance_backup",
-    "target": "identity",
-    "reason": "context_cycle",
-    "owner": "instance_backup",
     "remove_when": "break cycle or remove direction"
   },
   {
@@ -1145,56 +865,88 @@
     "target": "lib/delivest/instance_backup/maintenance.ex",
     "reason": "internal_context",
     "owner": "application",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Start registered processes or pass Endpoint configuration changes at application boot and reload.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/instance_backup/maintenance.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/application.ex",
     "target": "lib/delivest/logs/buffer.ex",
     "reason": "internal_context",
     "owner": "application",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Start registered processes or pass Endpoint configuration changes at application boot and reload.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/logs/buffer.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/application.ex",
     "target": "lib/delivest/logs/oban_errors.ex",
     "reason": "internal_context",
     "owner": "application",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Start registered processes or pass Endpoint configuration changes at application boot and reload.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/logs/oban_errors.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/application.ex",
     "target": "lib/delivest/storefront/revisions.ex",
     "reason": "internal_context",
     "owner": "application",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Start registered processes or pass Endpoint configuration changes at application boot and reload.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/storefront/revisions.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/application.ex",
     "target": "lib/delivest_web/courier_presence.ex",
     "reason": "core_to_web",
     "owner": "application",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Start registered processes or pass Endpoint configuration changes at application boot and reload.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest_web/courier_presence.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/application.ex",
     "target": "lib/delivest_web/endpoint.ex",
     "reason": "core_to_web",
     "owner": "application",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Start registered processes or pass Endpoint configuration changes at application boot and reload.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest_web/endpoint.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/application.ex",
     "target": "lib/delivest_web/kitchen_presence.ex",
     "reason": "core_to_web",
     "owner": "application",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Start registered processes or pass Endpoint configuration changes at application boot and reload.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest_web/kitchen_presence.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/application.ex",
     "target": "lib/delivest_web/telemetry.ex",
     "reason": "core_to_web",
     "owner": "application",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Start registered processes or pass Endpoint configuration changes at application boot and reload.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest_web/telemetry.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/audit.ex",
@@ -1582,13 +1334,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/couriers/staff_provider.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "couriers",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/delivery.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
@@ -1663,91 +1408,143 @@
     "target": "lib/delivest/franchise/assets.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/franchise/assets.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/franchise/settings.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/franchise/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/franchise/settings_store.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/franchise/settings_store.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/identity/branch/branch_info.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch/branch_info.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/media/file.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/media/file.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/media/thumbnails.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/media/thumbnails.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/net/category.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/category.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/net/product.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/net/product_crm_ids.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product_crm_ids.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/net/product_external_id.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product_external_id.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/net/product_tag.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product_tag.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/example_seed.ex",
     "target": "lib/delivest/net/stock.ex",
     "reason": "internal_context",
     "owner": "example_seed",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Populate the initial branch, assets, catalog and stocks from the bundled example data.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/stock.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/features/configuration.ex",
@@ -1995,13 +1792,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/franchise/settings.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "franchise",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/franchise/settings_store.ex",
     "target": "lib/delivest/storefront/maintenance.ex",
     "reason": "internal_context",
@@ -2079,13 +1869,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/identity/branch.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "identity",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/identity/branch/branch_info.ex",
     "target": "lib/delivest/fiscal/branch_settings.ex",
     "reason": "internal_context",
@@ -2128,13 +1911,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/identity/branch/branch_info.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "identity",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/identity/branch/vk_ads_settings.ex",
     "target": "lib/delivest/integrations/staff_access.ex",
     "reason": "internal_context",
@@ -2170,13 +1946,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/identity/client.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "identity",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/identity/client/address.ex",
     "target": "lib/delivest/geo/normalized_address.ex",
     "reason": "internal_context",
@@ -2191,30 +1960,9 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/identity/role.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "identity",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/identity/roles.ex",
     "target": "lib/delivest/features/registry.ex",
     "reason": "internal_context",
-    "owner": "identity",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/identity/staff.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "identity",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/identity/staff_branch.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
     "owner": "identity",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -3514,32 +3262,37 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/media/config.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "media",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/media/thumbnails.ex",
     "target": "lib/delivest/net/catalogs.ex",
     "reason": "internal_context",
     "owner": "media",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read media ownership and update derivatives for the associated catalog record.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/catalogs.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/media/thumbnails.ex",
     "target": "lib/delivest/net/product.ex",
     "reason": "internal_context",
     "owner": "media",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read media ownership and update derivatives for the associated catalog record.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/media/thumbnails.ex",
     "target": "lib/delivest/net/shared_ownership.ex",
     "reason": "internal_context",
     "owner": "media",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read media ownership and update derivatives for the associated catalog record.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/shared_ownership.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/mobile/campaigns.ex",
@@ -3584,23 +3337,9 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/mobile/registry.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
-    "owner": "mobile",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/mobile/session.ex",
     "target": "lib/delivest/identity/client.ex",
     "reason": "internal_context",
-    "owner": "mobile",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/mobile/sessions.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
     "owner": "mobile",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -3675,13 +3414,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/net/product_external_id.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/net/product_operation_mapping.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
@@ -3710,20 +3442,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/net/product_tag.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/net/product_tags.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/net/public_offers.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
@@ -3748,13 +3466,6 @@
     "consumer": "lib/delivest/net/stops.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/net/tag_icons.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
     "owner": "net",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -3826,13 +3537,6 @@
     "target": "lib/delivest/push/client_subscription.ex",
     "reason": "internal_context",
     "owner": "notifications",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/cart.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "oms",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
@@ -4049,13 +3753,6 @@
     "consumer": "lib/delivest/oms/order_flow.ex",
     "target": "lib/delivest/integrations/crm.ex",
     "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/order_item.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
     "owner": "oms",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -4662,20 +4359,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/promo/dsl/semantics.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "promo",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/promo/dsl/syntax.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "promo",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/promo/first_order.ex",
     "target": "lib/delivest/oms/order.ex",
     "reason": "internal_context",
@@ -4693,20 +4376,6 @@
     "consumer": "lib/delivest/promo/promo_code.ex",
     "target": "lib/delivest/identity/client.ex",
     "reason": "internal_context",
-    "owner": "promo",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/promo/promo_code.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "promo",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/promo/promotion.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
     "owner": "promo",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -4746,13 +4415,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/promo/references.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "promo",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/promo/usage.ex",
     "target": "lib/delivest/oms/order.ex",
     "reason": "internal_context",
@@ -4764,13 +4426,6 @@
     "target": "lib/delivest/oms/order_scopes.ex",
     "reason": "internal_context",
     "owner": "promo",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/public_site.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
-    "owner": "public_site",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
@@ -4833,13 +4488,6 @@
     "consumer": "lib/delivest/push/order_message.ex",
     "target": "lib/delivest/oms/order.ex",
     "reason": "internal_context",
-    "owner": "push",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/push/order_message.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
     "owner": "push",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -4907,13 +4555,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/push/staff_message.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "push",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/push/staff_subscription.ex",
     "target": "lib/delivest/identity/staff.ex",
     "reason": "internal_context",
@@ -4932,35 +4573,55 @@
     "target": "lib/delivest/identity/role_presets.ex",
     "reason": "internal_context",
     "owner": "release",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Host RPC for migrations, role bootstrap and installation configuration.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/role_presets.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/release.ex",
     "target": "lib/delivest/identity/staff.ex",
     "reason": "internal_context",
     "owner": "release",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Host RPC for migrations, role bootstrap and installation configuration.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/staff.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/release.ex",
     "target": "lib/delivest/identity/staffs.ex",
     "reason": "internal_context",
     "owner": "release",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Host RPC for migrations, role bootstrap and installation configuration.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/staffs.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/release.ex",
     "target": "lib/delivest/mobile/registry.ex",
     "reason": "internal_context",
     "owner": "release",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Host RPC for migrations, role bootstrap and installation configuration.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/mobile/registry.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/release.ex",
     "target": "lib/delivest/repo/ui_migration_history.ex",
     "reason": "internal_context",
     "owner": "release",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Host RPC for migrations, role bootstrap and installation configuration.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/repo/ui_migration_history.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/segments.ex",
@@ -5030,385 +4691,517 @@
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/apply.ex",
-    "target": "lib/delivest/delivery/settings.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/apply.ex",
-    "target": "lib/delivest/delivery/zone.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Authorize the live branch for import or export and audit the result.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/apply.ex",
     "target": "lib/delivest/franchise/legal_document.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/apply.ex",
-    "target": "lib/delivest/franchise/settings.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Apply validated section data inside the snapshot transaction. Schedule invalidation and thumbnails after commit.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/franchise/legal_document.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/apply.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/apply.ex",
-    "target": "lib/delivest/identity/branch/branch_info.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Apply validated section data inside the snapshot transaction. Schedule invalidation and thumbnails after commit.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/apply.ex",
     "target": "lib/delivest/integrations/health.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Apply validated section data inside the snapshot transaction. Schedule invalidation and thumbnails after commit.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/health.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/apply.ex",
     "target": "lib/delivest/media/file.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Apply validated section data inside the snapshot transaction. Schedule invalidation and thumbnails after commit.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/media/file.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/apply.ex",
     "target": "lib/delivest/media/thumbnails.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Apply validated section data inside the snapshot transaction. Schedule invalidation and thumbnails after commit.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/media/thumbnails.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/apply.ex",
     "target": "lib/delivest/net/catalogs.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Apply validated section data inside the snapshot transaction. Schedule invalidation and thumbnails after commit.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/catalogs.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/delivery/settings.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/delivery/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/delivery/zone.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/delivery/zone.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/franchise/legal_document.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/franchise/legal_document.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/franchise/settings.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/franchise/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/identity/branch/branch_info.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch/branch_info.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/integrations/dadata/settings.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/dadata/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/integrations/yandex_eda/settings.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yandex_eda/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/integrations/yookassa/settings.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yookassa/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/integrations/zvonok/settings.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/zvonok/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/media/file.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/media/file.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/net/category.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/category.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/net/modifier.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/modifier.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/net/modifier_group.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/modifier_group.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/net/product.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/archive.ex",
     "target": "lib/delivest/net/product_tag.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Decode and validate the approved schema and link set before import.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product_tag.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/branches.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Resolve the target branch and persist validated branch data in the import transaction.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/franchise/legal_document.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/franchise/legal_document.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/franchise/settings.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/franchise/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/media/file.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/media/file.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/net/category.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/category.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/net/modifier.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/modifier.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/net/modifier_group.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/modifier_group.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/net/product.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/net/product_external_id.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product_external_id.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/net/product_modifier_group.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product_modifier_group.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/export.ex",
     "target": "lib/delivest/net/product_tag.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read the authorized section and its linked records for export.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product_tag.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/fields.ex",
     "target": "lib/delivest/delivery/zone.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/fields.ex",
-    "target": "lib/delivest/integrations/dadata/settings.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/fields.ex",
-    "target": "lib/delivest/integrations/yandex_eda/settings.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/fields.ex",
-    "target": "lib/delivest/integrations/yookassa/settings.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/site_snapshot/fields.ex",
-    "target": "lib/delivest/integrations/zvonok/settings.ex",
-    "reason": "internal_context",
-    "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Describe the permitted schemas and fields for each section.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/delivery/zone.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/fields.ex",
     "target": "lib/delivest/media/file.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Describe the permitted schemas and fields for each section.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/media/file.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/fields.ex",
     "target": "lib/delivest/net/category.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Describe the permitted schemas and fields for each section.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/category.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/fields.ex",
     "target": "lib/delivest/net/modifier.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Describe the permitted schemas and fields for each section.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/modifier.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/fields.ex",
     "target": "lib/delivest/net/modifier_group.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Describe the permitted schemas and fields for each section.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/modifier_group.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/fields.ex",
     "target": "lib/delivest/net/product.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Describe the permitted schemas and fields for each section.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/fields.ex",
     "target": "lib/delivest/net/product_tag.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Describe the permitted schemas and fields for each section.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product_tag.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/import_plan.ex",
     "target": "lib/delivest/delivery/zone.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Resolve branch, catalog and zone ownership before upload and recheck after locks.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/delivery/zone.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/import_plan.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Resolve branch, catalog and zone ownership before upload and recheck after locks.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/import_plan.ex",
     "target": "lib/delivest/net/modifier.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Resolve branch, catalog and zone ownership before upload and recheck after locks.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/modifier.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/import_plan.ex",
     "target": "lib/delivest/net/product.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Resolve branch, catalog and zone ownership before upload and recheck after locks.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/site_snapshot/import_plan.ex",
     "target": "lib/delivest/net/product_modifier_group.ex",
     "reason": "internal_context",
     "owner": "site_snapshot",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Resolve branch, catalog and zone ownership before upload and recheck after locks.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product_modifier_group.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/delivest/storefront.ex",
@@ -5540,20 +5333,6 @@
     "consumer": "lib/delivest/storefront/menu_projection.ex",
     "target": "lib/delivest/net/public_offer.ex",
     "reason": "internal_context",
-    "owner": "storefront",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/storefront/menu_projection.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "storefront",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/storefront/menu_projection.ex",
-    "target": "lib/delivest_web/plugs/locale.ex",
-    "reason": "core_to_web",
     "owner": "storefront",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -8274,235 +8053,356 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest_web/telemetry.ex",
-    "target": "lib/delivest/repo.ex",
-    "reason": "web_repo",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/background/dispatcher.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/background/dispatcher.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/background/registry.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/background/registry.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/background/runner.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/background/runner.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/features/gate.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/features/gate.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/fiscal/branch_settings.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/fiscal/branch_settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/identity/branch/vk_ads_settings.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch/vk_ads_settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/identity/branch/ycart_settings.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch/ycart_settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/atol_online/kkt_poller.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/atol_online/kkt_poller.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/channels.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/channels.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/crm/branch_settings.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/crm/branch_settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/crm/catalog_poller.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/crm/catalog_poller.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/crm/silence_poller.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/crm/silence_poller.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/crm/stop_poller.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/crm/stop_poller.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/dadata/poller.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/dadata/poller.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/dadata/settings.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/dadata/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/poller/worker.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/poller/worker.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/rkeeper/poller.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/rkeeper/poller.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/yandex_ads.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yandex_ads.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/yandex_delivery/poller.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yandex_delivery/poller.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/yandex_delivery/settings.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yandex_delivery/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/yandex_eda.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yandex_eda.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/yandex_eda/busy_poller.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yandex_eda/busy_poller.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/yandex_rating/poller.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yandex_rating/poller.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/yookassa/reconciliation.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yookassa/reconciliation.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/yookassa/settings.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/yookassa/settings.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/admin.inventory.ex",
     "target": "lib/delivest/integrations/zvonok.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Read named modules and configuration for staff inventory only. No worker dispatch or feature change.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/zvonok.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/delivest/create_menu.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Seed the initial branch, categories and products from the fixed menu fixture.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/branch.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/delivest/create_menu.ex",
     "target": "lib/delivest/net/category.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Seed the initial branch, categories and products from the fixed menu fixture.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/category.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/delivest/create_menu.ex",
     "target": "lib/delivest/net/product.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Seed the initial branch, categories and products from the fixed menu fixture.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/net/product.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/delivest/crm_commands.ex",
     "target": "lib/delivest/integrations/crm/commands.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "List or resolve a CRM command through its audited recovery API with staff and reason.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/integrations/crm/commands.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/delivest/events.ex",
     "target": "lib/delivest/events/recovery.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "List deliveries or invoke retry or resolve on the named subscriber with staff and reason.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/events/recovery.ex or access from another entrypoint."
   },
   {
     "consumer": "lib/mix/tasks/delivest/seed_roles.ex",
     "target": "lib/delivest/identity/role_presets.ex",
     "reason": "task_internal",
     "owner": "Mix.Tasks",
-    "remove_when": "consumer uses the target context facade or shared policy"
+    "remove_when": "consumer uses the target context facade or shared policy",
+    "justification": "Install the built-in role presets.",
+    "review_date": "2027-01-01",
+    "target_stage": "D14",
+    "rejection_example": "Reject an additional call to lib/delivest/identity/role_presets.ex or access from another entrypoint."
   },
   {
     "consumer": "local_time",
@@ -8516,48 +8416,6 @@
     "target": "identity",
     "reason": "context_cycle",
     "owner": "local_time",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "logs",
-    "target": "advertising",
-    "reason": "context_cycle",
-    "owner": "logs",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "logs",
-    "target": "analytics",
-    "reason": "context_cycle",
-    "owner": "logs",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "logs",
-    "target": "audit",
-    "reason": "context_cycle",
-    "owner": "logs",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "logs",
-    "target": "funnel",
-    "reason": "context_cycle",
-    "owner": "logs",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "logs",
-    "target": "identity",
-    "reason": "context_cycle",
-    "owner": "logs",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "logs",
-    "target": "integrations",
-    "reason": "context_cycle",
-    "owner": "logs",
     "remove_when": "break cycle or remove direction"
   },
   {
@@ -8638,87 +8496,10 @@
     "remove_when": "break cycle or remove direction"
   },
   {
-    "consumer": "marketing",
-    "target": "audit",
-    "reason": "context_cycle",
-    "owner": "marketing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "marketing",
-    "target": "background",
-    "reason": "context_cycle",
-    "owner": "marketing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "marketing",
-    "target": "features",
-    "reason": "context_cycle",
-    "owner": "marketing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "marketing",
-    "target": "identity",
-    "reason": "context_cycle",
-    "owner": "marketing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "marketing",
-    "target": "loyalty",
-    "reason": "context_cycle",
-    "owner": "marketing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "marketing",
-    "target": "notifications",
-    "reason": "context_cycle",
-    "owner": "marketing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "marketing",
-    "target": "oms",
-    "reason": "context_cycle",
-    "owner": "marketing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "marketing",
-    "target": "promo",
-    "reason": "context_cycle",
-    "owner": "marketing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "marketing",
-    "target": "segments",
-    "reason": "context_cycle",
-    "owner": "marketing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "media",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "media",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
     "consumer": "media",
     "target": "net",
     "reason": "context_cycle",
     "owner": "media",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "mobile",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "mobile",
     "remove_when": "break cycle or remove direction"
   },
   {
@@ -8754,13 +8535,6 @@
     "target": "public_site",
     "reason": "context_cycle",
     "owner": "mobile",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "net",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "net",
     "remove_when": "break cycle or remove direction"
   },
   {
@@ -8866,13 +8640,6 @@
     "target": "push",
     "reason": "context_cycle",
     "owner": "notifications",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "oms",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "oms",
     "remove_when": "break cycle or remove direction"
   },
   {
@@ -9135,34 +8902,6 @@
     "remove_when": "break cycle or remove direction"
   },
   {
-    "consumer": "pos",
-    "target": "gateway",
-    "reason": "context_cycle",
-    "owner": "pos",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "pos",
-    "target": "identity",
-    "reason": "context_cycle",
-    "owner": "pos",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "pos",
-    "target": "oms",
-    "reason": "context_cycle",
-    "owner": "pos",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "pos",
-    "target": "payments",
-    "reason": "context_cycle",
-    "owner": "pos",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
     "consumer": "printing",
     "target": "franchise",
     "reason": "context_cycle",
@@ -9202,13 +8941,6 @@
     "target": "public_site",
     "reason": "context_cycle",
     "owner": "printing",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "promo",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "promo",
     "remove_when": "break cycle or remove direction"
   },
   {
@@ -9269,23 +9001,9 @@
   },
   {
     "consumer": "public_site",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "public_site",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "public_site",
     "target": "media",
     "reason": "context_cycle",
     "owner": "public_site",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "push",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "push",
     "remove_when": "break cycle or remove direction"
   },
   {
@@ -9342,97 +9060,6 @@
     "target": "public_site",
     "reason": "context_cycle",
     "owner": "push",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "segments",
-    "target": "audit",
-    "reason": "context_cycle",
-    "owner": "segments",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "segments",
-    "target": "background",
-    "reason": "context_cycle",
-    "owner": "segments",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "segments",
-    "target": "features",
-    "reason": "context_cycle",
-    "owner": "segments",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "segments",
-    "target": "identity",
-    "reason": "context_cycle",
-    "owner": "segments",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "segments",
-    "target": "oms",
-    "reason": "context_cycle",
-    "owner": "segments",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "site_snapshot",
-    "target": "audit",
-    "reason": "context_cycle",
-    "owner": "site_snapshot",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "site_snapshot",
-    "target": "delivery",
-    "reason": "context_cycle",
-    "owner": "site_snapshot",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "site_snapshot",
-    "target": "franchise",
-    "reason": "context_cycle",
-    "owner": "site_snapshot",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "site_snapshot",
-    "target": "identity",
-    "reason": "context_cycle",
-    "owner": "site_snapshot",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "site_snapshot",
-    "target": "integrations",
-    "reason": "context_cycle",
-    "owner": "site_snapshot",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "site_snapshot",
-    "target": "media",
-    "reason": "context_cycle",
-    "owner": "site_snapshot",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "site_snapshot",
-    "target": "net",
-    "reason": "context_cycle",
-    "owner": "site_snapshot",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "storefront",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "storefront",
     "remove_when": "break cycle or remove direction"
   },
   {

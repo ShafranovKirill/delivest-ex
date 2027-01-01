@@ -38,15 +38,6 @@ defmodule Delivest.SiteSnapshot.Fields do
 
   @branch_integration_fields ~w(crm fiscal printing channels yandex_delivery ycart_settings vk_ads)a
 
-  @global_integrations [
-    {"yookassa", Delivest.Integrations.Yookassa.Settings, ~w(shop_id secret_key webhook_token)a},
-    {"zvonok", Delivest.Integrations.Zvonok.Settings,
-     ~w(public_key campaign_id webhook_token enabled dev_skip_calls login_call_mode)a},
-    {"dadata", Delivest.Integrations.Dadata.Settings, ~w(api_key enabled)a},
-    {"yandex_eda", Delivest.Integrations.YandexEda.Settings,
-     ~w(partner_name push_client_id push_client_secret)a}
-  ]
-
   def sections, do: @sections
 
   def frontpad_catalog_types,
@@ -83,7 +74,7 @@ defmodule Delivest.SiteSnapshot.Fields do
     |> Map.put("zones", Delivest.Delivery.Zone)
   end
 
-  def global_integrations, do: @global_integrations
+  def global_integrations, do: Delivest.Integrations.snapshot_global_integrations()
 
   def fields(nil, _keys), do: %{}
 

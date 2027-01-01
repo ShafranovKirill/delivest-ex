@@ -1,5 +1,5 @@
 defmodule Delivest.Push.OrderMessage do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   alias Delivest.Oms.Order
 
@@ -69,7 +69,7 @@ defmodule Delivest.Push.OrderMessage do
   defp quoted(title), do: "«#{title}»"
 
   defp localized(nil, fun), do: fun.()
-  defp localized(locale, fun), do: Gettext.with_locale(DelivestWeb.Gettext, locale, fun)
+  defp localized(locale, fun), do: Gettext.with_locale(Delivest.Gettext, locale, fun)
 
   defp message(order, body, url) do
     settings = Franchise.get_settings()

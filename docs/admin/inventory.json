@@ -22555,7 +22555,7 @@
       "in_flight_obligation": "Advisory single-flight and revision-conditional publication prevent stale clean snapshots without locking order writes during calculation",
       "on_disable": "No optional feature disable callback; dirty or missing history falls back to source queries",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:207",
+      "source": "config/config.exs:209",
       "worker_process": "Delivest.Analytics.SalesCacheWorker"
     },
     {
@@ -22567,7 +22567,7 @@
       "in_flight_obligation": "Due schedule may already have Runner job; Runner checkpoint cancels disabled generation",
       "on_disable": "Feature.disable triggers Background.feature_changed; dispatcher skips disabled scope",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:204",
+      "source": "config/config.exs:206",
       "worker_process": "Delivest.Background.Dispatcher"
     },
     {
@@ -22579,7 +22579,7 @@
       "in_flight_obligation": "Open orders are checked once per stage; closing takes priority when the shift has ended",
       "on_disable": "Disabled branches stop scheduling; queued checks revalidate settings",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:191",
+      "source": "config/config.exs:193",
       "worker_process": "Delivest.Integrations.Frontpad.ReconciliationScheduler"
     },
     {
@@ -22591,7 +22591,7 @@
       "in_flight_obligation": "Pending fiscal receipts remain independent obligations",
       "on_disable": "Mode change removes future target",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:201",
+      "source": "config/config.exs:203",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -22603,7 +22603,7 @@
       "in_flight_obligation": "Partial Frontpad catalog refresh must preserve previous snapshot/issue state until next result",
       "on_disable": "Provider change removes future target",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:196",
+      "source": "config/config.exs:198",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -22615,7 +22615,7 @@
       "in_flight_obligation": "Alert is persisted diagnostic state; accepted orders remain separate provider obligations",
       "on_disable": "Provider change removes future target",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:197",
+      "source": "config/config.exs:199",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -22627,7 +22627,7 @@
       "in_flight_obligation": "Cleared local stop state and other-provider sync results are committed operations; pending Frontpad refresh remains separate",
       "on_disable": "Frontpad stop sync off clears local stop state; active Frontpad handled by separate refresh job",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:193",
+      "source": "config/config.exs:195",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -22639,7 +22639,7 @@
       "in_flight_obligation": "No business transaction in poll; cached health may become stale",
       "on_disable": "Disabled settings skip external call",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:202",
+      "source": "config/config.exs:204",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -22651,7 +22651,7 @@
       "in_flight_obligation": "Already sent orders still require status reconciliation by child PollWorker",
       "on_disable": "Inactive branch removes future target but queued PollWorker remains",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:199",
+      "source": "config/config.exs:201",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -22663,7 +22663,7 @@
       "in_flight_obligation": "Existing delivery claim must reconcile externally before terminal state",
       "on_disable": "Inactive branch drops from future target list",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:198",
+      "source": "config/config.exs:200",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -22675,7 +22675,7 @@
       "in_flight_obligation": "Existing aggregator busy state can persist remotely until explicitly changed",
       "on_disable": "Unconfigured branch skips external call",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:200",
+      "source": "config/config.exs:202",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -22687,7 +22687,7 @@
       "in_flight_obligation": "Pending payment/refund outcome must reconcile by provider ID",
       "on_disable": "Missing config removes future target; existing reconciliation job may retry",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:203",
+      "source": "config/config.exs:205",
       "worker_process": "Delivest.Integrations.Poller.Worker"
     },
     {
@@ -22699,7 +22699,7 @@
       "in_flight_obligation": "Children recheck configuration before external request; no historical conversion backfill",
       "on_disable": "Disabled costs skip import scheduling; retention continues",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:206",
+      "source": "config/config.exs:208",
       "worker_process": "Delivest.Integrations.YandexAds.ScheduleWorker"
     },
     {
@@ -22711,7 +22711,7 @@
       "in_flight_obligation": "Queued expiry notices/deliveries must finish or record skipped/expired; no silent deletion",
       "on_disable": "No feature disable callback",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:192",
+      "source": "config/config.exs:194",
       "worker_process": "Delivest.Loyalty.ExpiryNoticeWorker"
     },
     {
@@ -22723,7 +22723,7 @@
       "in_flight_obligation": "DailyRun and active Oban job are reconciled; avoid duplicate local-day operation",
       "on_disable": "Removed registry task prevents new run, existing DailyJob still resolves key",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:189",
+      "source": "config/config.exs:191",
       "worker_process": "Delivest.Maintenance.DispatchWorker"
     },
     {
@@ -22735,7 +22735,7 @@
       "in_flight_obligation": "Already queued send/ready jobs recheck order state; accepted order still needs kitchen outcome",
       "on_disable": "No feature disable callback",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:194",
+      "source": "config/config.exs:196",
       "worker_process": "Delivest.Oms.Kitchen.DispatchWorker"
     },
     {
@@ -22747,7 +22747,7 @@
       "in_flight_obligation": "Preorders, active payment attempts and centrally managed orders retain their lifecycle",
       "on_disable": "No feature disable callback",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:190",
+      "source": "config/config.exs:192",
       "worker_process": "Delivest.Oms.Workers.StaleOrderWorker"
     },
     {
@@ -22759,7 +22759,7 @@
       "in_flight_obligation": "Submitted payment must retain pending state and reconcile when connection returns",
       "on_disable": "Unconfigured path skips new poll, no cancellation callback",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:195",
+      "source": "config/config.exs:197",
       "worker_process": "Delivest.Payments.Online.PollWorker"
     },
     {
@@ -22771,7 +22771,7 @@
       "in_flight_obligation": "Previously published popular entries persist until refresh/explicit setting change",
       "on_disable": "No feature disable callback",
       "producer_scheduler": "Oban cron at config/config.exs",
-      "source": "config/config.exs:205",
+      "source": "config/config.exs:207",
       "worker_process": "Delivest.Popular.RefreshWorker"
     },
     {
@@ -23333,7 +23333,7 @@
       "in_flight_obligation": "Pruning already committed cannot be undone; queued run should complete or retry",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "config/config.exs:149 via DispatchWorker"
+        "config/config.exs:151 via DispatchWorker"
       ],
       "source": "lib/delivest/logs/prune_worker.ex",
       "worker_process": "Delivest.Logs.PruneWorker"
@@ -23347,7 +23347,7 @@
       "in_flight_obligation": "Already accrued points retain ledger history; expiration run may snooze until due entries settle",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "config/config.exs:142 via DispatchWorker"
+        "config/config.exs:144 via DispatchWorker"
       ],
       "source": "lib/delivest/loyalty/expire_worker.ex",
       "worker_process": "Delivest.Loyalty.ExpireWorker"
@@ -23417,7 +23417,7 @@
       "in_flight_obligation": "Already enqueued thumbnail jobs complete independently; source files remain",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "config/config.exs:156 via DispatchWorker"
+        "config/config.exs:158 via DispatchWorker"
       ],
       "source": "lib/delivest/media/workers/thumbnail_backfill_worker.ex",
       "worker_process": "Delivest.Media.Workers.ThumbnailBackfillWorker"
@@ -23529,7 +23529,7 @@
       "in_flight_obligation": "Existing kitchen jobs need replacement/reconciliation after replan",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "lib/delivest/identity/branches.ex:554"
+        "lib/delivest/identity/branches.ex:577"
       ],
       "source": "lib/delivest/oms/kitchen/replan_branch_worker.ex",
       "worker_process": "Delivest.Oms.Kitchen.ReplanBranchWorker"
@@ -23557,7 +23557,7 @@
       "in_flight_obligation": "Deletion is irreversible; active checkout must be excluded by query and transaction",
       "on_disable": "No feature disable callback",
       "producer_scheduler": [
-        "config/config.exs:135 via DispatchWorker"
+        "config/config.exs:137 via DispatchWorker"
       ],
       "source": "lib/delivest/oms/workers/cart_cleanup_worker.ex",
       "worker_process": "Delivest.Oms.Workers.CartCleanupWorker"

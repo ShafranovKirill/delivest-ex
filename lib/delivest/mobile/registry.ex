@@ -8,7 +8,7 @@ defmodule Delivest.Mobile.Registry do
   @registry_lock 78_410_991
 
   def trusted_domains do
-    endpoint = Application.get_env(:delivest, DelivestWeb.Endpoint, [])[:url] || []
+    endpoint = Delivest.EndpointAdapter.url()
     hosts = Enum.map(PublicSite.origins(), &URI.parse(&1).host)
 
     [endpoint[:host] | hosts]

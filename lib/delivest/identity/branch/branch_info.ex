@@ -17,7 +17,7 @@ defmodule Delivest.Identity.Branch.BranchInfo do
   alias Delivest.Oms.OrderTiming.Settings, as: TimingSettings
   alias Delivest.Identity
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @type t :: %__MODULE__{}
   @order_clock ~r/\A(?:[01]\d|2[0-3]):[0-5]\d\z/

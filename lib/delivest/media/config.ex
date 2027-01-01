@@ -1,5 +1,5 @@
 defmodule Delivest.Media.Config do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @mb 1024 * 1024
 

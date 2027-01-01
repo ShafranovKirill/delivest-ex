@@ -1,11 +1,18 @@
 defmodule Mix.Tasks.Api.Check do
   use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
+  require Delivest.MaintenanceTask
 
   @shortdoc "Compare HTTP API routes with the OpenAPI contract and gap baseline"
 
   @impl Mix.Task
   def run(args) do
+    Delivest.MaintenanceTask.scoped :api_check do
+      run_authorized(args)
+    end
+  end
+
+  defp run_authorized(args) do
     {opts, rest} = OptionParser.parse!(args, strict: [write_baseline: :boolean])
 
     if rest != [], do: Mix.raise("Usage: mix api.check [--write-baseline]")

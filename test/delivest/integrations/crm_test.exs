@@ -587,7 +587,7 @@ defmodule Delivest.Integrations.CrmTest do
 
   test "closed-shift notice names the branch in the operator's locale" do
     message =
-      Gettext.with_locale(DelivestWeb.Gettext, "ru", fn ->
+      Gettext.with_locale(Delivest.Gettext, "ru", fn ->
         Delivest.Integrations.Crm.SyncState.cash_closed_alert("Ковров")
       end)
 

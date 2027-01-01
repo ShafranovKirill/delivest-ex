@@ -4,7 +4,7 @@ defmodule Delivest.Identity.Staff do
   alias Delivest.Identity.{Role, StaffBranch}
   alias Delivest.Identity.Branch
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @type t :: %__MODULE__{}
 

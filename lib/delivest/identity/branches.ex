@@ -27,6 +27,29 @@ defmodule Delivest.Identity.Branches do
   @branch_info_fields ~w(address city latitude longitude phone_number delivery_time manual_rating timezone working_hours vk_url whatsapp_url instagram_url fulfillment kitchen maintenance_enabled)
   @timing_fields ~w(mode travel_minutes kitchen_minutes packing_minutes category_minutes product_minutes)
 
+  @doc "Store validated branch information inside a snapshot import transaction."
+  def snapshot_put_info(branch_id, attrs, special_hours \\ :preserve) do
+    if not Repo.in_transaction?(),
+      do: raise(ArgumentError, "snapshot branch requires a transaction")
+
+    current = Repo.get_by(BranchInfo, branch_id: branch_id) || %BranchInfo{branch_id: branch_id}
+    changes = BranchInfo.changeset(current, attrs)
+
+    changes =
+      if special_hours == :preserve,
+        do: changes,
+        else: Ecto.Changeset.put_change(changes, :special_hours, special_hours)
+
+    Repo.insert_or_update(changes)
+  end
+
+  def snapshot_save_branch(%Ecto.Changeset{data: %Branch{}} = changeset) do
+    if not Repo.in_transaction?(),
+      do: raise(ArgumentError, "snapshot branch requires a transaction")
+
+    Repo.insert_or_update(changeset)
+  end
+
   @spec list_branch_for_staff(Delivest.Identity.Staff.t(), keyword()) :: [Branch.t()]
   def list_branch_for_staff(staff, opts \\ []) do
     current = Access.fresh_staff(staff)
