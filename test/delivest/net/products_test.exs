@@ -4,7 +4,6 @@ defmodule Delivest.Net.ProductsTest do
   import Delivest.Factory
 
   alias Delivest.Net
-  alias Delivest.Net.Catalogs
   alias Delivest.Net.Product
   alias Delivest.Identity.Branch
   alias Delivest.Relations
@@ -327,7 +326,7 @@ defmodule Delivest.Net.ProductsTest do
         Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
 
         assert {:ok, [%{products: [%{id: id, name: "Old", price: 100}]}]} =
-                 Catalogs.get_menu_for_branch(branch.id)
+                 Delivest.Storefront.get_menu_for_branch(branch.id)
 
         assert id == product.id
       end)
@@ -344,7 +343,7 @@ defmodule Delivest.Net.ProductsTest do
         assert Repo.get!(Branch, branch.id).catalog_version > versions[branch.id]
 
         assert {:ok, [%{products: [%{id: id, name: "New", price: 125}]}]} =
-                 Catalogs.get_menu_for_branch(branch.id)
+                 Delivest.Storefront.get_menu_for_branch(branch.id)
 
         assert id == product.id
       end)

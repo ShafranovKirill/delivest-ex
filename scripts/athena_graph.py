@@ -36,6 +36,9 @@ def kind(source, target):
         return None
     src = source.split("/")[2].split(".")[0]
     dst = target.split("/")[2].split(".")[0]
+    # D05 also covers top-level facades, which internal_context normally allows.
+    if src in {"net", "menu_cache"} and dst in {"popular", "popular_selection", "storefront"}:
+        return "catalog_composition"
     return "internal_context" if src != dst and target.count("/") > 2 else None
 
 
@@ -148,6 +151,10 @@ def owner(source):
 
 
 def selftest():
+    for source in ("net.ex", "net/catalogs.ex", "net/public_offers.ex", "menu_cache.ex"):
+        for target in ("popular.ex", "popular_selection.ex", "storefront.ex", "storefront/menu.ex"):
+            assert kind("lib/delivest/" + source, "lib/delivest/" + target) == "catalog_composition"
+    assert kind("lib/delivest/storefront/menu.ex", "lib/delivest/popular_selection.ex") is None
     a = ("lib/delivest/payments.ex", "lib/delivest_web/components/staff/pagination_policy.ex", "core_to_web")
     b = ("lib/delivest/fiscal.ex", "lib/delivest_web/components/staff/pagination_policy.ex", "core_to_web")
     exception = [{"consumer": a[0], "target": a[1], "reason": a[2]}]

@@ -1,10 +1,11 @@
 defmodule Delivest.Popular.Read do
-  @moduledoc "Branch settings and ordered manual selections shared by Popular and Net."
+  @moduledoc "Branch settings and ordered manual selections for the Popular editor."
 
   import Ecto.Query
 
   alias Delivest.Popular.{Entry, Settings}
-  alias Delivest.{Relations, Repo}
+  alias Delivest.Popular.Read.Selection
+  alias Delivest.Repo
 
   def get_settings(branch_id),
     do: Repo.get_by(Settings, branch_id: branch_id) || %Settings{branch_id: branch_id}
@@ -13,24 +14,12 @@ defmodule Delivest.Popular.Read do
     Repo.exists?(from s in Settings, where: s.branch_id == ^branch_id and s.mode == :manual)
   end
 
-  def list_product_ids(branch_id) do
-    branch_id
-    |> ordered_entries()
-    |> select([e], e.product_id)
-    |> Repo.all()
-  end
-
-  def list_product_ids(branch_id, ids) do
-    branch_id
-    |> ordered_entries()
-    |> where([e], e.product_id in ^ids)
-    |> select([e], e.product_id)
-    |> Repo.all()
-  end
+  defdelegate list_product_ids(branch_id), to: Selection
+  defdelegate list_product_ids(branch_id, ids), to: Selection
 
   def list_entries(branch_id) do
     branch_id
-    |> ordered_entries()
+    |> Selection.ordered_entries()
     |> Repo.all()
     |> entries()
   end
@@ -42,13 +31,6 @@ defmodule Delivest.Popular.Read do
       |> Map.update!(:updated_at, &DateTime.from_naive!(&1, "Etc/UTC"))
       |> then(&struct(Entry, &1))
     end)
-  end
-
-  defp ordered_entries(branch_id) do
-    from(e in subquery(Relations.link_query(:popular_products)),
-      where: e.branch_id == ^branch_id,
-      order_by: [asc: e.position, asc: e.inserted_at, asc: e.id]
-    )
   end
 end
 
@@ -62,7 +44,6 @@ defmodule Delivest.Popular do
   """
 
   alias Delivest.{Analytics, Audit, Identity, Net, Repo}
-  alias Delivest.Net.Catalogs
   alias Delivest.Popular.{Read, Settings}
   alias Delivest.Relations
 
@@ -84,7 +65,7 @@ defmodule Delivest.Popular do
           settings =
             if refresh_on_update?(old, settings), do: refresh_snapshot!(settings), else: settings
 
-          if old != settings, do: Catalogs.clear_menu_cache(branch_id)
+          if old != settings, do: Net.catalog_changed(branch_id)
           settings
 
         {:error, changeset} ->
@@ -112,7 +93,7 @@ defmodule Delivest.Popular do
     if settings.mode == :auto and
          (force? or Delivest.Popular.RefreshWorker.due?(settings, DateTime.utc_now())) do
       refreshed = refresh_snapshot!(settings)
-      if refreshed != settings, do: Catalogs.clear_menu_cache(branch_id)
+      if refreshed != settings, do: Net.catalog_changed(branch_id)
       refreshed
     else
       settings
@@ -283,6 +264,6 @@ defmodule Delivest.Popular do
   end
 
   defp invalidate_changes({count, nil}, branch_id) do
-    if count > 0, do: Catalogs.clear_menu_cache(branch_id)
+    if count > 0, do: Net.catalog_changed(branch_id)
   end
 end

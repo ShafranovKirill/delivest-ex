@@ -481,12 +481,12 @@ defmodule DelivestWeb.Client.StorefrontSectionsTest do
       until: future
     })
 
-    snapshot = Delivest.Net.PublicOffers.stop_snapshot(branch.id)
+    snapshot = Delivest.Storefront.PublicOffers.stop_snapshot(branch.id)
     assert MapSet.member?(snapshot.products, product.id)
     refute MapSet.member?(snapshot.modifiers, modifier.id)
     assert snapshot.boundary == future
 
-    other_snapshot = Delivest.Net.PublicOffers.stop_snapshot(other.id)
+    other_snapshot = Delivest.Storefront.PublicOffers.stop_snapshot(other.id)
     refute MapSet.member?(other_snapshot.products, product.id)
     assert MapSet.member?(other_snapshot.modifiers, modifier.id)
   end

@@ -22,6 +22,43 @@ defmodule DelivestWeb.Client.PublicProductTest do
     %{staff: staff, branch: branch, category: category, product: product}
   end
 
+  test "auto snapshot filters missing products and agrees with cached, fresh and direct JSON",
+       ctx do
+    Repo.insert!(%Delivest.Popular.Settings{
+      branch_id: ctx.branch.id,
+      mode: :auto,
+      auto_product_ids: [Ecto.UUID.generate(), ctx.product.id],
+      show_in_menu: true,
+      show_in_cart: true
+    })
+
+    assert {:ok, fresh} = Delivest.Storefront.PublicOffers.menu_fresh(ctx.branch.id)
+    assert {:ok, ^fresh} = Delivest.Storefront.menu(ctx.branch.id)
+    assert [category] = Net.base_menu(ctx.branch.id)
+    assert category.id == ctx.category.id
+
+    for {locale, label} <- [{"ru", "Популярное"}, {"en", "Popular"}] do
+      menu =
+        build_conn()
+        |> put_req_header("accept-language", locale)
+        |> get(~p"/client/branches/#{ctx.branch.id}/menu")
+        |> json_response(200)
+
+      assert [popular, regular] = menu["data"]
+      assert popular["id"] == "00000000-0000-4000-8000-000000000001"
+      assert popular["name"] == label
+      assert [%{"popular" => true} = card] = popular["products"]
+      assert regular["products"] == [card]
+
+      direct =
+        build_conn()
+        |> get("/client/branches/#{ctx.branch.id}/products/#{ctx.product.slug}")
+        |> json_response(200)
+
+      assert direct["data"] == card
+    end
+  end
+
   test "point reads by UUID and slug match the menu projection including promo/rewards/stops",
        ctx do
     insert_promotion(ctx.branch.id, rules: ~s(then price "direct-product" 90))
@@ -49,11 +86,18 @@ defmodule DelivestWeb.Client.PublicProductTest do
     end
 
     Repo.update!(Ecto.Changeset.change(ctx.category, is_active: false))
-    assert {:error, :not_found} = PublicOffers.product(ctx.branch.id, ctx.product.id)
+
+    assert {:error, :not_found} =
+             Delivest.Storefront.PublicOffers.product(ctx.branch.id, ctx.product.id)
+
     Repo.update!(Ecto.Changeset.change(ctx.category, is_active: true))
     Repo.update!(Ecto.Changeset.change(ctx.product, deleted_at: DateTime.utc_now(:second)))
-    assert {:error, :not_found} = PublicOffers.product(ctx.branch.id, ctx.product.id)
-    assert {:error, :not_found} = PublicOffers.product("not-uuid", ctx.product.id)
+
+    assert {:error, :not_found} =
+             Delivest.Storefront.PublicOffers.product(ctx.branch.id, ctx.product.id)
+
+    assert {:error, :not_found} =
+             Delivest.Storefront.PublicOffers.product("not-uuid", ctx.product.id)
   end
 
   test "point loading remains bounded as unrelated catalog grows", ctx do
@@ -81,13 +125,13 @@ defmodule DelivestWeb.Client.PublicProductTest do
 
     Cachex.del(:branch_cache, ctx.branch.id)
     Cachex.clear(:promo_cache)
-    assert {:ok, _} = PublicOffers.product(ctx.branch.id, ctx.product.id)
+    assert {:ok, _} = Delivest.Storefront.PublicOffers.product(ctx.branch.id, ctx.product.id)
     {before, before_gates} = query_rows([], [])
     for _ <- 1..220, do: insert_branch_product(ctx.branch.id, category_id: ctx.category.id)
     query_rows([], [])
     Cachex.del(:branch_cache, ctx.branch.id)
     Cachex.clear(:promo_cache)
-    assert {:ok, _} = PublicOffers.product(ctx.branch.id, ctx.product.id)
+    assert {:ok, _} = Delivest.Storefront.PublicOffers.product(ctx.branch.id, ctx.product.id)
     {after_growth, after_gates} = query_rows([], [])
     assert Enum.sum(after_growth) <= Enum.sum(before)
     assert length(after_growth) <= length(before)
@@ -137,7 +181,7 @@ defmodule DelivestWeb.Client.PublicProductTest do
   test "feed is unavailable while integration is disabled and XML uses immutable offer identity",
        ctx do
     assert get(ctx.conn, "/seo/branches/#{ctx.branch.slug}/catalog.xml") |> response(404)
-    {:ok, offer} = PublicOffers.product(ctx.branch.id, ctx.product.id)
+    {:ok, offer} = Delivest.Storefront.PublicOffers.product(ctx.branch.id, ctx.product.id)
 
     xml =
       DelivestWeb.Seo.CatalogController.offer_xml(ctx.branch, ctx.category.id, offer)
@@ -211,7 +255,7 @@ defmodule DelivestWeb.Client.PublicProductTest do
 
     Repo.insert!(%ProductModifierGroup{group_id: group.id, product_id: ctx.product.id})
     Repo.insert!(%ModifierStop{branch_id: ctx.branch.id, modifier_id: modifier.id})
-    {:ok, offer} = PublicOffers.product(ctx.branch.id, ctx.product.id)
+    {:ok, offer} = Delivest.Storefront.PublicOffers.product(ctx.branch.id, ctx.product.id)
     assert [%{min: 1, modifiers: [%{stopped: true}]}] = offer.modifier_groups
     refute PublicOffers.purchasable?(offer)
 

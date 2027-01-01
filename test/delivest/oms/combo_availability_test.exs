@@ -92,7 +92,7 @@ defmodule Delivest.Oms.ComboAvailabilityTest do
     ctx.component_category |> Category.changeset(%{is_active: false}) |> Repo.update!()
     assert {:error, _} = Carts.add_item(ctx.cart.id, ctx.combo.id, 1, [ctx.choice.id])
 
-    assert {:ok, categories} = PublicOffers.menu_fresh(ctx.branch.id)
+    assert {:ok, categories} = Delivest.Storefront.PublicOffers.menu_fresh(ctx.branch.id)
     offer = categories |> Enum.flat_map(& &1.products) |> Enum.find(&(&1.id == ctx.combo.id))
     assert [%{modifiers: [%{stopped: true}]}] = offer.modifier_groups
     refute PublicOffers.purchasable?(offer)
@@ -114,7 +114,7 @@ defmodule Delivest.Oms.ComboAvailabilityTest do
     assert {:ok, _} = Stops.stop(staff, ctx.branch.id, ctx.component, :until_resumed)
 
     for {branch, stopped?} <- [{ctx.branch, true}, {other, false}] do
-      assert {:ok, card} = PublicOffers.product(branch.id, ctx.combo.id)
+      assert {:ok, card} = Delivest.Storefront.PublicOffers.product(branch.id, ctx.combo.id)
       assert card.stopped == stopped?
 
       stale = if stopped?, do: [], else: [%{product_id: ctx.component.id, until: nil}]
@@ -123,8 +123,10 @@ defmodule Delivest.Oms.ComboAvailabilityTest do
       assert Stops.stopped?(branch.id, ctx.component.id) != stopped?
 
       snapshot = PublicOffers.stop_snapshot(branch.id)
-      assert {:ok, menu} = PublicOffers.menu_fresh(branch.id)
-      assert {:ok, known} = PublicOffers.menu_fresh_known_active(branch.id, snapshot)
+      assert {:ok, menu} = Delivest.Storefront.PublicOffers.menu_fresh(branch.id)
+
+      assert {:ok, known} =
+               Delivest.Storefront.PublicOffers.menu_fresh_known_active(branch.id, snapshot)
 
       for categories <- [menu, known] do
         offers = Enum.flat_map(categories, & &1.products)
@@ -147,7 +149,7 @@ defmodule Delivest.Oms.ComboAvailabilityTest do
     staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
     assert {:ok, _} = Stops.stop(staff, ctx.branch.id, ctx.component, :until_resumed)
 
-    assert {:ok, categories} = PublicOffers.menu_fresh(ctx.branch.id)
+    assert {:ok, categories} = Delivest.Storefront.PublicOffers.menu_fresh(ctx.branch.id)
     offer = categories |> Enum.flat_map(& &1.products) |> Enum.find(&(&1.id == ctx.combo.id))
     assert [%{modifiers: [%{stopped: true}]}] = offer.modifier_groups
     refute PublicOffers.purchasable?(offer)
@@ -178,9 +180,11 @@ defmodule Delivest.Oms.ComboAvailabilityTest do
 
     Cachex.del(:branch_cache, ctx.branch.id)
 
-    assert {:ok, categories} = PublicOffers.menu_fresh(ctx.branch.id)
+    assert {:ok, categories} = Delivest.Storefront.PublicOffers.menu_fresh(ctx.branch.id)
     refute Enum.any?(Enum.flat_map(categories, & &1.products), &(&1.id == ctx.combo.id))
-    assert {:error, :not_found} = PublicOffers.product(ctx.branch.id, ctx.combo.id)
+
+    assert {:error, :not_found} =
+             Delivest.Storefront.PublicOffers.product(ctx.branch.id, ctx.combo.id)
 
     cart = Carts.get_cart_by_id(ctx.cart.id, force: true)
 

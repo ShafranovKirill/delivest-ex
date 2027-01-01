@@ -30,6 +30,7 @@ defmodule Delivest.Net do
     ProductCopier,
     Products,
     ProductTags,
+    PublicOffers,
     StaffCatalog,
     Stocks
   }
@@ -173,7 +174,29 @@ defmodule Delivest.Net do
   defdelegate delete_product_tag(staff, tag), to: ProductTags, as: :delete_tag
   defdelegate product_tag_icon_url(tag), to: ProductTags, as: :icon_url
 
-  defdelegate get_menu_for_branch(branch_id), to: Catalogs
+  defdelegate active_offer_branch(branch_id), to: PublicOffers, as: :active_branch
+
+  defdelegate active_public_offer_branch_fresh(branch_id),
+    to: PublicOffers,
+    as: :active_branch_fresh
+
+  defdelegate public_offer_stop_snapshot(branch_id), to: PublicOffers, as: :stop_snapshot
+  defdelegate base_public_offer_product(branch_id, key), to: PublicOffers, as: :base_product
+
+  defdelegate base_public_offer_category_preview(branch_id, category_id),
+    to: PublicOffers,
+    as: :base_category_preview
+
+  defdelegate base_public_offer_batches(branch_id), to: PublicOffers, as: :base_batches
+  defdelegate decorate_public_offers(categories, branch_id), to: PublicOffers, as: :decorate
+
+  defdelegate decorate_public_offers(categories, branch_id, fresh?, snapshot),
+    to: PublicOffers,
+    as: :decorate
+
+  defdelegate base_menu(branch_id), to: Catalogs
+  defdelegate catalog_version(branch_id), to: Catalogs
+  defdelegate catalog_changed(branch_id), to: Catalogs
 
   def get_branch_product(branch_id, id, opts \\ []),
     do: Delivest.Net.BranchScope.fetch(Delivest.Net.Product, branch_id, id, opts)

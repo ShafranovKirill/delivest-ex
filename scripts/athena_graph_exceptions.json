@@ -5019,13 +5019,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/popular.ex",
-    "target": "lib/delivest/net/catalogs.ex",
-    "reason": "internal_context",
-    "owner": "popular",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/popular/settings.ex",
     "target": "lib/delivest/identity/branch.ex",
     "reason": "internal_context",
@@ -5979,13 +5972,6 @@
   },
   {
     "consumer": "lib/delivest/storefront.ex",
-    "target": "lib/delivest/net/public_offers.ex",
-    "reason": "internal_context",
-    "owner": "storefront",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/storefront.ex",
     "target": "lib/delivest/net/stocks.ex",
     "reason": "internal_context",
     "owner": "storefront",
@@ -6455,13 +6441,6 @@
   },
   {
     "consumer": "lib/delivest_web/controllers/client/menu/menu_controller.ex",
-    "target": "lib/delivest/net/public_offers.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/controllers/client/menu/menu_controller.ex",
     "target": "lib/delivest/storefront/menu_projection.ex",
     "reason": "web_internal",
     "owner": "Web",
@@ -6470,13 +6449,6 @@
   {
     "consumer": "lib/delivest_web/controllers/client/menu/menu_json.ex",
     "target": "lib/delivest/storefront/menu_projection.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/controllers/client/menu/product_controller.ex",
-    "target": "lib/delivest/net/public_offers.ex",
     "reason": "web_internal",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -8170,13 +8142,6 @@
   },
   {
     "consumer": "lib/delivest_web/live/staff/order_live/order_form.ex",
-    "target": "lib/delivest/net/catalogs.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/order_live/order_form.ex",
     "target": "lib/delivest/net/modifiers.ex",
     "reason": "web_internal",
     "owner": "Web",
@@ -8269,13 +8234,6 @@
   {
     "consumer": "lib/delivest_web/live/staff/order_live/status_errors.ex",
     "target": "lib/delivest/oms/order.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/live/staff/pos_live/index.ex",
-    "target": "lib/delivest/net/catalogs.ex",
     "reason": "web_internal",
     "owner": "Web",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -9410,13 +9368,6 @@
   {
     "consumer": "net",
     "target": "media",
-    "reason": "context_cycle",
-    "owner": "net",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "net",
-    "target": "popular",
     "reason": "context_cycle",
     "owner": "net",
     "remove_when": "break cycle or remove direction"

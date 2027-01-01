@@ -2,7 +2,7 @@ defmodule DelivestWeb.Client.Menu.ProductController do
   use DelivestWeb, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias Delivest.Net.PublicOffers
+  alias Delivest.Storefront
   alias DelivestWeb.Helpers.ApiError
   alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
   alias DelivestWeb.Schemas.MenuSchemas.ProductResponse
@@ -24,7 +24,7 @@ defmodule DelivestWeb.Client.Menu.ProductController do
   )
 
   def show(conn, %{"branch_id" => branch_id, "product_key" => key}) do
-    case PublicOffers.product(branch_id, key) do
+    case Storefront.product(branch_id, key) do
       {:ok, product} ->
         conn |> put_resp_header("cache-control", "no-store") |> json(%{data: product})
 

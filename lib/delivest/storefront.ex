@@ -6,7 +6,7 @@ defmodule Delivest.Storefront do
   alias Delivest.Integrations.{Dadata, Zvonok}
   alias Delivest.Franchise.Rating
   alias Delivest.Franchise.SettingsStore
-  alias Delivest.Net.PublicOffers
+  alias Delivest.Storefront.PublicOffers
   alias Delivest.Promo.Promotion
 
   alias Delivest.Storefront.{
@@ -20,6 +20,12 @@ defmodule Delivest.Storefront do
 
   @cache :storefront_cache
   @cache_max_ms :timer.hours(1)
+
+  defdelegate get_menu_for_branch(branch_id), to: Delivest.Storefront.Menu
+  defdelegate menu(branch_id), to: PublicOffers
+  defdelegate product(branch_id, key), to: PublicOffers
+  defdelegate category_preview(branch_id, category_id), to: PublicOffers
+  defdelegate batches(branch_id), to: PublicOffers
 
   def bootstrap(params), do: retry_stale(fn -> do_bootstrap(params) end, 2)
 

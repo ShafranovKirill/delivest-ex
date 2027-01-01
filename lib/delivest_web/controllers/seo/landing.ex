@@ -3,6 +3,7 @@ defmodule DelivestWeb.Seo.Landing do
 
   alias Delivest.{Franchise, Identity}
   alias Delivest.Net.PublicOffers
+  alias Delivest.Storefront
   alias DelivestWeb.Seo.SeoSite
 
   def exists?(path) do
@@ -97,7 +98,7 @@ defmodule DelivestWeb.Seo.Landing do
 
   defp product(slug, key) do
     with {:ok, %{is_active: true} = branch} <- Identity.get_branch_by_slug(slug),
-         {:ok, offer} <- PublicOffers.product(branch.id, key) do
+         {:ok, offer} <- Storefront.product(branch.id, key) do
       {:ok,
        %{
          branch: branch,
@@ -118,7 +119,7 @@ defmodule DelivestWeb.Seo.Landing do
        %{
          branch: branch,
          category: category,
-         products: PublicOffers.category_preview(branch.id, category.id),
+         products: Storefront.category_preview(branch.id, category.id),
          title: category.name,
          description: category.name,
          path: PublicOffers.category_path(branch.slug, category.id)

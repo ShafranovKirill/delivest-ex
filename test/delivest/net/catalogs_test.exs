@@ -14,18 +14,18 @@ defmodule Delivest.Net.CatalogsTest do
     assert :ok = Catalogs.clear_menu_cache(branch.id)
     Cachex.put(:menu_cache, old_key, :stale)
     assert Repo.get!(Branch, branch.id).catalog_version == old_version + 1
-    assert {:ok, menu} = Catalogs.get_menu_for_branch(branch.id)
+    assert {:ok, menu} = Delivest.Storefront.get_menu_for_branch(branch.id)
     refute menu == :stale
   end
 
   test "cold cache and unavailable cache both build a menu" do
     branch = insert(:branch)
-    assert {:ok, cold} = Catalogs.get_menu_for_branch(branch.id)
+    assert {:ok, cold} = Delivest.Storefront.get_menu_for_branch(branch.id)
 
     assert :ok = Supervisor.terminate_child(Delivest.Supervisor, :menu_cache)
     on_exit(fn -> Supervisor.restart_child(Delivest.Supervisor, :menu_cache) end)
 
-    assert {:ok, fallback} = Catalogs.get_menu_for_branch(branch.id)
+    assert {:ok, fallback} = Delivest.Storefront.get_menu_for_branch(branch.id)
     assert fallback == cold
   end
 

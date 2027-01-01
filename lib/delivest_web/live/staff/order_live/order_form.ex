@@ -3,7 +3,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
 
   use Gettext, backend: DelivestWeb.Gettext
 
-  alias Delivest.{Identity, Net.Catalogs, Net.Modifiers}
+  alias Delivest.{Identity, Net.Modifiers, Storefront}
   alias Delivest.Oms
   alias Delivest.Oms.Order
 
@@ -55,7 +55,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
 
   defp init(socket, %{order: order, cart: cart, title: title}) do
     branch_id = socket.assigns.current_branch.id
-    {:ok, categories} = Catalogs.get_menu_for_branch(branch_id)
+    {:ok, categories} = Storefront.get_menu_for_branch(branch_id)
 
     assign(socket,
       order: order,
