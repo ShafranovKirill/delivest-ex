@@ -67,6 +67,7 @@ defmodule DelivestWeb.Staff.ClientLive.ClientFormComponent do
       {:error, :forbidden} ->
         {:noreply,
          socket
+         |> preserve_form(params)
          |> put_flash(:error, gettext("You don't have permission to update clients."))}
     end
   end
@@ -80,10 +81,21 @@ defmodule DelivestWeb.Staff.ClientLive.ClientFormComponent do
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, form: to_form(changeset))}
 
-      false ->
+      denied when denied in [false, {:error, :forbidden}] ->
         {:noreply,
-         put_flash(socket, :error, gettext("You don't have permission to create clients."))}
+         socket
+         |> preserve_form(params)
+         |> put_flash(:error, gettext("You don't have permission to create clients."))}
     end
+  end
+
+  defp preserve_form(socket, params) do
+    changeset =
+      socket.assigns.client
+      |> Client.changeset(params)
+      |> Map.put(:action, :validate)
+
+    assign(socket, form: to_form(changeset))
   end
 
   defp notify_parent(msg), do: send(self(), {__MODULE__, msg})

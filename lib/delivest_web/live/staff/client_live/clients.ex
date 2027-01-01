@@ -50,7 +50,10 @@ defmodule DelivestWeb.Staff.ClientLive.Clients do
           {:noreply, socket}
         end
 
-      {:error, _reason_or_meta} ->
+      {:error, :forbidden} ->
+        {:noreply, redirect(socket, to: ~p"/staff")}
+
+      {:error, _meta} ->
         {:noreply, push_patch(socket, to: ~p"/staff/clients")}
     end
   end

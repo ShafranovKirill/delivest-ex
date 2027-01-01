@@ -1,13 +1,13 @@
 defmodule Delivest.Identity.Clients do
   import Ecto.Query
-  alias Delivest.{Identity, Repo}
-  alias Delivest.Identity.Client
+  alias Delivest.Repo
+  alias Delivest.Identity.{Access, Client, Staff}
   alias Delivest.Audit
 
   @spec list_clients(map(), map()) ::
           {:ok, {[Client.t()], Flop.Meta.t()}} | {:error, Flop.Meta.t()} | {:error, :forbidden}
   def list_clients(staff, params \\ %{}) do
-    if Identity.can?(staff, "clients.read") do
+    if allowed?(staff, "clients.read") do
       query = where(Client, [c], is_nil(c.deleted_at))
 
       Flop.validate_and_run(query, params, for: Client)
@@ -19,13 +19,19 @@ defmodule Delivest.Identity.Clients do
   @spec get_client(map(), String.t()) ::
           {:ok, Client.t()} | {:error, :not_found} | {:error, :forbidden}
   def get_client(staff, id) do
-    if Identity.can?(staff, "clients.read") do
-      Client
-      |> where([c], is_nil(c.deleted_at))
-      |> Repo.get(id)
-      |> case do
-        nil -> {:error, :not_found}
-        client -> {:ok, client}
+    if allowed?(staff, "clients.read") do
+      case Ecto.UUID.cast(id) do
+        {:ok, id} ->
+          Client
+          |> where([c], is_nil(c.deleted_at))
+          |> Repo.get(id)
+          |> case do
+            nil -> {:error, :not_found}
+            client -> {:ok, client}
+          end
+
+        :error ->
+          {:error, :not_found}
       end
     else
       {:error, :forbidden}
@@ -44,12 +50,17 @@ defmodule Delivest.Identity.Clients do
     end
   end
 
-  @spec create_client(map(), term()) :: {:ok, Client.t()} | {:error, Ecto.Changeset.t()}
+  @spec create_client(map(), term()) ::
+          {:ok, Client.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
   def create_client(attrs, actor \\ :system) do
-    %Client{}
-    |> Client.changeset(attrs)
-    |> Repo.insert()
-    |> Audit.track(actor, "client.created")
+    if actor == :system or allowed?(actor, "clients.create") do
+      %Client{}
+      |> Client.changeset(attrs)
+      |> Repo.insert()
+      |> Audit.track(actor, "client.created")
+    else
+      {:error, :forbidden}
+    end
   end
 
   @spec update_client(map(), Client.t(), map()) ::
@@ -61,13 +72,9 @@ defmodule Delivest.Identity.Clients do
   end
 
   defp do_update_client(staff, %Client{} = client, attrs) do
-    if Identity.can?(staff, "clients.update") do
-      client
-      |> Client.changeset(attrs)
-      |> Repo.update()
-    else
-      {:error, :forbidden}
-    end
+    with_locked_client(staff, client, "clients.update", fn current ->
+      current |> Client.changeset(attrs) |> Repo.update()
+    end)
   end
 
   @spec soft_delete_client(map(), Client.t()) ::
@@ -79,13 +86,11 @@ defmodule Delivest.Identity.Clients do
   end
 
   defp do_soft_delete_client(staff, %Client{} = client) do
-    if Identity.can?(staff, "clients.delete") do
-      client
+    with_locked_client(staff, client, "clients.delete", fn current ->
+      current
       |> Ecto.Changeset.change(%{deleted_at: DateTime.utc_now(:second)})
       |> Repo.update()
-    else
-      {:error, :forbidden}
-    end
+    end)
   end
 
   @spec get_clients_map([String.t()]) :: %{String.t() => Client.t()}
@@ -99,7 +104,7 @@ defmodule Delivest.Identity.Clients do
 
   @spec search_clients(map(), String.t(), integer()) :: [Client.t()] | {:error, :forbidden}
   def search_clients(staff, query, limit \\ 10) do
-    if Identity.can?(staff, "clients.read") do
+    if allowed?(staff, "clients.read") do
       search_term = "%#{query}%"
 
       Client
@@ -189,5 +194,35 @@ defmodule Delivest.Identity.Clients do
     client
     |> Client.changeset(sanitized_attrs)
     |> Repo.update()
+  end
+
+  defp allowed?(%Staff{} = staff, permission) do
+    staff |> Access.fresh_staff() |> Access.can?(permission)
+  end
+
+  defp allowed?(_, _permission), do: false
+
+  defp with_locked_client(staff, %Client{id: id}, permission, update) do
+    with true <- allowed?(staff, permission),
+         {:ok, id} <- Ecto.UUID.cast(id) do
+      Repo.transaction(fn ->
+        current =
+          Repo.one(
+            from c in Client,
+              where: c.id == ^id and is_nil(c.deleted_at),
+              lock: "FOR UPDATE"
+          )
+
+        if is_nil(current) or not allowed?(staff, permission),
+          do: Repo.rollback(:forbidden)
+
+        case update.(current) do
+          {:ok, updated} -> updated
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+    else
+      _ -> {:error, :forbidden}
+    end
   end
 end

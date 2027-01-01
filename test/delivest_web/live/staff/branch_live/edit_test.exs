@@ -226,6 +226,32 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     assert has_element?(second_view, "#branch_form_name[value=Second]")
   end
 
+  test "reconnect recovery rejects a draft from another staff member on the same branch", %{
+    conn: conn
+  } do
+    branch = insert(:branch, name: "Original", slug: "staff-draft")
+    {:ok, first_view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+    first_context = draft_context(first_view)
+
+    second_staff = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    second_conn = init_test_session(conn, %{"staff_id" => second_staff.id})
+    {:ok, second_view, _} = live(second_conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+    refute draft_context(second_view) == first_context
+
+    delayed_form_event(
+      second_view,
+      "validate",
+      "previous-connection",
+      first_context,
+      "Other draft"
+    )
+
+    assert has_element?(second_view, "#branch_form_name[value=Original]")
+
+    delayed_form_event(second_view, "save", "previous-connection", first_context, "Other save")
+    assert Repo.reload!(branch).name == "Original"
+  end
+
   defp draft_context(view) do
     [_, context] = Regex.run(~r/name="draft_context" value="([^"]+)"/, render(view))
     context
@@ -447,6 +473,32 @@ defmodule DelivestWeb.Staff.BranchLive.EditTest do
     |> render_submit()
 
     assert Repo.reload!(branch).name == "Original"
+    assert has_element?(lv, "#branch_form_name[value='Forbidden change']")
+    assert_push_event(lv, "staff:form-failed", %{id: "branch-form"})
+  end
+
+  test "reload after a conflict keeps the draft when branch read access is revoked", %{
+    conn: conn
+  } do
+    branch = insert(:branch, name: "Original", slug: "revoked-reload")
+    role = insert(:role, permissions: ["branches.read", "branches.update"])
+    staff = insert(:staff, role: role)
+    insert(:staff_branch, staff: staff, branch: branch)
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/branches/#{branch.slug}/edit/general")
+    branch |> Branch.changeset(%{"name" => "External change"}) |> Repo.update!()
+
+    view |> form("#branch-form", branch_form: %{name: "My draft"}) |> render_submit()
+    assert has_element?(view, "#branch-form-conflict[role='alert']")
+
+    role |> Ecto.Changeset.change(permissions: ["branches.update"]) |> Repo.update!()
+    view |> element("#branch-form-conflict button[phx-click=reload]") |> render_click()
+
+    assert has_element?(view, "#branch-form-conflict[role='alert']")
+    assert has_element?(view, "#branch_form_name[value='My draft']")
+    refute render(view) =~ "External change"
+    assert Repo.reload!(branch).name == "External change"
   end
 
   test "a new branch is created from the page", %{conn: conn} do

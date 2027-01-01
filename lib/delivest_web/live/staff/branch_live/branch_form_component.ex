@@ -19,13 +19,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
 
   @impl true
   def update(assigns, socket) do
-    same_context? =
-      socket.assigns[:form] && socket.assigns[:branch] &&
-        socket.assigns.branch.id == assigns.branch.id &&
-        socket.assigns[:action] == assigns.action &&
-        Map.get(socket.assigns[:section] || %{}, :id) == Map.get(assigns.section, :id)
-
-    if same_context? do
+    if same_context?(socket.assigns, assigns) do
       {:ok, assign(socket, Map.delete(assigns, :branch))}
     else
       socket = assign(socket, assigns)
@@ -46,6 +40,14 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
          location_suggestions: []
        )}
     end
+  end
+
+  defp same_context?(previous, incoming) do
+    previous[:form] && previous[:branch] &&
+      previous.branch.id == incoming.branch.id &&
+      previous.current_staff.id == incoming.current_staff.id &&
+      previous[:action] == incoming.action &&
+      Map.get(previous[:section] || %{}, :id) == Map.get(incoming.section, :id)
   end
 
   @impl true
@@ -212,7 +214,7 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
   end
 
   defp draft_context(assigns),
-    do: "#{assigns.branch.id}:#{assigns.section.id}:#{assigns.action}"
+    do: "#{assigns.current_staff.id}:#{assigns.branch.id}:#{assigns.section.id}:#{assigns.action}"
 
   defp section_params(params, %{assigns: %{action: :new}}),
     do:
@@ -285,7 +287,8 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
       {:error, :conflict} ->
         {:noreply,
          socket
-         |> assign(conflict: true, form: to_form(Map.put(changeset, :action, :insert)))
+         |> assign(conflict: true)
+         |> keep_draft(changeset)
          |> put_flash(
            :error,
            gettext("Settings changed elsewhere. Review the latest data before retrying.")
@@ -293,9 +296,16 @@ defmodule DelivestWeb.Staff.BranchLive.BranchFormComponent do
          |> save_failed()}
 
       {:error, :forbidden} ->
-        {:noreply, socket |> put_flash(:error, gettext("Permission denied")) |> save_failed()}
+        {:noreply,
+         socket
+         |> keep_draft(changeset)
+         |> put_flash(:error, gettext("Permission denied"))
+         |> save_failed()}
     end
   end
+
+  defp keep_draft(socket, changeset),
+    do: assign(socket, form: to_form(Map.put(changeset, :action, :insert)))
 
   defp persist(%{action: :new, current_staff: staff}, branch_params, info_params),
     do: Identity.create_branch(Identity.fresh_staff(staff), branch_params, info_params)

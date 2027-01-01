@@ -6399,20 +6399,6 @@
   },
   {
     "consumer": "lib/delivest_web/controllers/client/auth/auth_controller.ex",
-    "target": "lib/delivest/identity/account_deletion.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/controllers/client/auth/auth_controller.ex",
-    "target": "lib/delivest/identity/phone_confirmations.ex",
-    "reason": "web_internal",
-    "owner": "Web",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest_web/controllers/client/auth/auth_controller.ex",
     "target": "lib/delivest/mobile/application.ex",
     "reason": "web_internal",
     "owner": "Web",
