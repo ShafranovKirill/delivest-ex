@@ -239,6 +239,5 @@ defmodule Delivest.Events do
   defp aggregate_type(%{__struct__: module}),
     do: module |> Module.split() |> List.last() |> Macro.underscore()
 
-  def queue("payments"), do: :payments
-  def queue(_subscriber), do: :events
+  def queue(subscriber), do: Registry.queue(subscriber)
 end

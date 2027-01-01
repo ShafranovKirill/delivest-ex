@@ -44,6 +44,7 @@ defmodule Delivest.Payments.Refund do
     |> validate_required([:payment_id, :order_id, :amount, :status])
     |> validate_number(:amount, greater_than: 0)
     |> validate_length(:reason, max: 300)
+    |> unique_constraint(:id, name: :order_refunds_pkey)
     |> unique_constraint([:provider, :external_id])
   end
 

@@ -4,6 +4,19 @@ defmodule Delivest.Oms.Orders.Notifier do
   alias Delivest.Oms.Order
   alias Delivest.Repo
 
+  def replayed(%{aggregate_type: "order", aggregate_id: order_id}) do
+    case Repo.get(Order, order_id) do
+      %Order{} = order ->
+        publish({:ok, order}, [:order, :updated])
+        :ok
+
+      nil ->
+        :ok
+    end
+  end
+
+  def replayed(_event), do: :ok
+
   @source Delivest.Oms.Orders
   @buffer_key {__MODULE__, :pending_notifications}
 

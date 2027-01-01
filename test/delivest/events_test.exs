@@ -44,6 +44,32 @@ defmodule Delivest.EventsTest do
     end
   end
 
+  defmodule ExternalProbe do
+    @behaviour Delivest.Events.Subscriber
+
+    def key, do: :external_probe
+    def events, do: ["order.status_changed"]
+    def handle(_event), do: raise("external delivery must use prepare/1")
+
+    def prepare(event) do
+      send(self(), {:prepared, event.id})
+      {:external, event.id}
+    end
+
+    def request(event_id) do
+      send(self(), {:requested, event_id})
+      {:ok, :accepted}
+    end
+
+    def finish(event, event_id, {:ok, :accepted}) do
+      send(self(), {:finished, event.id, event_id})
+      :ok
+    end
+
+    def timeout, do: 20_000
+    def queue, do: :payments
+  end
+
   defp branch do
     branch = insert(:branch)
     Repo.insert!(%BranchInfo{branch_id: branch.id, couriers: %{}})
@@ -106,6 +132,34 @@ defmodule Delivest.EventsTest do
     assert Repo.aggregate(where(EventDelivery, event_id: ^event.id), :count) == length(expected)
 
     refute_enqueued(worker: DeliverWorker, args: %{event_id: event.id, subscriber: "crm"})
+  end
+
+  test "registered external handler keeps the delivery key through prepare, request, finish and ack" do
+    Application.put_env(:delivest, :event_subscribers, [ExternalProbe])
+    on_exit(fn -> Application.delete_env(:delivest, :event_subscribers) end)
+
+    aggregate = %Order{id: Ecto.UUID.generate()}
+    assert {:ok, event} = Events.record("order.status_changed", aggregate, %{}, %{kind: :system})
+
+    assert_enqueued(
+      worker: DeliverWorker,
+      queue: :payments,
+      args: %{event_id: event.id, subscriber: "external_probe"}
+    )
+
+    job = %Oban.Job{args: %{"event_id" => event.id, "subscriber" => "external_probe"}}
+    assert DeliverWorker.timeout(job) == 20_000
+    assert :ok = DeliverWorker.perform(job)
+    assert_receive {:prepared, event_id}
+    assert event_id == event.id
+    assert_receive {:requested, ^event_id}
+    assert_receive {:finished, ^event_id, ^event_id}
+
+    assert Repo.get_by!(EventDelivery, event_id: event.id, subscriber: "external_probe").status ==
+             "delivered"
+
+    assert :ok = DeliverWorker.perform(job)
+    refute_receive {:requested, ^event_id}
   end
 
   test "a rolled back transaction leaves neither the event nor the jobs" do

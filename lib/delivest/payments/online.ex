@@ -107,7 +107,7 @@ defmodule Delivest.Checkout.PaymentConfirmation do
          _open_after_payment
        )
        when status in [:pending, :authorized, :cancelled, :paid] do
-    with {:ok, payment} <- record_capture(order, payment, amount),
+    with {:ok, payment} <- Payments.record_online_capture(Repo, order, payment, amount),
          {:ok, _refund} <- refund_cancelled(payment) do
       {:ok, :refunded_paid}
     end
@@ -120,7 +120,7 @@ defmodule Delivest.Checkout.PaymentConfirmation do
          amount,
          _open_after_payment
        ) do
-    with {:ok, payment} <- record_capture(order, payment, amount),
+    with {:ok, payment} <- Payments.record_online_capture(Repo, order, payment, amount),
          {:ok, _refund} <- refund_cancelled(payment) do
       {:ok, :refunded_paid}
     end
@@ -128,12 +128,7 @@ defmodule Delivest.Checkout.PaymentConfirmation do
 
   defp move(order, %Payment{status: status} = payment, "succeeded", amount, open_after_payment)
        when status in [:pending, :authorized] do
-    with {:ok, payment} <- payment |> Ecto.Changeset.change(amount: amount) |> Repo.update(),
-         {:ok, _payment} <-
-           Payments.advance(Repo, order, payment, :paid, :system, %{
-             paid_at: DateTime.utc_now(:second),
-             fiscalized_by: if(order.crm, do: :crm)
-           }),
+    with {:ok, _payment} <- Payments.record_online_capture(Repo, order, payment, amount),
          {:ok, _order} <- open_after_payment.(Repo, order) do
       {:ok, :paid}
     end
@@ -173,25 +168,6 @@ defmodule Delivest.Checkout.PaymentConfirmation do
 
   defp move(_order, _payment, _status, _amount, _open_after_payment), do: {:ok, :unchanged}
 
-  defp record_capture(_order, %Payment{status: :paid} = payment, amount) do
-    if payment.amount == amount,
-      do: {:ok, payment},
-      else: {:error, :amount_mismatch}
-  end
-
-  defp record_capture(order, payment, amount) do
-    case payment |> Ecto.Changeset.change(amount: amount) |> Repo.update() do
-      {:ok, payment} ->
-        Payments.advance(Repo, order, payment, :paid, :system, %{
-          paid_at: DateTime.utc_now(:second),
-          fiscalized_by: if(order.crm, do: :crm)
-        })
-
-      error ->
-        error
-    end
-  end
-
   defp refund_cancelled(payment) do
     case Payments.refund_left(payment) do
       left when left > 0 -> Payments.refund(payment, left, %{reason: "order cancelled"})
@@ -223,17 +199,7 @@ defmodule Delivest.Checkout.PaymentConfirmation do
 
     case Api.parse_amount(remote["amount"]) do
       {:ok, amount} when amount > 0 ->
-        if remote["status"] == "succeeded" do
-          if amount != expected,
-            do:
-              Logger.warning(
-                "yookassa payment #{payment.external_id} captured #{amount}, expected #{expected}"
-              )
-
-          {:ok, amount}
-        else
-          if amount == expected, do: {:ok, amount}, else: {:error, :amount_mismatch}
-        end
+        if amount == expected, do: {:ok, amount}, else: {:error, :amount_mismatch}
 
       other ->
         Logger.error(
@@ -260,7 +226,11 @@ defmodule Delivest.Checkout.PaymentConfirmation do
   defp check_payment_recipient(%Payment{details: %{"shop_id" => shop_id}}, remote),
     do: Response.check_create_recipient(remote, %{"shop_id" => shop_id}, shop_id)
 
-  defp check_payment_recipient(_payment, _remote), do: :ok
+  defp check_payment_recipient(%Payment{details: %{"provider_shop_id" => shop_id}}, remote),
+    do: Response.check_recipient(remote, shop_id)
+
+  defp check_payment_recipient(_payment, remote),
+    do: Response.check_recipient(remote, Delivest.Integrations.Yookassa.get_settings().shop_id)
 
   defp maybe_save_method(
          %Payment{

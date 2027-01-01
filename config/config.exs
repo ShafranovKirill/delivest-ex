@@ -11,6 +11,18 @@ config :delivest, :catalog_product_rewards_policy, Delivest.Loyalty.ProductPolic
 
 config :delivest, ownership_policy: Delivest.Net.RelationPolicy
 
+config :delivest,
+  event_subscribers: [
+    Delivest.Couriers.OrderSubscriber,
+    Delivest.Oms.Kitchen.OrderSubscriber,
+    Delivest.Push.OrderSubscriber,
+    Delivest.Integrations.Crm.OrderSubscriber,
+    Delivest.Fiscal.OrderSubscriber,
+    Delivest.Payments.OrderSubscriber,
+    Delivest.Loyalty.OrderSubscriber
+  ],
+  event_delivery_replay: Delivest.Oms.Orders.Notifier
+
 config :phoenix,
        :filter_parameters,
        ~w(password secret token authorization code ms cid client_id yclid refresh_token measurement_token)

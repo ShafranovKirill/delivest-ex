@@ -25,8 +25,29 @@ DELIVERY_PORTS = {
     "lib/delivest/completion_lock.ex": {"lib/delivest/marketing.ex", "lib/delivest/oms/orders/status_change.ex"},
 }
 
+# D09 handlers are registered outside Events. Neither delivery nor registry
+# may depend on a concrete subscriber, capture implementation, or OMS notifier.
+EVENT_HANDLER_INTERNALS = {
+    "lib/delivest/payments/capture_attempt.ex",
+    "lib/delivest/oms/orders/notifier.ex",
+    "lib/delivest/oms/order.ex",
+    "lib/delivest/couriers/order_subscriber.ex",
+    "lib/delivest/fiscal/order_subscriber.ex",
+    "lib/delivest/integrations/crm/order_subscriber.ex",
+    "lib/delivest/loyalty/order_subscriber.ex",
+    "lib/delivest/oms/kitchen/order_subscriber.ex",
+    "lib/delivest/payments/order_subscriber.ex",
+    "lib/delivest/push/order_subscriber.ex",
+}
+
 
 def kind(source, target):
+    if source.startswith("lib/delivest/events/") and target in EVENT_HANDLER_INTERNALS:
+        return "event_handler_internal"
+    if ((source.startswith("lib/delivest/oms/") and target.startswith("lib/delivest/payments/")
+         and target != "lib/delivest/payments/payment.ex")
+        or (source.startswith("lib/delivest/payments/") and target.startswith("lib/delivest/oms/orders/"))):
+        return "payment_command_internal"
     if target in DELIVERY_PORTS:
         return None if source in DELIVERY_PORTS[target] else "delivery_internal"
     if source == "lib/delivest_web.ex" or source.startswith("lib/delivest_web/"):
@@ -174,6 +195,18 @@ def owner(source):
 
 
 def selftest():
+    for source in ("lib/delivest/events/deliver_worker.ex", "lib/delivest/events/registry.ex"):
+        for target in EVENT_HANDLER_INTERNALS:
+            assert kind(source, target) == "event_handler_internal"
+    assert kind("config/config.exs", "lib/delivest/payments/order_subscriber.ex") is None
+    assert kind("lib/delivest/oms/checkout/transaction.ex",
+                "lib/delivest/payments/online/response.ex") == "payment_command_internal"
+    assert kind("lib/delivest/payments/online.ex",
+                "lib/delivest/oms/orders/status_change.ex") == "payment_command_internal"
+    assert kind("lib/delivest/oms/orders/status_change.ex",
+                "lib/delivest/payments/payment.ex") == "internal_context"
+    assert kind("lib/delivest/payments/order_subscriber.ex",
+                "lib/delivest/oms/order.ex") == "internal_context"
     for target, coordinators in DELIVERY_PORTS.items():
         for source in coordinators:
             assert kind(source, target) is None

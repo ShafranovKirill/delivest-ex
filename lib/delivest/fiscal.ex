@@ -591,8 +591,8 @@ defmodule Delivest.Fiscal do
     end
   end
 
-  defp after_result(%Receipt{status: :done, kind: :sell, payment_ids: [_ | _] = ids}) do
-    Repo.update_all(from(p in Payment, where: p.id in ^ids), set: [fiscalized_by: :us])
+  defp after_result(%Receipt{status: :done, kind: :sell, payment_ids: [_ | _]} = receipt) do
+    Delivest.Payments.mark_fiscalized(receipt)
   end
 
   defp after_result(%Receipt{status: :fail} = receipt),

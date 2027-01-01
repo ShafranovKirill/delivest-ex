@@ -8,16 +8,19 @@ defmodule Delivest.Events.DeliverWorker do
   import Ecto.Query
 
   alias Delivest.Events.{Delivery, Event, Registry}
-  alias Delivest.Oms.Order
-  alias Delivest.Oms.Orders.Notifier
-  alias Delivest.Payments.{CaptureAttempt, OrderSubscriber}
   alias Delivest.Repo
 
   @impl Oban.Worker
   def backoff(%Oban.Job{attempt: attempt}), do: min(trunc(:math.pow(2, attempt)) * 5, 1800)
 
   @impl Oban.Worker
-  def timeout(%Oban.Job{args: %{"subscriber" => "payments"}}), do: CaptureAttempt.worker_timeout()
+  def timeout(%Oban.Job{args: %{"subscriber" => key}}) do
+    case Registry.fetch(key) do
+      {:ok, module} -> handler_timeout(module)
+      {:error, _} -> 15_000
+    end
+  end
+
   def timeout(_job), do: 15_000
 
   @impl Oban.Worker
@@ -29,23 +32,20 @@ defmodule Delivest.Events.DeliverWorker do
   end
 
   defp deliver(id, key, module) do
-    result = delivery_transaction(id, key, &prepare_delivery(module, &1))
+    result = delivery_transaction(id, key, &prepare_delivery(module, &1), handler_timeout(module))
 
     case result do
-      {:ok, {:capture, attempt, settings, mode}} ->
-        remote = CaptureAttempt.request(attempt, settings, mode)
+      {:ok, {:external, claim}} ->
+        remote = module.request(claim)
 
-        case delivery_transaction(id, key, &CaptureAttempt.finish(&1, attempt, remote), 15_000) do
+        case delivery_transaction(id, key, &module.finish(&1, claim, remote), 15_000) do
           {:ok, :continue} ->
             deliver(id, key, module)
 
           other ->
-            CaptureAttempt.release_claim(attempt)
+            if function_exported?(module, :abort, 1), do: module.abort(claim)
             delivery_result(other, id, key, module)
         end
-
-      {:ok, {:release, claim, settings}} ->
-        deliver_release(id, key, module, claim, settings)
 
       {:ok, :continue} ->
         deliver(id, key, module)
@@ -55,16 +55,7 @@ defmodule Delivest.Events.DeliverWorker do
     end
   end
 
-  defp deliver_release(id, key, module, claim, settings) do
-    remote = OrderSubscriber.request_release(claim, settings)
-
-    case delivery_transaction(id, key, &OrderSubscriber.finish_release(&1, claim, remote), 15_000) do
-      {:ok, :continue} -> deliver(id, key, module)
-      other -> delivery_result(other, id, key, module)
-    end
-  end
-
-  defp delivery_transaction(id, key, handler, timeout \\ nil) do
+  defp delivery_transaction(id, key, handler, timeout) do
     Repo.transaction(
       fn ->
         # Remote payment requests run between delivery transactions.
@@ -76,12 +67,19 @@ defmodule Delivest.Events.DeliverWorker do
           event -> locked_delivery(event, key, handler)
         end
       end,
-      timeout: timeout || if(key == "payments", do: CaptureAttempt.worker_timeout(), else: 15_000)
+      timeout: timeout
     )
   end
 
-  defp prepare_delivery(OrderSubscriber, event), do: OrderSubscriber.prepare_delivery(event)
-  defp prepare_delivery(module, event), do: module.handle(event)
+  defp prepare_delivery(module, event) do
+    if function_exported?(module, :prepare, 1),
+      do: module.prepare(event),
+      else: module.handle(event)
+  end
+
+  defp handler_timeout(module) do
+    if function_exported?(module, :timeout, 0), do: module.timeout(), else: 15_000
+  end
 
   defp delivery_result(result, id, key, module) do
     case result do
@@ -91,7 +89,7 @@ defmodule Delivest.Events.DeliverWorker do
         :ok
 
       {:ok, :already_done} ->
-        invalidate_delivered_order(id)
+        if event = Repo.get(Event, id), do: Registry.replayed(event)
         :ok
 
       {:ok, :busy} ->
@@ -105,17 +103,6 @@ defmodule Delivest.Events.DeliverWorker do
 
       {:error, reason} ->
         {:error, reason}
-    end
-  end
-
-  defp invalidate_delivered_order(event_id) do
-    case Repo.get(Event, event_id) do
-      %Event{aggregate_type: "order", aggregate_id: order_id} ->
-        if order = Repo.get(Order, order_id),
-          do: Notifier.publish({:ok, order}, [:order, :updated])
-
-      _ ->
-        :ok
     end
   end
 
@@ -143,8 +130,7 @@ defmodule Delivest.Events.DeliverWorker do
           else
             case handler.(event) do
               :ok -> acknowledge(event, key)
-              {:capture, _, _, _} = capture -> capture
-              {:release, _, _} = release -> release
+              {:external, _} = external -> external
               {:retry, _} = error -> error
               result when result in [:busy, :continue] -> result
               {:ok, _} -> acknowledge(event, key)

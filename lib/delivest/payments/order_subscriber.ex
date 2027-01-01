@@ -14,6 +14,38 @@ defmodule Delivest.Payments.OrderSubscriber do
   @impl true
   def events, do: ["order.status_changed"]
 
+  @impl Delivest.Events.Subscriber
+  def queue, do: :payments
+
+  @impl Delivest.Events.Subscriber
+  def timeout, do: CaptureAttempt.worker_timeout()
+
+  @impl Delivest.Events.Subscriber
+  def prepare(event) do
+    case prepare_delivery(event) do
+      {:capture, _, _, _} = claim -> {:external, claim}
+      {:release, _, _} = claim -> {:external, claim}
+      result -> result
+    end
+  end
+
+  @impl Delivest.Events.Subscriber
+  def request({:capture, attempt, settings, mode}),
+    do: CaptureAttempt.request(attempt, settings, mode)
+
+  def request({:release, claim, settings}), do: request_release(claim, settings)
+
+  @impl Delivest.Events.Subscriber
+  def finish(event, {:capture, attempt, _settings, _mode}, result),
+    do: CaptureAttempt.finish(event, attempt, result)
+
+  def finish(event, {:release, claim, _settings}, result),
+    do: finish_release(event, claim, result)
+
+  @impl Delivest.Events.Subscriber
+  def abort({:capture, attempt, _settings, _mode}), do: CaptureAttempt.release_claim(attempt)
+  def abort({:release, _claim, _settings}), do: :ok
+
   @impl true
   def handle(%{payload: %{"to" => "completed", "settle_on_completion" => false}}), do: :ok
 
@@ -86,7 +118,7 @@ defmodule Delivest.Payments.OrderSubscriber do
   end
 
   defp step(%Order{status: :cancelled}, %Payment{status: :cancelled} = payment),
-    do: Online.release(payment)
+    do: Payments.cancel_online(payment)
 
   defp step(%Order{status: :cancelled}, %Payment{status: :paid, method: :online} = payment) do
     case Payments.refund_left(payment) do
@@ -96,6 +128,8 @@ defmodule Delivest.Payments.OrderSubscriber do
   end
 
   defp step(order, payment) do
-    if CaptureAttempt.eligible?(order, payment), do: Online.capture(order, payment), else: :ok
+    if CaptureAttempt.eligible?(order, payment),
+      do: Payments.capture_online(order, payment),
+      else: :ok
   end
 end
