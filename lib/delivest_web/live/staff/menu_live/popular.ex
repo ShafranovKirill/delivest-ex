@@ -24,6 +24,7 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
        can_edit: Identity.can?(socket.assigns.current_staff, "products.update"),
        search: "",
        picker_open: false,
+       picker_ids: [],
        mode: settings.mode,
        calculated_at: settings.calculated_at,
        settings_form: to_form(Popular.change_settings(settings, %{}), as: "popular")
@@ -85,38 +86,29 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
 
   def handle_event("open_picker", _, socket) do
     if socket.assigns.can_edit and socket.assigns.mode == :manual,
-      do: {:noreply, assign(socket, picker_open: true)},
+      do: {:noreply, assign(socket, picker_open: true, picker_ids: socket.assigns.picked_ids)},
       else: {:noreply, socket}
   end
 
   def handle_event("toggle", %{"id" => id}, socket) do
-    branch_id = socket.assigns.branch_id
+    %{current_staff: staff, branch_id: branch_id, picked_ids: picked} = socket.assigns
 
     result =
-      if id in socket.assigns.picked_ids do
-        Popular.remove_product(socket.assigns.current_staff, branch_id, id)
-      else
-        Popular.add_product(socket.assigns.current_staff, branch_id, id)
-      end
+      if id in picked,
+        do: Popular.remove_product(staff, branch_id, id, picked),
+        else: Popular.add_product(staff, branch_id, id, picked)
 
-    case result do
-      {:ok, _} -> {:noreply, load(socket)}
-      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
-    end
+    selection_result(socket, result)
   end
 
   def handle_event("remove", %{"id" => id}, socket) do
-    case Popular.remove_product(socket.assigns.current_staff, socket.assigns.branch_id, id) do
-      {:ok, _} -> {:noreply, load(socket)}
-      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
-    end
+    %{current_staff: staff, branch_id: branch_id, picked_ids: picked} = socket.assigns
+    selection_result(socket, Popular.remove_product(staff, branch_id, id, picked))
   end
 
-  def handle_event("move", %{"id" => id, "direction" => direction}, socket) do
-    ids = Popular.list_product_ids(socket.assigns.branch_id)
-    index = Enum.find_index(ids, &(&1 == id))
+  def handle_event("move", %{"id" => id, "direction" => direction} = params, socket) do
+    ids = Map.get(params, "expected", socket.assigns.picked_ids)
+    index = if is_list(ids), do: Enum.find_index(ids, &(&1 == id))
 
     target =
       case direction do
@@ -129,26 +121,20 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
       reordered =
         ids |> List.replace_at(index, Enum.at(ids, target)) |> List.replace_at(target, id)
 
-      handle_event("reorder_popular", %{"ids" => reordered}, socket)
+      handle_event(
+        "reorder_popular",
+        %{"ids" => reordered, "expected" => ids},
+        socket
+      )
     else
       {:noreply, socket}
     end
   end
 
-  def handle_event("reorder_popular", %{"ids" => ids}, socket) when is_list(ids) do
-    branch_id = socket.assigns.branch_id
-    staff = Identity.fresh_staff(socket.assigns.current_staff)
-
-    case Popular.reorder(staff, branch_id, ids) do
-      {:ok, _} ->
-        {:noreply, load(socket)}
-
-      {:error, :forbidden} ->
-        {:noreply, socket |> load() |> put_flash(:error, gettext("Permission denied"))}
-
-      _ ->
-        {:noreply, socket |> load() |> put_flash(:error, gettext("Failed to save"))}
-    end
+  def handle_event("reorder_popular", %{"ids" => ids} = params, socket) when is_list(ids) do
+    %{current_staff: staff, branch_id: branch_id, picked_ids: picked} = socket.assigns
+    expected = Map.get(params, "expected", picked)
+    selection_result(socket, Popular.reorder(staff, branch_id, ids, expected))
   end
 
   def handle_event("reorder_popular", _params, socket), do: {:noreply, socket}
@@ -157,24 +143,27 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
   def handle_info({:product_picker_cancelled, "popular-picker"}, socket),
     do: {:noreply, assign(socket, picker_open: false)}
 
-  def handle_info({:product_picker_confirmed, "popular-picker", ids}, socket) do
-    result =
-      if Popular.get_settings(socket.assigns.branch_id).mode == :manual do
-        Popular.replace_products(socket.assigns.current_staff, socket.assigns.branch_id, ids)
-      else
-        {:error, :invalid_mode}
-      end
-
-    case result do
-      {:ok, _} -> {:noreply, socket |> assign(picker_open: false) |> load()}
-      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
-      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to save"))}
-    end
+  def handle_info(
+        {:product_picker_confirmed, "popular-picker", ids},
+        %{assigns: %{picker_open: true}} = socket
+      ) do
+    %{current_staff: staff, branch_id: branch_id, picker_ids: picked} = socket.assigns
+    selection_result(socket, Popular.replace_products(staff, branch_id, ids, picked))
   end
 
   def handle_info({event, _product}, socket) when is_atom(event), do: {:noreply, load(socket)}
   def handle_info(:catalog_changed, socket), do: {:noreply, load(socket)}
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp selection_result(socket, result) do
+    socket = assign(socket, picker_open: false, picker_ids: [])
+
+    case result do
+      {:ok, _} -> {:noreply, load(socket)}
+      {:error, :forbidden} -> {:noreply, put_flash(socket, :error, gettext("Permission denied"))}
+      _ -> {:noreply, socket |> load() |> put_flash(:error, gettext("Failed to save"))}
+    end
+  end
 
   defp load(socket) do
     branch_id = socket.assigns.branch_id
@@ -430,7 +419,7 @@ defmodule DelivestWeb.Staff.MenuLive.Popular do
         module={DelivestWeb.Staff.ProductLive.ProductPicker}
         id="popular-picker"
         products={@products}
-        selected_ids={@picked_ids}
+        selected_ids={@picker_ids}
         title={gettext("Add products")}
         on_save={fn ids -> send(self(), {:product_picker_confirmed, "popular-picker", ids}) end}
         on_cancel={fn -> send(self(), {:product_picker_cancelled, "popular-picker"}) end}

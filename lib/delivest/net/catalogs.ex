@@ -6,7 +6,7 @@ defmodule Delivest.Net.Catalogs do
   alias Delivest.Net
   alias Delivest.Net.{MenuView, ModifierGroup, Product, ProductModifierGroup}
   alias Delivest.{Relations, Repo}
-  alias Delivest.Popular
+  alias Delivest.Popular.Read, as: PopularRead
   alias Delivest.Audit
 
   @popular_category_id "00000000-0000-4000-8000-000000000001"
@@ -242,7 +242,7 @@ defmodule Delivest.Net.Catalogs do
       |> Net.list_category_for_branch(preload: [products: :media])
       |> MenuView.build(Delivest.Net.ProductTags.menu_tags())
 
-    settings = Popular.get_settings(branch_id)
+    settings = PopularRead.get_settings(branch_id)
     ids = if settings.mode == :off, do: [], else: popular_ids(settings, branch_id)
     selected = MapSet.new(ids)
 
@@ -279,6 +279,6 @@ defmodule Delivest.Net.Catalogs do
     end
   end
 
-  defp popular_ids(%{mode: :manual}, branch_id), do: Popular.list_product_ids(branch_id)
+  defp popular_ids(%{mode: :manual}, branch_id), do: PopularRead.list_product_ids(branch_id)
   defp popular_ids(%{mode: :auto, auto_product_ids: ids}, _branch_id), do: ids
 end

@@ -2,7 +2,7 @@ defmodule Delivest.Relations.Links do
   @moduledoc "Typed cross-module memberships in entity_relations."
   @behaviour Relix.Relations.Provider
   import Ecto.Query
-  alias Delivest.Relations.{Directory, EntityRelation}
+  alias Delivest.Relations.{Directory, EntityRelation, OrderedLinks}
 
   @pairs %{
     segment_branches: {:segment, :branch, :segment_id, :branch_id},
@@ -214,8 +214,7 @@ defmodule Delivest.Relations.Links do
         {:attach, {:replace, %{"position" => position} = payload}}
         when key == :popular_products and map_size(payload) == 1 and
                is_integer(position) and position >= 0 and position <= 2_147_483_647 ->
-          popular_add!(context.repo, source_id, target_id, position)
-          popular_reorder!(context.repo, source_id, target_id, position)
+          OrderedLinks.popular_put!(context.repo, source_id, target_id, position)
           {:ok, %{status: :attached}}
 
         :detach when key == :popular_products ->
@@ -349,154 +348,13 @@ defmodule Delivest.Relations.Links do
   def replace!(repo, key, source_id, target_ids),
     do: write!(repo, key, source_id, target_ids, :replace)
 
-  def popular_add!(repo, product_id, branch_id, position)
-      when is_integer(position) and position >= 0 and position <= 2_147_483_647 do
-    true = repo.in_transaction?()
-    definition = check!(:popular_products, :attach)
-    product_id = uuid!(:product, product_id)
-    branch_id = uuid!(:branch, branch_id)
-
-    {:ok, _} =
-      Relix.Relations.Direct.prepare(definition, %{
-        key: {:links, :popular_products},
-        from: {:product, product_id},
-        to: {:branch, branch_id},
-        action: {:attach, {:replace, %{"position" => position}}}
-      })
-
-    now = NaiveDateTime.utc_now(:second)
-
-    repo.insert_all(
-      EntityRelation,
-      [
-        %{
-          id: Ecto.UUID.generate(),
-          from_entity_type: "Product",
-          from_id: product_id,
-          to_entity_type: "Branch",
-          to_id: branch_id,
-          payload: %{"position" => position},
-          inserted_at: now,
-          updated_at: now
-        }
-      ],
-      on_conflict: :nothing,
-      conflict_target: [:from_entity_type, :from_id, :to_entity_type, :to_id]
-    )
-  end
-
-  def popular_remove!(repo, product_id, branch_id) do
-    true = repo.in_transaction?()
-    definition = check!(:popular_products, :detach)
-    product_id = uuid!(:product, product_id)
-    branch_id = uuid!(:branch, branch_id)
-
-    {:ok, _} =
-      Relix.Relations.Direct.prepare(definition, %{
-        key: {:links, :popular_products},
-        from: {:product, product_id},
-        to: {:branch, branch_id},
-        action: :detach
-      })
-
-    repo.delete_all(
-      from r in EntityRelation,
-        where: r.from_entity_type == "Product" and r.from_id == ^product_id,
-        where: r.to_entity_type == "Branch" and r.to_id == ^branch_id
-    )
-  end
-
-  def popular_clear!(repo, branch_id) do
-    true = repo.in_transaction?()
-    check!(:popular_products, :detach)
-    branch_id = uuid!(:branch, branch_id)
-
-    repo.delete_all(
-      from r in EntityRelation,
-        where:
-          r.from_entity_type == "Product" and r.to_entity_type == "Branch" and
-            r.to_id == ^branch_id
-    )
-  end
-
-  def popular_replace!(repo, branch_id, product_ids) when is_list(product_ids) do
-    true = repo.in_transaction?()
-    true = length(product_ids) <= 2_147_483_647
-    definition = check!(:popular_products, :attach)
-    branch_id = uuid!(:branch, branch_id)
-    products = Enum.map(product_ids, &uuid!(:product, &1))
-    true = length(products) == length(Enum.uniq(products))
-
-    if products != [] do
-      rows =
-        repo.query!(
-          "SELECT id FROM products WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL FOR SHARE",
-          [Enum.map(products, &Ecto.UUID.dump!/1)]
-        )
-
-      if rows.num_rows != length(products), do: raise(ArgumentError, "missing popular product")
-    end
-
-    Enum.each(Enum.with_index(products), fn {product_id, position} ->
-      {:ok, _} =
-        Relix.Relations.Direct.prepare(definition, %{
-          key: {:links, :popular_products},
-          from: {:product, product_id},
-          to: {:branch, branch_id},
-          action: {:attach, {:replace, %{"position" => position}}}
-        })
-    end)
-
-    popular_clear!(repo, branch_id)
-    now = NaiveDateTime.utc_now(:second)
-
-    products
-    |> Enum.with_index()
-    |> Enum.chunk_every(1000)
-    |> Enum.each(fn batch ->
-      rows =
-        Enum.map(batch, fn {product_id, position} ->
-          %{
-            id: Ecto.UUID.generate(),
-            from_entity_type: "Product",
-            from_id: product_id,
-            to_entity_type: "Branch",
-            to_id: branch_id,
-            payload: %{"position" => position},
-            inserted_at: now,
-            updated_at: now
-          }
-        end)
-
-      repo.insert_all(EntityRelation, rows)
-    end)
-
-    {length(products), nil}
-  end
-
-  def popular_reorder!(repo, product_id, branch_id, position)
-      when is_integer(position) and position >= 0 and position <= 2_147_483_647 do
-    true = repo.in_transaction?()
-    definition = check!(:popular_products, :attach)
-    product_id = uuid!(:product, product_id)
-    branch_id = uuid!(:branch, branch_id)
-
-    {:ok, _} =
-      Relix.Relations.Direct.prepare(definition, %{
-        key: {:links, :popular_products},
-        from: {:product, product_id},
-        to: {:branch, branch_id},
-        action: {:attach, {:replace, %{"position" => position}}}
-      })
-
-    repo.update_all(
-      from(r in EntityRelation,
-        where: r.from_entity_type == "Product" and r.from_id == ^product_id,
-        where: r.to_entity_type == "Branch" and r.to_id == ^branch_id
-      ),
-      set: [payload: %{"position" => position}, updated_at: NaiveDateTime.utc_now(:second)]
-    )
-  end
+  defdelegate popular_lock!(repo, branch_id), to: OrderedLinks
+  defdelegate popular_add!(repo, product_id, branch_id, position), to: OrderedLinks
+  defdelegate popular_remove!(repo, product_id, branch_id), to: OrderedLinks
+  defdelegate popular_clear!(repo, branch_id), to: OrderedLinks
+  defdelegate popular_replace!(repo, branch_id, product_ids), to: OrderedLinks
+  defdelegate popular_reorder!(repo, branch_id, product_ids), to: OrderedLinks
+  defdelegate popular_reorder!(repo, product_id, branch_id, position), to: OrderedLinks
 
   defp write!(repo, key, source_id, target_ids, action) when is_list(target_ids) do
     if key == :popular_products, do: raise(ArgumentError, "popular requires position metadata")
