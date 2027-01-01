@@ -30,6 +30,20 @@ defmodule Delivest.InstanceBackupTest do
     assert File.ls!(dir) == []
   end
 
+  test "rejects a stale admin after role revocation before writing a job", %{dir: dir} do
+    role = insert(:role, permissions: ["admin"])
+    admin = insert(:staff, role: role)
+
+    InstanceBackup.write_json(Path.join(dir, "heartbeat.json"), %{
+      protocol: 1,
+      updated_at: DateTime.utc_now()
+    })
+
+    role |> Ecto.Changeset.change(permissions: []) |> Delivest.Repo.update!()
+    assert {:error, :forbidden} = InstanceBackup.submit(admin, "export")
+    refute File.exists?(Path.join(dir, "jobs"))
+  end
+
   test "submits a durable export and restricts download to its admin owner", %{
     dir: dir,
     conn: conn
@@ -73,6 +87,12 @@ defmodule Delivest.InstanceBackupTest do
     assert {:ok, ^path} = InstanceBackup.download(admin, id)
     assert {:error, :not_found} = InstanceBackup.download(other, id)
 
+    File.rm!(path)
+    File.ln_s!(Path.join(dir, "heartbeat.json"), path)
+    assert {:error, :not_found} = InstanceBackup.download(admin, id)
+    File.rm!(path)
+    File.write!(path, "archive")
+
     owner_conn = Plug.Test.init_test_session(conn, %{"staff_id" => admin.id})
     assert response(get(owner_conn, "/staff/franchise/instance-backup/#{id}"), 200) == "archive"
 
@@ -97,6 +117,22 @@ defmodule Delivest.InstanceBackupTest do
     assert {:error, :not_found} = InstanceBackup.download(admin, id)
     assert Bitwise.band(File.stat!(InstanceBackup.job_dir(id)).mode, 0o777) == 0o700
     assert Bitwise.band(File.stat!(archive).mode, 0o777) == 0o600
+  end
+
+  test "rejects a linked upload before creating a job", %{dir: dir} do
+    admin = insert(:staff, role: insert(:role, permissions: ["admin"]))
+    upload = Path.join(dir, "upload.tar")
+    linked = Path.join(dir, "linked.tar")
+    File.write!(upload, "tar payload")
+    File.ln_s!(upload, linked)
+
+    InstanceBackup.write_json(Path.join(dir, "heartbeat.json"), %{
+      protocol: 1,
+      updated_at: DateTime.utc_now()
+    })
+
+    assert {:error, :invalid_archive} = InstanceBackup.submit(admin, "import", linked)
+    refute File.exists?(Path.join(dir, "jobs"))
   end
 
   test "a failed safe import can explicitly reuse only its last archive", %{dir: dir} do

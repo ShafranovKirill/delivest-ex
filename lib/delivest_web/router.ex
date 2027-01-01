@@ -229,6 +229,7 @@ defmodule DelivestWeb.Router do
       pipe_through :cart_rate_limit
 
       get "/", CartController, :show
+      post "/:cart_id/preview", CartController, :preview
       post "/:cart_id/items/:product_id", CartController, :add_item
       put "/:cart_id/items/:product_id", CartController, :replace_item
       delete "/:cart_id/items/:product_id", CartController, :remove_item

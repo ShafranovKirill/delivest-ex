@@ -5,6 +5,34 @@ defmodule Delivest.Media do
   @doc "Read-only metadata for snapshot storage auditing."
   def snapshot_audit_files, do: Repo.all(File)
 
+  @doc "Store public media metadata after snapshot ownership preflight."
+  def snapshot_put_file(item, key) do
+    if not Repo.in_transaction?(),
+      do: raise(ArgumentError, "snapshot media requires a transaction")
+
+    if item["is_private"] != false, do: raise(ArgumentError, "snapshot media must be public")
+
+    old = Repo.get(File, item["id"])
+
+    attrs =
+      item
+      |> Map.take(~w(original_name mime_type size context owner_id is_private))
+      |> Map.merge(%{"bucket" => public_bucket(), "key" => key})
+
+    changes = File.changeset(old || %File{id: item["id"]}, attrs)
+
+    changes =
+      if old && old.key != key do
+        changes
+        |> Ecto.Changeset.put_change(:thumb_key, nil)
+        |> Ecto.Changeset.put_change(:variant_keys, %{})
+      else
+        changes
+      end
+
+    Repo.insert_or_update(changes)
+  end
+
   @spec generate_upload_url(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
   def generate_upload_url(bucket, key) do
     public_config = get_public_config()

@@ -9,7 +9,8 @@ defmodule Delivest.Checkout do
   import Ecto.Query
   require Logger
 
-  alias Delivest.{Delivery, Identity, Oms}
+  alias Delivest.{Delivery, Identity}
+  alias Delivest.Checkout.Creation
   alias Delivest.Mobile.Session
   alias Delivest.Oms.Order
   alias Delivest.Repo
@@ -115,13 +116,13 @@ defmodule Delivest.Checkout do
           owner = idempotency_owner(client && client.id, session_id)
           idempotency = %{owner: owner, key: key, fingerprint: fingerprint(request_attrs, client)}
 
-          Oms.create_order(
+          Creation.create_order(
             Map.put(attrs, "branch_id", branch_id),
             opts ++ [idempotency: idempotency, preflight: preflight]
           )
         end
       else
-        with :ok <- preflight.(), do: Oms.create_order(attrs, opts)
+        with :ok <- preflight.(), do: Creation.create_order(attrs, opts)
       end
 
     case result do

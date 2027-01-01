@@ -153,6 +153,18 @@ defmodule Delivest.Integrations.Crm.CommandsTest do
     refute Crm.manual_cancel_required?(%{order | channel: %{remote_status: "cancelled"}})
   end
 
+  test "lost ACK after a successful command cannot send the action again", %{order: order} do
+    order = sent(order)
+    {:ok, job} = Crm.enqueue_command(order, "update", %{"changes" => %{"comment" => "new"}})
+
+    assert :ok = CommandWorker.perform(%{job | attempt: 1})
+    assert_received {:update, _, %{"comment" => "new"}}
+    assert Repo.get_by!(Command, order_id: order.id, action: "update").status == "succeeded"
+
+    assert :ok = CommandWorker.perform(%{job | attempt: 2})
+    refute_received {:update, _, _}
+  end
+
   test "only allowed changes go to the crm", %{order: order} do
     order = sent(order)
 

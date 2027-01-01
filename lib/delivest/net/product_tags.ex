@@ -6,7 +6,7 @@ defmodule Delivest.Net.ProductTags do
   alias Ecto.Changeset
   alias Vix.Vips.{Image, Operation}
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @icon_size 64
 

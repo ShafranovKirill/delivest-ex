@@ -1,7 +1,7 @@
 defmodule Delivest.Couriers.StaffProvider do
   @behaviour Delivest.Couriers.Provider
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @impl true
   def key, do: :staff

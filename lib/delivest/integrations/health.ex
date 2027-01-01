@@ -146,10 +146,9 @@ defmodule Delivest.Integrations.Health do
     |> where([s], s.branch_id == ^branch_id or is_nil(s.branch_id))
     |> Repo.all()
     |> Enum.reduce(%{}, fn status, acc ->
-      if is_nil(status.branch_id) and Map.has_key?(acc, status.provider) do
-        acc
-      else
-        Map.put(acc, status.provider, project(status))
+      case Map.get(acc, status.provider) do
+        %{branch_id: ^branch_id} when not is_nil(branch_id) -> acc
+        _ -> Map.put(acc, status.provider, project(status))
       end
     end)
   end
@@ -211,10 +210,13 @@ defmodule Delivest.Integrations.Health do
         {:error, :not_checkable}
 
       network?(provider) ->
-        if Identity.can?(staff, "admin"), do: :ok, else: {:error, :forbidden}
+        case Identity.fresh_staff(staff) do
+          nil -> {:error, :forbidden}
+          current -> if Identity.can?(current, "admin"), do: :ok, else: {:error, :forbidden}
+        end
 
       true ->
-        Identity.authorize(staff, "integrations.update", branch_id)
+        Identity.authorize_fresh(staff, "integrations.update", branch_id)
     end
   end
 

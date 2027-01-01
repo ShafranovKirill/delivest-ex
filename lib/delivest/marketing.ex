@@ -2,11 +2,12 @@ defmodule Delivest.Marketing do
   @moduledoc "Persistent inactivity policies and their immutable reward issues."
   import Ecto.Query
 
-  alias Delivest.{Background, Features, Identity, Loyalty, Notifications, Repo, Segments}
-  alias Delivest.Identity.{Branch, Client, Staff}
-  alias Delivest.Marketing.{Issue, Lifecycle, Policy, Queries, SegmentImpact}
+  alias Delivest.{Background, Features, Identity, Notifications, Repo, Segments}
+  alias Delivest.CompletionLock
+  alias Delivest.Identity.{Branch, Staff}
+  alias Delivest.Marketing.{Issue, Lifecycle, Policy, Queries, Reward, SegmentImpact}
   alias Delivest.Oms.{Order, OrderTransition}
-  alias Delivest.Promo.{Issuing, PromoCode, Promotion}
+  alias Delivest.Promo.{PromoCode, Promotion}
   alias Delivest.Relations
   alias Delivest.Segments.Segment
 
@@ -417,7 +418,7 @@ defmodule Delivest.Marketing do
              token,
              [{"notifications", {:branch, policy.reward_branch_id}, notifications_token}],
              fn ->
-               client_lock(client_id)
+               CompletionLock.lock(client_id)
                current = Repo.one(from p in Policy, where: p.id == ^policy.id, lock: "FOR UPDATE")
 
                if current == nil or current.status != :active or
@@ -684,36 +685,7 @@ defmodule Delivest.Marketing do
     if inserted != 1, do: Repo.rollback(:already_issued)
     [issue] = rows
 
-    client = Repo.get!(Client, client_id)
-
-    reward =
-      if policy.promotion_id do
-        promotion =
-          Repo.one(
-            from p in Promotion,
-              where: p.id == ^policy.promotion_id,
-              lock: "FOR SHARE"
-          )
-
-        if not Policy.promotion_live?(promotion, policy.reward_branch_id, now),
-          do: Repo.rollback(:promotion_unavailable)
-
-        Issuing.issue_system(promotion, client, expires_at)
-      else
-        Loyalty.grant_system(
-          policy.reward_branch_id,
-          client_id,
-          policy.bonus_amount,
-          expires_at,
-          "marketing issue #{issue.id}"
-        )
-      end
-
-    reward =
-      case reward do
-        {:ok, value} -> value
-        {:error, reason} -> Repo.rollback(reason)
-      end
+    reward = Reward.grant!(policy, issue, client_id, now, expires_at)
 
     Repo.update!(Ecto.Changeset.change(issue, reward_id: reward.id))
 
@@ -960,18 +932,46 @@ defmodule Delivest.Marketing do
       }
     end
   end
+end
 
-  defp client_lock(client_id) do
-    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 17))", [
-      "marketing-client:" <> client_id
-    ])
+defmodule Delivest.Marketing.Reward do
+  @moduledoc "Reward write within the issuing transaction and its policy lock."
+  import Ecto.Query
+
+  alias Delivest.{Loyalty, Promo, Repo}
+  alias Delivest.Identity.Client
+  alias Delivest.Marketing.Policy
+  alias Delivest.Promo.Promotion
+
+  def grant!(policy, issue, client_id, now, expires_at) do
+    client = Repo.get!(Client, client_id)
+
+    result =
+      if policy.promotion_id do
+        promotion =
+          Repo.one(
+            from p in Promotion,
+              where: p.id == ^policy.promotion_id,
+              lock: "FOR SHARE"
+          )
+
+        if not Policy.promotion_live?(promotion, policy.reward_branch_id, now),
+          do: Repo.rollback(:promotion_unavailable)
+
+        Promo.issue_system(promotion, client, expires_at)
+      else
+        Loyalty.grant_system(
+          policy.reward_branch_id,
+          client_id,
+          policy.bonus_amount,
+          expires_at,
+          "marketing issue #{issue.id}"
+        )
+      end
+
+    case result do
+      {:ok, reward} -> reward
+      {:error, reason} -> Repo.rollback(reason)
+    end
   end
-
-  @doc "Serialize a new completed order with an in-flight inactivity grant."
-  def lock_completion(client_id, branch_id) when is_binary(client_id) do
-    if Features.enabled?("marketing_policies", {:branch, branch_id}), do: client_lock(client_id)
-    :ok
-  end
-
-  def lock_completion(_, _), do: :ok
 end

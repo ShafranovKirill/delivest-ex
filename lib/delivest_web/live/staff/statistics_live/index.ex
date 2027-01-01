@@ -2,7 +2,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   use DelivestWeb, :live_view
 
   alias Delivest.{Analytics, Features, Identity}
-  alias Delivest.Analytics.{DeliveryQuality, OrderHeatmap, Overview, Reports}
+  alias Delivest.Analytics.{DeliveryQuality, OrderHeatmap, Overview, Reports, StaffReports}
   alias Delivest.Integrations.Channels
   alias DelivestWeb.Staff.OrderLive.{OrderHelpers, OrdersQuery}
 
@@ -752,6 +752,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
 
   def handle_info({:refresh_report, epoch}, socket) do
     if epoch == socket.assigns.refresh_epoch and
+         current_report_context?(socket) and
          socket.assigns.tab in (@report_tabs ++ @base_tabs) and
          is_nil(socket.assigns.period_error) do
       {:noreply,
@@ -850,7 +851,19 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       if connected?(socket) and delay,
         do: Process.send_after(self(), {:refresh_report, socket.assigns.refresh_epoch}, delay)
 
-    assign(socket, refresh_timer: timer, refresh_retry?: exhausted?)
+    assign(socket,
+      refresh_timer: timer,
+      refresh_retry?: exhausted?,
+      refresh_context: report_context(socket)
+    )
+  end
+
+  defp current_report_context?(%{assigns: assigns} = socket),
+    do: assigns[:refresh_context] == report_context(socket)
+
+  defp report_context(%{assigns: assigns}) do
+    {Map.get(assigns.current_staff || %{}, :id), Map.get(assigns.current_branch || %{}, :id),
+     assigns.tab, assigns[:report_filters], assigns[:period], assigns[:global_statistics?]}
   end
 
   @impl true
@@ -1002,9 +1015,9 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
 
   defp load_tab(%{assigns: %{tab: tab}} = socket) when tab in @report_tabs do
     if tab == "franchise" do
-      case Reports.read(
+      case StaffReports.read(
              socket.assigns.current_staff,
-             :franchise,
+             nil,
              socket.assigns.period,
              "franchise",
              socket.assigns.report_filters
@@ -1025,7 +1038,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
           |> schedule_report_refresh()
 
         {:error, _} ->
-          push_navigate(socket, to: overview_path(socket.assigns))
+          push_navigate(clear_report_state(socket), to: overview_path(socket.assigns))
       end
     else
       load_collected_report(socket, tab)
@@ -1033,16 +1046,9 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
   end
 
   defp load_collected_report(socket, tab) do
-    scope =
-      cond do
-        tab == "franchise" -> :franchise
-        socket.assigns.current_branch -> {:branch, socket.assigns.current_branch.id}
-        true -> :network
-      end
-
-    case Reports.read(
+    case StaffReports.read(
            socket.assigns.current_staff,
-           scope,
+           socket.assigns.current_branch,
            socket.assigns.period,
            tab,
            socket.assigns.report_filters
@@ -1050,9 +1056,9 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
       {:ok, report} ->
         previous =
           if tab == "comparison" do
-            case Reports.read(
+            case StaffReports.read(
                    socket.assigns.current_staff,
-                   scope,
+                   socket.assigns.current_branch,
                    Analytics.previous_period(socket.assigns.period),
                    tab,
                    socket.assigns.report_filters
@@ -1065,7 +1071,7 @@ defmodule DelivestWeb.Staff.StatisticsLive.Index do
         socket |> assign(report: report, report_previous: previous) |> schedule_report_refresh()
 
       {:error, reason} when reason in [:hidden_filter, :forbidden] ->
-        push_navigate(socket, to: overview_path(socket.assigns))
+        push_navigate(clear_report_state(socket), to: overview_path(socket.assigns))
 
       _ ->
         assign(socket,

@@ -286,7 +286,7 @@ defmodule Delivest.Integrations.YandexEda do
   def cancel_unconfirmed(staff, branch_id, order_id),
     do: OrderConfirmation.cancel(staff, branch_id, order_id)
 
-  def base_url, do: DelivestWeb.Endpoint.url() <> "/integrations/yandex-eda"
+  def base_url, do: Delivest.Integrations.Assembly.public_url() <> "/integrations/yandex-eda"
 
   defp reload_menu(branch_id, operation, opts \\ []) do
     if StaffAccess.allowed?(:yandex_eda) and get_branch_settings(branch_id).enabled,

@@ -4,7 +4,8 @@ defmodule DelivestWeb.Staff.PosLive.Index do
   import DelivestWeb.Staff.FoundationComponents, only: [confirm_dialog: 1]
 
   alias Delivest.{Identity, Money, Oms, Pos}
-  alias Delivest.Net.{Catalogs, Modifiers}
+  alias Delivest.Net.Modifiers
+  alias Delivest.Storefront
   alias Delivest.Oms.{Carts, Order, Orders}
   alias DelivestWeb.Staff.OrderLive.{SaveErrors, StatusErrors}
 
@@ -15,7 +16,7 @@ defmodule DelivestWeb.Staff.PosLive.Index do
 
     if Pos.available?(branch) do
       if connected?(socket), do: Orders.subscribe(branch.id)
-      {:ok, categories} = Catalogs.get_menu_for_branch(branch.id)
+      {:ok, categories} = Storefront.get_menu_for_branch(branch.id)
       {:ok, cart} = Pos.cart(staff, branch.id)
 
       {:ok,

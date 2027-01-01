@@ -5,11 +5,18 @@ defmodule Mix.Tasks.Delivest.StorageSetup do
   Automatically creates S3 / SeaweedFS buckets and applies public policies to public buckets.
   """
   use Mix.Task
+  require Delivest.MaintenanceTask
   require Logger
 
   @shortdoc "Creates S3/SeaweedFS public and private buckets"
 
-  def run(_args) do
+  def run(args) do
+    Delivest.MaintenanceTask.scoped :storage_setup do
+      run_authorized(args)
+    end
+  end
+
+  defp run_authorized(_args) do
     Mix.Task.run("app.start")
 
     buckets = [Delivest.Media.public_bucket(), Delivest.Media.private_bucket()] |> Enum.uniq()

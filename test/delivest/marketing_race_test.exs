@@ -3,10 +3,11 @@ defmodule Delivest.MarketingRaceTest do
   import Delivest.Factory
   import Ecto.Query
 
-  alias Delivest.{Features, Marketing, Repo}
+  alias Delivest.{CompletionLock, Features, Marketing, Repo}
   alias Delivest.Background.Schedule
+  alias Delivest.Events.Event
   alias Delivest.Marketing.{Issue, Policy}
-  alias Delivest.Oms.{Cart, Order, OrderTransition}
+  alias Delivest.Oms.{Cart, Order, OrderTransition, Orders}
   alias Delivest.Promo.PromoCode
   alias Delivest.Segments.Segment
 
@@ -47,6 +48,7 @@ defmodule Delivest.MarketingRaceTest do
 
         policy =
           Repo.insert!(%Policy{
+            id: control_policy_id(client.id),
             name: "Race policy",
             segment_id: segment.id,
             scope: :branches,
@@ -115,6 +117,49 @@ defmodule Delivest.MarketingRaceTest do
 
         Repo.delete_all(from c in PromoCode, where: c.promotion_id == ^fixture.promotion.id)
         Repo.delete_all(from i in Issue, where: i.policy_id == ^fixture.policy.id)
+
+        {policy_id, client_id} =
+          {Ecto.UUID.dump!(fixture.policy.id), Ecto.UUID.dump!(fixture.client.id)}
+
+        Repo.query!(
+          "DELETE FROM marketing_experiment_assignments WHERE policy_id = $1 AND client_id = $2",
+          [policy_id, client_id]
+        )
+
+        order_events =
+          Repo.all(
+            from e in Event,
+              where:
+                e.aggregate_type == "order" and
+                  e.aggregate_id in ^[fixture.order.id, fixture.fresh.id]
+          )
+
+        event_ids = Enum.map(order_events, & &1.id)
+
+        Repo.delete_all(
+          from j in Oban.Job,
+            where: fragment("?->>'event_id'", j.args) in ^event_ids
+        )
+
+        Repo.delete_all(
+          from d in Delivest.Events.Delivery,
+            where: d.event_id in ^event_ids
+        )
+
+        Repo.delete_all(
+          from e in Event,
+            where: e.id in ^event_ids
+        )
+
+        Repo.delete_all(
+          from a in Delivest.Audit.Event,
+            where: a.subject_id == ^fixture.fresh.id
+        )
+
+        Repo.query!(
+          "DELETE FROM event_sequences WHERE aggregate_type = 'order' AND aggregate_id = ANY($1)",
+          [[Ecto.UUID.dump!(fixture.order.id), Ecto.UUID.dump!(fixture.fresh.id)]]
+        )
 
         Repo.delete_all(
           from t in OrderTransition,
@@ -212,36 +257,24 @@ defmodule Delivest.MarketingRaceTest do
   end
 
   test "completed order wins client lock before reward grant", ctx do
-    fresh = ctx.fresh
     parent = self()
 
     completing =
       Task.async(fn ->
         unboxed(fn ->
-          Repo.transaction(fn ->
-            Marketing.lock_completion(ctx.client.id, ctx.branch.id)
-            send(parent, {:completion_locked, self()})
-
-            receive do
-              :release_completion -> :ok
-            after
-              5_000 -> raise "completion barrier timed out"
+          Orders.advance_order(ctx.fresh, :completed, :system,
+            settle_on_completion: false,
+            precondition: fn _repo, _locked ->
+              CompletionLock.lock(ctx.client.id)
+              send(parent, {:completion_locked, self()})
+              await_release(:release_completion)
+              {:ok, :ready}
             end
-
-            Repo.update_all(from(o in Order, where: o.id == ^fresh.id), set: [status: :completed])
-
-            Repo.insert!(%OrderTransition{
-              order_id: fresh.id,
-              from: :created,
-              to: :completed,
-              source: :staff,
-              inserted_at: DateTime.utc_now(:microsecond)
-            })
-          end)
+          )
         end)
       end)
 
-    assert_receive {:completion_locked, completion_pid}
+    assert_receive {:completion_locked, completion_pid}, 5_000
 
     granting =
       Task.async(fn ->
@@ -262,7 +295,126 @@ defmodule Delivest.MarketingRaceTest do
 
     unboxed(fn ->
       refute Repo.exists?(from i in Issue, where: i.policy_id == ^ctx.policy.id)
+      assert Repo.get!(Order, ctx.fresh.id).status == :completed
+
+      assert Repo.aggregate(
+               from(t in OrderTransition, where: t.order_id == ^ctx.fresh.id),
+               :count
+             ) > 0
     end)
+  end
+
+  test "reward grant wins client lock before completed order", ctx do
+    parent = self()
+
+    granting =
+      Task.async(fn ->
+        unboxed(fn ->
+          Repo.transaction(fn ->
+            CompletionLock.lock(ctx.client.id)
+            assert {:ok, %Issue{}} = Marketing.issue(ctx.policy, ctx.client.id, ctx.context)
+            send(parent, {:grant_locked, self()})
+            await_release(:release_grant)
+          end)
+        end)
+      end)
+
+    assert_receive {:grant_locked, grant_pid}, 5_000
+
+    completing =
+      Task.async(fn ->
+        send(parent, :completion_started)
+
+        unboxed(fn ->
+          Orders.advance_order(ctx.fresh, :completed, :system, settle_on_completion: false)
+        end)
+      end)
+
+    assert_receive :completion_started, 5_000
+    assert Task.yield(completing, 100) == nil
+
+    send(grant_pid, :release_grant)
+    assert {:ok, _} = Task.await(granting, 10_000)
+    assert {:ok, %Order{status: :completed}} = Task.await(completing, 10_000)
+
+    unboxed(fn ->
+      assert Repo.aggregate(from(i in Issue, where: i.policy_id == ^ctx.policy.id), :count) == 1
+      assert Repo.get!(Order, ctx.fresh.id).status == :completed
+
+      assert Repo.aggregate(
+               from(t in OrderTransition, where: t.order_id == ^ctx.fresh.id),
+               :count
+             ) > 0
+    end)
+  end
+
+  test "control assignment survives completed order after grant wins lock", ctx do
+    policy =
+      unboxed(fn ->
+        ctx.policy
+        |> Ecto.Changeset.change(experiment_mode: :offer, holdout_percent: 50)
+        |> Repo.update!()
+      end)
+
+    parent = self()
+
+    granting =
+      Task.async(fn ->
+        unboxed(fn ->
+          Repo.transaction(fn ->
+            CompletionLock.lock(ctx.client.id)
+            assert {:ok, :control} = Marketing.issue(policy, ctx.client.id, ctx.context)
+            send(parent, {:control_locked, self()})
+            await_release(:release_control)
+          end)
+        end)
+      end)
+
+    assert_receive {:control_locked, control_pid}, 5_000
+
+    completing =
+      Task.async(fn ->
+        send(parent, :completion_started)
+
+        unboxed(fn ->
+          Orders.advance_order(ctx.fresh, :completed, :system, settle_on_completion: false)
+        end)
+      end)
+
+    assert_receive :completion_started, 5_000
+    assert Task.yield(completing, 100) == nil
+
+    send(control_pid, :release_control)
+    assert {:ok, _} = Task.await(granting, 10_000)
+    assert {:ok, %Order{status: :completed}} = Task.await(completing, 10_000)
+
+    unboxed(fn ->
+      assert [["control"]] =
+               Repo.query!(
+                 "SELECT arm FROM marketing_experiment_assignments WHERE policy_id = $1 AND client_id = $2",
+                 [Ecto.UUID.dump!(policy.id), Ecto.UUID.dump!(ctx.client.id)]
+               ).rows
+
+      refute Repo.exists?(from i in Issue, where: i.policy_id == ^policy.id)
+      refute Repo.exists?(from c in PromoCode, where: c.promotion_id == ^policy.promotion_id)
+      assert Repo.get!(Order, ctx.fresh.id).status == :completed
+    end)
+  end
+
+  defp await_release(message) do
+    receive do
+      ^message -> :ok
+    after
+      5_000 -> raise "race barrier timed out"
+    end
+  end
+
+  defp control_policy_id(client_id) do
+    Enum.find_value(1..20, fn _ ->
+      id = Ecto.UUID.generate()
+      <<bucket::unsigned-big-32, _::binary>> = :crypto.hash(:sha256, id <> ":" <> client_id)
+      if rem(bucket, 100) < 50, do: id
+    end) || raise "could not generate a control policy id"
   end
 
   defp order(branch_id, client_id, status, days_ago) do

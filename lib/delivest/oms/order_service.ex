@@ -1,7 +1,7 @@
 defmodule Delivest.Checkout.Creation do
   alias Delivest.Identity
   alias Delivest.Integrations.Crm
-  alias Delivest.Oms.Orders
+  alias Delivest.Checkout.Transaction
 
   def create_order(attrs, opts \\ []) do
     opts = Keyword.put_new(opts, :source, "app")
@@ -9,11 +9,11 @@ defmodule Delivest.Checkout.Creation do
     with {:ok, branch} <- fetch_branch(attrs) do
       case Crm.provider_for(branch, opts[:source]) do
         nil ->
-          Orders.create_order(attrs, auto_accept_staff_order(opts))
+          Transaction.run(attrs, auto_accept_staff_order(opts))
 
         provider ->
           {prepared_attrs, crm} = Crm.prepare_order(attrs, provider)
-          Orders.create_order(prepared_attrs, Keyword.put(opts, :crm, crm))
+          Transaction.run(prepared_attrs, Keyword.put(opts, :crm, crm))
       end
     end
   end

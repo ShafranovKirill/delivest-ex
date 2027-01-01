@@ -1,18 +1,17 @@
 defmodule Delivest.Storefront.MenuProjection do
-  alias DelivestWeb.Plugs.Locale
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @popular_category_id "00000000-0000-4000-8000-000000000001"
   @popular_label gettext_noop("Popular")
 
   def normalize_locale(locale) when locale in ["ru", "en"], do: locale
-  def normalize_locale(_), do: Locale.default_locale()
+  def normalize_locale(_), do: Delivest.Locale.default()
 
   def localize(categories, locale) do
-    Gettext.with_locale(DelivestWeb.Gettext, locale, fn ->
+    Gettext.with_locale(Delivest.Gettext, locale, fn ->
       Enum.map(categories, fn
         %{id: @popular_category_id} = category ->
-          %{category | name: Gettext.gettext(DelivestWeb.Gettext, @popular_label)}
+          %{category | name: Gettext.gettext(Delivest.Gettext, @popular_label)}
 
         category ->
           category

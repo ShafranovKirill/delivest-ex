@@ -4,7 +4,6 @@ defmodule Delivest.Oms.OrderTiming do
   import Ecto.Query, only: [from: 2, subquery: 1]
 
   alias Delivest.{Identity, Intake, Relations, Repo}
-  alias Delivest.Identity.Branch
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Oms.OrderTiming.Settings
 
@@ -82,41 +81,34 @@ defmodule Delivest.Oms.OrderTiming do
   defp save(staff, branch_id, attrs, permission, initial \\ nil) do
     with :ok <- Identity.authorize(staff, permission, branch_id) do
       attrs = stringify_keys(attrs)
+      timing_attrs = Map.drop(attrs, ["fixed_delivery_minutes"])
+      fixed_minutes = Map.get(attrs, "fixed_delivery_minutes", :unchanged)
+
+      baseline_current? = fn info ->
+        if initial do
+          current = editor_values(info.timing || %Settings{}, info.delivery_time)
+          fields = ["mode" | Map.keys(attrs)]
+          Map.take(current, fields) == Map.take(initial, fields)
+        else
+          true
+        end
+      end
 
       result =
-        Repo.transaction(fn ->
-          branch = Repo.one!(from b in Branch, where: b.id == ^branch_id, lock: "FOR UPDATE")
-
-          info =
-            Repo.one(from i in BranchInfo, where: i.branch_id == ^branch_id, lock: "FOR UPDATE") ||
-              %BranchInfo{branch_id: branch.id}
-
-          if initial do
-            current = editor_values(info.timing || %Settings{}, info.delivery_time)
-            fields = ["mode" | Map.keys(attrs)]
-            if Map.take(current, fields) != Map.take(initial, fields), do: Repo.rollback(:stale)
-          end
-
-          timing_attrs = Map.drop(attrs, ["fixed_delivery_minutes"])
-          validate_overrides!(branch_id, timing_attrs)
-
-          changes = %{"timing" => timing_attrs}
-
-          changes =
-            if Map.has_key?(attrs, "fixed_delivery_minutes"),
-              do: Map.put(changes, "delivery_time", attrs["fixed_delivery_minutes"]),
-              else: changes
-
-          case info |> BranchInfo.changeset(changes) |> Repo.insert_or_update() do
-            {:ok, saved} -> saved.timing || %Settings{}
-            {:error, changeset} -> Repo.rollback(changeset)
-          end
-        end)
+        Identity.update_timing(
+          staff,
+          branch_id,
+          timing_attrs,
+          fixed_minutes,
+          permission,
+          baseline_current?,
+          fn changes -> validate_overrides!(branch_id, changes) end
+        )
 
       case result do
-        {:ok, settings} ->
+        {:ok, %{info: %{timing: saved}}} ->
           Cachex.del(:branch_cache, branch_id)
-          {:ok, settings}
+          {:ok, saved || %Settings{}}
 
         {:error, reason} ->
           {:error, reason}

@@ -3,7 +3,7 @@ defmodule Delivest.Identity.Client do
   import Ecto.Changeset
   alias Delivest.Identity
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @type t :: %__MODULE__{}
 

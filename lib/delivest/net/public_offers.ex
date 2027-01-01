@@ -6,10 +6,8 @@ defmodule Delivest.Net.PublicOffers do
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Crm
   alias Delivest.Net.ComboAvailability
-  alias Delivest.Popular.Read, as: PopularRead
 
   alias Delivest.Net.{
-    Catalogs,
     Category,
     MenuView,
     ModifierStop,
@@ -21,36 +19,6 @@ defmodule Delivest.Net.PublicOffers do
   alias Delivest.Net.PublicOffer
 
   @batch_size 200
-
-  def menu(branch_id) do
-    with {:ok, _} <- active_branch(branch_id),
-         {:ok, categories} <- Net.get_menu_for_branch(branch_id) do
-      {:ok, decorate(categories, branch_id)}
-    end
-  end
-
-  def menu_fresh(branch_id) do
-    with {:ok, uuid} <- Ecto.UUID.cast(branch_id),
-         true <-
-           Repo.exists?(
-             from(b in Branch,
-               where: b.id == ^uuid and b.is_active and is_nil(b.deleted_at)
-             )
-           ),
-         {:ok, categories} <- Catalogs.get_menu_uncached_for_branch(uuid) do
-      {:ok, decorate(categories, uuid, false, true, stop_snapshot(uuid))}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  @doc "Build a fresh menu for a branch already checked against the storefront branch revision."
-  def menu_fresh_known_active(branch_id, stops) do
-    with {:ok, uuid} <- Ecto.UUID.cast(branch_id),
-         {:ok, categories} <- Catalogs.get_menu_uncached_for_branch(uuid) do
-      {:ok, decorate(categories, uuid, false, true, stops)}
-    end
-  end
 
   @doc "One branch-scoped stop snapshot supplies both menu decoration and its next expiry."
   def stop_snapshot(branch_id) do
@@ -85,23 +53,19 @@ defmodule Delivest.Net.PublicOffers do
     }
   end
 
-  def product(branch_id, key) when is_binary(key) do
+  @doc "Return the branch-scoped catalog projection before offer decoration."
+  def base_product(branch_id, key) when is_binary(key) do
     with {:ok, _branch} <- active_branch(branch_id),
          %Product{} = product <- find_product(branch_id, key) do
       tags = tags_for([product])
       projection = MenuView.build_product(product, tags)
-      category = %{id: product.category_id, products: [projection]}
-
-      case decorate([category], branch_id, true) do
-        [%{products: [offer]}] -> {:ok, offer}
-        _ -> {:error, :not_found}
-      end
+      {:ok, %{id: product.category_id, products: [projection]}}
     else
       _ -> {:error, :not_found}
     end
   end
 
-  def product(_branch_id, _key), do: {:error, :not_found}
+  def base_product(_branch_id, _key), do: {:error, :not_found}
 
   def product_exists?(branch_id, key) when is_binary(key) do
     query = product_query(branch_id)
@@ -124,6 +88,20 @@ defmodule Delivest.Net.PublicOffers do
     end
   end
 
+  def active_branch_fresh(id) do
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         true <-
+           Repo.exists?(
+             from(b in Branch,
+               where: b.id == ^uuid and b.is_active and is_nil(b.deleted_at)
+             )
+           ) do
+      {:ok, uuid}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
   def category(branch_id, key) do
     with {:ok, _} <- active_branch(branch_id),
          {:ok, uuid} <- Ecto.UUID.cast(key),
@@ -137,7 +115,7 @@ defmodule Delivest.Net.PublicOffers do
 
   def categories(branch_id), do: Repo.all(category_query(branch_id) |> order_by([c], c.id))
 
-  def category_preview(branch_id, category_id) do
+  def base_category_preview(branch_id, category_id) do
     products =
       branch_id
       |> product_query()
@@ -148,15 +126,7 @@ defmodule Delivest.Net.PublicOffers do
       |> Repo.all()
 
     tags = tags_for(products)
-
-    [%{products: offers}] =
-      decorate(
-        [%{id: category_id, products: Enum.map(products, &MenuView.build_product(&1, tags))}],
-        branch_id,
-        true
-      )
-
-    offers
+    %{id: category_id, products: Enum.map(products, &MenuView.build_product(&1, tags))}
   end
 
   def sitemap_count(branch_id), do: Repo.aggregate(product_query(branch_id), :count)
@@ -172,7 +142,7 @@ defmodule Delivest.Net.PublicOffers do
   end
 
   @doc "Keyset batches avoid loading the entire branch catalog into memory."
-  def batches(branch_id) do
+  def base_batches(branch_id) do
     Stream.unfold(nil, fn
       :done ->
         nil
@@ -202,7 +172,7 @@ defmodule Delivest.Net.PublicOffers do
           %{id: id, products: Enum.map(rows, &MenuView.build_product(&1, tags))}
         end)
 
-      decorate(categories, branch_id, true)
+      categories
     end)
   end
 
@@ -229,13 +199,7 @@ defmodule Delivest.Net.PublicOffers do
       end)
   end
 
-  defp decorate(
-         categories,
-         branch_id,
-         load_popular? \\ false,
-         fresh? \\ false,
-         stop_snapshot \\ nil
-       ) do
+  def decorate(categories, branch_id, fresh? \\ false, stop_snapshot \\ nil) do
     ids = categories |> Enum.flat_map(& &1.products) |> Enum.map(& &1.id) |> Enum.uniq()
     groups = Net.Modifiers.for_products(ids)
 
@@ -256,7 +220,6 @@ defmodule Delivest.Net.PublicOffers do
       rewards: %{}
     }
 
-    popular = if load_popular?, do: popular_ids(branch_id, ids), else: nil
     crm_route? = crm_menu?(branch_id)
 
     categories
@@ -269,17 +232,7 @@ defmodule Delivest.Net.PublicOffers do
       Map.update!(category, :products, fn products ->
         products
         |> Enum.reject(&(Map.get(&1, :is_combo, false) and crm_route?))
-        |> Enum.map(fn product ->
-          product
-          |> Map.put(
-            :popular,
-            if(popular,
-              do: MapSet.member?(popular, product.id),
-              else: Map.get(product, :popular, false)
-            )
-          )
-          |> PublicOffer.data(stopped)
-        end)
+        |> Enum.map(&PublicOffer.data(&1, stopped))
       end)
     end)
   end
@@ -316,20 +269,6 @@ defmodule Delivest.Net.PublicOffers do
         )
         |> MapSet.new()
     }
-  end
-
-  defp popular_ids(branch_id, ids) do
-    case PopularRead.get_settings(branch_id) do
-      %{show_in_cart: true, mode: :auto, auto_product_ids: auto} ->
-        MapSet.new(auto || [])
-
-      %{show_in_cart: true, mode: :manual} ->
-        PopularRead.list_product_ids(branch_id, ids)
-        |> MapSet.new()
-
-      _ ->
-        MapSet.new()
-    end
   end
 
   defp tags_for(products) do
@@ -401,7 +340,7 @@ defmodule Delivest.Net.PublicOffers do
     )
   end
 
-  defp crm_menu?(branch_id) do
+  def crm_menu?(branch_id) do
     case Identity.get_branch(branch_id, preload: [:info]) do
       {:ok, branch} -> Crm.provider_for(branch, "app") != nil
       _ -> false

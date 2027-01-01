@@ -94,6 +94,49 @@ defmodule Delivest.Payments do
   def retry_online(order), do: Online.retry(order)
   def fallback_online(order), do: Online.fallback(order)
   def abandon_online(order), do: Online.abandon(order)
+  def confirm_online(remote), do: Online.apply_remote(remote)
+
+  def capture_online(
+        %Order{id: id, branch_id: branch_id} = order,
+        %Payment{order_id: id, branch_id: branch_id} = payment
+      ),
+      do: Online.capture(order, payment)
+
+  def capture_online(_order, _payment), do: {:error, :payment_order_mismatch}
+  def cancel_online(payment), do: Online.release(payment)
+
+  @doc "Marks the receipt's paid payments fiscalized within the caller's transaction."
+  def mark_fiscalized(%{
+        status: :done,
+        kind: :sell,
+        order_id: order_id,
+        branch_id: branch_id,
+        payment_ids: ids
+      })
+      when is_list(ids) do
+    payments =
+      Repo.all(
+        from(p in Payment,
+          where: p.id in ^ids and p.order_id == ^order_id and p.branch_id == ^branch_id,
+          order_by: [asc: p.id],
+          lock: "FOR UPDATE"
+        )
+      )
+
+    if length(ids) == length(Enum.uniq(ids)) and length(payments) == length(ids) and
+         Enum.all?(payments, &(&1.status == :paid and &1.fiscalized_by in [nil, :none, :us])) do
+      unmarked = for payment <- payments, payment.fiscalized_by != :us, do: payment.id
+
+      if unmarked == [],
+        do: {0, nil},
+        else:
+          Repo.update_all(from(p in Payment, where: p.id in ^unmarked), set: [fiscalized_by: :us])
+    else
+      Repo.rollback(:payment_receipt_mismatch)
+    end
+  end
+
+  def mark_fiscalized(_receipt), do: {:error, :payment_receipt_mismatch}
 
   def list(order_id) do
     Repo.all(
@@ -299,6 +342,37 @@ defmodule Delivest.Payments do
   def advance(repo, %Order{} = order, %Payment{} = payment, to, by, attrs \\ %{}),
     do: move(repo, order, payment, to, by, attrs)
 
+  @doc "Records a confirmed online capture under the coordinator's order and payment locks."
+  def record_online_capture(
+        _repo,
+        %Order{id: id, branch_id: branch_id},
+        %Payment{order_id: id, branch_id: branch_id, status: :paid} = payment,
+        amount
+      ) do
+    if payment.amount == amount, do: {:ok, payment}, else: {:error, :amount_mismatch}
+  end
+
+  def record_online_capture(
+        repo,
+        %Order{id: id, branch_id: branch_id} = order,
+        %Payment{order_id: id, branch_id: branch_id, status: status} = payment,
+        amount
+      )
+      when status in [:pending, :authorized, :cancelled] and
+             is_integer(amount) and amount > 0 do
+    if payment.amount == amount do
+      advance(repo, order, payment, :paid, :system, %{
+        paid_at: DateTime.utc_now(:second),
+        fiscalized_by: if(order.crm, do: :crm)
+      })
+    else
+      {:error, :amount_mismatch}
+    end
+  end
+
+  def record_online_capture(_repo, _order, _payment, _amount),
+    do: {:error, :payment_order_mismatch}
+
   def on_status(_repo, _order, [], _by), do: {:ok, nil}
 
   def on_status(repo, %Order{} = order, steps, by) do
@@ -323,27 +397,78 @@ defmodule Delivest.Payments do
 
   def refund_left(%Payment{} = payment), do: payment.amount - taken(payment.id)
 
+  @doc "Creates one refund per caller-supplied UUID, returning the same refund on retry."
+  def refund_once(%Payment{} = payment, amount, key, attrs \\ %{}, by \\ :system)
+      when is_map(attrs) do
+    case Ecto.UUID.cast(key) do
+      {:ok, id} ->
+        result =
+          Repo.transaction(fn ->
+            locked = Repo.one!(from(p in Payment, where: p.id == ^payment.id, lock: "FOR UPDATE"))
+            refund_once_locked(locked, amount, attrs, by, id)
+          end)
+
+        case result do
+          {:error, %Ecto.Changeset{}} = error ->
+            if Repo.get(Refund, id), do: {:error, :refund_key_conflict}, else: error
+
+          other ->
+            other
+        end
+
+      :error ->
+        {:error, :invalid_refund_key}
+    end
+  end
+
+  defp refund_once_locked(payment, amount, attrs, by, id) do
+    case Repo.get(Refund, id) do
+      %Refund{payment_id: payment_id, amount: existing_amount} = refund
+      when payment_id == payment.id and existing_amount == amount ->
+        if refund.reason == (Map.get(attrs, :reason) || Map.get(attrs, "reason")),
+          do: refund,
+          else: Repo.rollback(:refund_key_conflict)
+
+      %Refund{} ->
+        Repo.rollback(:refund_key_conflict)
+
+      nil ->
+        case refund_locked(payment, amount, attrs, by, id) do
+          {:ok, refund} -> refund
+          {:error, reason} -> Repo.rollback(reason)
+        end
+    end
+  end
+
   def refund(payment, amount, attrs \\ %{}, by \\ :system)
 
   def refund(%Payment{status: :paid} = payment, amount, attrs, by) do
     Repo.transaction(fn ->
       payment = Repo.one!(from(p in Payment, where: p.id == ^payment.id, lock: "FOR UPDATE"))
-      left = payment.amount - taken(payment.id)
-      instant? = payment.method in [:cash, :card]
 
-      with :ok <- check_amount(amount, left),
-           {:ok, refund} <- insert_refund(payment, amount, attrs, by, instant?),
-           :ok <- enqueue_remote(payment, refund),
-           order = Repo.get!(Order, payment.order_id),
-           {:ok, _event} <- event(Repo, order, payment, "refund", by) do
-        refund
-      else
+      case refund_locked(payment, amount, attrs, by, nil) do
+        {:ok, refund} -> refund
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
   end
 
   def refund(%Payment{}, _amount, _attrs, _by), do: {:error, :not_paid}
+
+  defp refund_locked(%Payment{status: :paid} = payment, amount, attrs, by, id) do
+    left = payment.amount - taken(payment.id)
+    instant? = payment.method in [:cash, :card]
+
+    with :ok <- check_amount(amount, left),
+         {:ok, refund} <- insert_refund(payment, amount, attrs, by, instant?, id),
+         :ok <- enqueue_remote(payment, refund),
+         order = Repo.get!(Order, payment.order_id),
+         {:ok, _event} <- event(Repo, order, payment, "refund", by) do
+      {:ok, refund}
+    end
+  end
+
+  defp refund_locked(_payment, _amount, _attrs, _by, _id), do: {:error, :not_paid}
 
   defp settle(repo, order, by) do
     payments = repo.all(from(p in Payment, where: p.order_id == ^order.id, preload: :refunds))
@@ -423,10 +548,11 @@ defmodule Delivest.Payments do
     end
   end
 
-  defp insert_refund(payment, amount, attrs, by, instant?) do
+  defp insert_refund(payment, amount, attrs, by, instant?, id) do
     %Refund{}
+    |> maybe_refund_id(id)
     |> Refund.changeset(
-      Map.merge(attrs, %{
+      Map.merge(%{reason: Map.get(attrs, :reason) || Map.get(attrs, "reason")}, %{
         payment_id: payment.id,
         order_id: payment.order_id,
         amount: amount,
@@ -439,6 +565,9 @@ defmodule Delivest.Payments do
     )
     |> Repo.insert()
   end
+
+  defp maybe_refund_id(refund, nil), do: refund
+  defp maybe_refund_id(refund, id), do: %{refund | id: id}
 
   defp enqueue_remote(%Payment{method: :online, provider: "yookassa"}, %Refund{} = refund) do
     case %{refund_id: refund.id}

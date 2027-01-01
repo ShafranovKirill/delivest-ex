@@ -6,8 +6,8 @@ defmodule Delivest.LoyaltyTest do
 
   alias Delivest.Identity.Branch.{BranchInfo, LoyaltySettings}
   alias Delivest.Loyalty
-  alias Delivest.Loyalty.Entry
-  alias Delivest.Loyalty.ExpireWorker
+  alias Delivest.Loyalty.{Entry, ExpireWorker}
+  alias Delivest.Net.ProductRewards
   alias Delivest.Oms.Orders
 
   setup do
@@ -193,16 +193,18 @@ defmodule Delivest.LoyaltyTest do
     stale = Repo.preload(editor, :branches, force: true)
     Repo.delete!(grant)
     attrs = %{"stars_reward" => "10"}
-    assert {:error, :forbidden} = Loyalty.set_product(stale, ctx.branch.id, product.id, attrs)
 
     assert {:error, :forbidden} =
-             Loyalty.set_products(stale, ctx.branch.id, %{product.id => attrs})
+             ProductRewards.set_product(stale, ctx.branch.id, product.id, attrs)
+
+    assert {:error, :forbidden} =
+             ProductRewards.set_products(stale, ctx.branch.id, %{product.id => attrs})
 
     assert Repo.reload!(product).stars_reward == product.stars_reward
     insert(:staff_branch, staff: editor, branch: other)
 
     assert {:ok, %{stars_reward: 10}} =
-             Loyalty.set_product(editor, ctx.branch.id, product.id, attrs)
+             ProductRewards.set_product(editor, ctx.branch.id, product.id, attrs)
   end
 
   test "bulk product loyalty settings reject foreign product and roll back", ctx do
@@ -214,7 +216,7 @@ defmodule Delivest.LoyaltyTest do
     insert(:staff_branch, staff: editor, branch: ctx.branch)
 
     assert {:error, _} =
-             Loyalty.set_products(editor, ctx.branch.id, %{
+             ProductRewards.set_products(editor, ctx.branch.id, %{
                product.id => %{"stars_reward" => "10"},
                foreign_product.id => %{"stars_reward" => "20"}
              })
@@ -228,7 +230,7 @@ defmodule Delivest.LoyaltyTest do
     insert(:staff_branch, staff: reader, branch: ctx.branch)
 
     assert {:error, :forbidden} =
-             Loyalty.set_products(reader, ctx.branch.id, %{
+             ProductRewards.set_products(reader, ctx.branch.id, %{
                product.id => %{"stars_reward" => "10"}
              })
   end
@@ -239,7 +241,7 @@ defmodule Delivest.LoyaltyTest do
     insert(:staff_branch, staff: editor, branch: ctx.branch)
 
     assert {:ok, _} =
-             Loyalty.set_products(editor, ctx.branch.id, %{
+             ProductRewards.set_products(editor, ctx.branch.id, %{
                product.id => %{"stars_reward" => "10"}
              })
 

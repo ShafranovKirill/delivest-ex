@@ -63,6 +63,55 @@ defmodule Delivest.PaymentsTest do
     assert Payments.balance(order) == :refunded
   end
 
+  test "refund keys return one economic result and allow separate partial refunds", %{
+    branch: branch
+  } do
+    order = order_fixture(branch.id, price: 30_000)
+    {:ok, order} = StatusChange.run(order, :completed, :system)
+    [payment] = Payments.list(order.id)
+    first_key = Ecto.UUID.generate()
+    second_key = Ecto.UUID.generate()
+
+    assert {:ok, first} = Payments.refund_once(payment, 10_000, first_key, %{reason: "cold"})
+
+    assert {:ok, %{id: first_id}} =
+             Payments.refund_once(payment, 10_000, first_key, %{reason: "cold"})
+
+    assert first.id == first_id
+    assert {:error, :refund_key_conflict} = Payments.refund_once(payment, 10_001, first_key)
+    assert {:ok, second} = Payments.refund_once(payment, 20_000, second_key)
+    refute first.id == second.id
+
+    assert {:error, :refund_too_large} =
+             Payments.refund_once(payment, 1, Ecto.UUID.generate())
+
+    assert Payments.balance(order) == :refunded
+  end
+
+  test "fiscalization scopes payment IDs and leaves a repeat unchanged", %{branch: branch} do
+    order = order_fixture(branch.id, price: 30_000)
+    {:ok, order} = StatusChange.run(order, :completed, :system)
+    [payment] = Payments.list(order.id)
+
+    receipt = %{
+      status: :done,
+      kind: :sell,
+      order_id: order.id,
+      branch_id: branch.id,
+      payment_ids: [payment.id]
+    }
+
+    assert {:error, :payment_receipt_mismatch} =
+             Repo.transaction(fn ->
+               Payments.mark_fiscalized(%{receipt | branch_id: Ecto.UUID.generate()})
+             end)
+
+    assert Repo.reload!(payment).fiscalized_by in [nil, :none]
+    assert {:ok, {1, _}} = Repo.transaction(fn -> Payments.mark_fiscalized(receipt) end)
+    assert {:ok, {0, _}} = Repo.transaction(fn -> Payments.mark_fiscalized(receipt) end)
+    assert Repo.reload!(payment).fiscalized_by == :us
+  end
+
   test "the balance follows the paid sum" do
     paid = fn amount -> %Payment{status: :paid, amount: amount, refunds: []} end
 

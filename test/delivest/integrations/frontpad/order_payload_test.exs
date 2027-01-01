@@ -140,7 +140,7 @@ defmodule Delivest.Integrations.Frontpad.OrderPayloadTest do
     }
 
     params =
-      Gettext.with_locale(DelivestWeb.Gettext, "en", fn ->
+      Gettext.with_locale(Delivest.Gettext, "en", fn ->
         assert {:ok, payload} = OrderPayload.build(order, %Settings{api_key: "secret"}, %{})
         OrderPayload.to_form_params(payload)
       end)

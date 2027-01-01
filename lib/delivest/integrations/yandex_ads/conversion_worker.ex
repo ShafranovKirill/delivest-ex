@@ -105,7 +105,7 @@ defmodule Delivest.Integrations.YandexAds.ConversionWorker do
 
     landing =
       if branch,
-        do: DelivestWeb.AdvertisingDestination.for_branch(branch.slug),
+        do: Delivest.Integrations.Assembly.advertising_destination(branch.slug),
         else: {:error, :unknown_branch}
 
     cond do

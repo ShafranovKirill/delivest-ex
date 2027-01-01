@@ -25,6 +25,9 @@ defmodule Delivest.Payments.Online do
   defdelegate request_capture(settings, key, id, amount), to: Delivest.Payments.Online.Capture
   defdelegate confirm_capture(order, id, remote), to: Delivest.Payments.Online.Capture
   defdelegate release(payment), to: Delivest.Payments.Online.Capture
+  defdelegate prepare_release(event, payment), to: Delivest.Payments.Online.Capture
+  defdelegate request_release(claim, settings), to: Delivest.Payments.Online.Capture
+  defdelegate finish_release(event, claim, result), to: Delivest.Payments.Online.Capture
 end
 
 defmodule Delivest.Checkout.PaymentConfirmation do
@@ -104,7 +107,7 @@ defmodule Delivest.Checkout.PaymentConfirmation do
          _open_after_payment
        )
        when status in [:pending, :authorized, :cancelled, :paid] do
-    with {:ok, payment} <- record_capture(order, payment, amount),
+    with {:ok, payment} <- Payments.record_online_capture(Repo, order, payment, amount),
          {:ok, _refund} <- refund_cancelled(payment) do
       {:ok, :refunded_paid}
     end
@@ -117,7 +120,7 @@ defmodule Delivest.Checkout.PaymentConfirmation do
          amount,
          _open_after_payment
        ) do
-    with {:ok, payment} <- record_capture(order, payment, amount),
+    with {:ok, payment} <- Payments.record_online_capture(Repo, order, payment, amount),
          {:ok, _refund} <- refund_cancelled(payment) do
       {:ok, :refunded_paid}
     end
@@ -125,12 +128,7 @@ defmodule Delivest.Checkout.PaymentConfirmation do
 
   defp move(order, %Payment{status: status} = payment, "succeeded", amount, open_after_payment)
        when status in [:pending, :authorized] do
-    with {:ok, payment} <- payment |> Ecto.Changeset.change(amount: amount) |> Repo.update(),
-         {:ok, _payment} <-
-           Payments.advance(Repo, order, payment, :paid, :system, %{
-             paid_at: DateTime.utc_now(:second),
-             fiscalized_by: if(order.crm, do: :crm)
-           }),
+    with {:ok, _payment} <- Payments.record_online_capture(Repo, order, payment, amount),
          {:ok, _order} <- open_after_payment.(Repo, order) do
       {:ok, :paid}
     end
@@ -170,25 +168,6 @@ defmodule Delivest.Checkout.PaymentConfirmation do
 
   defp move(_order, _payment, _status, _amount, _open_after_payment), do: {:ok, :unchanged}
 
-  defp record_capture(_order, %Payment{status: :paid} = payment, amount) do
-    if payment.amount == amount,
-      do: {:ok, payment},
-      else: {:error, :amount_mismatch}
-  end
-
-  defp record_capture(order, payment, amount) do
-    case payment |> Ecto.Changeset.change(amount: amount) |> Repo.update() do
-      {:ok, payment} ->
-        Payments.advance(Repo, order, payment, :paid, :system, %{
-          paid_at: DateTime.utc_now(:second),
-          fiscalized_by: if(order.crm, do: :crm)
-        })
-
-      error ->
-        error
-    end
-  end
-
   defp refund_cancelled(payment) do
     case Payments.refund_left(payment) do
       left when left > 0 -> Payments.refund(payment, left, %{reason: "order cancelled"})
@@ -220,17 +199,7 @@ defmodule Delivest.Checkout.PaymentConfirmation do
 
     case Api.parse_amount(remote["amount"]) do
       {:ok, amount} when amount > 0 ->
-        if remote["status"] == "succeeded" do
-          if amount != expected,
-            do:
-              Logger.warning(
-                "yookassa payment #{payment.external_id} captured #{amount}, expected #{expected}"
-              )
-
-          {:ok, amount}
-        else
-          if amount == expected, do: {:ok, amount}, else: {:error, :amount_mismatch}
-        end
+        if amount == expected, do: {:ok, amount}, else: {:error, :amount_mismatch}
 
       other ->
         Logger.error(
@@ -257,7 +226,11 @@ defmodule Delivest.Checkout.PaymentConfirmation do
   defp check_payment_recipient(%Payment{details: %{"shop_id" => shop_id}}, remote),
     do: Response.check_create_recipient(remote, %{"shop_id" => shop_id}, shop_id)
 
-  defp check_payment_recipient(_payment, _remote), do: :ok
+  defp check_payment_recipient(%Payment{details: %{"provider_shop_id" => shop_id}}, remote),
+    do: Response.check_recipient(remote, shop_id)
+
+  defp check_payment_recipient(_payment, remote),
+    do: Response.check_recipient(remote, Delivest.Integrations.Yookassa.get_settings().shop_id)
 
   defp maybe_save_method(
          %Payment{
@@ -291,6 +264,8 @@ defmodule Delivest.Payments.Online.Capture do
   alias Delivest.Payments.{Online, Payment}
   alias Delivest.Payments.Online.Response
   alias Delivest.Repo
+
+  @release_lease_ms 185_000
 
   def capture(%Order{} = order, %Payment{status: :authorized, external_id: id} = payment)
       when is_binary(id) do
@@ -326,69 +301,244 @@ defmodule Delivest.Payments.Online.Capture do
 
   def confirm_capture(_order, _id, _remote), do: {:error, :capture_not_confirmed}
 
+  # The intent lives on the payment, which is already locked in the order ->
+  # payment order used by confirmation and refunds. It survives worker death.
+  def prepare_release(event, %Payment{id: payment_id} = snapshot) do
+    order = lock_order(snapshot.order_id)
+    payment = lock_payment(payment_id)
+    settings = Yookassa.get_settings()
+    intent = payment.details["release_intent"]
+    now = DateTime.utc_now()
+
+    cond do
+      payment.details["released"] == true or not is_binary(payment.external_id) ->
+        :continue
+
+      payment.order_id != order.id or payment.provider != "yookassa" or
+        payment.status not in [:authorized, :cancelled, :failed] or
+          (not is_nil(event) and
+             (event.aggregate_id != order.id or order.status != :cancelled or
+                not is_nil(order.deleted_at) or payment.status != :cancelled)) ->
+        {:retry, :release_request_conflict}
+
+      Response.verify_shop(settings, payment) != :ok ->
+        {:retry, :shop_mismatch}
+
+      intent && intent["lease_until"] &&
+          lease_active?(intent["lease_until"], now) ->
+        :busy
+
+      intent &&
+          (intent["external_id"] != payment.external_id or
+             intent["amount"] != payment.amount or intent["shop_id"] != settings.shop_id or
+             intent["order_id"] != order.id or
+             intent["hold_amount"] != (payment.details["hold_amount"] || payment.amount) or
+             intent["idempotency_key"] != key(payment, "cancel")) ->
+        {:retry, :release_request_conflict}
+
+      true ->
+        claim =
+          (intent ||
+             %{
+               "idempotency_key" => key(payment, "cancel"),
+               "external_id" => payment.external_id,
+               "amount" => payment.amount,
+               "hold_amount" => payment.details["hold_amount"] || payment.amount,
+               "shop_id" => settings.shop_id,
+               "order_id" => order.id
+             })
+          |> Map.put("event_id", event && event.id)
+          |> Map.put("token", Ecto.UUID.generate())
+          |> Map.put(
+            "lease_until",
+            DateTime.to_iso8601(DateTime.add(now, @release_lease_ms, :millisecond))
+          )
+          |> Map.put("payment_id", payment.id)
+
+        payment
+        |> Payment.link_changeset(payment.external_id, %{"release_intent" => claim})
+        |> Repo.update!()
+
+        {:release, claim, settings}
+    end
+  end
+
+  def request_release(claim, settings) do
+    id = claim["external_id"]
+
+    with {:ok, remote} <- Api.get_payment(settings, id),
+         {:ok, remote} <- Response.normalize_payment(remote, id),
+         :ok <- verify_release_remote(remote, claim) do
+      case remote["status"] do
+        "waiting_for_capture" ->
+          case Api.cancel(settings, claim["idempotency_key"], id) do
+            {:ok, cancelled} ->
+              validate_release_result(cancelled, claim)
+
+            {:error, reason} ->
+              case Api.get_payment(settings, id) do
+                {:ok, recovered} ->
+                  case validate_release_result(recovered, claim) do
+                    {:ok, %{"status" => "waiting_for_capture"}} -> {:error, reason}
+                    result -> result
+                  end
+
+                _ ->
+                  {:error, reason}
+              end
+          end
+
+        _ ->
+          {:ok, remote}
+      end
+    end
+  end
+
+  def finish_release(event, claim, result) do
+    order = lock_order(claim["order_id"])
+    payment = lock_payment(claim["payment_id"])
+    intent = payment.details["release_intent"]
+    settings = Yookassa.get_settings()
+
+    cond do
+      is_nil(intent) or intent["token"] != claim["token"] or
+          (not is_nil(event) and claim["event_id"] != event.id) ->
+        :busy
+
+      payment.order_id != order.id or payment.provider != "yookassa" or
+        payment.external_id != claim["external_id"] or payment.amount != claim["amount"] or
+          key(payment, "cancel") != claim["idempotency_key"] ->
+        {:retry, :release_request_conflict}
+
+      (not is_nil(event) and
+         (event.aggregate_id != order.id or order.status != :cancelled or
+            not is_nil(order.deleted_at) or payment.status not in [:paid, :cancelled])) or
+        settings.shop_id != claim["shop_id"] or
+        Response.verify_shop(settings, payment) != :ok or
+          (payment.details["hold_amount"] || payment.amount) != claim["hold_amount"] ->
+        {:retry, :release_request_conflict}
+
+      true ->
+        case result do
+          {:ok, %{"status" => "canceled"}} ->
+            if payment.status == :paid do
+              update_release_details(payment, intent, false)
+              :continue
+            else
+              update_release_details(payment, intent, true)
+              :continue
+            end
+
+          {:ok, %{"status" => "succeeded"} = remote} ->
+            case Online.apply_remote(remote) do
+              {:ok, _changed} ->
+                update_release_details(lock_payment(payment.id), intent, false)
+                :continue
+
+              {:error, reason} ->
+                {:retry, reason}
+            end
+
+          {:ok, %{"status" => "pending"}} ->
+            update_release_details(
+              payment,
+              Map.put(intent, "pending_event_id", claim["event_id"]),
+              false
+            )
+
+            :continue
+
+          {:error, reason} ->
+            update_release_details(payment, intent, false)
+            {:retry, reason}
+
+          _ ->
+            update_release_details(payment, intent, false)
+            {:retry, :release_not_confirmed}
+        end
+    end
+  end
+
   def release(%Payment{external_id: id, details: details} = payment) when is_binary(id) do
     if details["released"] do
       :ok
     else
-      with {:ok, remote} <- Api.get_payment(Yookassa.get_settings(), id),
-           {:ok, remote} <- Response.normalize_payment(remote, id) do
-        if remote["status"] == "succeeded",
-          do: Online.apply_remote(remote) |> release_result(),
-          else: release(payment, remote["status"])
+      with {:ok, prepared} <-
+             Repo.transaction(fn ->
+               prepare_release(nil, payment)
+             end) do
+        case prepared do
+          {:release, claim, settings} ->
+            result = request_release(claim, settings)
+
+            case Repo.transaction(fn ->
+                   finish_release(nil, claim, result)
+                 end) do
+              {:ok, status} when status in [:continue, :ok] -> :ok
+              {:ok, {:retry, reason}} -> {:error, reason}
+              {:ok, :busy} -> {:error, :release_busy}
+              error -> error
+            end
+
+          :continue ->
+            :ok
+
+          :busy ->
+            {:error, :release_busy}
+
+          {:retry, reason} ->
+            {:error, reason}
+        end
       end
     end
   end
 
   def release(_payment), do: :ok
 
-  defp release(payment, "waiting_for_capture") do
-    settings = Yookassa.get_settings()
-    id = payment.external_id
-
-    case Api.cancel(settings, key(payment, "cancel"), id) do
-      {:ok, %{"id" => ^id, "status" => "canceled"}} ->
-        mark_released(payment)
-
-      {:ok, _remote} ->
-        {:error, :release_not_confirmed}
-
-      {:error, reason} ->
-        case Api.get_payment(settings, id) do
-          {:ok, %{"id" => ^id, "status" => "canceled"}} -> mark_released(payment)
-          _ -> {:error, reason}
-        end
+  defp validate_release_result(remote, claim) do
+    with {:ok, remote} <- Response.normalize_payment(remote, claim["external_id"]),
+         :ok <- verify_release_remote(remote, claim),
+         true <- remote["status"] != "pending" or {:error, :release_not_confirmed} do
+      {:ok, remote}
     end
   end
 
-  defp release(payment, "canceled"), do: mark_released(payment)
-  defp release(_payment, "pending"), do: :ok
+  defp verify_release_remote(remote, claim) do
+    cond do
+      remote["amount"] && remote["status"] != "succeeded" &&
+          Api.parse_amount(remote["amount"]) != {:ok, claim["hold_amount"]} ->
+        {:error, :amount_mismatch}
 
-  defp release(payment, status) do
-    Logger.error(
-      "yookassa payment #{payment.external_id} is #{status} but the order was cancelled, refund it"
-    )
+      Response.check_recipient(remote, claim["shop_id"]) != :ok ->
+        {:error, :shop_mismatch}
 
-    :ok
-  end
-
-  defp release_result({:ok, _changed}), do: :ok
-  defp release_result(error), do: error
-
-  defp mark_released(payment) do
-    case Repo.transaction(fn ->
-           current = Repo.one!(from(p in Payment, where: p.id == ^payment.id, lock: "FOR UPDATE"))
-
-           if current.external_id != payment.external_id,
-             do: Repo.rollback(:payment_id_mismatch)
-
-           current
-           |> Payment.link_changeset(current.external_id, %{"released" => true})
-           |> Repo.update!()
-         end) do
-      {:ok, _payment} -> :ok
-      error -> error
+      true ->
+        :ok
     end
   end
+
+  defp update_release_details(payment, intent, released?) do
+    details =
+      payment.details
+      |> Map.put("release_intent", %{intent | "token" => nil, "lease_until" => nil})
+      |> then(fn details ->
+        if released?, do: Map.put(details, "released", true), else: details
+      end)
+
+    payment |> Ecto.Changeset.change(details: details) |> Repo.update!()
+  end
+
+  defp lease_active?(value, now) do
+    case DateTime.from_iso8601(value) do
+      {:ok, until, _offset} -> DateTime.after?(until, now)
+      _ -> false
+    end
+  end
+
+  defp lock_order(id), do: Repo.one!(from(o in Order, where: o.id == ^id, lock: "FOR UPDATE"))
+
+  defp lock_payment(id),
+    do: Repo.one!(from(p in Payment, where: p.id == ^id, lock: "FOR UPDATE"))
 
   defp key(%Payment{id: id}, action), do: id <> ":" <> action
 end

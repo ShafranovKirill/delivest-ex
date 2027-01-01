@@ -2,7 +2,7 @@ defmodule Delivest.Net.ProductTag do
   use Ecto.Schema
   import Ecto.Changeset
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   alias Delivest.Net.TagIcons
 

@@ -5,6 +5,7 @@ defmodule Delivest.NotificationsTest do
 
   alias Delivest.{Features, Notifications, Push, PushClient, Repo}
   alias Delivest.Notifications.{DeliverWorker, Intent}
+  alias Delivest.Notifications.{Notification, SendEligibility, SourceRegistry}
 
   alias Delivest.Notifications.{
     Dispatch,
@@ -698,6 +699,95 @@ defmodule Delivest.NotificationsTest do
     assert Repo.aggregate(MarketingPushReservation, :count) == 1
     assert Repo.get_by!(Intent, notification_id: second.id, channel: "in_app").status == "sent"
     assert Repo.get!(Issue, second_source).reward_id
+  end
+
+  test "trusted sources reject unknown types and batch visibility by customer", %{
+    branch: branch,
+    client: first_client
+  } do
+    second_client = insert(:client)
+    first_source = active_source(branch, first_client)
+    second_source = active_source(branch, second_client)
+
+    assert {:error, :invalid_source} =
+             SourceRegistry.descriptor("unregistered", first_source, first_client.id)
+
+    assert {:error, :invalid_source} =
+             SourceRegistry.descriptor("marketing_reward", first_source, second_client.id)
+
+    first = %Notification{
+      source_type: "marketing_reward",
+      source_id: first_source,
+      client_id: first_client.id
+    }
+
+    second = %Notification{
+      source_type: "marketing_reward",
+      source_id: second_source,
+      client_id: second_client.id
+    }
+
+    unknown = %Notification{
+      source_type: "unregistered",
+      source_id: first_source,
+      client_id: first_client.id
+    }
+
+    assert SourceRegistry.filter_current([first, second, unknown], :show) == [first, second]
+    assert SourceRegistry.filter_current([first, second, unknown], :send) == [first, second]
+  end
+
+  test "browser consent and native device revocation are checked separately", %{
+    branch: branch,
+    client: client
+  } do
+    source_id = active_source(branch, client)
+
+    assert {:ok, notice} =
+             Notifications.publish(client.id, %{title: "Offer", body: "Text"},
+               idempotency_key: Ecto.UUID.generate(),
+               source_type: "marketing_reward",
+               source_id: source_id,
+               branch_id: branch.id,
+               channels: [:push, :native_push]
+             )
+
+    assert Repo.get_by!(Intent, notification_id: notice.id, channel: "push").status == "skipped"
+    assert Repo.get_by!(Intent, notification_id: notice.id, channel: "native_push").status ==
+             "pending"
+
+    args = %{
+      "optional_feature" => "notifications",
+      "source_feature" => notice.source_feature,
+      "scope_key" => "branch:" <> branch.id,
+      "generation_franchise" => notice.notification_generation_franchise,
+      "generation_branch" => notice.notification_generation_branch
+    }
+
+    assert SendEligibility.check(args, notice, :browser) == {"skipped", "no_consent"}
+    assert SendEligibility.check(args, notice, :native) == :ok
+
+    app =
+      Repo.insert!(%Delivest.Mobile.Application{
+        application_id: "ru.delivest.revoke",
+        brand: "Revocation",
+        environment: "test",
+        api_domain: "localhost",
+        links_domain: "localhost",
+        certificate_fingerprints: [],
+        push_project_id: "revoke-project",
+        registry_revision: 1,
+        active: true
+      })
+
+    {:ok, tokens} = Delivest.Mobile.Sessions.open(app, client.id, Ecto.UUID.generate())
+    session = Repo.get!(Delivest.Mobile.Session, hd(String.split(tokens.refresh_token, ".")))
+    assert {:ok, _} = Delivest.Mobile.Devices.put(session, "revocable-token", true)
+    assert Delivest.Mobile.Devices.for_session(session.id, client.id)
+    assert is_nil(Delivest.Mobile.Devices.for_session(session.id, insert(:client).id))
+
+    Repo.update!(Ecto.Changeset.change(session, revoked_at: DateTime.utc_now(:second)))
+    assert is_nil(Delivest.Mobile.Devices.for_session(session.id, client.id))
   end
 
   defp active_source(branch, client) do

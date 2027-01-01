@@ -5,6 +5,8 @@ defmodule DelivestWeb.Client.CartPricingTest do
 
   alias Delivest.Identity.Branch.{BranchInfo, LoyaltySettings}
   alias Delivest.Oms.Carts
+  alias Delivest.Oms.{CartPricing, CartView, Pricing}
+  alias Delivest.Oms.Orders.Pricing, as: OrderPricing
   alias Delivest.Repo
 
   setup do
@@ -41,6 +43,37 @@ defmodule DelivestWeb.Client.CartPricingTest do
     build_conn()
     |> Plug.Test.put_req_cookie("session_id", opts[:session_id])
     |> put_req_header("x-forwarded-for", opts[:session_id])
+  end
+
+  test "preview returns the owner's revision and hides it from other sessions", %{
+    branch: branch,
+    product: product,
+    opts: opts
+  } do
+    %{"data" => %{"id" => id}} =
+      request(opts) |> get(~p"/client/cart?branch_id=#{branch.id}") |> json_response(200)
+
+    %{"data" => %{"revision" => revision}} =
+      request(opts) |> post(~p"/client/cart/#{id}/items/#{product.id}") |> json_response(200)
+
+    path = ~p"/client/cart/#{id}/preview"
+    body = %{"branch_id" => branch.id, "fulfillment_type" => "pickup", "spend_points" => false}
+
+    assert %{"data" => %{"total" => 50_000, "cart_revision" => ^revision, "allowed_points" => 0}} =
+             request(opts) |> post(path, body) |> json_response(200)
+
+    assert %{"error" => "cart_not_found"} =
+             request(session_id: Ecto.UUID.generate()) |> post(path, body) |> json_response(404)
+
+    assert {:error, :product_unavailable} =
+             Delivest.Cart.Commands.add_star_item_for_session(
+               id,
+               product.id,
+               1,
+               opts[:session_id],
+               nil,
+               []
+             )
   end
 
   test "show, item, delivery, bootstrap and forced refresh each price once", %{
@@ -131,6 +164,84 @@ defmodule DelivestWeb.Client.CartPricingTest do
     assert_prices([:web])
     assert web.total_amount == 50_000
     assert web.revision == android.revision
+  end
+
+  test "shared pricing stage preserves cent amounts in all three modes", %{
+    branch: branch,
+    product: product
+  } do
+    for cents <- [0, 1, 99, 100, 101] do
+      cart = %CartView{
+        branch_id: branch.id,
+        session_id: Ecto.UUID.generate(),
+        items: [
+          %{
+            key: "line",
+            product_id: product.id,
+            name: "Pizza",
+            image_url: nil,
+            price: cents,
+            quantity: 1,
+            total_price: cents,
+            modifiers: []
+          }
+        ]
+      }
+
+      context = Pricing.context(cart, now: ~U[2026-12-30 12:00:00Z])
+      results = for mode <- [:preview, :edit, :commit], do: Pricing.base(cart, context, mode)
+
+      assert Enum.map(results, &{&1.subtotal, &1.discount, &1.total}) ==
+               List.duplicate({cents, 0, cents}, 3)
+
+      assert Enum.map(results, &Enum.map(&1.lines, fn line -> line.total end)) ==
+               List.duplicate([cents], 3)
+    end
+  end
+
+  test "preview and final pricing agree down to a cent", %{branch: branch, product: product} do
+    now = ~U[2026-12-30 12:00:00Z]
+    insert_promotion(branch.id, rules: "when fulfillment in (delivery) then discount 10%")
+
+    for cents <- [0, 1, 99, 100, 101] do
+      cart = %CartView{
+        branch_id: branch.id,
+        session_id: Ecto.UUID.generate(),
+        fulfillment_type: "delivery",
+        product_snapshot: %{product.id => product},
+        items: [
+          %{
+            key: "line",
+            product_id: product.id,
+            name: product.name,
+            image_url: nil,
+            price: cents,
+            quantity: 1,
+            total_price: cents,
+            modifiers: []
+          }
+        ]
+      }
+
+      preview = CartPricing.apply(cart, checkout_platform: :web, now: now)
+
+      assert {:ok, final} =
+               OrderPricing.run(
+                 cart,
+                 %{
+                   "fulfillment_type" => "delivery",
+                   "_checkout_platform" => :web,
+                   "_pricing_now" => now
+                 },
+                 nil
+               )
+
+      assert {preview.subtotal_amount, preview.discount_amount, preview.total_amount,
+              preview.points_earned} ==
+               {final.subtotal, final.discount, final.total, final.points_earned}
+
+      assert Enum.map(preview.items, & &1.total_price) == Enum.map(final.lines, & &1.total)
+    end
   end
 
   test "validation is reused only for unchanged code and gifts", %{

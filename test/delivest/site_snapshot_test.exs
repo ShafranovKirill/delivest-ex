@@ -13,6 +13,25 @@ defmodule Delivest.SiteSnapshotTest do
   alias Delivest.Franchise.Settings, as: FranchiseSettings
   alias Delivest.Relations.EntityRelation
 
+  test "integration snapshot rejects fields outside its registered allowlist" do
+    assert {:ok, :checked} =
+             Repo.transaction(fn ->
+               assert {:error, :invalid_archive} =
+                        Delivest.Integrations.snapshot_put_global_integration("dadata", %{
+                          "api_key" => "allowed",
+                          "unexpected" => "blocked"
+                        })
+
+               assert {:error, :invalid_archive} =
+                        Delivest.Integrations.snapshot_put_global_integration("unknown", %{})
+
+               assert {:error, :invalid_archive} =
+                        Delivest.Integrations.snapshot_put_global_integration("dadata", nil)
+
+               :checked
+             end)
+  end
+
   test "snapshot preflight rejects a zone moved to another branch even with uppercase UUID" do
     target = insert(:branch)
     other = insert(:branch)

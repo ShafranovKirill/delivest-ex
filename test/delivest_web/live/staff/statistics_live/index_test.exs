@@ -762,6 +762,23 @@ defmodule DelivestWeb.Staff.StatisticsLive.IndexTest do
              DelivestWeb.Staff.StatisticsLive.Index.handle_info({:refresh_report, 1}, socket)
   end
 
+  test "refresh ignores a changed subject, branch or filters even with the same epoch" do
+    socket = %Phoenix.LiveView.Socket{
+      assigns: %{
+        refresh_epoch: 2,
+        refresh_context: {"old-staff", "old-branch", "sales", %{"channel" => "web"}, nil, nil},
+        current_staff: %{id: "new-staff"},
+        current_branch: %{id: "new-branch"},
+        tab: "sales",
+        report_filters: %{"channel" => "pos"},
+        period_error: nil
+      }
+    }
+
+    assert {:noreply, ^socket} =
+             DelivestWeb.Staff.StatisticsLive.Index.handle_info({:refresh_report, 2}, socket)
+  end
+
   test "global statistics ignores old branch kitchen timers and notifications", %{conn: conn} do
     {conn, branch} = login(conn, ["admin"])
 

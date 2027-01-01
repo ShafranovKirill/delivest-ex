@@ -13,7 +13,8 @@ defmodule Delivest.Oms.Orders do
     OrderTransition
   }
 
-  alias Delivest.Oms.Orders.{Create, DraftCart, Filter, Notifier, StatusChange, Update}
+  alias Delivest.Oms.Orders.{DraftCart, Filter, Notifier, StatusChange, Update}
+  alias Delivest.Checkout.Transaction
   alias Delivest.Repo
   alias Delivest.Identity.Branch.BranchInfo
 
@@ -21,7 +22,7 @@ defmodule Delivest.Oms.Orders do
   defdelegate unsubscribe(branch_id), to: Notifier
   defdelegate subscribe_owner(kind, id), to: Notifier
   defdelegate subscribe_branch(branch_id), to: Notifier
-  defdelegate create_order(attrs, opts \\ []), to: Create, as: :run
+  defdelegate create_order(attrs, opts \\ []), to: Transaction, as: :run
   defdelegate update_order(order, attrs, opts \\ []), to: Update, as: :run
   defdelegate create_draft_cart(order), to: DraftCart, as: :create
   defdelegate populate_cart_from_order(order, cart_id), to: DraftCart, as: :populate
@@ -29,6 +30,10 @@ defmodule Delivest.Oms.Orders do
   defdelegate revert_order_status(order, staff, reason), to: StatusChange, as: :revert
   defdelegate acknowledge_cancel(order, staff), to: StatusChange
   defdelegate courier_changed(order_id), to: Notifier
+  defdelegate sold_orders(query), to: OrderScopes, as: :sold
+  defdelegate sold_filter(), to: OrderScopes, as: :sold
+  defdelegate cancelled_filter(), to: OrderScopes, as: :cancelled
+  defdelegate lost_filter(), to: OrderScopes, as: :lost
 
   def payment_confirmed(%Order{id: id}, change) when change in [:authorized, :paid] do
     order = Repo.get!(Order, id)
@@ -469,6 +474,49 @@ defmodule Delivest.Oms.Orders do
     order
     |> Order.crm_changeset(attrs)
     |> persist([:order, :updated])
+  end
+
+  @doc """
+  Marks only unsent CRM orders whose former delivery jobs have stopped.
+
+  The caller cancels stale jobs in the same transaction before invoking this command.
+  The job predicate prevents a concurrent or already executing delivery from being
+  labelled safe to resend.
+  """
+  def mark_crm_route_changed(branch_id, [], sync_worker, alert)
+      when is_binary(branch_id) and is_binary(sync_worker) and is_binary(alert) do
+    unless Repo.in_transaction?(),
+      do: raise(ArgumentError, "CRM route change requires a transaction")
+
+    []
+  end
+
+  def mark_crm_route_changed(branch_id, order_ids, sync_worker, alert)
+      when is_binary(branch_id) and is_list(order_ids) and is_binary(sync_worker) and
+             is_binary(alert) do
+    unless Repo.in_transaction?(),
+      do: raise(ArgumentError, "CRM route change requires a transaction")
+
+    %{rows: rows} =
+      Repo.query!(
+        """
+        UPDATE orders
+        SET crm = jsonb_set(jsonb_set(crm, '{alert}', to_jsonb($4::text), true),
+                              '{last_error}', to_jsonb($4::text), true)
+        WHERE branch_id = $1 AND crm->>'status' = 'pending'
+          AND id::text = ANY($2::text[])
+          AND NOT EXISTS (
+            SELECT 1 FROM oban_jobs j
+            WHERE j.worker = $3
+              AND j.args->>'order_id' = orders.id::text
+              AND j.state IN ('available', 'scheduled', 'retryable', 'executing')
+          )
+        RETURNING id
+        """,
+        [Ecto.UUID.dump!(branch_id), order_ids, sync_worker, alert]
+      )
+
+    Enum.map(rows, fn [id] -> Ecto.UUID.load!(id) end)
   end
 
   def update_order_channel(%Order{} = order, attrs) do

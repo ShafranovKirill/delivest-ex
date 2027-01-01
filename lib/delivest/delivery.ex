@@ -10,6 +10,31 @@ defmodule Delivest.Delivery do
   def get_settings(branch_id),
     do: Repo.get_by(Settings, branch_id: branch_id) || %Settings{branch_id: branch_id}
 
+  @doc "Apply validated snapshot delivery data inside the caller's transaction."
+  def snapshot_put_settings(branch_id, attrs) do
+    if not Repo.in_transaction?(),
+      do: raise(ArgumentError, "snapshot delivery requires a transaction")
+
+    branch_id |> get_settings() |> Settings.changeset(attrs) |> Repo.insert_or_update()
+  end
+
+  def snapshot_put_zone(branch_id, id, attrs, polygon, radius_km) do
+    if not Repo.in_transaction?(),
+      do: raise(ArgumentError, "snapshot delivery requires a transaction")
+
+    old = Repo.get(Zone, id)
+
+    if old && old.branch_id != branch_id do
+      {:error, :zone_conflict}
+    else
+      (old || %Zone{id: id, branch_id: branch_id})
+      |> Zone.changeset(attrs)
+      |> Ecto.Changeset.put_change(:polygon, polygon)
+      |> Ecto.Changeset.put_change(:radius_km, radius_km)
+      |> Repo.insert_or_update()
+    end
+  end
+
   @doc "Read public settings for known branches in one query."
   def get_settings_many(ids) when is_list(ids) do
     settings =

@@ -14,7 +14,7 @@ defmodule Delivest.Integrations.YandexEda.OrderIntake do
 
   def create(%OrderRequest{} = request) do
     case OrderLookup.by_eats_id(request.eats_id) do
-      %Order{} = order -> {:ok, order}
+      %Order{} = order -> replay(order, request)
       nil -> place(request)
     end
   end
@@ -55,15 +55,22 @@ defmodule Delivest.Integrations.YandexEda.OrderIntake do
   defp watch_deadline({:ok, %Order{status: :created} = order}), do: OrderConfirmation.watch(order)
   defp watch_deadline(_result), do: :ok
 
-  defp settle({:ok, order}, _request), do: {:ok, order}
+  defp settle({:ok, order}, request), do: replay(order, request)
 
   defp settle({:error, :order, %Ecto.Changeset{} = changeset}, request) do
     case OrderLookup.by_eats_id(request.eats_id) do
-      %Order{} = order -> {:ok, order}
+      %Order{} = order -> replay(order, request)
       nil -> {:error, changeset}
     end
   end
 
   defp settle({:error, _step, reason}, _request), do: {:error, reason}
   defp settle(error, _request), do: error
+
+  defp replay(%Order{} = order, request) do
+    case Ecto.UUID.cast(request.restaurant_id) do
+      {:ok, branch_id} when branch_id == order.branch_id -> {:ok, order}
+      _ -> {:error, :restaurant_not_found}
+    end
+  end
 end

@@ -5,46 +5,7 @@ defmodule Delivest.Maintenance.Registry do
 
   alias Delivest.Identity.Branch
   alias Delivest.Identity.Branch.BranchInfo
-  alias Delivest.Integrations.Crm.FrontpadStopRefresh
   alias Delivest.Repo
-
-  @global [
-    %{
-      key: "frontpad_stop_refresh",
-      worker: Delivest.Integrations.Crm.FrontpadStopRefresh.DailyAdapter,
-      scope: :branch,
-      hour: 6,
-      max_attempts: 3
-    },
-    %{
-      key: "cart_cleanup",
-      worker: Delivest.Oms.Workers.CartCleanupWorker,
-      scope: :global,
-      hour: 3,
-      max_attempts: 3
-    },
-    %{
-      key: "loyalty_expire",
-      worker: Delivest.Loyalty.ExpireWorker,
-      scope: :global,
-      hour: 3,
-      max_attempts: 3
-    },
-    %{
-      key: "logs_prune",
-      worker: Delivest.Logs.PruneWorker,
-      scope: :global,
-      hour: 3,
-      max_attempts: 3
-    },
-    %{
-      key: "thumbnail_backfill",
-      worker: Delivest.Media.Workers.ThumbnailBackfillWorker,
-      scope: :global,
-      hour: 3,
-      max_attempts: 1
-    }
-  ]
 
   @max_timeout_ms :timer.minutes(90)
 
@@ -63,7 +24,8 @@ defmodule Delivest.Maintenance.Registry do
        else: {:error, :invalid_timeout}
   end
 
-  def tasks, do: Application.get_env(:delivest, __MODULE__, @global)
+  def tasks,
+    do: Application.get_env(:delivest, __MODULE__, Application.fetch_env!(:delivest, :maintenance_tasks))
 
   def task(key), do: Enum.find(tasks(), &(&1.key == key))
 
@@ -79,7 +41,10 @@ defmodule Delivest.Maintenance.Registry do
     )
     |> Repo.all()
     |> Enum.filter(fn {id, _timezone} ->
-      task.key != "frontpad_stop_refresh" or FrontpadStopRefresh.eligible?(id)
+      case Map.fetch(Application.fetch_env!(:delivest, :maintenance_branch_eligibility), task.key) do
+        {:ok, eligibility} -> eligibility.eligible?(id)
+        :error -> true
+      end
     end)
     |> Enum.map(fn {id, timezone} ->
       {task, "branch", id, timezone || Delivest.LocalTime.timezone()}

@@ -3,7 +3,8 @@ defmodule Delivest.Integrations.Crm.AcceptPrice do
 
   alias Delivest.Identity
   alias Delivest.Integrations.Crm.{BranchSettings, Catalog}
-  alias Delivest.Net.{ProductCrmIds, Products, SharedOwnership}
+  alias Delivest.Net
+  alias Delivest.Net.{ProductCrmIds, SharedOwnership}
 
   def run(staff, branch_id, product_id, crm_price)
       when is_integer(crm_price) and crm_price >= 0 and crm_price < 100_000_000 do
@@ -16,7 +17,7 @@ defmodule Delivest.Integrations.Crm.AcceptPrice do
          {:ok, external_id} <- crm_id(product_id, branch_id),
          {:ok, _} <-
            current_price(Catalog.get_snapshot(branch_id, :frontpad), external_id, crm_price) do
-      case Products.accept_crm_price(staff, branch_id, product_id, external_id, crm_price) do
+      case Net.accept_crm_price(staff, branch_id, product_id, external_id, crm_price) do
         {:ok, result} -> {:ok, result}
         error -> error
       end

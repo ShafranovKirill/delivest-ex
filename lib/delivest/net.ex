@@ -1,4 +1,5 @@
 defmodule Delivest.Net do
+  @moduledoc "Catalog facade for product, category, stock and ownership commands."
   import Ecto.Query
 
   @doc "Read active products in a demo branch through catalog ownership."
@@ -6,10 +7,11 @@ defmodule Delivest.Net do
     {edges, branch_id, ids} = Delivest.Relations.demo_product_edges(repo, branch_id, ids)
 
     repo.all(
-      from p in Delivest.Net.Product,
+      from(p in Delivest.Net.Product,
         join: r in subquery(edges),
         on: r.from_id == ^branch_id and r.to_id == p.id,
         where: p.id in ^ids and p.is_active and is_nil(p.deleted_at)
+      )
     )
   end
 
@@ -29,9 +31,81 @@ defmodule Delivest.Net do
     ProductCopier,
     Products,
     ProductTags,
+    PublicOffers,
     StaffCatalog,
     Stocks
   }
+
+  @doc "Load the cart's product metadata in one branch-scoped catalog query."
+  def cart_catalog(branch_id, product_ids, opts \\ []),
+    do: Products.list_branch_cart_products_by_ids(branch_id, product_ids, opts)
+
+  @doc "Load modifier groups for all cart products together."
+  def cart_modifier_groups(product_ids), do: Delivest.Net.Modifiers.for_products(product_ids)
+
+  def cart_resolve_modifiers(groups, selection),
+    do: Delivest.Net.Modifiers.resolve(groups, selection)
+
+  def cart_modifier_price(choices), do: Delivest.Net.Modifiers.price(choices)
+
+  def cart_explicitly_selected?(selection, choices),
+    do: Delivest.Net.ComboAvailability.explicitly_selected?(selection, choices)
+
+  def cart_selected_available?(groups, choices, unavailable_components),
+    do:
+      Delivest.Net.ComboAvailability.selected_available?(
+        groups,
+        choices,
+        unavailable_components
+      )
+
+  def cart_unavailable_component_ids(branch_id, groups),
+    do: Delivest.Net.ComboAvailability.unavailable_component_ids(branch_id, groups)
+
+  @doc "Branch-scoped catalog facts needed for one repeat-order batch."
+  def cart_repeat_catalog(branch_id, lines) do
+    ids = lines |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+    available = available_product_combo_flags(ids, branch_id)
+
+    stopped =
+      if branch_id && ids != [],
+        do: Delivest.Net.Stops.stopped_ids(branch_id),
+        else: MapSet.new()
+
+    allowed =
+      Enum.filter(lines, fn {id, _, _} ->
+        Map.has_key?(available, id) and not MapSet.member?(stopped, id)
+      end)
+
+    choice_ids = for {id, _, selection} <- allowed, selection != :as_sold, uniq: true, do: id
+
+    groups =
+      if choice_ids == [],
+        do: %{},
+        else: Delivest.Net.Modifiers.for_products(choice_ids)
+
+    modifier_stops =
+      if branch_id && choice_ids != [],
+        do: Delivest.Net.Modifiers.stopped_ids(branch_id),
+        else: MapSet.new()
+
+    unavailable =
+      if branch_id do
+        combos = Map.filter(groups, fn {id, _} -> available[id] end)
+        Delivest.Net.ComboAvailability.unavailable_component_ids(branch_id, combos, stopped)
+      else
+        MapSet.new()
+      end
+
+    %{
+      available: available,
+      allowed: allowed,
+      stopped: stopped,
+      groups: groups,
+      modifier_stops: modifier_stops,
+      unavailable: unavailable
+    }
+  end
 
   defdelegate staff_catalog_authorized?(staff, branch_id, permission),
     to: StaffCatalog,
@@ -54,6 +128,36 @@ defmodule Delivest.Net do
     to: Delivest.Net.MenuImport,
     as: :apply
 
+  defdelegate save_product_editor(staff, branch_id, snapshot, attrs),
+    to: Delivest.Net.ProductEditor,
+    as: :save
+
+  defdelegate apply_product_operations(staff, preview, choices),
+    to: Delivest.Net.ProductOperations,
+    as: :apply_changes
+
+  defdelegate accept_crm_price(staff, branch_id, product_id, external_id, price),
+    to: Delivest.Net.Products
+
+  defdelegate put_modifier_crm_id(staff, modifier, branch_id, provider, value),
+    to: Delivest.Net.Modifiers,
+    as: :put_crm_id
+
+  defdelegate set_product_stars(staff, branch_id, product_id, attrs),
+    to: Delivest.Net.ProductRewards,
+    as: :set_product
+
+  defdelegate set_products_stars(staff, branch_id, products),
+    to: Delivest.Net.ProductRewards,
+    as: :set_products
+
+  defdelegate replace_external_stops(branch_id, provider, product_ids),
+    to: Delivest.Net.Stops,
+    as: :replace_external
+
+  def product_external_id?(branch_id, product_id, provider),
+    do: Delivest.Net.ProductCrmIds.product_external_id?(branch_id, product_id, provider)
+
   defdelegate snapshot_lock_catalog!(product_ids, group_ids, category_ids),
     to: Delivest.Net.SnapshotCatalog,
     as: :lock_catalog!
@@ -65,6 +169,23 @@ defmodule Delivest.Net do
   defdelegate snapshot_put_product(staff, item, fields, branch_ids),
     to: Delivest.Net.SnapshotCatalog,
     as: :put_product
+
+  defdelegate snapshot_put_group(item, fields), to: Delivest.Net.SnapshotCatalog, as: :put_group
+  defdelegate snapshot_put_tag(item, fields), to: Delivest.Net.SnapshotCatalog, as: :put_tag
+
+  defdelegate snapshot_put_modifier(item, fields),
+    to: Delivest.Net.SnapshotCatalog,
+    as: :put_modifier
+
+  defdelegate snapshot_put_link(item), to: Delivest.Net.SnapshotCatalog, as: :put_link
+
+  defdelegate snapshot_put_frontpad_id(branch_id, binding),
+    to: Delivest.Net.SnapshotCatalog,
+    as: :put_frontpad_id
+
+  defdelegate snapshot_attach(branch_id, type, id),
+    to: Delivest.Net.SnapshotCatalog,
+    as: :attach
 
   defdelegate list_category_for_branch(branch_id, opts \\ []), to: Categories
   defdelegate list_staff_categories_for_branch(staff, branch_id, opts \\ []), to: Categories
@@ -125,7 +246,29 @@ defmodule Delivest.Net do
   defdelegate delete_product_tag(staff, tag), to: ProductTags, as: :delete_tag
   defdelegate product_tag_icon_url(tag), to: ProductTags, as: :icon_url
 
-  defdelegate get_menu_for_branch(branch_id), to: Catalogs
+  defdelegate active_offer_branch(branch_id), to: PublicOffers, as: :active_branch
+
+  defdelegate active_public_offer_branch_fresh(branch_id),
+    to: PublicOffers,
+    as: :active_branch_fresh
+
+  defdelegate public_offer_stop_snapshot(branch_id), to: PublicOffers, as: :stop_snapshot
+  defdelegate base_public_offer_product(branch_id, key), to: PublicOffers, as: :base_product
+
+  defdelegate base_public_offer_category_preview(branch_id, category_id),
+    to: PublicOffers,
+    as: :base_category_preview
+
+  defdelegate base_public_offer_batches(branch_id), to: PublicOffers, as: :base_batches
+  defdelegate decorate_public_offers(categories, branch_id), to: PublicOffers, as: :decorate
+
+  defdelegate decorate_public_offers(categories, branch_id, fresh?, snapshot),
+    to: PublicOffers,
+    as: :decorate
+
+  defdelegate base_menu(branch_id), to: Catalogs
+  defdelegate catalog_version(branch_id), to: Catalogs
+  defdelegate catalog_changed(branch_id), to: Catalogs
 
   def get_branch_product(branch_id, id, opts \\ []),
     do: Delivest.Net.BranchScope.fetch(Delivest.Net.Product, branch_id, id, opts)

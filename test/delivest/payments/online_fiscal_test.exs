@@ -85,6 +85,29 @@ defmodule Delivest.Payments.OnlineFiscalTest do
     %{order: order, payment: payment, staff: staff}
   end
 
+  test "confirmation rejects a mismatched amount and provider recipient", ctx do
+    payment = Repo.reload!(ctx.payment)
+
+    remote = %{
+      "id" => payment.external_id,
+      "status" => "succeeded",
+      "amount" => rub("3.00"),
+      "recipient" => %{"account_id" => "other-shop"}
+    }
+
+    assert {:error, :saved_payment_shop_changed} = Payments.confirm_online(remote)
+    assert Repo.reload!(payment).status == payment.status
+
+    assert {:error, :amount_mismatch} =
+             Payments.confirm_online(%{
+               remote
+               | "amount" => rub("4.00"),
+                 "recipient" => %{"account_id" => "1"}
+             })
+
+    assert Repo.reload!(payment).status == payment.status
+  end
+
   defp recycle_ip(conn) do
     ip = get_req_header(conn, "x-forwarded-for")
     conn |> recycle() |> put_req_header("x-forwarded-for", Enum.join(ip, ","))

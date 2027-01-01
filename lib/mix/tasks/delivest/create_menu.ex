@@ -1,6 +1,7 @@
 defmodule Mix.Tasks.Delivest.CreateMenu do
   use Boundary, top_level?: true, check: [in: false, out: false]
   use Mix.Task
+  require Delivest.MaintenanceTask
   import Ecto.Query
 
   alias Delivest.Repo
@@ -12,7 +13,13 @@ defmodule Mix.Tasks.Delivest.CreateMenu do
   @shortdoc "Seeds a branch with 6 categories and 3 products in each category"
 
   @impl Mix.Task
-  def run(_args) do
+  def run(args) do
+    Delivest.MaintenanceTask.scoped :create_menu do
+      run_authorized(args)
+    end
+  end
+
+  defp run_authorized(_args) do
     Mix.Task.run("app.start")
 
     branch = get_or_create_branch()

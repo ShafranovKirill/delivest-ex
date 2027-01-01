@@ -1,5 +1,6 @@
 defmodule Delivest.Release do
   @app :delivest
+  require Delivest.MaintenanceTask
 
   alias Delivest.Repo
   alias Delivest.Repo.UiMigrationHistory
@@ -7,6 +8,12 @@ defmodule Delivest.Release do
   import Ecto.Query
 
   def migrate do
+    Delivest.MaintenanceTask.scoped :release_migrate do
+      migrate_impl()
+    end
+  end
+
+  defp migrate_impl do
     load_app()
 
     for repo <- repos() do
@@ -20,12 +27,24 @@ defmodule Delivest.Release do
 
   @doc "Exports the public Android registry from this installation to the local Node."
   def export_mobile_registry do
+    Delivest.MaintenanceTask.scoped :release_export_mobile_registry do
+      export_mobile_registry_impl()
+    end
+  end
+
+  defp export_mobile_registry_impl do
     load_app()
 
     IO.puts("DELIVEST_MOBILE_REGISTRY=" <> Jason.encode!(Delivest.Mobile.Registry.snapshot()))
   end
 
   def rollback(repo, version) do
+    Delivest.MaintenanceTask.scoped :release_rollback do
+      rollback_impl(repo, version)
+    end
+  end
+
+  defp rollback_impl(repo, version) do
     load_app()
 
     {:ok, _, _} =
@@ -37,17 +56,35 @@ defmodule Delivest.Release do
 
   @doc "Host-only release RPC for feature availability; no staff route exposes this."
   def configure_feature(feature, scope, enabled, actor, opts \\ []) when is_list(opts) do
+    Delivest.MaintenanceTask.scoped :release_configure_feature do
+      configure_feature_impl(feature, scope, enabled, actor, opts)
+    end
+  end
+
+  defp configure_feature_impl(feature, scope, enabled, actor, opts) do
     load_app()
     Delivest.Features.configure(feature, scope, enabled, Keyword.put(opts, :actor, actor))
   end
 
   @doc "Preview dependent features and a generation fingerprint before a host disable."
   def preview_feature_disable(feature, scope) do
+    Delivest.MaintenanceTask.scoped :release_preview_feature_disable do
+      preview_feature_disable_impl(feature, scope)
+    end
+  end
+
+  defp preview_feature_disable_impl(feature, scope) do
     load_app()
     Delivest.Features.disable_preview(feature, scope)
   end
 
   def create_admin(login \\ nil, password \\ nil) do
+    Delivest.MaintenanceTask.scoped :release_create_admin do
+      create_admin_impl(login, password)
+    end
+  end
+
+  defp create_admin_impl(login, password) do
     load_app()
 
     login = login || System.get_env("ADMIN_LOGIN") || "admin123"
@@ -113,6 +150,12 @@ defmodule Delivest.Release do
   end
 
   def seed_roles do
+    Delivest.MaintenanceTask.scoped :release_seed_roles do
+      seed_roles_impl()
+    end
+  end
+
+  defp seed_roles_impl do
     load_app()
 
     Ecto.Migrator.with_repo(Repo, fn _repo ->
@@ -122,6 +165,12 @@ defmodule Delivest.Release do
   end
 
   def storage_setup do
+    Delivest.MaintenanceTask.scoped :release_storage_setup do
+      storage_setup_impl()
+    end
+  end
+
+  defp storage_setup_impl do
     load_app()
 
     Application.ensure_all_started(:ex_aws)
@@ -193,6 +242,12 @@ defmodule Delivest.Release do
   end
 
   def setup do
+    Delivest.MaintenanceTask.scoped :release_setup do
+      setup_impl()
+    end
+  end
+
+  defp setup_impl do
     migrate()
     storage_setup()
     seed_roles()
@@ -201,6 +256,12 @@ defmodule Delivest.Release do
 
   @doc "Strict, repeatable initialization for an isolated managed installation."
   def setup_managed do
+    Delivest.MaintenanceTask.scoped :release_setup_managed do
+      setup_managed_impl()
+    end
+  end
+
+  defp setup_managed_impl do
     password = System.get_env("ADMIN_PASSWORD")
 
     if not is_binary(password) or byte_size(password) < 24,
@@ -214,6 +275,12 @@ defmodule Delivest.Release do
   end
 
   def check_managed_storage do
+    Delivest.MaintenanceTask.scoped :release_check_managed_storage do
+      check_managed_storage_impl()
+    end
+  end
+
+  defp check_managed_storage_impl do
     result = Delivest.ManagedStorage.check!()
     IO.puts(Jason.encode!(result))
   rescue

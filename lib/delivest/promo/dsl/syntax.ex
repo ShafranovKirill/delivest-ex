@@ -1,5 +1,5 @@
 defmodule Delivest.Promo.Dsl.Syntax do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   alias Delivest.Promo.Dsl.Error
 

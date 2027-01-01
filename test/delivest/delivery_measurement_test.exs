@@ -9,6 +9,7 @@ defmodule Delivest.DeliveryMeasurementTest do
   alias Delivest.DeliveryMeasurement.ActualEvent
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Oms.Orders
+  alias Delivest.Oms.Orders.Notifier
 
   setup do
     branch = insert(:branch)
@@ -76,6 +77,24 @@ defmodule Delivest.DeliveryMeasurementTest do
     assert DeliveryMeasurement.history(ctx.order.id)
            |> Enum.map(& &1.promised_at)
            |> Enum.sort(DateTime) == [first, later]
+  end
+
+  test "repeated promise is a read with no second branch notification", ctx do
+    at = DateTime.add(DateTime.utc_now(), 7200, :second) |> DateTime.truncate(:second)
+    :ok = Notifier.subscribe_branch(ctx.branch.id)
+
+    assert {:ok, _} =
+             DeliveryMeasurement.confirm_promise(ctx.staff, ctx.branch.id, ctx.order.id, at)
+
+    assert_receive {:branch_orders_changed, branch_id}
+    assert branch_id == ctx.branch.id
+
+    assert {:ok, order} =
+             DeliveryMeasurement.confirm_promise(ctx.staff, ctx.branch.id, ctx.order.id, at)
+
+    assert Ecto.assoc_loaded?(order.client)
+    refute_receive {:branch_orders_changed, ^branch_id}
+    assert length(DeliveryMeasurement.history(ctx.order.id)) == 1
   end
 
   test "handover confirms actual exactly once; generic completion cannot confirm", ctx do
@@ -196,5 +215,75 @@ defmodule Delivest.DeliveryMeasurementTest do
              )
 
     assert Repo.reload!(order).delivered_at == occurred
+  end
+
+  test "a provider event cannot be replayed for another order", ctx do
+    first = Repo.update!(Ecto.Changeset.change(ctx.order, status: :completed))
+
+    second =
+      ctx.branch.id
+      |> order_fixture()
+      |> Ecto.Changeset.change(fulfillment_type: :delivery, status: :completed)
+      |> Repo.update!()
+
+    for order <- [first, second] do
+      Repo.insert!(%Delivery{
+        order_id: order.id,
+        branch_id: ctx.branch.id,
+        provider: :yandex,
+        status: :delivered,
+        external_id: "provider-#{order.id}"
+      })
+    end
+
+    occurred = DateTime.add(second.inserted_at, 1, :second) |> DateTime.truncate(:second)
+
+    assert {:ok, _} =
+             DeliveryMeasurement.record_provider_actual(
+               first.id,
+               :yandex_delivery,
+               "shared-event",
+               occurred
+             )
+
+    assert {:error, :event_conflict} =
+             DeliveryMeasurement.record_provider_actual(
+               second.id,
+               :yandex_delivery,
+               "shared-event",
+               occurred
+             )
+
+    assert is_nil(Repo.reload!(second).delivered_at)
+    assert Repo.aggregate(ActualEvent, :count, :id) == 1
+  end
+
+  test "a later report never replaces the first actual timestamp", ctx do
+    order = Repo.update!(Ecto.Changeset.change(ctx.order, status: :completed))
+
+    Repo.insert!(%Delivery{
+      order_id: order.id,
+      branch_id: ctx.branch.id,
+      provider: :yandex,
+      status: :delivered,
+      external_id: "provider-delivery-late"
+    })
+
+    first = DateTime.add(order.inserted_at, 20, :second) |> DateTime.truncate(:second)
+    earlier = DateTime.add(order.inserted_at, 1, :second) |> DateTime.truncate(:second)
+
+    assert {:ok, _} =
+             DeliveryMeasurement.record_provider_actual(order.id, :yandex_delivery, "late", first)
+
+    assert {:ok, _} =
+             DeliveryMeasurement.record_provider_actual(
+               order.id,
+               :yandex_delivery,
+               "reported-earlier",
+               earlier
+             )
+
+    assert Repo.reload!(order).delivered_at == first
+    assert Repo.aggregate(ActualEvent, :count, :id) == 2
   end
 end

@@ -5,13 +5,20 @@ defmodule Mix.Tasks.Delivest.StorageDelete do
   Deletes S3/MinIO buckets and all their contents.
   """
   use Mix.Task
+  require Delivest.MaintenanceTask
   require Logger
 
   @shortdoc "Deletes specified S3/MinIO buckets and their contents"
 
   @default_buckets ["delivest"]
 
-  def run(_args) do
+  def run(args) do
+    Delivest.MaintenanceTask.scoped :storage_delete do
+      run_authorized(args)
+    end
+  end
+
+  defp run_authorized(_args) do
     Mix.Task.run("app.start")
 
     buckets = Application.get_env(:delivest, Delivest.Storage)[:buckets] || @default_buckets

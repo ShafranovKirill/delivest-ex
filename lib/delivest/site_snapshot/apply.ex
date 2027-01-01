@@ -6,23 +6,13 @@ defmodule Delivest.SiteSnapshot.Apply do
 
   import Ecto.Query
 
-  alias Delivest.{Delivery, Media, Relations, Repo}
-  alias Delivest.Delivery.{Settings, Zone}
+  alias Delivest.{Delivery, Media, Repo}
   alias Delivest.Franchise.LegalDocument
-  alias Delivest.Franchise.Settings, as: FranchiseSettings
   alias Delivest.Identity.Branch
-  alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Integrations.Health
   alias Delivest.Media.File, as: MediaFile
 
-  alias Delivest.Net.{
-    Catalogs,
-    Modifier,
-    ModifierGroup,
-    ProductExternalId,
-    ProductModifierGroup,
-    ProductTag
-  }
+  alias Delivest.Net.Catalogs
 
   alias Delivest.SiteSnapshot.{Branches, Fields, MediaTransfer}
 
@@ -150,24 +140,23 @@ defmodule Delivest.SiteSnapshot.Apply do
     end)
 
     Enum.each(unique_items(entries, "groups"), fn item ->
-      put_identified(
-        ModifierGroup,
-        item,
-        Fields.catalog_fields("groups"),
-        &ModifierGroup.changeset/2
-      )
+      Delivest.Net.snapshot_put_group(item, Fields.catalog_fields("groups"))
     end)
 
-    Enum.each(unique_items(entries, "media"), &put_media(&1, uploaded))
+    Enum.each(unique_items(entries, "media"), fn item ->
+      key = Map.fetch!(uploaded, "#{item["bucket"]}/#{item["key"]}")
+
+      case Media.snapshot_put_file(item, key) do
+        {:ok, _file} -> :ok
+        {:error, reason} -> abort!(reason)
+      end
+    end)
 
     Enum.each(unique_items(entries, "tags"), fn item ->
       attrs =
         Map.put(item, "icon_key", mapped_key(item["icon_key"], uploaded, plan.public_bucket))
 
-      put_identified(ProductTag, attrs, Fields.catalog_fields("tags"), &ProductTag.changeset/2, [
-        :icon_key,
-        :order
-      ])
+      Delivest.Net.snapshot_put_tag(attrs, Fields.catalog_fields("tags"))
     end)
 
     Enum.each(unique_items(entries, "products"), fn item ->
@@ -187,37 +176,21 @@ defmodule Delivest.SiteSnapshot.Apply do
       attrs =
         Map.put(item, "photo_key", mapped_key(item["photo_key"], uploaded, plan.public_bucket))
 
-      put_identified(
-        Modifier,
+      Delivest.Net.snapshot_put_modifier(
         attrs,
-        Fields.catalog_fields("modifiers") ++ [:group_id],
-        &Modifier.changeset/2,
-        [:photo_key]
+        Fields.catalog_fields("modifiers") ++ [:group_id]
       )
     end)
 
-    Enum.each(plan.links, &put_link/1)
+    Enum.each(plan.links, &Delivest.Net.snapshot_put_link/1)
     put_relations(entries)
 
     Enum.each(entries, fn entry ->
-      Enum.each(entry.data["frontpad_ids"], &put_frontpad_id(entry.target_id, &1))
+      Enum.each(
+        entry.data["frontpad_ids"],
+        &Delivest.Net.snapshot_put_frontpad_id(entry.target_id, &1)
+      )
     end)
-  end
-
-  defp put_frontpad_id(branch_id, binding) do
-    attrs = %{branch_id: branch_id, provider: "frontpad", external_id: binding["external_id"]}
-
-    changeset =
-      %ProductExternalId{entity_type: binding["entity_type"], entity_id: binding["entity_id"]}
-      |> ProductExternalId.changeset(attrs)
-
-    case Repo.insert(changeset,
-           on_conflict: {:replace, [:branch_id, :external_id, :updated_at]},
-           conflict_target: [:entity_type, :entity_id, :branch_id, :provider]
-         ) do
-      {:ok, _binding} -> :ok
-      {:error, changeset} -> abort!({:invalid_record, changeset})
-    end
   end
 
   defp unique_items(entries, type) do
@@ -235,52 +208,13 @@ defmodule Delivest.SiteSnapshot.Apply do
     |> Map.new(fn {id, ids} -> {id, Enum.uniq(ids)} end)
   end
 
-  defp put_media(item, uploaded) do
-    old = Repo.get(MediaFile, item["id"])
-    key = Map.fetch!(uploaded, "#{item["bucket"]}/#{item["key"]}")
-
-    attrs =
-      item
-      |> Map.take(~w(original_name mime_type size context owner_id is_private))
-      |> Map.merge(%{"bucket" => Media.public_bucket(), "key" => key})
-
-    changes = MediaFile.changeset(old || %MediaFile{id: item["id"]}, attrs)
-
-    changes =
-      if old && old.key != key,
-        do:
-          changes
-          |> Ecto.Changeset.put_change(:thumb_key, nil)
-          |> Ecto.Changeset.put_change(:variant_keys, %{}),
-        else: changes
-
-    save!(changes)
-  end
-
-  defp put_link(item) do
-    existing =
-      Repo.get_by(ProductModifierGroup,
-        product_id: item["product_id"],
-        group_id: item["group_id"]
-      )
-
-    changes =
-      Ecto.Changeset.change(
-        existing ||
-          %ProductModifierGroup{
-            product_id: item["product_id"],
-            group_id: item["group_id"]
-          },
-        position: item["position"]
-      )
-
-    save!(changes)
-  end
-
   defp put_relations(entries) do
     Enum.each(entries, fn entry ->
       Enum.each([{"categories", :category}, {"products", :product}], fn {table, type} ->
-        Enum.each(entry.data[table] || [], &relate(entry.target_id, type, &1["id"]))
+        Enum.each(
+          entry.data[table] || [],
+          &Delivest.Net.snapshot_attach(entry.target_id, type, &1["id"])
+        )
       end)
     end)
   end
@@ -292,110 +226,70 @@ defmodule Delivest.SiteSnapshot.Apply do
   end
 
   defp put_info(branch_id, attrs) do
-    current = Repo.get_by(BranchInfo, branch_id: branch_id) || %BranchInfo{branch_id: branch_id}
-
     safe =
       Map.take(
         attrs,
         Enum.map(Fields.info_fields(), &Atom.to_string/1) ++ ~w(fulfillment kitchen loyalty)
       )
 
-    changes = BranchInfo.changeset(current, safe)
-    save!(Ecto.Changeset.put_change(changes, :special_hours, attrs["special_hours"] || %{}))
+    save_result!(
+      Delivest.Identity.snapshot_put_branch_info(branch_id, safe, attrs["special_hours"] || %{})
+    )
   end
 
   defp put_franchise(attrs, uploaded, source_bucket) do
-    current = Repo.one(FranchiseSettings) || %FranchiseSettings{}
     fields = Fields.franchise_fields([:franchise])
     safe = Fields.take(attrs, fields)
     public = Map.drop(safe, Enum.map(Fields.image_fields(), &Atom.to_string/1))
-    changes = FranchiseSettings.changeset(current, public)
 
-    changes =
-      Enum.reduce(Fields.image_fields(), changes, fn field, acc ->
+    images =
+      Map.new(Fields.image_fields(), fn field ->
         key = safe[Atom.to_string(field)]
-        Ecto.Changeset.put_change(acc, field, mapped_key(key, uploaded, source_bucket))
+        {field, mapped_key(key, uploaded, source_bucket)}
       end)
 
-    save!(changes)
+    save_result!(Delivest.Franchise.snapshot_put_settings(public, images))
   end
 
   defp put_branch_integrations(branch_id, integrations) do
-    current = Repo.get_by(BranchInfo, branch_id: branch_id) || %BranchInfo{branch_id: branch_id}
-
     attrs = Map.reject(integrations || %{}, fn {_key, value} -> is_nil(value) end)
-    save!(BranchInfo.changeset(current, attrs))
+    save_result!(Delivest.Identity.snapshot_put_branch_info(branch_id, attrs))
   end
 
   defp put_documents(documents) do
     Enum.each(documents || [], fn document ->
       kind = document_kind(document["kind"])
-      current = Repo.get_by(LegalDocument, kind: kind) || %LegalDocument{kind: kind}
-      save!(LegalDocument.changeset(current, %{kind: kind, body: document["body"]}))
+      save_result!(Delivest.Franchise.snapshot_put_document(kind, document["body"]))
     end)
   end
 
   defp put_global_integrations(integrations) do
     Enum.each(integrations || %{}, fn {key, attrs} ->
       if key != "yandex_rating" do
-        {module, _fields} = global_integration_schema(key)
-        current = Repo.one(module) || struct(module)
-        save!(module.changeset(current, attrs))
+        save_result!(Delivest.Integrations.snapshot_put_global_integration(key, attrs))
       end
     end)
   end
 
-  defp global_integration_schema(key) do
-    Enum.find_value(Fields.global_integrations(), fn {name, module, fields} ->
-      if name == key, do: {module, fields}
-    end) || abort!(:invalid_archive)
-  end
-
   defp put_delivery(branch_id, data) do
-    settings = Delivery.get_settings(branch_id)
     attrs = Fields.take(data["delivery_settings"], Fields.settings_fields() ++ [:thresholds])
-    put_record(settings, attrs, &Settings.changeset/2)
+    save_result!(Delivery.snapshot_put_settings(branch_id, attrs))
 
     Enum.each(data["zones"] || [], fn item ->
-      old = Repo.get(Zone, item["id"])
-      if old && old.branch_id != branch_id, do: abort!(:zone_conflict)
-      zone = old || %Zone{id: item["id"], branch_id: branch_id}
-
-      changes =
-        Zone.changeset(zone, Fields.take(item, Fields.zone_fields() ++ [:thresholds]))
-
-      changes =
-        changes
-        |> Ecto.Changeset.put_change(:polygon, item["polygon"])
-        |> Ecto.Changeset.put_change(:radius_km, item["radius_km"])
-
-      save!(changes)
+      save_result!(
+        Delivery.snapshot_put_zone(
+          branch_id,
+          item["id"],
+          Fields.take(item, Fields.zone_fields() ++ [:thresholds]),
+          item["polygon"],
+          item["radius_km"]
+        )
+      )
     end)
   end
 
-  defp put_record(record, attrs, fun) do
-    record |> fun.(attrs) |> save!()
-  end
-
-  defp put_identified(schema, item, fields, fun, extra \\ []) do
-    old = Repo.get(schema, item["id"])
-    attrs = Fields.take(item, fields)
-    changes = fun.(old || struct(schema, id: item["id"]), attrs)
-
-    changes =
-      Enum.reduce(extra, changes, fn field, acc ->
-        Ecto.Changeset.put_change(acc, field, Map.get(attrs, Atom.to_string(field)))
-      end)
-
-    save!(changes)
-  end
-
-  defp relate(branch_id, type, id) do
-    case Relations.attach(Repo, branch_id, type, id) do
-      {:ok, _} -> :ok
-      {:error, reason} -> abort!(reason)
-    end
-  end
+  defp save_result!({:ok, record}), do: record
+  defp save_result!({:error, reason}), do: abort!(reason)
 
   defp mapped_key(nil, _uploaded, _source_bucket), do: nil
 
@@ -422,13 +316,6 @@ defmodule Delivest.SiteSnapshot.Apply do
     from(file in MediaFile, where: file.id in ^ids)
     |> Repo.all()
     |> Enum.each(&Media.Thumbnails.enqueue/1)
-  end
-
-  defp save!(changeset) do
-    case Repo.insert_or_update(changeset) do
-      {:ok, record} -> record
-      {:error, reason} -> abort!(reason)
-    end
   end
 
   defp abort!(reason), do: throw({:snapshot_abort, reason})

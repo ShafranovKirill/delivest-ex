@@ -3,7 +3,6 @@ defmodule Delivest.Net.CategoriesTest do
 
   import Delivest.Factory
 
-  alias Delivest.Net.Catalogs
   alias Delivest.Net.Categories
   alias Delivest.Net.Category
   alias Delivest.Net.Product
@@ -147,14 +146,19 @@ defmodule Delivest.Net.CategoriesTest do
       Enum.each(branches, fn branch ->
         insert(:staff_branch, staff: staff, branch: branch)
         Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
-        assert {:ok, [%{id: id, name: "Old"}]} = Catalogs.get_menu_for_branch(branch.id)
+
+        assert {:ok, [%{id: id, name: "Old"}]} =
+                 Delivest.Storefront.get_menu_for_branch(branch.id)
+
         assert id == category.id
       end)
 
       assert {:ok, _} = Categories.update_category(staff, category, %{"name" => "New"})
 
       Enum.each(branches, fn branch ->
-        assert {:ok, [%{id: id, name: "New"}]} = Catalogs.get_menu_for_branch(branch.id)
+        assert {:ok, [%{id: id, name: "New"}]} =
+                 Delivest.Storefront.get_menu_for_branch(branch.id)
+
         assert id == category.id
       end)
     end

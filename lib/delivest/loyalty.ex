@@ -73,65 +73,6 @@ defmodule Delivest.Loyalty do
     end
   end
 
-  def set_product(staff, branch_id, product_id, attrs) do
-    with {:ok, [saved]} <- update_rewards(staff, branch_id, %{product_id => attrs}),
-         do: {:ok, saved}
-  end
-
-  def set_products(staff, branch_id, products) when is_map(products) do
-    with {:ok, _} <- update_rewards(staff, branch_id, products), do: {:ok, :ok}
-  end
-
-  defp update_rewards(staff, branch_id, products) do
-    Repo.transaction(fn ->
-      rows = Delivest.Net.SharedOwnership.lock!(Delivest.Net.Product, Map.keys(products))
-
-      owners_by_id =
-        Delivest.Net.SharedOwnership.branches_by_id("Product", Enum.map(rows, & &1.id))
-
-      owners = Enum.map(rows, &Map.fetch!(owners_by_id, &1.id))
-      ids = Enum.uniq([branch_id | List.flatten(owners)])
-      Delivest.Net.SharedOwnership.lock_branches!(ids)
-      actor = Identity.fresh_staff(staff)
-
-      unless Enum.all?(owners, &(branch_id in &1)) and
-               Delivest.Net.SharedOwnership.authorize(actor, "promotions.update", ids) == :ok,
-             do: Repo.rollback(:forbidden)
-
-      if rows != [] and not enabled?(branch_id), do: Repo.rollback(:points_unavailable)
-
-      changes =
-        Enum.map(rows, fn row ->
-          attrs = products |> Map.fetch!(row.id) |> Map.take(["stars_price", "stars_reward"])
-
-          with {:ok, saved} <- Repo.update(Delivest.Net.Product.changeset(row, attrs)),
-               {:ok, event} <- Audit.record(actor, "product.updated", saved, publish: false) do
-            {saved, event}
-          else
-            {:error, reason} -> Repo.rollback(reason)
-          end
-        end)
-
-      affected = if changes == [], do: [], else: ids
-      Delivest.Net.Catalogs.bump_versions(affected)
-      {changes, affected}
-    end)
-    |> case do
-      {:ok, {changes, ids}} ->
-        {saved, events} = Enum.unzip(changes)
-
-        unless Repo.in_transaction?() do
-          Delivest.Net.Catalogs.invalidate_menu_caches(ids)
-          Enum.each(events, &Audit.publish/1)
-        end
-
-        {:ok, saved}
-
-      error ->
-        error
-    end
-  end
-
   def balance(client_id) do
     Repo.one(from(a in Account, where: a.client_id == ^client_id, select: a.balance)) || 0
   end

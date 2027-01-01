@@ -1,5 +1,5 @@
 defmodule Delivest.Integrations.Zvonok do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Delivest.Integrations.Assembly
 
   alias Delivest.{Identity, Repo}
   alias Delivest.Franchise.{CheckoutSignIn, SettingsStore}
@@ -100,7 +100,7 @@ defmodule Delivest.Integrations.Zvonok do
 
   def webhook_url(token),
     do:
-      DelivestWeb.Endpoint.url() <>
+      Delivest.Integrations.Assembly.public_url() <>
         "/integrations/zvonok/" <> token <> "?call_id={ct_call_id}&phone={ct_phone}"
 
   defp fetch_settings do

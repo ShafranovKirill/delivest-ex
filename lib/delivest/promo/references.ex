@@ -1,7 +1,7 @@
 defmodule Delivest.Promo.References do
   import Ecto.Changeset
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   alias Delivest.Net
   alias Delivest.Promo.{Dsl, Strategy}

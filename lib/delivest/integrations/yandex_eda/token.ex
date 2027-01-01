@@ -5,10 +5,13 @@ defmodule Delivest.Integrations.YandexEda.Token do
   @max_age 24 * 3600
 
   def issue(%Settings{} = settings),
-    do: Phoenix.Token.sign(DelivestWeb.Endpoint, @salt, fingerprint(settings))
+    do:
+      Phoenix.Token.sign(Delivest.Integrations.Assembly.endpoint(), @salt, fingerprint(settings))
 
   def valid?(%Settings{} = settings, token) when is_binary(token) do
-    case Phoenix.Token.verify(DelivestWeb.Endpoint, @salt, token, max_age: @max_age) do
+    case Phoenix.Token.verify(Delivest.Integrations.Assembly.endpoint(), @salt, token,
+           max_age: @max_age
+         ) do
       {:ok, fingerprint} -> Plug.Crypto.secure_compare(fingerprint, fingerprint(settings))
       {:error, _reason} -> false
     end

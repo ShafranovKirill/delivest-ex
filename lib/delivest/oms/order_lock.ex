@@ -24,39 +24,40 @@ defmodule Delivest.Oms.OrderLock do
   def changes, do: @changes
 
   def editable(%Order{} = order) do
-    payments = Payments.list(order.id)
+    facts = facts(order, Payments.list(order.id))
 
-    case Enum.find(@changes, &(check(order, &1, payments) == :ok)) do
-      nil -> check(order, :comment, payments)
+    case Enum.find(@changes, &(policy(order, &1, facts) == :ok)) do
+      nil -> policy(order, :comment, facts)
       _change -> :ok
     end
   end
 
   def allowed(%Order{} = order) do
-    payments = Payments.list(order.id)
-    Enum.filter(@changes, &(check(order, &1, payments) == :ok))
+    facts = facts(order, Payments.list(order.id))
+    Enum.filter(@changes, &(policy(order, &1, facts) == :ok))
   end
 
   @doc "Whether the order detail view can switch between cash and card on delivery."
   def payment_method_switchable?(%Order{payment_method: method, payments: payments} = order)
       when method in @swappable and is_list(payments) do
     other = if method == :cash, do: :card_offline, else: :cash
-    check(order, {:payment_method, other}, payments) == :ok
+    policy(order, {:payment_method, other}, facts(order, payments)) == :ok
   end
 
   def payment_method_switchable?(%Order{}), do: false
 
-  def check(%Order{} = order, change), do: check(order, change, Payments.list(order.id))
+  def check(%Order{} = order, change),
+    do: policy(order, change, facts(order, Payments.list(order.id)))
 
   def check_changes(%Order{} = old, %Order{} = new, changed_fields) do
-    payments = Payments.list(old.id)
+    facts = facts(old, Payments.list(old.id))
 
     changed_fields
     |> Enum.map(&Map.get(@fields, to_string(&1)))
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
     |> Enum.find_value(:ok, fn change ->
-      case check(old, payment_change(change, new), payments) do
+      case policy(old, payment_change(change, new), facts) do
         :ok -> nil
         error -> error
       end
@@ -64,64 +65,89 @@ defmodule Delivest.Oms.OrderLock do
   end
 
   def revert(%Order{} = order) do
-    if Couriers.handed_over?(order),
-      do: {:error, :handed_to_courier},
-      else: revert_payments(order, Payments.list(order.id))
+    if Couriers.handed_over?(order) do
+      revert_policy(order, %{handed_over: true})
+    else
+      payments = Payments.list(order.id)
+
+      revert_policy(order, %{
+        handed_over: false,
+        locked_payment: locked_payment?(payments),
+        refunded: refunded?(payments)
+      })
+    end
   end
 
-  defp revert_payments(%Order{status: :completed}, payments) do
-    if locked_payment?(payments), do: {:error, :paid}, else: :ok
-  end
+  defp revert_policy(_order, %{handed_over: true}), do: {:error, :handed_to_courier}
 
-  defp revert_payments(%Order{status: :cancelled}, payments) do
-    if refunded?(payments), do: {:error, :refunded}, else: :ok
-  end
+  defp revert_policy(%Order{status: :completed}, %{locked_payment: true}),
+    do: {:error, :paid}
 
-  defp revert_payments(_order, _payments), do: :ok
+  defp revert_policy(%Order{status: :cancelled}, %{refunded: true}),
+    do: {:error, :refunded}
+
+  defp revert_policy(_order, _facts), do: :ok
 
   defp payment_change(:payment_method, %Order{payment_method: to}), do: {:payment_method, to}
   defp payment_change(change, _order), do: change
 
-  defp check(%Order{status: status}, _change, _payments) when status in [:completed, :cancelled],
+  defp policy(%Order{status: status}, _change, _payments) when status in [:completed, :cancelled],
     do: {:error, :order_finished}
 
-  defp check(%Order{awaiting_payment: true}, change, _payments) when change != :comment,
+  defp policy(%Order{awaiting_payment: true}, change, _payments) when change != :comment,
     do: {:error, :awaiting_payment}
 
-  defp check(%Order{points_spent: points}, :items, _payments) when points > 0,
+  defp policy(%Order{points_spent: points}, :items, _payments) when points > 0,
     do: {:error, :with_points}
 
-  defp check(%Order{channel: %{}}, change, _payments) when change != :comment,
+  defp policy(%Order{channel: %{}}, change, _payments) when change != :comment,
     do: {:error, :channel_order}
 
-  defp check(%Order{crm: %{}} = order, change, payments) do
-    if Crm.effective_managed?(order) and
-         not Crm.can?(order, Map.fetch!(@capabilities, kind(change))) do
+  defp policy(%Order{crm: %{}} = order, change, facts) do
+    if facts.crm_managed and
+         not Map.fetch!(facts.capabilities, kind(change)) do
       {:error, :crm_order}
     else
-      by_state(order, change, payments)
+      by_state(order, change, facts)
     end
   end
 
-  defp check(order, change, payments), do: by_state(order, change, payments)
+  defp policy(order, change, facts), do: by_state(order, change, facts)
 
-  defp by_state(_order, :comment, _payments), do: :ok
+  defp by_state(_order, :comment, _facts), do: :ok
 
-  defp by_state(%Order{status: :delivering} = order, {:payment_method, to}, payments) do
+  defp by_state(%Order{status: :delivering} = order, {:payment_method, to}, facts) do
     if order.payment_method in @swappable and to in @swappable,
-      do: by_payments({:payment_method, to}, payments),
+      do: by_payments({:payment_method, to}, facts),
       else: {:error, :with_courier}
   end
 
   defp by_state(%Order{status: :delivering}, _change, _payments), do: {:error, :with_courier}
   defp by_state(%Order{status: :ready}, :time, _payments), do: {:error, :order_ready}
-  defp by_state(_order, change, payments), do: by_payments(change, payments)
+  defp by_state(_order, change, facts), do: by_payments(change, facts)
 
-  defp by_payments(change, payments) when change == :payment_method or is_tuple(change) do
-    if paid?(payments), do: {:error, :paid}, else: :ok
+  defp by_payments(change, facts) when change == :payment_method or is_tuple(change) do
+    if facts.paid, do: {:error, :paid}, else: :ok
   end
 
   defp by_payments(_change, _payments), do: :ok
+
+  defp facts(order, payments) do
+    managed = match?(%{}, order.crm) and Crm.effective_managed?(order)
+
+    allowed_capabilities =
+      case order.crm do
+        %{provider: provider} when managed -> Crm.capabilities(provider)
+        _ -> []
+      end
+
+    capabilities =
+      Map.new(@capabilities, fn {kind, capability} ->
+        {kind, capability in allowed_capabilities}
+      end)
+
+    %{paid: paid?(payments), crm_managed: managed, capabilities: capabilities}
+  end
 
   defp kind({change, _value}), do: change
   defp kind(change), do: change

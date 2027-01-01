@@ -20,6 +20,8 @@ defmodule Delivest.InstanceBackup do
     do: Application.get_env(:delivest, :instance_backup_max_archive, 20 * 1024 * 1024 * 1024)
 
   def authorized?(staff), do: Identity.can?(staff, "admin")
+  defp authorized_fresh?(staff), do: Identity.can?(Identity.fresh_staff(staff), "admin")
+
   def valid_id?(id), do: is_binary(id) and Regex.match?(@uuid, id)
   def job_dir(id) when is_binary(id), do: if(valid_id?(id), do: Path.join([dir(), "jobs", id]))
 
@@ -62,7 +64,7 @@ defmodule Delivest.InstanceBackup do
 
   def submit(staff, action, upload_path \\ nil) when action in ["export", "import"] do
     cond do
-      not authorized?(staff) -> {:error, :forbidden}
+      not authorized_fresh?(staff) -> {:error, :forbidden}
       not enabled?() -> {:error, :disabled}
       not heartbeat?() -> {:error, :agent_unavailable}
       true -> with_lock(fn -> submit_locked(staff, action, upload_path) end)
@@ -71,7 +73,7 @@ defmodule Delivest.InstanceBackup do
 
   def retry_import(staff, id) do
     cond do
-      not authorized?(staff) -> {:error, :forbidden}
+      not authorized_fresh?(staff) -> {:error, :forbidden}
       not enabled?() -> {:error, :disabled}
       not heartbeat?() -> {:error, :agent_unavailable}
       true -> with_lock(fn -> retry_import_locked(staff, id) end)
@@ -79,7 +81,7 @@ defmodule Delivest.InstanceBackup do
   end
 
   def monitor_url(staff, id) do
-    with true <- authorized?(staff),
+    with true <- authorized_fresh?(staff),
          true <- monitor_enabled?(),
          %{id: ^id} <- job(id),
          token_path <- Path.join(job_dir(id), "monitor.token"),
@@ -90,25 +92,29 @@ defmodule Delivest.InstanceBackup do
     else
       _ -> {:error, :not_found}
     end
+  rescue
+    DBConnection.ConnectionError -> {:error, :not_found}
   end
 
   def download(staff, id) do
-    with true <- authorized?(staff),
+    with true <- authorized_fresh?(staff),
          %{
            request: %{"action" => "export", "requested_by" => owner},
            status: %{"phase" => "complete"}
          } <- job(id),
          true <- owner == staff.id,
          path <- Path.join(job_dir(id), "archive.tar"),
-         {:ok, %File.Stat{type: :regular}} <- File.stat(path) do
+         {:ok, %{type: :regular}} <- File.lstat(path) do
       {:ok, path}
     else
       _ -> {:error, :not_found}
     end
+  rescue
+    DBConnection.ConnectionError -> {:error, :not_found}
   end
 
   def read_json(path) do
-    with {:ok, %File.Stat{type: :regular, size: size}} when size <= 1_048_576 <- File.stat(path),
+    with {:ok, %{type: :regular, size: size}} when size <= 1_048_576 <- File.lstat(path),
          {:ok, bytes} <- File.read(path),
          {:ok, value} when is_map(value) <- Jason.decode(bytes) do
       value
@@ -135,13 +141,18 @@ defmodule Delivest.InstanceBackup do
     current = active()
 
     cond do
+      not authorized_fresh?(staff) ->
+        {:error, :forbidden}
+
       current && (not terminal?(current) or not safe?(current)) ->
         {:error, :busy}
 
       File.exists?(Path.join(dir(), "active.json")) and is_nil(current) ->
         {:error, :busy}
 
-      action == "import" and (not is_binary(upload_path) or not File.regular?(upload_path)) ->
+      action == "import" and
+          (not is_binary(upload_path) or
+             not match?({:ok, %{type: :regular}}, File.lstat(upload_path))) ->
         {:error, :invalid_archive}
 
       true ->
@@ -152,10 +163,11 @@ defmodule Delivest.InstanceBackup do
   defp retry_import_locked(staff, id) do
     current = active()
 
-    with %{id: ^id, request: %{"action" => "import"}, status: %{"phase" => "failed"}} <- current,
+    with true <- authorized_fresh?(staff),
+         %{id: ^id, request: %{"action" => "import"}, status: %{"phase" => "failed"}} <- current,
          true <- safe?(current),
          path <- Path.join(job_dir(id), "archive.tar"),
-         {:ok, %{type: :regular}} <- File.stat(path) do
+         {:ok, %{type: :regular}} <- File.lstat(path) do
       create_job(staff, "import", path)
     else
       _ -> {:error, :retry_unavailable}

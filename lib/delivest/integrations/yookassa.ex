@@ -65,7 +65,7 @@ defmodule Delivest.Integrations.Yookassa do
   end
 
   def webhook_url(token),
-    do: DelivestWeb.Endpoint.url() <> "/integrations/yookassa/" <> token
+    do: Delivest.Integrations.Assembly.public_url() <> "/integrations/yookassa/" <> token
 
   def valid_webhook_token?(token) when is_binary(token) do
     case get_settings() do

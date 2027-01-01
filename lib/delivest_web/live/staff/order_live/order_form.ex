@@ -3,8 +3,9 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
 
   use Gettext, backend: DelivestWeb.Gettext
 
-  alias Delivest.{Identity, Net.Catalogs, Net.Modifiers}
+  alias Delivest.{Identity, Net.Modifiers, Storefront}
   alias Delivest.Oms
+  alias Delivest.Oms.Cart.Commands, as: CartCommands
   alias Delivest.Oms.Order
 
   alias DelivestWeb.Staff.OrderLive.{
@@ -55,7 +56,7 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
 
   defp init(socket, %{order: order, cart: cart, title: title}) do
     branch_id = socket.assigns.current_branch.id
-    {:ok, categories} = Catalogs.get_menu_for_branch(branch_id)
+    {:ok, categories} = Storefront.get_menu_for_branch(branch_id)
 
     assign(socket,
       order: order,
@@ -147,30 +148,26 @@ defmodule DelivestWeb.Staff.OrderLive.OrderForm do
       |> Enum.flat_map(&List.wrap/1)
       |> Enum.filter(&(is_binary(&1) and &1 != ""))
 
-    case Oms.Carts.add_item(socket.assigns.cart.id, picker.product_id, 1, chosen) do
+    case CartCommands.add_item_with_feedback(socket.assigns.cart.id, picker.product_id, 1, chosen) do
       {:ok, _item, cart} ->
         {:noreply, assign(socket, cart: cart, picker: nil)}
 
-      {:error, reason} ->
-        stopped = Modifiers.stopped_ids(socket.assigns.branch_id)
-
-        errors =
-          Map.new(picker.groups, fn group ->
-            group_ids = MapSet.new(group.modifiers, & &1.id)
-            selection = Enum.filter(chosen, &MapSet.member?(group_ids, &1))
-
-            error =
-              case Modifiers.resolve([group], selection, stopped) do
-                {:ok, _choices} -> nil
-                {:error, error} -> modifier_error(error)
-              end
-
-            {group.id, error}
-          end)
-
+      {:error, {:modifier_validation, reason, errors}} ->
         {:noreply,
          assign(socket,
-           picker: %{picker | chosen: chosen, errors: errors, error: modifier_error(reason)}
+           picker: %{
+             picker
+             | chosen: chosen,
+               errors:
+                 Map.new(errors, fn {id, code} -> {id, if(code, do: modifier_error(code))} end),
+               error: modifier_error(reason)
+           }
+         )}
+
+      {:error, reason} ->
+        {:noreply,
+         assign(socket,
+           picker: %{picker | chosen: chosen, errors: %{}, error: modifier_error(reason)}
          )}
     end
   end

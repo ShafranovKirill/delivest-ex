@@ -9,9 +9,10 @@ defmodule Delivest.DeliveryMeasurement do
   import Ecto.Query
 
   alias Delivest.{Identity, Repo}
-  alias Delivest.Couriers.Delivery
+  alias Delivest.Couriers.DeliveryEvidence
   alias Delivest.Identity.Staff
   alias Delivest.Oms.Order
+  alias Delivest.Oms.Orders.DeliveryFacts
   alias Delivest.Oms.Orders.Notifier
   alias Delivest.DeliveryMeasurement.{ActualEvent, PromiseHistory}
 
@@ -33,12 +34,15 @@ defmodule Delivest.DeliveryMeasurement do
         order = lock_order!(order_id)
         assert_branch!(order, branch_id)
 
+        unless Identity.authorize_fresh(staff, "orders.update", branch_id) == :ok,
+          do: Repo.rollback(:forbidden)
+
         unless order.fulfillment_type == :delivery and order.status in @promise_statuses,
           do: Repo.rollback(:not_eligible)
 
         if order.promised_delivery_at &&
              DateTime.compare(order.promised_delivery_at, promised_at) == :eq do
-          order
+          {order, false}
         else
           initial? = is_nil(order.initial_promised_delivery_at)
           reason = if is_binary(reason), do: String.trim(reason), else: ""
@@ -60,19 +64,21 @@ defmodule Delivest.DeliveryMeasurement do
               recorded_at: now
             })
 
-          attrs = %{promised_delivery_at: promised_at}
-
-          attrs =
-            if initial?,
-              do: Map.put(attrs, :initial_promised_delivery_at, promised_at),
-              else: attrs
-
-          {:ok, updated} = order |> Ecto.Changeset.change(attrs) |> Repo.update()
-          updated
+          {:ok, updated} = DeliveryFacts.promise(Repo, order, promised_at, initial?)
+          {updated, true}
         end
       end)
-      |> unwrap()
-      |> then(&Notifier.publish(&1, [:order, :updated]))
+      |> case do
+        {:ok, {order, true}} ->
+          Notifier.publish({:ok, order}, [:order, :updated])
+
+        {:ok, {order, false}} ->
+          {:ok,
+           Repo.preload(order, [:client, items: :modifiers, deliveries: :courier], force: true)}
+
+        {:error, reason} ->
+          {:error, reason}
+      end
     end
   end
 
@@ -83,14 +89,7 @@ defmodule Delivest.DeliveryMeasurement do
   def record_handover(repo, %Order{} = order, steps, {:courier, %Staff{id: courier_id}})
       when is_list(steps) do
     if Enum.any?(steps, fn {from, to} -> from == :delivering and to == :completed end) do
-      delivery =
-        repo.one(
-          from d in Delivery,
-            where:
-              d.order_id == ^order.id and d.provider == :staff and d.status == :picked_up and
-                d.courier_id == ^courier_id,
-            lock: "FOR UPDATE"
-        )
+      delivery = DeliveryEvidence.staff_handover(repo, order.id, courier_id)
 
       if delivery do
         # A delivery ID is stable across retries; no newly generated dedupe key.
@@ -109,17 +108,7 @@ defmodule Delivest.DeliveryMeasurement do
             })
         end
 
-        if is_nil(order.delivered_at) do
-          order
-          |> Ecto.Changeset.change(%{
-            delivered_at: now,
-            delivery_actual_received_at: now,
-            delivery_actual_source: source
-          })
-          |> repo.update()
-        else
-          {:ok, order}
-        end
+        DeliveryFacts.actual(repo, order, now, now, source)
       else
         {:error, :handover_without_delivery}
       end
@@ -149,56 +138,37 @@ defmodule Delivest.DeliveryMeasurement do
 
         unless order.fulfillment_type == :delivery and order.status == :completed and
                  DateTime.compare(occurred_at, order.inserted_at) != :lt and
-                 Repo.exists?(
-                   from d in Delivery,
-                     where:
-                       d.order_id == ^order.id and d.provider == :yandex and
-                         not is_nil(d.external_id) and
-                         (d.status == :delivered or
-                            (d.status == :picked_up and
-                               fragment("?->>'status' = 'delivered_finish'", d.details)))
-                 ),
+                 DeliveryEvidence.provider_actual?(Repo, order.id),
                do: Repo.rollback(:not_eligible)
 
         source_name = Atom.to_string(source)
         existing = Repo.get_by(ActualEvent, source: source_name, event_id: event_id)
 
-        cond do
-          existing && existing.order_id != order.id ->
-            Repo.rollback(:event_conflict)
+        if existing do
+          assert_event!(existing, order, occurred_at)
+          order
+        else
+          now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-          existing && DateTime.compare(existing.occurred_at, occurred_at) != :eq ->
-            Repo.rollback(:event_conflict)
-
-          existing ->
-            order
-
-          true ->
-            now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-            {:ok, _} =
-              Repo.insert(%ActualEvent{
+          {:ok, _} =
+            Repo.insert(
+              %ActualEvent{
                 order_id: order.id,
                 source: source_name,
                 event_id: event_id,
                 occurred_at: occurred_at,
                 received_at: now
-              })
+              },
+              on_conflict: :nothing,
+              conflict_target: [:source, :event_id]
+            )
 
-            if is_nil(order.delivered_at) do
-              {:ok, updated} =
-                order
-                |> Ecto.Changeset.change(%{
-                  delivered_at: occurred_at,
-                  delivery_actual_received_at: now,
-                  delivery_actual_source: source_name
-                })
-                |> Repo.update()
+          event = Repo.get_by!(ActualEvent, source: source_name, event_id: event_id)
 
-              updated
-            else
-              order
-            end
+          assert_event!(event, order, occurred_at)
+
+          {:ok, updated} = DeliveryFacts.actual(Repo, order, occurred_at, now, source_name)
+          updated
         end
       end)
       |> unwrap()
@@ -210,16 +180,17 @@ defmodule Delivest.DeliveryMeasurement do
   def history(order_id),
     do:
       Repo.all(
-        from h in PromiseHistory,
+        from(h in PromiseHistory,
           where: h.order_id == ^order_id,
           order_by: [asc: h.recorded_at, asc: h.id]
+        )
       )
 
   defp lock_order!(id) do
     case Ecto.UUID.cast(id) do
       {:ok, uuid} ->
         Repo.one(
-          from o in Order, where: o.id == ^uuid and is_nil(o.deleted_at), lock: "FOR UPDATE"
+          from(o in Order, where: o.id == ^uuid and is_nil(o.deleted_at), lock: "FOR UPDATE")
         )
 
       :error ->
@@ -229,6 +200,11 @@ defmodule Delivest.DeliveryMeasurement do
 
   defp assert_branch!(%Order{branch_id: branch_id}, branch_id), do: :ok
   defp assert_branch!(_, _), do: Repo.rollback(:not_found)
+
+  defp assert_event!(event, order, occurred_at) do
+    if event.order_id != order.id or DateTime.compare(event.occurred_at, occurred_at) != :eq,
+      do: Repo.rollback(:event_conflict)
+  end
 
   defp utc?(%DateTime{time_zone: "Etc/UTC"}), do: :ok
   defp utc?(_), do: {:error, :invalid_timestamp}

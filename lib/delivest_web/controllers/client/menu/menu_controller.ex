@@ -2,7 +2,7 @@ defmodule DelivestWeb.Client.Menu.MenuController do
   use DelivestWeb, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias Delivest.Net.PublicOffers
+  alias Delivest.Storefront
   alias Delivest.Storefront.MenuProjection
   alias DelivestWeb.Helpers.ApiError
   alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
@@ -30,7 +30,7 @@ defmodule DelivestWeb.Client.Menu.MenuController do
   )
 
   def index(conn, %{"branch_id" => branch_id}) do
-    case PublicOffers.menu(branch_id) do
+    case Storefront.menu(branch_id) do
       {:ok, menu} ->
         render(conn, :index,
           menu: MenuProjection.localize(menu, requested_locale(conn)),

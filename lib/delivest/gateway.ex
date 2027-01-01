@@ -34,6 +34,20 @@ defmodule Delivest.Gateway do
 
   def mode(_branch, _access), do: own()
 
+  def source_provider(branch, source, route)
+
+  def source_provider(%Branch{info: %{crm: %BranchSettings{} = settings}}, source, route) do
+    requested = BranchSettings.provider_for(settings, source)
+    effective = if is_map(route) and requested == route.provider, do: requested
+
+    %{
+      provider: effective,
+      reason: if(requested && is_nil(effective), do: :platform_disabled, else: nil)
+    }
+  end
+
+  def source_provider(_branch, _source, _access), do: %{provider: nil, reason: nil}
+
   def active?(branch), do: mode(branch).provider != nil
 
   def owner(branch, area) when area in @areas, do: Map.fetch!(mode(branch).areas, area)

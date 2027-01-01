@@ -1,5 +1,5 @@
-defmodule Delivest.Analytics.OrderReceipts do
-  @moduledoc "Optional analytics writes inside the core order transaction."
+defmodule Delivest.Attribution.Receipts do
+  @moduledoc "Local attribution receipts written in the checkout transaction."
 
   alias Delivest.Features
   alias Delivest.Analytics.OrderIdentity
@@ -9,7 +9,7 @@ defmodule Delivest.Analytics.OrderReceipts do
   def cutoff, do: DateTime.utc_now() |> DateTime.truncate(:microsecond)
 
   def capture(order, opts, as_of_at) do
-    :ok = Delivest.Integrations.YandexAds.capture_order(order, opts, as_of_at)
+    :ok = Delivest.Attribution.capture_order(order, opts, as_of_at)
     branch = {:branch, order.branch_id}
 
     requests =
@@ -74,4 +74,11 @@ defmodule Delivest.Analytics.OrderReceipts do
       true -> nil
     end
   end
+end
+
+defmodule Delivest.Analytics.OrderReceipts do
+  @moduledoc false
+
+  defdelegate cutoff(), to: Delivest.Attribution.Receipts
+  defdelegate capture(order, opts, as_of_at), to: Delivest.Attribution.Receipts
 end

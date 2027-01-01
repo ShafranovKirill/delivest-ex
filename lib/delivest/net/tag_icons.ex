@@ -10,5 +10,5 @@ defmodule Delivest.Net.TagIcons do
 
   def path(name), do: "/images/tag-icons/#{name}.svg"
 
-  def url(name), do: DelivestWeb.Endpoint.static_url() <> path(name)
+  def url(name), do: Delivest.EndpointAdapter.static_url() <> path(name)
 end

@@ -17,6 +17,7 @@ defmodule Delivest.ExampleSeed do
   @logos [logo_key: "brand/logo.png", logo_dark_key: "brand/logo-dark.png"]
 
   def seed_branch do
+    Delivest.MaintenanceTask.require_scope!(:seed_branch)
     branch = Repo.preload(branch(), :info)
 
     if branch.info do
@@ -74,6 +75,7 @@ defmodule Delivest.ExampleSeed do
   end
 
   def seed_catalog do
+    Delivest.MaintenanceTask.require_scope!(:seed_catalog)
     branch = branch()
     rows = read_json("catalog.json")
 
@@ -90,6 +92,7 @@ defmodule Delivest.ExampleSeed do
   end
 
   def seed_stocks do
+    Delivest.MaintenanceTask.require_scope!(:seed_stocks)
     branch = branch()
     existing = existing_stock_texts(branch.id)
 

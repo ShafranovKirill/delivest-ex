@@ -1,5 +1,5 @@
 defmodule Delivest.Integrations.YandexEda.OrderEvents do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Delivest.Integrations.Assembly
 
   alias Delivest.Integrations.YandexEda.Statuses
   alias Delivest.Oms

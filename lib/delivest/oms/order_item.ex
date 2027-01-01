@@ -4,7 +4,7 @@ defmodule Delivest.Oms.OrderItem do
 
   alias Delivest.Oms.Order
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @type t :: %__MODULE__{}
 

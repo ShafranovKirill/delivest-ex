@@ -2,7 +2,7 @@ defmodule Delivest.Net.ProductExternalId do
   use Ecto.Schema
   import Ecto.Changeset
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id

@@ -81,6 +81,15 @@ defmodule Delivest.Integrations.HealthTest do
     assert %{"yandex_eda" => %{status: :auth}} = Health.for_branch(Ecto.UUID.generate())
   end
 
+  test "branch status wins when the shared status is inserted later" do
+    branch = insert(:branch)
+    {:ok, _} = Health.report(:frontpad, branch.id, Frontpad, {:error, :timeout})
+    {:ok, _} = Health.report(:frontpad, nil, Frontpad, :ok)
+
+    assert %{status: :failed, branch_id: id} = Health.for_branch(branch.id)["frontpad"]
+    assert id == branch.id
+  end
+
   test "network and branch projections isolate branches and prefer local provider status" do
     first = insert(:branch)
     second = insert(:branch)

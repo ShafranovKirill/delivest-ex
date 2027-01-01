@@ -7,6 +7,18 @@ defmodule Delivest.Oms.CartOwnership do
   alias Delivest.Oms.Cart
   alias Delivest.Repo
 
+  def catalog_generation(nil),
+    do: {nil, Repo.one(from(e in "storefront_epoch", select: field(e, :epoch)))}
+
+  def catalog_generation(branch_id) do
+    Repo.one(
+      from(b in Branch,
+        where: b.id == ^branch_id,
+        select: {b.catalog_version, fragment("(SELECT epoch FROM storefront_epoch)")}
+      )
+    ) || catalog_generation(nil)
+  end
+
   def lookup(opts) do
     session_id = Keyword.get(opts, :session_id)
     staff_id = Keyword.get(opts, :staff_id)
@@ -15,26 +27,28 @@ defmodule Delivest.Oms.CartOwnership do
     cond do
       not is_nil(session_id) ->
         query =
-          from c in Cart,
+          from(c in Cart,
             left_join: b in Branch,
             on: b.id == c.branch_id,
             where: c.session_id == ^session_id,
             order_by: [desc: c.updated_at, desc: c.inserted_at],
             limit: 1,
             select: {c, b.catalog_version, fragment("(SELECT epoch FROM storefront_epoch)")}
+          )
 
         query = if branch_id, do: from(c in query, where: c.branch_id == ^branch_id), else: query
         Repo.one(query)
 
       not is_nil(staff_id) ->
         query =
-          from c in Cart,
+          from(c in Cart,
             left_join: b in Branch,
             on: b.id == c.branch_id,
             where: c.staff_id == ^staff_id,
             order_by: [desc: c.inserted_at],
             limit: 1,
             select: {c, b.catalog_version, fragment("(SELECT epoch FROM storefront_epoch)")}
+          )
 
         query = if branch_id, do: from(c in query, where: c.branch_id == ^branch_id), else: query
 

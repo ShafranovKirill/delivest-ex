@@ -708,7 +708,7 @@ defmodule Delivest.Segments do
   end
 
   defp require_policy_confirmation!(segment, attrs) do
-    impact = Delivest.Marketing.SegmentImpact.for_segment(segment.id)
+    impact = Delivest.Segments.PolicyImpact.for_segment(segment.id)
     confirmed = Map.get(attrs, "policy_confirmation", Map.get(attrs, :policy_confirmation))
     expected = Map.get(attrs, "expected_revision", Map.get(attrs, :expected_revision))
 

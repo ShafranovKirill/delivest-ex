@@ -57,6 +57,8 @@ defmodule Delivest.Oms.Orders.ScheduleGuard do
   def physical_open?(info, now),
     do: Enum.any?(windows(info, now, now, :physical), &in_window?(&1, now))
 
+  def ordering_open?(info, now), do: check_time(info, nil, now, 0) == {:ok, nil}
+
   defp guarded?(opts) do
     Keyword.get(opts, :source, "app") == "app" and
       is_nil(Keyword.get(opts, :channel)) and is_nil(Keyword.get(opts, :crm))

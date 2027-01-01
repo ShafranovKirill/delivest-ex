@@ -20,12 +20,18 @@ defmodule Delivest.Oms do
   defdelegate list_active_orders(session_id, client_id \\ nil), to: Orders
   defdelegate list_client_orders(client_id, branch_scope, limit \\ 50), to: Orders
   defdelegate count_client_orders(client_id), to: Orders
+  defdelegate sold_orders(query), to: Orders
+  defdelegate sold_filter(), to: Orders
+  defdelegate cancelled_filter(), to: Orders
+  defdelegate lost_filter(), to: Orders
   defdelegate get_order(id), to: Orders
   defdelegate update_order_crm(order, attrs), to: Orders
+  defdelegate mark_crm_route_changed(branch_id, order_ids, sync_worker, alert), to: Orders
   defdelegate update_order_channel(order, attrs), to: Orders
   defdelegate ahead?(from, to), to: OrderFlow
   defdelegate next_opening(info, now, cook_by), to: ScheduleGuard
   defdelegate physical_open?(info, now), to: ScheduleGuard
+  defdelegate ordering_open?(info, now), to: ScheduleGuard
   defdelegate payment_confirmed(order, change), to: Orders
   defdelegate open_after_payment(repo, order), to: Orders
   defdelegate record_payment_event(repo, order, payment, change, by), to: Orders

@@ -111,7 +111,9 @@ defmodule Delivest.Background do
   def feature_changed(feature, scope, enabled) do
     if not enabled do
       Registry.feature_disabled(feature, scope)
-      Delivest.Notifications.SourceRegistry.feature_disabled(feature, scope)
+      Enum.each(Application.fetch_env!(:delivest, :background_feature_disabled_handlers), fn handler ->
+        handler.feature_disabled(feature, scope)
+      end)
     end
 
     Enum.each(Registry.tasks_for_feature(feature), fn {kind, task} ->

@@ -57,8 +57,23 @@ defmodule Delivest.ManagedStorage do
         _ -> fail!(:media_url)
       end
     after
-      ExAws.S3.delete_object(public, key) |> ExAws.request()
-      ExAws.S3.delete_object(private, key) |> ExAws.request()
+      # Each cleanup is independent: a failed public delete must not skip the
+      # private bucket, nor replace the failure from the probe itself.
+      cleanup(public, key)
+      cleanup(private, key)
+    end
+  end
+
+  defp cleanup(bucket, key) do
+    try do
+      delete =
+        Application.get_env(:delivest, :managed_storage_cleanup_fun, fn bucket, key ->
+          ExAws.S3.delete_object(bucket, key) |> ExAws.request()
+        end)
+
+      delete.(bucket, key)
+    rescue
+      _ -> :error
     end
   end
 

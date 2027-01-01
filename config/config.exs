@@ -7,7 +7,162 @@
 # General application configuration
 import Config
 
+config :delivest,
+  attribution_provider: Delivest.Integrations.YandexAds,
+  segments_policy_impact: Delivest.Marketing.SegmentImpact,
+  notification_sources: %{"marketing_reward" => {Delivest.Marketing, "marketing_policies"}},
+  http_journal: Delivest.Integrations.Journal,
+  http_journal_mask: Delivest.Integrations.Journal.Mask,
+  catalog_channels: Delivest.Integrations.Channels,
+  stops_channels: Delivest.Integrations.Channels,
+  integration_endpoint: DelivestWeb.Endpoint,
+  integration_seo_origin: DelivestWeb.Seo.SeoSite,
+  integration_advertising_destination: DelivestWeb.AdvertisingDestination,
+  integration_gettext_backend: Delivest.Gettext
+
+config :delivest, maintenance_release: Delivest.Release
+
+config :delivest, :catalog_product_rewards_policy, Delivest.Loyalty.ProductPolicy
+
 config :delivest, ownership_policy: Delivest.Net.RelationPolicy
+
+config :delivest,
+  event_subscribers: [
+    Delivest.Couriers.OrderSubscriber,
+    Delivest.Oms.Kitchen.OrderSubscriber,
+    Delivest.Push.OrderSubscriber,
+    Delivest.Integrations.Crm.OrderSubscriber,
+    Delivest.Fiscal.OrderSubscriber,
+    Delivest.Payments.OrderSubscriber,
+    Delivest.Loyalty.OrderSubscriber
+  ],
+  event_delivery_replay: Delivest.Oms.Orders.Notifier
+
+# The application assembly selects optional calculations and maintenance jobs.
+# Keep their persisted keys and cadence stable across rolling deployments.
+analytics_dispatch_budget = 300
+analytics_run_budget = 120
+
+config :delivest,
+  background_feature_disabled_handlers: [Delivest.Notifications.SourceRegistry],
+  maintenance_branch_eligibility: %{
+    "frontpad_stop_refresh" => Delivest.Integrations.Crm.FrontpadStopRefresh
+  },
+  background_tasks: %{
+    "analytics.funnel" => %{
+      manual?: true,
+      feature: "analytics_funnel",
+      handler: Delivest.Analytics.Reports.Refresh,
+      interval: 900 - analytics_dispatch_budget - analytics_run_budget,
+      scope: :branch,
+      timeout: :timer.minutes(2),
+      statement_timeout: :timer.seconds(20)
+    },
+    "analytics.links" => %{
+      manual?: true,
+      feature: "analytics_links",
+      handler: Delivest.Analytics.Reports.Refresh,
+      interval: 900 - analytics_dispatch_budget - analytics_run_budget,
+      scope: :branch,
+      timeout: :timer.minutes(2),
+      statement_timeout: :timer.seconds(20)
+    },
+    "analytics.extended" => %{
+      manual?: true,
+      schedule: :daily_03,
+      feature: "analytics_extended",
+      handler: Delivest.Analytics.Reports.Refresh,
+      interval: 86_400 - analytics_dispatch_budget - analytics_run_budget,
+      scope: :branch,
+      timeout: :timer.minutes(2),
+      statement_timeout: :timer.seconds(20)
+    },
+    "marketing.preview" => %{
+      manual?: true,
+      schedule: :daily_03,
+      feature: "marketing_policies",
+      handler: Delivest.Marketing.Preview,
+      interval: 86_400,
+      scope: :franchise,
+      timeout: :timer.minutes(2),
+      statement_timeout: :timer.seconds(20)
+    },
+    "marketing.report" => %{
+      manual?: true,
+      schedule: :daily_03,
+      feature: "marketing_policies",
+      handler: Delivest.Marketing.Report,
+      interval: 86_400,
+      scope: :franchise,
+      timeout: :timer.minutes(2),
+      statement_timeout: :timer.seconds(20)
+    },
+    "notifications.dispatch" => %{
+      feature: "notifications",
+      handler: Delivest.Notifications.Dispatch,
+      interval: 60,
+      scope: :franchise,
+      timeout: :timer.minutes(2),
+      statement_timeout: :timer.seconds(20)
+    },
+    "marketing.evaluate" => %{
+      manual?: true,
+      schedule: :daily_03,
+      feature: "marketing_policies",
+      handler: Delivest.Marketing.Evaluate,
+      interval: 86_400,
+      scope: :franchise,
+      timeout: :timer.minutes(2),
+      statement_timeout: :timer.seconds(20)
+    },
+    "segments.refresh" => %{
+      manual?: true,
+      schedule: :daily_03,
+      feature: "segments",
+      handler: Delivest.Segments.Refresh,
+      interval: 86_400,
+      scope: :franchise,
+      timeout: :timer.minutes(15),
+      statement_timeout: :timer.seconds(30)
+    }
+  },
+  maintenance_tasks: [
+    %{
+      key: "frontpad_stop_refresh",
+      worker: Delivest.Integrations.Crm.FrontpadStopRefresh.DailyAdapter,
+      scope: :branch,
+      hour: 6,
+      max_attempts: 3
+    },
+    %{
+      key: "cart_cleanup",
+      worker: Delivest.Oms.Workers.CartCleanupWorker,
+      scope: :global,
+      hour: 3,
+      max_attempts: 3
+    },
+    %{
+      key: "loyalty_expire",
+      worker: Delivest.Loyalty.ExpireWorker,
+      scope: :global,
+      hour: 3,
+      max_attempts: 3
+    },
+    %{
+      key: "logs_prune",
+      worker: Delivest.Logs.PruneWorker,
+      scope: :global,
+      hour: 3,
+      max_attempts: 3
+    },
+    %{
+      key: "thumbnail_backfill",
+      worker: Delivest.Media.Workers.ThumbnailBackfillWorker,
+      scope: :global,
+      hour: 3,
+      max_attempts: 1
+    }
+  ]
 
 config :phoenix,
        :filter_parameters,

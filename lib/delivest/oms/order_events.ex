@@ -31,7 +31,7 @@ defmodule Delivest.Oms.OrderEvents do
   def status_changed(repo, %Order{} = order, steps, by, reason, settle_on_completion) do
     {from, _} = List.first(steps)
     {_, to} = List.last(steps)
-    :ok = Delivest.Integrations.YandexAds.record_transition(order, from, to)
+    :ok = Delivest.Attribution.record_transition(order, from, to)
     actor = actor(by, order)
 
     payload =
@@ -52,7 +52,7 @@ defmodule Delivest.Oms.OrderEvents do
   end
 
   def reverted(repo, %Order{} = order, from, to, %Staff{} = staff, reason) do
-    :ok = Delivest.Integrations.YandexAds.record_transition(order, from, to)
+    :ok = Delivest.Attribution.record_transition(order, from, to)
 
     payload =
       %{from: from, to: to, source: :staff, reverted: true, reason: reason}

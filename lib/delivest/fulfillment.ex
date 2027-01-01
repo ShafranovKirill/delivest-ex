@@ -2,6 +2,8 @@ defmodule Delivest.Fulfillment do
   alias Delivest.Identity
   alias Delivest.Identity.Branch.FulfillmentSettings
 
+  def enabled_settings(settings), do: FulfillmentSettings.enabled(settings)
+
   def enabled(branch_id) do
     case Identity.get_branch(branch_id, preload: :info) do
       {:ok, %{info: %{fulfillment: settings}}} -> FulfillmentSettings.enabled(settings)

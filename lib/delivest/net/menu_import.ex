@@ -90,7 +90,6 @@ defmodule Delivest.Net.MenuImport do
            category_links != linked(branch_id, provider, "category"),
          do: Repo.rollback(:catalog_conflict)
 
-      staff = Identity.fresh_staff(staff)
       new_categories? = Enum.any?(categories, &(not Map.has_key?(category_links, &1.external_id)))
 
       permissions = [
@@ -101,7 +100,7 @@ defmodule Delivest.Net.MenuImport do
         {"categories.update", renamed}
       ]
 
-      authorize_import!(staff, permissions, products)
+      staff = authorize_import!(staff, permissions, products)
 
       category_map =
         categories
@@ -181,17 +180,15 @@ defmodule Delivest.Net.MenuImport do
 
   defp authorize_import!(staff, permissions, products) do
     required = Enum.reject(permissions, fn {_, ids} -> ids == [] end)
-
-    allowed? =
-      Enum.all?(required, fn {permission, ids} ->
-        SharedOwnership.authorize(staff, permission, ids) == :ok
-      end)
-
     global? = Enum.any?(products, &(&1.groups != []))
 
-    if required == [] or not allowed? or
-         (global? and not Identity.can?(staff, "catalog.global.manage")),
-       do: Repo.rollback(:forbidden)
+    with false <- required == [],
+         {:ok, fresh_staff} <- Identity.authorize_scopes(staff, required, :after_lock),
+         true <- not global? or Identity.can?(fresh_staff, "catalog.global.manage") do
+      fresh_staff
+    else
+      _ -> Repo.rollback(:forbidden)
+    end
   end
 
   defp owners!(_type, [], _branch_id), do: %{}

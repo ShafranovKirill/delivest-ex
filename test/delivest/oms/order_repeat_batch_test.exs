@@ -18,6 +18,34 @@ defmodule Delivest.Oms.OrderRepeatBatchTest do
 
   alias Delivest.Relations
 
+  test "repeat rejects a cart bound to another client before loading order lines" do
+    owner = insert(:client)
+    other = insert(:client)
+    branch = insert(:branch, is_active: true)
+
+    target =
+      Repo.insert!(%Cart{
+        branch_id: branch.id,
+        session_id: Ecto.UUID.generate(),
+        client_id: other.id
+      })
+
+    order =
+      Repo.insert!(%Order{
+        number: "B-#{System.unique_integer([:positive])}",
+        daily_number: 1,
+        business_date: Date.utc_today(),
+        branch_id: branch.id,
+        cart_id: cart(branch.id).id,
+        client_id: owner.id
+      })
+
+    assert {:error, :cart_not_found} =
+             Carts.repeat_order_for_session(target.id, target.session_id, owner.id, order.id)
+
+    assert rows(target) == []
+  end
+
   test "session repeat reads the catalog in constant queries and writes once per combo" do
     counts =
       for size <- [1, 10, 50] do
@@ -187,6 +215,22 @@ defmodule Delivest.Oms.OrderRepeatBatchTest do
 
     assert Enum.sort(rows(target)) ==
              Enum.sort([{product.id, CartItem.max_quantity()}, {other.id, 2}])
+  end
+
+  test "repeat reports skipped products from the catalog used for insertion" do
+    target = cart(nil)
+    available = insert(:product)
+    unavailable = insert(:product, is_active: false)
+
+    report =
+      CartLines.append_lines_with_report(target, [
+        {available.id, 2},
+        {unavailable.id, 1}
+      ])
+
+    assert report.added_quantity == 2
+    assert report.skipped == [%{product_id: unavailable.id, reason: :product_unavailable}]
+    assert rows(target) == [{available.id, 2}]
   end
 
   defp category_for(branches) do

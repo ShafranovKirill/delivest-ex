@@ -273,6 +273,44 @@ defmodule Delivest.CouriersTest do
       assert id == courier.id
     end
 
+    test "handover rolls back order, delivery and transition together", ctx do
+      courier = courier(ctx.branch)
+      {:ok, delivery} = Couriers.take(courier, ctx.branch.id, ctx.delivery.id)
+      advance(ctx.order, [:ready], operator(ctx.branch))
+
+      assert {:ok, %Order{status: :delivering}} =
+               Couriers.pick_up(courier, ctx.branch.id, delivery.id)
+
+      assert {:error, :forced_rollback} =
+               Repo.transaction(fn ->
+                 assert {:ok, %Order{status: :completed}} =
+                          Couriers.hand_over(courier, ctx.branch.id, delivery.id)
+
+                 Repo.rollback(:forced_rollback)
+               end)
+
+      assert %Order{status: :delivering} = Repo.reload!(ctx.order)
+      assert %Delivery{status: :picked_up} = Repo.reload!(delivery)
+
+      refute Repo.exists?(
+               from t in OrderTransition,
+                 where: t.order_id == ^ctx.order.id and t.to == :completed
+             )
+
+      assert {:ok, %Order{status: :completed}} =
+               Couriers.hand_over(courier, ctx.branch.id, delivery.id)
+
+      assert {:error, :not_yours} = Couriers.hand_over(courier, ctx.branch.id, delivery.id)
+
+      assert Repo.aggregate(
+               from(t in OrderTransition,
+                 where: t.order_id == ^ctx.order.id and t.to == :completed
+               ),
+               :count,
+               :id
+             ) == 1
+    end
+
     test "cancelling the order cancels the search", ctx do
       {:ok, _order} =
         Orders.cancel_order(ctx.order, {:staff, operator(ctx.branch)}, %{

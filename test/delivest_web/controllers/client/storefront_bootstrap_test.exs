@@ -408,7 +408,7 @@ defmodule DelivestWeb.Client.StorefrontBootstrapTest do
     Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Category", category.id)
     Delivest.Relations.create_relation(Repo, "Branch", branch.id, "Product", product.id)
     refresh_revisions()
-    {:ok, _} = Delivest.Net.Catalogs.get_menu_for_branch(branch.id)
+    {:ok, _} = Delivest.Storefront.get_menu_for_branch(branch.id)
 
     path = "/client/storefront/v1/bootstrap?slug=#{branch.slug}"
     first = conn |> get(path) |> json_response(200)

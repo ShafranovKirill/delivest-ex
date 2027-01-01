@@ -2,7 +2,7 @@ defmodule Delivest.Promo.PromoCode do
   use Ecto.Schema
   import Ecto.Changeset
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   alias Delivest.Identity.Client
   alias Delivest.Promo.Promotion

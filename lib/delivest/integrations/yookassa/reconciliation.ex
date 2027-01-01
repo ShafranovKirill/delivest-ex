@@ -7,7 +7,8 @@ defmodule Delivest.Integrations.Yookassa.Reconciliation do
 
   alias Delivest.Integrations.{Health, Journal, Yookassa}
   alias Delivest.Integrations.Yookassa.Api
-  alias Delivest.Payments.{Online, Payment}
+  alias Delivest.Payments
+  alias Delivest.Payments.Payment
   alias Delivest.Repo
 
   @window_hours 48
@@ -102,7 +103,7 @@ defmodule Delivest.Integrations.Yookassa.Reconciliation do
     if payment.status == :pending and DateTime.compare(payment.updated_at, stale_pending) == :gt do
       []
     else
-      case Online.apply_remote(body) do
+      case Payments.confirm_online(body) do
         {:ok, :unchanged} -> [{:status, payment.external_id}]
         {:ok, _changed} -> []
         {:error, _reason} -> [{:status, payment.external_id}]

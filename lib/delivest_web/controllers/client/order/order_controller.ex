@@ -6,8 +6,8 @@ defmodule DelivestWeb.Client.Order.OrderController do
 
   alias Delivest.Mobile.Session
   alias Delivest.Checkout
-  alias Delivest.Oms
-  alias Delivest.Oms.{Order, Orders}
+  alias Delivest.OrderHistory
+  alias Delivest.Oms.Order
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
   alias DelivestWeb.Schemas.ErrorSchemas
   alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
@@ -125,7 +125,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
     limit = active_page_size(params["limit"])
 
     page =
-      Orders.list_active_orders_page(
+      OrderHistory.active_page(
         session_id,
         client_id(conn.assigns.current_client),
         limit,
@@ -137,7 +137,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
 
   def active(conn, _params) do
     session_id = CookieHelper.get_cookie(conn, "session_id")
-    orders = Oms.list_active_orders(session_id, client_id(conn.assigns.current_client))
+    orders = OrderHistory.active(session_id, client_id(conn.assigns.current_client))
     render(conn, :active, orders: orders)
   end
 
@@ -208,7 +208,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
   def show(conn, %{"id" => id}) do
     session_id = CookieHelper.get_cookie(conn, "session_id")
 
-    case Orders.get_order_for_owner(session_id, client_id(conn.assigns.current_client), id) do
+    case OrderHistory.get_for_owner(session_id, client_id(conn.assigns.current_client), id) do
       %Order{} = order -> render(conn, :create, order: order)
       nil -> ApiError.send_error(conn, :not_found, :order_not_found, "Order not found")
     end
@@ -231,7 +231,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
   def cancel(conn, %{"id" => id}) do
     session_id = CookieHelper.get_cookie(conn, "session_id")
 
-    case Oms.cancel_by_client(session_id, client_id(conn.assigns.current_client), id) do
+    case OrderHistory.cancel(session_id, client_id(conn.assigns.current_client), id) do
       {:ok, order} ->
         render(conn, :create, order: order)
 
@@ -278,7 +278,7 @@ defmodule DelivestWeb.Client.Order.OrderController do
   def pay(conn, %{"id" => id} = params) do
     session_id = CookieHelper.get_cookie(conn, "session_id")
 
-    case Oms.payment_link(
+    case OrderHistory.payment_link(
            session_id,
            client_id(conn.assigns.current_client),
            id,
@@ -348,11 +348,11 @@ defmodule DelivestWeb.Client.Order.OrderController do
   def index(conn, params) do
     case parse_order_page(params) do
       :legacy ->
-        orders = Oms.list_client_orders(conn.assigns.current_client.id, :all)
+        orders = OrderHistory.client_orders(conn.assigns.current_client.id, :all)
         render(conn, :index, orders: orders)
 
       {:ok, limit, cursor} ->
-        page = Orders.list_client_orders_page(conn.assigns.current_client.id, limit, cursor)
+        page = OrderHistory.client_orders_page(conn.assigns.current_client.id, limit, cursor)
         render(conn, :index, page: page)
 
       :error ->

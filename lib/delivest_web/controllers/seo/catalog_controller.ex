@@ -4,6 +4,7 @@ defmodule DelivestWeb.Seo.CatalogController do
   alias Delivest.{Franchise, Identity}
   alias Delivest.Integrations.YandexAds
   alias Delivest.Net.PublicOffers
+  alias Delivest.Storefront
   alias DelivestWeb.Seo.{Landing, SeoSite}
 
   def show(conn, %{"branch_slug" => slug}) do
@@ -62,8 +63,8 @@ defmodule DelivestWeb.Seo.CatalogController do
 
     with {:ok, conn} <- chunk(conn, opening) do
       result =
-        Enum.reduce_while(PublicOffers.batches(branch.id), {:ok, conn}, fn categories,
-                                                                           {:ok, conn} ->
+        Enum.reduce_while(Storefront.batches(branch.id), {:ok, conn}, fn categories,
+                                                                         {:ok, conn} ->
           if YandexAds.enabled?(:feed, branch.id) do
             data =
               for category <- categories,

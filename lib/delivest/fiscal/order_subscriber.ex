@@ -46,6 +46,7 @@ defmodule Delivest.Fiscal.OrderSubscriber do
          true <- Fiscal.globally_enabled?(),
          %BranchSettings{mode: :own, enabled: true} <- Fiscal.settings(order.branch_id),
          %Payment{status: :paid} = payment <- Repo.get(Payment, id),
+         true <- payment_matches_event?(payment, order, event),
          false <- prepaid?(order) do
       with {:ok, _receipt} <- Fiscal.issue(order, [payment], stage: :full_prepayment), do: :ok
     else
@@ -54,6 +55,11 @@ defmodule Delivest.Fiscal.OrderSubscriber do
   end
 
   def handle(_event), do: :ok
+
+  defp payment_matches_event?(payment, order, event) do
+    payment.order_id == order.id and payment.branch_id == order.branch_id and
+      event.payload["amount"] in [nil, payment.amount]
+  end
 
   defp awaiting_prepayment?(order) do
     Repo.exists?(

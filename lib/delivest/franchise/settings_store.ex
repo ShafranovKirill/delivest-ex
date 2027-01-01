@@ -57,6 +57,24 @@ defmodule Delivest.Franchise.SettingsStore do
     |> tap(fn _result -> Cachex.del(@cache, @key) end)
   end
 
+  @doc "Store a validated configuration snapshot within the import transaction."
+  def snapshot_put(attrs, image_keys) do
+    if not Repo.in_transaction?(),
+      do: raise(ArgumentError, "snapshot settings require a transaction")
+
+    settings =
+      Repo.one(Settings) || %Settings{}
+
+    changes = Settings.changeset(settings, attrs)
+
+    changes =
+      Enum.reduce(image_keys, changes, fn {field, key}, acc ->
+        Ecto.Changeset.put_change(acc, field, key)
+      end)
+
+    Repo.insert_or_update(changes)
+  end
+
   def current(field), do: Map.fetch!(load(), field)
 
   defp load do

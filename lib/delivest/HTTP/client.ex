@@ -1,8 +1,8 @@
 defmodule Delivest.HTTP.Client do
   require Logger
 
-  alias Delivest.Integrations.Journal
-  alias Delivest.Integrations.Journal.Mask
+  defp journal, do: Application.fetch_env!(:delivest, :http_journal)
+  defp mask, do: Application.fetch_env!(:delivest, :http_journal_mask)
 
   @default_timeout 15_000
 
@@ -67,7 +67,7 @@ defmodule Delivest.HTTP.Client do
 
     provider = Keyword.get(opts, :journal)
     journal_url = journal_url(full_url, method, body_or_params)
-    safe_url = Mask.url(journal_url, provider)
+    safe_url = mask().url(journal_url, provider)
     Logger.info("HTTP >>> #{String.upcase(to_string(method))} #{safe_url}")
 
     started_at = System.monotonic_time(:millisecond)
@@ -77,7 +77,7 @@ defmodule Delivest.HTTP.Client do
     report_request(provider || :unknown, result, duration)
 
     if provider do
-      Journal.outgoing(
+      journal().outgoing(
         provider,
         method,
         journal_url,
@@ -98,7 +98,7 @@ defmodule Delivest.HTTP.Client do
 
       {:ok, %{status: status, body: body}} ->
         Logger.warning(
-          "HTTP <<< [#{status}] Error Response from #{safe_url}\nBody: #{Mask.body(body, provider)}"
+          "HTTP <<< [#{status}] Error Response from #{safe_url}\nBody: #{mask().body(body, provider)}"
         )
 
         {:error, {:http_error, status, body}}

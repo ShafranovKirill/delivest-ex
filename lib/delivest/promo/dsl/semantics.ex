@@ -1,5 +1,5 @@
 defmodule Delivest.Promo.Dsl.Semantics do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Gettext, backend: Delivest.Gettext
 
   alias Delivest.Promo.Dsl.Error
   alias Delivest.Promo.Strategy

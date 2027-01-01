@@ -52,7 +52,7 @@ defmodule Delivest.PublicSite do
   end
 
   def cors_rules(config) do
-    api = Application.get_env(:delivest, DelivestWeb.Endpoint, []) |> Keyword.get(:url, [])
+    api = Delivest.EndpointAdapter.url()
 
     api_origin =
       case api[:host] do

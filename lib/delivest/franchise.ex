@@ -20,6 +20,14 @@ defmodule Delivest.Franchise do
   defdelegate share_image_url(settings), to: Assets
   defdelegate logo_url(settings), to: Assets
   defdelegate logo_dark_url(settings), to: Assets
+  defdelegate snapshot_put_settings(attrs, images), to: SettingsStore, as: :snapshot_put
+
+  def snapshot_put_document(kind, body) do
+    if not Delivest.Repo.in_transaction?(),
+      do: raise(ArgumentError, "snapshot document requires a transaction")
+
+    Documents.save(kind, body)
+  end
 
   @logo_fields %{light: :logo_key, dark: :logo_dark_key}
 

@@ -14,8 +14,15 @@ defmodule Delivest.Integrations.Iiko.Webhook do
   def handle(token, params) do
     with {:ok, info} <- Lookup.branch_info_by_webhook_token(:iiko, token) do
       Journal.put_context(branch_id: info.branch_id)
-      params |> events() |> Enum.each(&accept(info, &1))
-      {:ok, %{result: "success"}}
+
+      params
+      |> events()
+      |> Enum.reduce_while({:ok, %{result: "success"}}, fn event, success ->
+        case accept(info, event) do
+          {:error, reason} -> {:halt, {:error, reason}}
+          _ -> {:cont, success}
+        end
+      end)
     end
   end
 

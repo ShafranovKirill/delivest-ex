@@ -5,7 +5,19 @@ defmodule Delivest.Net.SnapshotCatalog do
 
   alias Delivest.Identity
   alias Delivest.Relations
-  alias Delivest.Net.{Catalogs, Category, Product, SharedOwnership}
+
+  alias Delivest.Net.{
+    Catalogs,
+    Category,
+    Modifier,
+    ModifierGroup,
+    Product,
+    ProductExternalId,
+    ProductModifierGroup,
+    ProductTag,
+    SharedOwnership
+  }
+
   alias Delivest.Repo
 
   # Missing UUIDs are insertions. Abort via the snapshot boundary so uploaded
@@ -35,6 +47,88 @@ defmodule Delivest.Net.SnapshotCatalog do
 
   def put_product(staff, item, fields, branch_ids),
     do: put(staff, Product, item, fields, branch_ids, &Product.changeset/2, [:order])
+
+  def put_group(item, fields),
+    do: put_identified(ModifierGroup, item, fields, &ModifierGroup.changeset/2)
+
+  def put_tag(item, fields),
+    do: put_identified(ProductTag, item, fields, &ProductTag.changeset/2, [:icon_key, :order])
+
+  def put_modifier(item, fields),
+    do: put_identified(Modifier, item, fields, &Modifier.changeset/2, [:photo_key])
+
+  def put_link(item) do
+    require_transaction!()
+
+    existing =
+      Repo.get_by(ProductModifierGroup,
+        product_id: item["product_id"],
+        group_id: item["group_id"]
+      )
+
+    changes =
+      Ecto.Changeset.change(
+        existing ||
+          %ProductModifierGroup{
+            product_id: item["product_id"],
+            group_id: item["group_id"]
+          },
+        position: item["position"]
+      )
+
+    save!(changes)
+  end
+
+  def put_frontpad_id(branch_id, binding) do
+    require_transaction!()
+    attrs = %{branch_id: branch_id, provider: "frontpad", external_id: binding["external_id"]}
+
+    changeset =
+      %ProductExternalId{entity_type: binding["entity_type"], entity_id: binding["entity_id"]}
+      |> ProductExternalId.changeset(attrs)
+
+    case Repo.insert(changeset,
+           on_conflict: {:replace, [:branch_id, :external_id, :updated_at]},
+           conflict_target: [:entity_type, :entity_id, :branch_id, :provider]
+         ) do
+      {:ok, _binding} -> :ok
+      {:error, changeset} -> throw({:snapshot_abort, {:invalid_record, changeset}})
+    end
+  end
+
+  def attach(branch_id, type, id) do
+    require_transaction!()
+
+    case Relations.attach(Repo, branch_id, type, id) do
+      {:ok, _} -> :ok
+      {:error, reason} -> throw({:snapshot_abort, reason})
+    end
+  end
+
+  defp put_identified(schema, item, fields, fun, extra \\ []) do
+    require_transaction!()
+    old = Repo.get(schema, item["id"])
+    attrs = Map.take(item, Enum.map(fields, &Atom.to_string/1))
+    changes = fun.(old || struct(schema, id: item["id"]), attrs)
+
+    changes =
+      Enum.reduce(extra, changes, fn field, acc ->
+        Ecto.Changeset.put_change(acc, field, Map.get(attrs, Atom.to_string(field)))
+      end)
+
+    save!(changes)
+  end
+
+  defp save!(changeset) do
+    case Repo.insert_or_update(changeset) do
+      {:ok, record} -> record
+      {:error, reason} -> throw({:snapshot_abort, reason})
+    end
+  end
+
+  defp require_transaction! do
+    unless Repo.in_transaction?(), do: throw({:snapshot_abort, :forbidden})
+  end
 
   defp put(staff, schema, {item, locked}, fields, branch_ids, changeset_fun, extra) do
     type = schema |> Module.split() |> List.last()

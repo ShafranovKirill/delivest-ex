@@ -5,7 +5,6 @@ defmodule DelivestWeb.Client.Auth.AuthController do
   require Logger
 
   alias Delivest.Identity
-  alias Delivest.Identity.{AccountDeletion, PhoneConfirmations}
   alias Delivest.Mobile.{Registry, Session, Sessions}
   alias DelivestWeb.ClientToken
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
@@ -55,7 +54,7 @@ defmodule DelivestWeb.Client.Auth.AuthController do
         render(conn, :start,
           confirmation: confirmation,
           call_number: call_number,
-          expires_in: PhoneConfirmations.expires_in(confirmation)
+          expires_in: Identity.client_confirmation_expires_in(confirmation)
         )
 
       {:error, reason} ->
@@ -227,7 +226,7 @@ defmodule DelivestWeb.Client.Auth.AuthController do
 
   def account_deletion_status(conn, _params) do
     with_mobile_session(conn, fn conn, session ->
-      deletion_receipt(conn, AccountDeletion.status(session))
+      deletion_receipt(conn, Identity.account_deletion_status(session))
     end)
   end
 
@@ -248,12 +247,12 @@ defmodule DelivestWeb.Client.Auth.AuthController do
 
   def start_account_deletion(conn, _params) do
     with_mobile_session(conn, fn conn, session ->
-      case AccountDeletion.start(session, conn.assigns.current_client) do
+      case Identity.start_account_deletion(session, conn.assigns.current_client) do
         {:ok, confirmation, call_number} ->
           render(conn, :start,
             confirmation: confirmation,
             call_number: call_number,
-            expires_in: PhoneConfirmations.expires_in(confirmation)
+            expires_in: Identity.client_confirmation_expires_in(confirmation)
           )
 
         {:submitted, request} ->
@@ -282,7 +281,7 @@ defmodule DelivestWeb.Client.Auth.AuthController do
 
   def confirm_account_deletion(conn, %{"id" => id} = params) do
     with_mobile_session(conn, fn conn, session ->
-      case AccountDeletion.confirm_code(session, id, params["code"]) do
+      case Identity.confirm_account_deletion_code(session, id, params["code"]) do
         :ok -> render(conn, :confirmed)
         {:error, reason} -> render_error(conn, reason)
       end
@@ -304,7 +303,7 @@ defmodule DelivestWeb.Client.Auth.AuthController do
 
   def complete_account_deletion(conn, %{"id" => id}) do
     with_mobile_session(conn, fn conn, session ->
-      case AccountDeletion.complete(session, id) do
+      case Identity.complete_account_deletion(session, id) do
         {:ok, request} -> deletion_receipt(conn, request)
         {:error, :pending} -> conn |> put_status(:accepted) |> render(:pending)
         {:error, :unauthorized} -> mobile_unauthorized(conn)

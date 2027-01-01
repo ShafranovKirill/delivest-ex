@@ -2,8 +2,8 @@ defmodule DelivestWeb.Client.Cart.CartController do
   use DelivestWeb, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias Delivest.Oms
-  alias Delivest.Oms.Carts
+  alias Delivest.Checkout.Preview
+  alias Delivest.Cart.Commands
   alias DelivestWeb.Helpers.{ApiError, CookieHelper}
 
   alias DelivestWeb.Schemas.CartSchemas.{
@@ -13,6 +13,8 @@ defmodule DelivestWeb.Client.Cart.CartController do
     PromoGiftChoiceRequest,
     PromoCodeRequest
   }
+
+  alias DelivestWeb.Schemas.CartPreviewSchemas.{PreviewRequest, PreviewResponse}
 
   alias DelivestWeb.Schemas.ErrorSchemas.ErrorResponse
   alias OpenApiSpex.Schema
@@ -45,11 +47,52 @@ defmodule DelivestWeb.Client.Cart.CartController do
     cart_opts = build_cart_opts(conn, params)
 
     with {:ok, cart_view} <-
-           Carts.session_cart(cart_opts, current_client_id(conn), :create, pricing_context(conn)) do
+           Commands.session_cart(
+             cart_opts,
+             current_client_id(conn),
+             :create,
+             pricing_context(conn)
+           ) do
       render_cart(conn, cart_view)
     else
       {:error, _changeset} ->
         ApiError.send_error(conn, :unprocessable_entity, :bad_request, "Failed to create cart")
+    end
+  end
+
+  operation(:preview,
+    summary: "Предпросмотр итоговой суммы заказа",
+    description:
+      "Читает корзину владельца и рассчитывает баллы и доставку на одном снимке. " <>
+        "При оформлении сервер повторно проверяет сумму и корзину.",
+    tags: ["Cart"],
+    parameters: [
+      cart_id: [in: :path, schema: %Schema{type: :string, format: :uuid}, required: true]
+    ],
+    request_body: {"Параметры оформления", "application/json", PreviewRequest},
+    responses: [
+      ok: {"Предпросмотр", "application/json", PreviewResponse},
+      not_found: {"Корзина не найдена", "application/json", ErrorResponse},
+      unprocessable_entity: {"Способ получения недоступен", "application/json", ErrorResponse}
+    ]
+  )
+
+  def preview(conn, %{"cart_id" => cart_id} = params) do
+    case Preview.for_session(
+           cart_id,
+           session_id(conn),
+           current_client_id(conn),
+           params,
+           pricing_context(conn)
+         ) do
+      {:ok, result} ->
+        json(conn, %{data: result})
+
+      {:error, :cart_not_found} ->
+        cart_not_found(conn)
+
+      {:error, reason} ->
+        ApiError.send_error(conn, :unprocessable_entity, reason, Phoenix.Naming.humanize(reason))
     end
   end
 
@@ -74,7 +117,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
   def apply_promo_code(conn, %{"cart_id" => cart_id} = params) do
     with {:ok, cart_view} <-
-           Delivest.Oms.CartPromo.apply_code(
+           Commands.apply_code(
              cart_id,
              params["code"],
              session_id(conn),
@@ -124,7 +167,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
         %{"cart_id" => cart_id, "promotion_id" => promotion_id} = params
       ) do
     with {:ok, view} <-
-           Delivest.Oms.CartPromo.choose_gifts(
+           Commands.choose_gifts(
              cart_id,
              promotion_id,
              params["product_ids"],
@@ -158,7 +201,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
   def remove_promo_code(conn, %{"cart_id" => cart_id}) do
     with {:ok, cart_view} <-
-           Oms.remove_promo_code(cart_id, session_id(conn), pricing_context(conn)) do
+           Commands.remove_code(cart_id, session_id(conn), pricing_context(conn)) do
       render_cart(conn, cart_view)
     else
       _ -> cart_not_found(conn)
@@ -182,7 +225,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
   def update_context(conn, %{"cart_id" => cart_id} = params) do
     with {:ok, cart_view} <-
-           Oms.set_cart_fulfillment(
+           Commands.set_fulfillment(
              cart_id,
              params["fulfillment_type"],
              session_id(conn),
@@ -264,15 +307,15 @@ defmodule DelivestWeb.Client.Cart.CartController do
   )
 
   def repeat(conn, %{"cart_id" => cart_id, "order_id" => order_id}) do
-    with {:ok, cart_view} <-
-           Oms.repeat_order_for_session(
+    with {:ok, cart_view, report} <-
+           Commands.repeat_for_session_with_report(
              cart_id,
              session_id(conn),
              current_client_id(conn),
              order_id,
              pricing_context(conn)
            ) do
-      render_cart(conn, cart_view)
+      render(conn, :show, cart: cart_view, repeat: report)
     else
       {:error, :order_not_found} ->
         ApiError.send_error(conn, :not_found, :order_not_found, "Order not found")
@@ -284,7 +327,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
   def clear(conn, %{"cart_id" => cart_id}) do
     with {:ok, cart_view} <-
-           Carts.clear_cart_for_session(cart_id, session_id(conn), pricing_context(conn)) do
+           Commands.clear_cart_for_session(cart_id, session_id(conn), pricing_context(conn)) do
       render_cart(conn, cart_view)
     else
       _ -> cart_not_found(conn)
@@ -292,24 +335,19 @@ defmodule DelivestWeb.Client.Cart.CartController do
   end
 
   defp add_cart_item(conn, cart_id, product_id, quantity, %{"stars" => true}) do
-    if conn.assigns.current_client do
-      Carts.add_star_item_for_session(
-        cart_id,
-        product_id,
-        quantity,
-        session_id(conn),
-        pricing_context(conn)
-      )
-    else
-      if Carts.owned_by_session?(cart_id, session_id(conn)),
-        do: {:error, :product_unavailable},
-        else: {:error, :cart_not_found}
-    end
+    Commands.add_star_item_for_session(
+      cart_id,
+      product_id,
+      quantity,
+      session_id(conn),
+      current_client_id(conn),
+      pricing_context(conn)
+    )
   end
 
   defp add_cart_item(conn, cart_id, product_id, quantity, params),
     do:
-      Carts.add_item_for_session(
+      Commands.add_item_for_session(
         cart_id,
         product_id,
         quantity,
@@ -390,7 +428,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
 
   def replace_item(conn, %{"cart_id" => cart_id, "product_id" => key} = params) do
     with {:ok, cart_view} <-
-           Carts.replace_item_for_session(
+           Commands.replace_item_for_session(
              cart_id,
              key,
              params["modifiers"],
@@ -474,7 +512,7 @@ defmodule DelivestWeb.Client.Cart.CartController do
       end
 
     with {:ok, _status, cart_view} <-
-           Carts.remove_item_for_session(
+           Commands.remove_item_for_session(
              cart_id,
              product_id,
              opts,

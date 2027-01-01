@@ -1,5 +1,5 @@
 defmodule Delivest.Integrations.Frontpad.Warnings do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Delivest.Integrations.Assembly
 
   @critical ~w(invalid_product_keys invalid_hook_status invalid_datetime invalid_certificate)
 

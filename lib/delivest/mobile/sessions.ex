@@ -2,8 +2,7 @@ defmodule Delivest.Mobile.Sessions do
   import Ecto.Query
 
   alias Delivest.Mobile.{Application, Device, Session}
-  alias Delivest.{Identity, Repo}
-  alias DelivestWeb.Endpoint
+  alias Delivest.{EndpointAdapter, Identity, Repo}
 
   @access_ttl 900
   @session_ttl 60 * 24 * 60 * 60
@@ -52,7 +51,8 @@ defmodule Delivest.Mobile.Sessions do
   def authenticate(%Application{app_id: app_id}, token) do
     now = now()
 
-    with {:ok, id} <- Phoenix.Token.verify(Endpoint, @salt, token, max_age: @access_ttl),
+    with {:ok, id} <-
+           EndpointAdapter.verify(@salt, token, max_age: @access_ttl),
          %Session{} = session <- Repo.one(active_query(id, app_id, now)),
          {:ok, client} <- Identity.fetch_authenticated_client(session.client_id) do
       {:ok, client, session}
@@ -169,7 +169,7 @@ defmodule Delivest.Mobile.Sessions do
 
   defp tokens(session, secret) do
     %{
-      access_token: Phoenix.Token.sign(Endpoint, @salt, session.id),
+      access_token: EndpointAdapter.sign(@salt, session.id),
       refresh_token: session.id <> "." <> secret,
       expires_in: @access_ttl
     }

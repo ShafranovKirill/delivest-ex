@@ -75,6 +75,21 @@ defmodule DelivestWeb.Staff.ClientLive.ClientsTest do
     end
   end
 
+  test "an open clients list exits when read permission is revoked", %{conn: conn} do
+    role = insert(:role, permissions: ["clients.read"])
+    staff = insert(:staff, role: role)
+    insert(:client, name: "Private client")
+    conn = init_test_session(conn, %{"staff_id" => staff.id})
+
+    {:ok, view, _} = live(conn, ~p"/staff/clients")
+    assert has_element?(view, "#clients", "Private client")
+
+    role |> Ecto.Changeset.change(permissions: []) |> Repo.update!()
+    render_patch(view, ~p"/staff/clients?search=Private")
+
+    assert_redirect(view, ~p"/staff")
+  end
+
   test "operators at two branches find and edit the same shared clients", %{conn: conn} do
     branches = [insert(:branch), insert(:branch)]
     role = insert(:role, permissions: ["clients.read", "clients.update"])

@@ -153,7 +153,7 @@ defmodule DelivestWeb.Staff.ProductLive.Modifiers do
     result =
       if socket.assigns.article_modifier &&
            Identity.authorize(staff, "products.update", branch_id) == :ok do
-        Modifiers.put_crm_id(
+        Delivest.Net.put_modifier_crm_id(
           staff,
           socket.assigns.article_modifier,
           branch_id,

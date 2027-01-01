@@ -141,7 +141,7 @@ defmodule Delivest.SiteSnapshot.Branches do
   end
 
   defp save!(changeset) do
-    case Repo.insert_or_update(changeset) do
+    case Delivest.Identity.snapshot_save_branch(changeset) do
       {:ok, record} -> record
       {:error, reason} -> abort!(reason)
     end

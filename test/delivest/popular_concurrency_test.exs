@@ -132,6 +132,9 @@ defmodule Delivest.PopularConcurrencyTest do
       write = fn ->
         assert {:ok, _} = Popular.reorder(admin, branch.id, [b, a])
         assert Popular.list_product_ids(branch.id) == [b, a]
+        assert {:ok, _menu} = Delivest.Storefront.get_menu_for_branch(branch.id)
+        next_key = {:branch_catalog, branch.id, before.catalog + 1}
+        assert {:ok, nil} = Cachex.get(:menu_cache, next_key)
         assert {:ok, :previous} = Cachex.get(:menu_cache, key)
         refute_received :catalog_changed
       end

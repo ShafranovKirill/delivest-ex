@@ -3,7 +3,6 @@ defmodule Delivest.Net.Stops do
 
   alias Delivest.{Audit, Identity, Relations, Repo}
   alias Delivest.Identity.Branch
-  alias Delivest.Integrations.Channels
   alias Delivest.Net.{BranchScope, Product, ProductStop, Products, StopPeriod}
 
   @cache :stop_cache
@@ -323,6 +322,15 @@ defmodule Delivest.Net.Stops do
   end
 
   defp changed(branch_id) do
+    Repo.after_commit(
+      :stop_invalidation,
+      MapSet.new([branch_id]),
+      &MapSet.union/2,
+      fn branch_ids -> Enum.each(branch_ids, &publish_change/1) end
+    )
+  end
+
+  defp publish_change(branch_id) do
     try do
       Cachex.del(@cache, branch_id)
     catch
@@ -330,6 +338,6 @@ defmodule Delivest.Net.Stops do
     end
 
     Phoenix.PubSub.broadcast(Delivest.PubSub, "branch_products:#{branch_id}", :stops_changed)
-    Channels.stops_changed(branch_id)
+    Application.fetch_env!(:delivest, :stops_channels).stops_changed(branch_id)
   end
 end

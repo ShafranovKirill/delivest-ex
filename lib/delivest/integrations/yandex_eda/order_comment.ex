@@ -1,5 +1,5 @@
 defmodule Delivest.Integrations.YandexEda.OrderComment do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Delivest.Integrations.Assembly
 
   alias Delivest.Integrations.YandexEda.OrderRequest
   alias Delivest.Money

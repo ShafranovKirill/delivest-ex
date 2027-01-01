@@ -9,6 +9,7 @@ defmodule Delivest.Integrations.AvailabilityTest do
   alias Delivest.Integrations.Crm.{BranchSettings, CatalogPoller, SyncState, SyncWorker}
   alias Delivest.Oms.Carts
   alias Delivest.Oms
+  alias Delivest.Oms.Orders
 
   defp branch do
     branch = insert(:branch, is_active: true)
@@ -26,8 +27,12 @@ defmodule Delivest.Integrations.AvailabilityTest do
   end
 
   defp order(branch) do
-    product = insert_branch_product(branch.id, price: 100, external_id: "1")
-    {:ok, cart} = Carts.create_cart(%{session_id: "crm-#{branch.id}", branch_id: branch.id})
+    unique = System.unique_integer([:positive])
+    product = insert_branch_product(branch.id, price: 100, external_id: "#{unique}")
+
+    {:ok, cart} =
+      Carts.create_cart(%{session_id: "crm-#{branch.id}-#{unique}", branch_id: branch.id})
+
     {:ok, _, _} = Carts.add_item(cart.id, product.id, 1)
 
     {:ok, order} =
@@ -161,5 +166,64 @@ defmodule Delivest.Integrations.AvailabilityTest do
     assert Repo.reload!(order).crm.status == "pending"
     assert {:ok, _} = Crm.resolve_alert(staff, branch.id, order.id, "retry_unsent")
     assert_enqueued(worker: SyncWorker, args: %{"order_id" => order.id, "generation" => 2})
+  end
+
+  test "route change marks only pending orders without live delivery jobs in the same branch" do
+    first = branch()
+    second = branch()
+    unsent = order(first)
+    active = order(first)
+    neighbour = order(second)
+    {:ok, _job} = Crm.enqueue_sync(active)
+    worker = Oban.Worker.to_string(SyncWorker)
+    ids = [unsent.id, active.id, neighbour.id]
+
+    assert {:ok, [id]} =
+             Repo.transaction(fn ->
+               Orders.mark_crm_route_changed(first.id, ids, worker, "Check route")
+             end)
+
+    assert id == unsent.id
+    assert Repo.reload!(unsent).crm.alert == "Check route"
+    assert Repo.reload!(active).crm.alert == nil
+    assert Repo.reload!(neighbour).crm.alert == nil
+  end
+
+  test "route change never marks an already started CRM delivery for replay" do
+    branch = branch()
+    order = order(branch)
+    generation = args(order)["generation"]
+    assert {:ok, sending} = SyncState.claim_sending(order, 1, generation)
+    assert sending.crm.status == "sending"
+
+    assert {:ok, []} =
+             Repo.transaction(fn ->
+               Orders.mark_crm_route_changed(
+                 branch.id,
+                 [order.id],
+                 Oban.Worker.to_string(SyncWorker),
+                 "Check route"
+               )
+             end)
+
+    assert %{status: "sending", alert: nil} = Repo.reload!(order).crm
+  end
+
+  test "route change leaves an acknowledged delivery untouched" do
+    branch = branch()
+    order = order(branch)
+    assert {:ok, sent} = Orders.update_order_crm(order, %{status: "sent"})
+
+    assert {:ok, []} =
+             Repo.transaction(fn ->
+               Orders.mark_crm_route_changed(
+                 branch.id,
+                 [sent.id],
+                 Oban.Worker.to_string(SyncWorker),
+                 "Check route"
+               )
+             end)
+
+    assert %{status: "sent", alert: nil} = Repo.reload!(sent).crm
   end
 end
