@@ -182,7 +182,8 @@ defmodule Delivest.SiteSnapshot.Apply do
     put_relations(entries)
 
     Enum.each(entries, fn entry ->
-      Enum.each(entry.data["frontpad_ids"],
+      Enum.each(
+        entry.data["frontpad_ids"],
         &Delivest.Net.snapshot_put_frontpad_id(entry.target_id, &1)
       )
     end)
@@ -228,7 +229,8 @@ defmodule Delivest.SiteSnapshot.Apply do
   defp put_relations(entries) do
     Enum.each(entries, fn entry ->
       Enum.each([{"categories", :category}, {"products", :product}], fn {table, type} ->
-        Enum.each(entry.data[table] || [],
+        Enum.each(
+          entry.data[table] || [],
           &Delivest.Net.snapshot_attach(entry.target_id, type, &1["id"])
         )
       end)

@@ -5,6 +5,7 @@ defmodule Delivest.Net.SnapshotCatalog do
 
   alias Delivest.Identity
   alias Delivest.Relations
+
   alias Delivest.Net.{
     Catalogs,
     Category,
@@ -16,6 +17,7 @@ defmodule Delivest.Net.SnapshotCatalog do
     ProductTag,
     SharedOwnership
   }
+
   alias Delivest.Repo
 
   # Missing UUIDs are insertions. Abort via the snapshot boundary so uploaded

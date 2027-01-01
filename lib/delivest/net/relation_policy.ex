@@ -59,7 +59,8 @@ defmodule Delivest.Net.RelationPolicy do
       owners == [] and not Identity.can?(current_staff, "admin") ->
         {:error, :forbidden}
 
-      Enum.all?(Enum.uniq([branch_id | owners]),
+      Enum.all?(
+        Enum.uniq([branch_id | owners]),
         &(Identity.authorize(current_staff, permission, &1) == :ok)
       ) ->
         :ok

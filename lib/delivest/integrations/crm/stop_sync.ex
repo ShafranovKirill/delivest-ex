@@ -50,7 +50,13 @@ defmodule Delivest.Integrations.Crm.StopSync do
   @doc "Remove only Frontpad stops when its synchronization is switched off."
   def clear_frontpad(branch_id) do
     with {:ok, _changed?} <- Delivest.Net.replace_external_stops(branch_id, :frontpad, []) do
-      forget_frontpad(branch_id)
+      Repo.after_commit(
+        :crm_frontpad_stops_cache,
+        MapSet.new([branch_id]),
+        &MapSet.union/2,
+        fn branch_ids -> Enum.each(branch_ids, &forget_frontpad/1) end
+      )
+
       :ok
     end
   end
@@ -126,7 +132,11 @@ defmodule Delivest.Integrations.Crm.StopSync do
     {linked, unlinked} = Enum.split_with(external_ids, &Map.has_key?(index, &1))
 
     with {:ok, _changed?} <-
-           Delivest.Net.replace_external_stops(branch_id, provider, Enum.map(linked, &Map.fetch!(index, &1))) do
+           Delivest.Net.replace_external_stops(
+             branch_id,
+             provider,
+             Enum.map(linked, &Map.fetch!(index, &1))
+           ) do
       {:ok,
        %{
          provider: provider,

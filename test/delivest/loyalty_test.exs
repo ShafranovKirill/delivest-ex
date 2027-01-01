@@ -193,6 +193,7 @@ defmodule Delivest.LoyaltyTest do
     stale = Repo.preload(editor, :branches, force: true)
     Repo.delete!(grant)
     attrs = %{"stars_reward" => "10"}
+
     assert {:error, :forbidden} =
              ProductRewards.set_product(stale, ctx.branch.id, product.id, attrs)
 

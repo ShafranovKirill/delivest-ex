@@ -30,8 +30,9 @@ defmodule Delivest.Net.ProductRewards do
 
       if rows != [] and
            (not is_atom(policy) or not Code.ensure_loaded?(policy) or
-              not function_exported?(policy, :available?, 1) or policy.available?(branch_id) != true),
-        do: Repo.rollback(:points_unavailable)
+              not function_exported?(policy, :available?, 1) or
+              policy.available?(branch_id) != true),
+         do: Repo.rollback(:points_unavailable)
 
       saved =
         Enum.map(rows, fn row ->

@@ -99,7 +99,11 @@ defmodule Delivest.Net do
 
   defdelegate snapshot_put_group(item, fields), to: Delivest.Net.SnapshotCatalog, as: :put_group
   defdelegate snapshot_put_tag(item, fields), to: Delivest.Net.SnapshotCatalog, as: :put_tag
-  defdelegate snapshot_put_modifier(item, fields), to: Delivest.Net.SnapshotCatalog, as: :put_modifier
+
+  defdelegate snapshot_put_modifier(item, fields),
+    to: Delivest.Net.SnapshotCatalog,
+    as: :put_modifier
+
   defdelegate snapshot_put_link(item), to: Delivest.Net.SnapshotCatalog, as: :put_link
 
   defdelegate snapshot_put_frontpad_id(branch_id, binding),
