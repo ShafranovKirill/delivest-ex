@@ -1,25 +1,32 @@
 defmodule Delivest.Oms.OrderRepeat do
-  alias Delivest.Oms.{Carts, Order, OrderItem, Orders}
+  alias Delivest.Oms.{Order, OrderItem, Orders}
+  alias Delivest.Oms.Cart.Commands
 
   def run(cart_id, client_id, order_id) do
-    case Orders.get_client_order(client_id, order_id) do
-      %Order{} = order -> Carts.add_items(cart_id, lines(order))
-      nil -> {:error, :order_not_found}
-    end
+    Commands.add_items_owned(
+      cart_id,
+      :any,
+      fn -> order_lines(client_id, order_id) end,
+      [],
+      client_id
+    )
   end
 
   def run_for_session(cart_id, session_id, client_id, order_id, pricing \\ []) do
-    Carts.add_items_for_session(
+    Commands.add_items_owned(
       cart_id,
-      session_id,
-      fn ->
-        case Orders.get_client_order(client_id, order_id) do
-          %Order{} = order -> {:ok, lines(order)}
-          nil -> {:error, :order_not_found}
-        end
-      end,
-      pricing
+      {:session, session_id},
+      fn -> order_lines(client_id, order_id) end,
+      pricing,
+      client_id
     )
+  end
+
+  defp order_lines(client_id, order_id) do
+    case Orders.get_client_order(client_id, order_id) do
+      %Order{} = order -> {:ok, lines(order)}
+      nil -> {:error, :order_not_found}
+    end
   end
 
   def lines(%Order{items: items}) do

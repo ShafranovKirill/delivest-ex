@@ -36,6 +36,11 @@ def kind(source, target):
         return None
     src = source.split("/")[2].split(".")[0]
     dst = target.split("/")[2].split(".")[0]
+    if source in {"lib/delivest/oms/cart/read.ex", "lib/delivest/oms/cart/commands.ex"} and (
+        target.startswith("lib/delivest/oms/orders/")
+        or target.startswith("lib/delivest/orders/")
+    ):
+        return "cart_orders_internal"
     # D05 also covers top-level facades, which internal_context normally allows.
     if src in {"net", "menu_cache"} and dst in {"popular", "popular_selection", "storefront"}:
         return "catalog_composition"
@@ -151,6 +156,10 @@ def owner(source):
 
 
 def selftest():
+    for source in ("oms/cart/read.ex", "oms/cart/commands.ex"):
+        for target in ("oms/orders/create.ex", "orders/create.ex"):
+            assert kind("lib/delivest/" + source, "lib/delivest/" + target) == "cart_orders_internal"
+        assert kind("lib/delivest/" + source, "lib/delivest/oms/orders.ex") != "cart_orders_internal"
     for source in ("net.ex", "net/catalogs.ex", "net/public_offers.ex", "menu_cache.ex"):
         for target in ("popular.ex", "popular_selection.ex", "storefront.ex", "storefront/menu.ex"):
             assert kind("lib/delivest/" + source, "lib/delivest/" + target) == "catalog_composition"

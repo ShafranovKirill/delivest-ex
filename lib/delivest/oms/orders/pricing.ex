@@ -1,17 +1,16 @@
 defmodule Delivest.Oms.Orders.Pricing do
-  alias Delivest.Oms.{CartPricing, CartView, Order}
+  alias Delivest.Oms.{CartView, Order}
+  alias Delivest.Oms.Pricing, as: SharedPricing
   alias Delivest.Loyalty.Redeem
-  alias Delivest.Promo
   alias Delivest.Net
 
   @default_fulfillment "dine_in"
 
   def run(%CartView{} = cart, attrs, client_id, order \\ nil) do
     result =
-      cart
-      |> CartView.base_items()
-      |> Promo.price(
-        CartPricing.context(cart,
+      SharedPricing.base(
+        cart,
+        SharedPricing.context(cart,
           client_id: client_id,
           authenticated_client_id:
             if(order,
@@ -26,7 +25,8 @@ defmodule Delivest.Oms.Orders.Pricing do
           compiled_promotions: cart.compiled_promotions,
           product_snapshot: cart.product_snapshot,
           now: attrs["_pricing_now"]
-        )
+        ),
+        if(order, do: :edit, else: :commit)
       )
 
     product_ids =

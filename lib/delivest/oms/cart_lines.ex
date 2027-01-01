@@ -10,7 +10,7 @@ defmodule Delivest.Oms.CartLines do
   @star_key "star:"
 
   def clear(cart_id) do
-    Repo.delete_all(from ci in CartItem, where: ci.cart_id == ^cart_id)
+    Repo.delete_all(from(ci in CartItem, where: ci.cart_id == ^cart_id))
     Repo.update_all(from(c in Cart, where: c.id == ^cart_id), set: [promo_gifts: %{}])
   end
 
@@ -138,34 +138,13 @@ defmodule Delivest.Oms.CartLines do
           {:ok, uuid} <- [Ecto.UUID.cast(id)],
           do: {uuid, quantity, selection}
 
-    ids = valid |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
-    available = Net.available_product_combo_flags(ids, cart.branch_id)
-
-    stopped =
-      if cart.branch_id && ids != [],
-        do: Net.Stops.stopped_ids(cart.branch_id),
-        else: MapSet.new()
-
-    allowed =
-      Enum.filter(valid, fn {id, _, _} ->
-        Map.has_key?(available, id) and not MapSet.member?(stopped, id)
-      end)
-
-    choice_ids = for {id, _, selection} <- allowed, selection != :as_sold, uniq: true, do: id
-    groups = if choice_ids == [], do: %{}, else: Modifiers.for_products(choice_ids)
-
-    modifier_stops =
-      if cart.branch_id && choice_ids != [],
-        do: Modifiers.stopped_ids(cart.branch_id),
-        else: MapSet.new()
-
-    unavailable =
-      if cart.branch_id do
-        combos = Map.filter(groups, fn {id, _} -> available[id] end)
-        ComboAvailability.unavailable_component_ids(cart.branch_id, combos, stopped)
-      else
-        MapSet.new()
-      end
+    %{
+      available: available,
+      allowed: allowed,
+      groups: groups,
+      modifier_stops: modifier_stops,
+      unavailable: unavailable
+    } = Net.cart_repeat_catalog(cart.branch_id, valid)
 
     Enum.each(allowed, fn {id, quantity, selection} ->
       with {:ok, choices} <-

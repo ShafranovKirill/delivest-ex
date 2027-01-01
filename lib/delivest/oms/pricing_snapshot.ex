@@ -6,6 +6,7 @@ defmodule Delivest.Oms.PricingSnapshot do
     :branch_id,
     :cart_revision,
     :catalog_version,
+    :source_key,
     :priced_at,
     :lines,
     :subtotal,
@@ -22,6 +23,7 @@ defmodule Delivest.Oms.PricingSnapshot do
       branch_id: cart.branch_id,
       cart_revision: cart.revision,
       catalog_version: cart.catalog_version,
+      source_key: Keyword.get(opts, :source_key),
       priced_at: Keyword.get(opts, :now),
       lines: Enum.map(pricing.lines, &line/1),
       subtotal: pricing.subtotal,
@@ -46,6 +48,28 @@ defmodule Delivest.Oms.PricingSnapshot do
   end
 
   def guest_owner(_session_id), do: nil
+
+  def source_key(cart, context) do
+    context = Map.new(context)
+
+    source = {
+      context[:branch_id] || cart.branch_id,
+      context[:client_id] || cart.client_id,
+      cart.session_id,
+      cart.revision,
+      context[:catalog_version] || cart.catalog_version,
+      context[:authenticated_client_id],
+      context[:source],
+      context[:checkout_platform],
+      context[:fulfillment_type],
+      context[:code],
+      context[:promo_gifts],
+      context[:except_order_id],
+      context[:now]
+    }
+
+    :crypto.hash(:sha256, :erlang.term_to_binary(source)) |> Base.encode16(case: :lower)
+  end
 
   defp line(line) do
     %{

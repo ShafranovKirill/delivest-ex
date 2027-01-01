@@ -1,5 +1,5 @@
 defmodule Delivest.Oms.CartPromo do
-  alias Delivest.Oms.{CartPricing, Carts, CartView}
+  alias Delivest.Oms.{CartPricing, Carts, CartView, Pricing, PricingSnapshot}
   alias Delivest.Oms.CartOwnership
   alias Delivest.Repo
   alias Delivest.Oms.Cart
@@ -8,6 +8,8 @@ defmodule Delivest.Oms.CartPromo do
   def apply_code(cart_id, code), do: apply_code(cart_id, code, :any)
 
   def apply_code(cart_id, code, session_id, pricing \\ []) do
+    pricing = freeze_time(pricing)
+
     view =
       if session_id == :any,
         do: Carts.snapshot_by_id(cart_id),
@@ -47,6 +49,8 @@ defmodule Delivest.Oms.CartPromo do
   def choose_gifts(cart_id, promotion_id, ids), do: choose_gifts(cart_id, promotion_id, ids, :any)
 
   def choose_gifts(cart_id, promotion_id, ids, session_id, pricing \\ []) do
+    pricing = freeze_time(pricing)
+
     mutate(cart_id, session_id, pricing, fn cart ->
       snapshot = Carts.unpriced_snapshot(cart)
       view = CartPricing.apply(snapshot, pricing)
@@ -96,6 +100,7 @@ defmodule Delivest.Oms.CartPromo do
   end
 
   defp mutate(cart_id, session_id, pricing, fun) do
+    pricing = freeze_time(pricing)
     scope = if session_id == :any, do: :any, else: {:session, session_id}
 
     with {:ok, {snapshot, checked}} <-
@@ -106,10 +111,17 @@ defmodule Delivest.Oms.CartPromo do
            end) do
       Cachex.del(:cart_cache, snapshot.id)
 
-      case checked do
-        {^snapshot, priced} -> {:ok, priced}
-        _ -> {:ok, CartPricing.apply(snapshot, pricing)}
-      end
+      priced =
+        case checked do
+          {^snapshot, %CartView{} = candidate} ->
+            source_key = PricingSnapshot.source_key(snapshot, Pricing.context(snapshot, pricing))
+            if candidate.pricing_source_key == source_key, do: candidate
+
+          _ ->
+            nil
+        end
+
+      {:ok, priced || CartPricing.apply(snapshot, pricing)}
     end
   end
 
@@ -124,4 +136,7 @@ defmodule Delivest.Oms.CartPromo do
 
   defp accept(%{status: :rejected, reason: reason}), do: {:error, {:promo, reason}}
   defp accept(_state), do: :ok
+
+  defp freeze_time(pricing),
+    do: Keyword.put_new(pricing, :now, DateTime.utc_now(:second))
 end

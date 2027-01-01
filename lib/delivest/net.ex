@@ -7,10 +7,11 @@ defmodule Delivest.Net do
     {edges, branch_id, ids} = Delivest.Relations.demo_product_edges(repo, branch_id, ids)
 
     repo.all(
-      from p in Delivest.Net.Product,
+      from(p in Delivest.Net.Product,
         join: r in subquery(edges),
         on: r.from_id == ^branch_id and r.to_id == p.id,
         where: p.id in ^ids and p.is_active and is_nil(p.deleted_at)
+      )
     )
   end
 
@@ -34,6 +35,76 @@ defmodule Delivest.Net do
     StaffCatalog,
     Stocks
   }
+
+  @doc "Load the cart's product metadata in one branch-scoped catalog query."
+  def cart_catalog(branch_id, product_ids, opts \\ []),
+    do: Products.list_branch_cart_products_by_ids(branch_id, product_ids, opts)
+
+  @doc "Load modifier groups for all cart products together."
+  def cart_modifier_groups(product_ids), do: Delivest.Net.Modifiers.for_products(product_ids)
+
+  def cart_resolve_modifiers(groups, selection),
+    do: Delivest.Net.Modifiers.resolve(groups, selection)
+
+  def cart_modifier_price(choices), do: Delivest.Net.Modifiers.price(choices)
+
+  def cart_explicitly_selected?(selection, choices),
+    do: Delivest.Net.ComboAvailability.explicitly_selected?(selection, choices)
+
+  def cart_selected_available?(groups, choices, unavailable_components),
+    do:
+      Delivest.Net.ComboAvailability.selected_available?(
+        groups,
+        choices,
+        unavailable_components
+      )
+
+  def cart_unavailable_component_ids(branch_id, groups),
+    do: Delivest.Net.ComboAvailability.unavailable_component_ids(branch_id, groups)
+
+  @doc "Branch-scoped catalog facts needed for one repeat-order batch."
+  def cart_repeat_catalog(branch_id, lines) do
+    ids = lines |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+    available = available_product_combo_flags(ids, branch_id)
+
+    stopped =
+      if branch_id && ids != [],
+        do: Delivest.Net.Stops.stopped_ids(branch_id),
+        else: MapSet.new()
+
+    allowed =
+      Enum.filter(lines, fn {id, _, _} ->
+        Map.has_key?(available, id) and not MapSet.member?(stopped, id)
+      end)
+
+    choice_ids = for {id, _, selection} <- allowed, selection != :as_sold, uniq: true, do: id
+
+    groups =
+      if choice_ids == [],
+        do: %{},
+        else: Delivest.Net.Modifiers.for_products(choice_ids)
+
+    modifier_stops =
+      if branch_id && choice_ids != [],
+        do: Delivest.Net.Modifiers.stopped_ids(branch_id),
+        else: MapSet.new()
+
+    unavailable =
+      if branch_id do
+        combos = Map.filter(groups, fn {id, _} -> available[id] end)
+        Delivest.Net.ComboAvailability.unavailable_component_ids(branch_id, combos, stopped)
+      else
+        MapSet.new()
+      end
+
+    %{
+      available: available,
+      allowed: allowed,
+      groups: groups,
+      modifier_stops: modifier_stops,
+      unavailable: unavailable
+    }
+  end
 
   defdelegate staff_catalog_authorized?(staff, branch_id, permission),
     to: StaffCatalog,

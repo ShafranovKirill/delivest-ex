@@ -4375,34 +4375,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/oms/carts.ex",
-    "target": "lib/delivest/identity/branch.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/carts.ex",
-    "target": "lib/delivest/net/combo_availability.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/carts.ex",
-    "target": "lib/delivest/net/modifiers.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/carts.ex",
-    "target": "lib/delivest/net/products.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/oms/checkout.ex",
     "target": "lib/delivest/franchise/settings_store.ex",
     "reason": "internal_context",

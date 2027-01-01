@@ -44,6 +44,7 @@ defmodule Delivest.Oms.CartView do
     :code,
     :catalog_version,
     :revision,
+    :pricing_source_key,
     :product_snapshot,
     :compiled_promotions,
     promo_gifts: %{},
@@ -83,7 +84,8 @@ defmodule Delivest.Oms.CartView do
         product_stars: result.product_stars,
         promotions: result.applied,
         hints: result.hints,
-        code: result.code
+        code: result.code,
+        pricing_source_key: snapshot.source_key
     }
   end
 
