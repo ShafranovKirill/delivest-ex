@@ -9,6 +9,10 @@ defmodule Delivest.Popular.Read do
   def get_settings(branch_id),
     do: Repo.get_by(Settings, branch_id: branch_id) || %Settings{branch_id: branch_id}
 
+  def manual?(branch_id) do
+    Repo.exists?(from s in Settings, where: s.branch_id == ^branch_id and s.mode == :manual)
+  end
+
   def list_product_ids(branch_id) do
     branch_id
     |> ordered_entries()
@@ -244,7 +248,7 @@ defmodule Delivest.Popular do
 
       check! = fn id ->
         authorize_reorder!(staff, id)
-        if get_settings(id).mode != :manual, do: Repo.rollback(:invalid_mode)
+        unless Read.manual?(id), do: Repo.rollback(:invalid_mode)
         :ok
       end
 

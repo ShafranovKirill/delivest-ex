@@ -239,6 +239,25 @@ defmodule Delivest.Relations.OrderedLinks do
     if count != length(batch) or pairs != Map.new(batch), do: repo.rollback(:invalid_products)
   end
 
+  defp update!(repo, branch_id, [{id, position}], now) do
+    raw_id = Ecto.UUID.dump!(id)
+
+    result =
+      repo.query!(
+        """
+        UPDATE entity_relations AS r
+        SET payload = jsonb_build_object('position', $2::integer), updated_at = $4
+        WHERE r.from_entity_type = 'Product' AND r.to_entity_type = 'Branch'
+          AND r.to_id = $3 AND r.from_id = $1
+        RETURNING r.from_id, (r.payload->>'position')::integer
+        """,
+        [raw_id, position, Ecto.UUID.dump!(branch_id), now]
+      )
+
+    if result.num_rows != 1 or result.rows != [[raw_id, position]],
+      do: repo.rollback(:invalid_order)
+  end
+
   defp update!(repo, branch_id, batch, now) do
     {ids, positions} = Enum.unzip(batch)
     raw_ids = Enum.map(ids, &Ecto.UUID.dump!/1)
