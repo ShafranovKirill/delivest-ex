@@ -72,6 +72,27 @@ defmodule Delivest.PopularConcurrencyTest do
   defp pick_product(:replace, admin, branch_id, product),
     do: Popular.replace_products(admin, branch_id, [product])
 
+  test "reorder rolls back when permissions are revoked while waiting for the branch" do
+    with_branch(fn branch, _, admin, [a, b, _] ->
+      {:ok, _} = Popular.replace_products(admin, branch.id, [a, b])
+      entries = Popular.list_entries(branch.id)
+      version = Repo.reload!(branch).catalog_version
+
+      revoke = fn ->
+        Repo.query!("SELECT id FROM branches WHERE id = $1 FOR UPDATE", [
+          Ecto.UUID.dump!(branch.id)
+        ])
+
+        admin.role |> Ecto.Changeset.change(permissions: []) |> Repo.update()
+      end
+
+      reorder = fn -> Popular.reorder(admin, branch.id, [b, a], [a, b]) end
+      assert {:error, :forbidden} = serialize(revoke, reorder)
+      assert Popular.list_entries(branch.id) == entries
+      assert Repo.reload!(branch).catalog_version == version
+    end)
+  end
+
   test "an editor waiting on a different order of the same products cannot overwrite it" do
     with_branch(fn branch, _, admin, [a, b, c] ->
       editor = insert(:staff, role: admin.role)
