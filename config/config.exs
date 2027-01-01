@@ -7,6 +7,8 @@
 # General application configuration
 import Config
 
+config :delivest, :catalog_product_rewards_policy, Delivest.Loyalty.ProductPolicy
+
 config :delivest, ownership_policy: Delivest.Net.RelationPolicy
 
 config :phoenix,

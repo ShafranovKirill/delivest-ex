@@ -99,7 +99,7 @@ defmodule DelivestWeb.Staff.LoyaltyLive.Index do
       )
 
     result =
-      Loyalty.set_products(
+      Delivest.Net.set_products_stars(
         Identity.fresh_staff(socket.assigns.current_staff),
         socket.assigns.current_branch.id,
         pending
