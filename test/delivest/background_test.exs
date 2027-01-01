@@ -7,6 +7,47 @@ defmodule Delivest.BackgroundTest do
   alias Delivest.{Background, Features, Repo}
   alias Delivest.Background.{DailySchedule, Dispatcher, Handler, Registry, Runner, Schedule}
 
+  test "application assembly registers the persisted calculation and maintenance keys" do
+    tasks = Application.fetch_env!(:delivest, :background_tasks)
+    assert Registry.all() == tasks
+    assert Enum.sort(Map.keys(tasks)) ==
+             Enum.sort(
+               ~w(analytics.extended analytics.funnel analytics.links marketing.evaluate marketing.preview marketing.report notifications.dispatch segments.refresh)
+             )
+
+    assert tasks["analytics.funnel"].interval == 480
+    assert tasks["analytics.extended"].interval == 85_980
+    assert tasks["notifications.dispatch"].interval == 60
+    assert tasks["segments.refresh"].scope == :franchise
+
+    maintenance = Application.fetch_env!(:delivest, :maintenance_tasks)
+    assert Delivest.Maintenance.Registry.tasks() == maintenance
+
+    assert Enum.map(maintenance, & &1.key) ==
+             ~w(frontpad_stop_refresh cart_cleanup loyalty_expire logs_prune thumbnail_backfill)
+
+    assert Delivest.Maintenance.Registry.resolve("frontpad_stop_refresh", "branch") ==
+             {:ok, hd(maintenance)}
+
+    assert Delivest.Maintenance.Registry.resolve("frontpad_stop_refresh", "global") ==
+             {:error, :unknown_task}
+  end
+
+  test "maintenance registry keeps its existing application override and rejects removed jobs" do
+    old = Application.get_env(:delivest, Delivest.Maintenance.Registry)
+    Application.put_env(:delivest, Delivest.Maintenance.Registry, [])
+
+    on_exit(fn ->
+      if is_nil(old),
+        do: Application.delete_env(:delivest, Delivest.Maintenance.Registry),
+        else: Application.put_env(:delivest, Delivest.Maintenance.Registry, old)
+    end)
+
+    assert Delivest.Maintenance.Registry.tasks() == []
+    assert Delivest.Maintenance.Registry.resolve("frontpad_stop_refresh", "branch") ==
+             {:error, :unknown_task}
+  end
+
   test "every registered calculation declares and implements the handler contract" do
     for {kind, %{handler: handler}} <- Registry.all() do
       assert Code.ensure_loaded?(handler), kind
