@@ -45,6 +45,37 @@ defmodule DelivestWeb.Client.CartPricingTest do
     |> put_req_header("x-forwarded-for", opts[:session_id])
   end
 
+  test "preview returns the owner's revision and hides it from other sessions", %{
+    branch: branch,
+    product: product,
+    opts: opts
+  } do
+    %{"data" => %{"id" => id}} =
+      request(opts) |> get(~p"/client/cart?branch_id=#{branch.id}") |> json_response(200)
+
+    %{"data" => %{"revision" => revision}} =
+      request(opts) |> post(~p"/client/cart/#{id}/items/#{product.id}") |> json_response(200)
+
+    path = ~p"/client/cart/#{id}/preview"
+    body = %{"branch_id" => branch.id, "fulfillment_type" => "pickup", "spend_points" => false}
+
+    assert %{"data" => %{"total" => 50_000, "cart_revision" => ^revision, "allowed_points" => 0}} =
+             request(opts) |> post(path, body) |> json_response(200)
+
+    assert %{"error" => "cart_not_found"} =
+             request(session_id: Ecto.UUID.generate()) |> post(path, body) |> json_response(404)
+
+    assert {:error, :product_unavailable} =
+             Delivest.Cart.Commands.add_star_item_for_session(
+               id,
+               product.id,
+               1,
+               opts[:session_id],
+               nil,
+               []
+             )
+  end
+
   test "show, item, delivery, bootstrap and forced refresh each price once", %{
     branch: branch,
     product: product,

@@ -18,6 +18,21 @@ defmodule Delivest.Loyalty.Redeem do
     min(min(percentage_limit(result, settings), payable_stars(result)), balance)
   end
 
+  def available(_result, _cart, nil), do: 0
+
+  def available(result, cart, client_id) do
+    settings = Loyalty.settings(cart.branch_id)
+
+    if Loyalty.enabled?(cart.branch_id) and settings.spend_enabled == true,
+      do: max_after_rewards(result, settings, Loyalty.balance(client_id), cart, result.products),
+      else: 0
+  end
+
+  def max_after_rewards(%Result{} = result, settings, balance, cart, products) do
+    reserved = Delivest.Loyalty.Rewards.cost(cart, products)
+    max_stars(result, settings, max(balance - reserved, 0))
+  end
+
   defp payable_stars(result), do: div(Money.discountable(result.total), 100)
 
   defp percentage_limit(result, settings),

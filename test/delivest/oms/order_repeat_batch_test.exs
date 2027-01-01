@@ -217,6 +217,22 @@ defmodule Delivest.Oms.OrderRepeatBatchTest do
              Enum.sort([{product.id, CartItem.max_quantity()}, {other.id, 2}])
   end
 
+  test "repeat reports skipped products from the catalog used for insertion" do
+    target = cart(nil)
+    available = insert(:product)
+    unavailable = insert(:product, is_active: false)
+
+    report =
+      CartLines.append_lines_with_report(target, [
+        {available.id, 2},
+        {unavailable.id, 1}
+      ])
+
+    assert report.added_quantity == 2
+    assert report.skipped == [%{product_id: unavailable.id, reason: :product_unavailable}]
+    assert rows(target) == [{available.id, 2}]
+  end
+
   defp category_for(branches) do
     category = insert(:category)
 

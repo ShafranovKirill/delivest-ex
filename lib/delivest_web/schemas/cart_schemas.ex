@@ -403,6 +403,26 @@ defmodule DelivestWeb.Schemas.CartSchemas do
               nullable: true,
               description: "Оценка готовности корзины в расчётном режиме"
             },
+            repeat: %Schema{
+              type: :object,
+              nullable: true,
+              description: "Присутствует только после повтора заказа",
+              properties: %{
+                added_quantity: %Schema{type: :integer},
+                skipped: %Schema{
+                  type: :array,
+                  items: %Schema{
+                    type: :object,
+                    properties: %{
+                      product_id: %Schema{type: :string, format: :uuid},
+                      reason: %Schema{type: :string}
+                    },
+                    required: [:product_id, :reason]
+                  }
+                }
+              },
+              required: [:added_quantity, :skipped]
+            },
             promo_code: PromoCodeState,
             promotions: %Schema{type: :array, items: AppliedPromotion},
             hints: %Schema{type: :array, items: PromoHint}

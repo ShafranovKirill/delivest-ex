@@ -22,6 +22,16 @@ defmodule Delivest.Oms.OrderRepeat do
     )
   end
 
+  def run_for_session_with_report(cart_id, session_id, client_id, order_id, pricing \\ []) do
+    Commands.add_items_owned_with_report(
+      cart_id,
+      {:session, session_id},
+      fn -> order_lines(client_id, order_id) end,
+      pricing,
+      client_id
+    )
+  end
+
   defp order_lines(client_id, order_id) do
     case Orders.get_client_order(client_id, order_id) do
       %Order{} = order -> {:ok, lines(order)}

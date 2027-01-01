@@ -7,6 +7,10 @@ defmodule DelivestWeb.Client.Cart.CartJSON do
   alias Delivest.Oms.OrderTiming
   alias DelivestWeb.Client.Cart.PromoJSON
 
+  def show(%{cart: %CartView{} = cart, repeat: report}) do
+    %{data: Map.put(cart_data(cart), :repeat, report)}
+  end
+
   def show(%{cart: %CartView{} = cart}) do
     %{data: cart_data(cart)}
   end

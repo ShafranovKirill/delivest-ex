@@ -100,6 +100,7 @@ defmodule Delivest.Net do
     %{
       available: available,
       allowed: allowed,
+      stopped: stopped,
       groups: groups,
       modifier_stops: modifier_stops,
       unavailable: unavailable

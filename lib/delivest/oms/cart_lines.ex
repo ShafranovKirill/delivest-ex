@@ -44,6 +44,15 @@ defmodule Delivest.Oms.CartLines do
     end
   end
 
+  # Staff receives group errors from the same catalog and stop snapshot used
+  # to validate the insertion. The ordinary cart command keeps its v1 errors.
+  def insert_item_with_feedback(cart, product_id, quantity, modifiers) do
+    with {:ok, product_uuid} <- available_product(product_id, cart.branch_id),
+         {:ok, choices} <- choose(product_uuid, cart.branch_id, modifiers, true) do
+      upsert_item(cart.id, product_uuid, quantity, choices)
+    end
+  end
+
   def insert_star_item(cart, product_id, quantity) do
     with {:ok, product_uuid} <- available_product(product_id, cart.branch_id),
          :ok <- star_product(product_uuid, cart.branch_id) do
@@ -132,6 +141,11 @@ defmodule Delivest.Oms.CartLines do
   end
 
   def append_lines(cart, lines) do
+    append_lines_with_report(cart, lines)
+    :ok
+  end
+
+  def append_lines_with_report(cart, lines) do
     valid =
       for line <- lines,
           {id, quantity, selection} = line_parts(line),
@@ -140,24 +154,47 @@ defmodule Delivest.Oms.CartLines do
 
     %{
       available: available,
-      allowed: allowed,
+      stopped: stopped,
       groups: groups,
       modifier_stops: modifier_stops,
       unavailable: unavailable
     } = Net.cart_repeat_catalog(cart.branch_id, valid)
 
-    Enum.each(allowed, fn {id, quantity, selection} ->
-      with {:ok, choices} <-
-             resolve_choices(
-               available[id],
-               Map.get(groups, id, []),
-               selection,
-               modifier_stops,
-               unavailable
-             ) do
-        upsert_item(cart.id, id, quantity, choices)
-      end
-    end)
+    {added_quantity, skipped} =
+      Enum.reduce(valid, {0, []}, fn {id, quantity, selection}, {added, skipped} ->
+        reason =
+          cond do
+            MapSet.member?(stopped, id) -> :product_stopped
+            not Map.has_key?(available, id) -> :product_unavailable
+            true -> nil
+          end
+
+        result =
+          if reason do
+            {:error, reason}
+          else
+            resolve_choices(
+              available[id],
+              Map.get(groups, id, []),
+              selection,
+              modifier_stops,
+              unavailable
+            )
+          end
+
+        case result do
+          {:ok, choices} ->
+            case upsert_item(cart.id, id, quantity, choices) do
+              {:ok, _item} -> {added + quantity, skipped}
+              {:error, reason} -> {added, [%{product_id: id, reason: reason} | skipped]}
+            end
+
+          {:error, reason} ->
+            {added, [%{product_id: id, reason: reason} | skipped]}
+        end
+      end)
+
+    %{added_quantity: added_quantity, skipped: Enum.reverse(skipped)}
   end
 
   defp line_parts({product_id, quantity}), do: {product_id, quantity, nil}
@@ -165,7 +202,12 @@ defmodule Delivest.Oms.CartLines do
 
   defp choose(_product_id, _branch_id, :as_sold), do: {:ok, []}
 
-  defp choose(product_id, branch_id, modifiers) do
+  defp choose(product_id, branch_id, modifiers),
+    do: choose(product_id, branch_id, modifiers, false)
+
+  defp choose(_product_id, _branch_id, :as_sold, _feedback?), do: {:ok, []}
+
+  defp choose(product_id, branch_id, modifiers, feedback?) do
     groups = Map.get(Modifiers.for_products([product_id]), product_id, [])
     stopped = if branch_id, do: Modifiers.stopped_ids(branch_id), else: MapSet.new()
     product = Repo.get(Net.Product, product_id)
@@ -175,7 +217,44 @@ defmodule Delivest.Oms.CartLines do
         do: ComboAvailability.unavailable_component_ids(branch_id, %{product_id => groups}),
         else: MapSet.new()
 
-    resolve_choices(product && product.is_combo, groups, modifiers, stopped, unavailable)
+    result = resolve_choices(product && product.is_combo, groups, modifiers, stopped, unavailable)
+
+    case {feedback?, result} do
+      {true, {:error, reason}} ->
+        effective_stops =
+          if product && product.is_combo do
+            Enum.reduce(groups, stopped, fn group, acc ->
+              Enum.reduce(group.modifiers, acc, fn modifier, inner ->
+                if MapSet.member?(unavailable, modifier.component_product_id),
+                  do: MapSet.put(inner, modifier.id),
+                  else: inner
+              end)
+            end)
+          else
+            stopped
+          end
+
+        picked = List.wrap(modifiers)
+
+        errors =
+          Map.new(groups, fn group ->
+            ids = MapSet.new(group.modifiers, & &1.id)
+            selected = Enum.filter(picked, &MapSet.member?(ids, &1))
+
+            error =
+              case Modifiers.resolve([group], selected, effective_stops) do
+                {:ok, _} -> nil
+                {:error, code} -> code
+              end
+
+            {group.id, error}
+          end)
+
+        {:error, {:modifier_validation, reason, errors}}
+
+      _ ->
+        result
+    end
   end
 
   defp resolve_choices(_, _, :as_sold, _, _), do: {:ok, []}

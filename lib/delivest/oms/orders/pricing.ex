@@ -43,7 +43,8 @@ defmodule Delivest.Oms.Orders.Pricing do
     with :ok <- validate_products(products, product_ids),
          :ok <- validate_gifts(result, cart.promo_gifts),
          {:ok, _} <- ensure_expected(result, attrs["expected_total"]),
-         {:ok, result} <- result |> redeem(attrs, client_id, cart.branch_id, order),
+         {:ok, result} <-
+           result |> redeem(attrs, client_id, cart, order),
          {:ok, result} <-
            Delivest.Loyalty.Rewards.price(
              result,
@@ -73,12 +74,16 @@ defmodule Delivest.Oms.Orders.Pricing do
     if invalid, do: {:error, :promo_gift_not_available}, else: :ok
   end
 
-  defp redeem(result, _attrs, _client_id, _branch_id, %Order{points_spent: stars} = order)
+  defp redeem(result, _attrs, _client_id, _cart, %Order{points_spent: stars} = order)
        when is_integer(stars) and stars > 0,
        do: Redeem.reapply(result, max(stars - reward_cost(order), 0))
 
-  defp redeem(result, attrs, client_id, branch_id, _order),
-    do: Redeem.plan(result, attrs, client_id, branch_id)
+  # Only the read-only preview passes the atom. Checkout accepts a concrete amount.
+  defp redeem(result, %{"spend_points" => :max}, client_id, cart, nil),
+    do: Redeem.reapply(result, Redeem.available(result, cart, client_id))
+
+  defp redeem(result, attrs, client_id, cart, _order),
+    do: Redeem.plan(result, attrs, client_id, cart.branch_id)
 
   defp reward_cost(order) do
     order = Delivest.Repo.preload(order, :items)

@@ -3,6 +3,20 @@ defmodule Delivest.Loyalty.Rewards do
   alias Delivest.Oms.CartView
   alias Delivest.Promo.Line
 
+  def cost(cart, products) do
+    cart
+    |> CartView.star_items()
+    |> Enum.reduce(0, fn item, total ->
+      case products[item.product_id] do
+        %{stars_price: price} when is_integer(price) and price > 0 ->
+          total + price * item.quantity
+
+        _ ->
+          total
+      end
+    end)
+  end
+
   def price(result, cart, client_id, reserved \\ 0, products \\ nil) do
     items = CartView.star_items(cart)
 

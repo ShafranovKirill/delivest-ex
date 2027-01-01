@@ -92,6 +92,14 @@ defmodule Delivest.Oms.Cart.Commands do
     end
   end
 
+  def add_item_with_feedback(cart_id, product_id, quantity, modifiers)
+      when is_integer(quantity) and quantity > 0 do
+    with %Cart{} = cart <- Repo.get(Cart, cart_id) || {:error, :cart_not_found},
+         {:ok, item} <- CartLines.insert_item_with_feedback(cart, product_id, quantity, modifiers) do
+      {:ok, item, Read.recalculate_and_cache(cart)}
+    end
+  end
+
   def add_item_for_session(cart_id, product_id, quantity, modifiers, session_id, pricing \\ [])
       when is_integer(quantity) and quantity > 0 do
     with {:ok, {item, snapshot}} <-
@@ -113,9 +121,15 @@ defmodule Delivest.Oms.Cart.Commands do
 
   def add_star_item_for_session(cart_id, product_id, quantity, session_id, pricing \\ [])
       when is_integer(quantity) and quantity > 0 do
+    add_star_item_for_session(cart_id, product_id, quantity, session_id, nil, pricing)
+  end
+
+  def add_star_item_for_session(cart_id, product_id, quantity, session_id, client_id, pricing)
+      when is_integer(quantity) and quantity > 0 do
     with {:ok, {item, snapshot}} <-
            CartOwnership.mutate(cart_id, {:session, session_id}, fn cart ->
-             with {:ok, item} <- CartLines.insert_star_item(cart, product_id, quantity),
+             with :ok <- authorize_client(cart, client_id),
+                  {:ok, item} <- CartLines.insert_star_item(cart, product_id, quantity),
                   do: {:ok, {item, Read.unpriced_snapshot(cart)}}
            end) do
       {:ok, item, CartPricing.apply(Read.cache_snapshot(snapshot), pricing)}
@@ -163,6 +177,20 @@ defmodule Delivest.Oms.Cart.Commands do
              end
            end) do
       {:ok, CartPricing.apply(Read.cache_snapshot(snapshot), pricing)}
+    end
+  end
+
+  @doc "Repeats owned lines and returns skip reasons from the same catalog selection used to insert."
+  def add_items_owned_with_report(cart_id, scope, load_lines, pricing, client_id) do
+    with {:ok, {snapshot, report}} <-
+           CartOwnership.mutate(cart_id, scope, fn cart ->
+             with :ok <- authorize_client(cart, client_id),
+                  {:ok, lines} <- load_lines.() do
+               report = CartLines.append_lines_with_report(cart, lines)
+               {:ok, {Read.unpriced_snapshot(cart), report}}
+             end
+           end) do
+      {:ok, CartPricing.apply(Read.cache_snapshot(snapshot), pricing), report}
     end
   end
 
