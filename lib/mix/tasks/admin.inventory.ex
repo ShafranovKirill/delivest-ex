@@ -1422,16 +1422,22 @@ defmodule Mix.Tasks.Admin.Inventory do
   end
 
   defp background_inventory(sources) do
-    registry = "lib/delivest/background/registry.ex"
+    registry = "config/config.exs"
     {:ok, ast} = Code.string_to_quoted(File.read!(registry))
 
     {_, attrs} =
       Macro.prewalk(ast, [], fn
-        {:@, _, [{:tasks, _, [value]}]} = node, acc -> {node, [value | acc]}
+        {:background_tasks, {:%{}, _, _} = value} = node, acc -> {node, [value | acc]}
         node, acc -> {node, acc}
       end)
 
-    tasks_ast = hd(attrs)
+    tasks_ast =
+      case attrs do
+        [value] -> value
+        [] -> raise "missing background_tasks map in #{registry}"
+        _ -> raise "multiple background_tasks maps in #{registry}"
+      end
+
     {:%{}, _, entries} = tasks_ast
 
     optional =
@@ -1488,6 +1494,8 @@ defmodule Mix.Tasks.Admin.Inventory do
         }
       end)
 
+    sources = [{"config/config.exs", File.read!("config/config.exs")} | sources]
+
     workers =
       Enum.flat_map(sources, fn {path, source} ->
         if String.contains?(source, "use Oban.Worker") do
@@ -1503,7 +1511,7 @@ defmodule Mix.Tasks.Admin.Inventory do
                 producer_refs(module, path, sources) ++
                   if(maintenance,
                     do: [
-                      "lib/delivest/maintenance/registry.ex:#{maintenance.line} via DispatchWorker"
+                      "config/config.exs:#{maintenance.line} via DispatchWorker"
                     ],
                     else: []
                   ) ++ if(cron_schedules == [], do: [], else: ["config/config.exs Oban cron"])
@@ -1550,7 +1558,7 @@ defmodule Mix.Tasks.Admin.Inventory do
   end
 
   defp maintenance_task(module, sources) do
-    path = "lib/delivest/maintenance/registry.ex"
+    path = "config/config.exs"
     source = sources |> List.keyfind(path, 0) |> elem(1)
 
     case Regex.run(

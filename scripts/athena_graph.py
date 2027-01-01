@@ -41,7 +41,23 @@ EVENT_HANDLER_INTERNALS = {
 }
 
 
+# Public D12 adapters. Exact callers only. The DDD contract also binds the
+# module, operation, arity, expression and maximum number of occurrences.
+CLIENT_CART = "lib/delivest_web/controllers/client/cart/cart_controller.ex"
+D12_PORTS = {
+    ("lib/delivest/oms/cart/client_commands.ex", CLIENT_CART),
+    ("lib/delivest/oms/checkout/preview.ex", CLIENT_CART),
+    ("lib/delivest/oms/order_history.ex", "lib/delivest_web/controllers/client/order/order_controller.ex"),
+    ("lib/delivest/analytics/staff_reports.ex", "lib/delivest_web/live/staff/statistics_live/index.ex"),
+    ("lib/delivest/oms/cart/commands.ex", "lib/delivest_web/live/staff/order_live/order_form.ex"),
+    ("lib/delivest/loyalty/redeem.ex", "lib/delivest/oms/checkout/preview.ex"),
+    ("lib/delivest/loyalty/rewards.ex", "lib/delivest/oms/checkout/preview.ex"),
+}
+
+
 def kind(source, target):
+    if (target, source) in D12_PORTS:
+        return None
     # D11 providers are selected in the application assembly, never from their
     # former consumer's private implementation.
     if (source == "lib/delivest/background.ex" or source.startswith("lib/delivest/background/")) and (
@@ -224,6 +240,11 @@ def owner(source):
 
 
 def selftest():
+    for target, caller in D12_PORTS:
+        assert kind(caller, target) is None
+        assert kind(caller + ".other", target) in {"web_internal", "internal_context"}
+    assert kind(CLIENT_CART, "lib/delivest/oms/cart_promo.ex") == "web_internal"
+    assert kind(CLIENT_CART, "lib/delivest/oms/cart/commands.ex") == "web_internal"
     for source, target, reason in (
         ("background.ex", "analytics/reports/refresh.ex", "background_provider_internal"),
         ("background/registry.ex", "analytics.ex", "background_provider_internal"),

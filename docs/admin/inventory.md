@@ -6,14 +6,14 @@ The machine-readable [inventory](inventory.json) contains stable IDs, source anc
 | Register | Entries |
 | --- | ---: |
 | Screens | 132 |
-| Staff form controls | 486 |
-| Actions (handler clauses and controls) | 904 |
+| Staff form controls | 489 |
+| Actions (handler clauses and controls) | 914 |
 | Features/integrations | 35 |
 | Background jobs | 84 |
 
-The separate schema census has 919 declarations. It guards source drift; only staff controls receive editor assignments. The 21 service, authentication and internal routes are outside the four page types. The foundation gallery is an internal dev/test fixture and is excluded from controls and actions.
+The separate schema census has 931 declarations. It guards source drift; only staff controls receive editor assignments. The 21 service, authentication and internal routes are outside the four page types. The foundation gallery is an internal dev/test fixture and is excluded from controls and actions.
 
-338/338 literal event controls have a source handler candidate. The hook receiver for `acknowledge_cancel` and `crm_alert` is `DelivestWeb.Hooks.NewOrders`.
+337/337 literal event controls have a source handler candidate. The hook receiver for `acknowledge_cancel` and `crm_alert` is `DelivestWeb.Hooks.NewOrders`.
 
 ## Evidence and limits
 

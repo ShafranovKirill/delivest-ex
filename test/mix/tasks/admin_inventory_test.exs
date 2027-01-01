@@ -48,7 +48,7 @@ defmodule Mix.Tasks.Admin.InventoryTest do
                String.contains?(job["frequency"], "daily") and
                Enum.any?(
                  job["producer_scheduler"],
-                 &String.contains?(&1, "maintenance/registry.ex")
+                 &String.contains?(&1, "config/config.exs")
                )
            end)
 

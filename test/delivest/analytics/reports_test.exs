@@ -8,6 +8,7 @@ defmodule Delivest.Analytics.ReportsTest do
   import Delivest.OrderFixtures
 
   alias Delivest.{Analytics.Reports, Background, Features, Funnel, LocalTime, Payments, Repo}
+  alias Delivest.Analytics.StaffReports
   alias Delivest.Analytics.Reports.{Prune, Query, Refresh}
   alias Delivest.Advertising.{Click, Links}
   alias Delivest.Identity.Branch.BranchInfo
@@ -27,6 +28,17 @@ defmodule Delivest.Analytics.ReportsTest do
   end
 
   defp today(branch), do: LocalTime.today(LocalTime.timezone(branch.id))
+
+  test "staff report rejects a revoked branch grant despite a stale actor", %{
+    branch: branch,
+    analyst: analyst
+  } do
+    Repo.delete_all(Delivest.Identity.StaffBranch)
+    day = today(branch)
+
+    assert {:error, :forbidden} =
+             StaffReports.read(analyst, branch, {day, day}, "sources", %{})
+  end
 
   defp enable(feature, branch) do
     assert {:ok, _} = Features.configure(feature, :franchise, true, actor: "host")

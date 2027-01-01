@@ -181,6 +181,25 @@ defmodule DelivestWeb.Staff.OrderLive.OrderFormTest do
     assert Repo.reload!(item).quantity == 2
   end
 
+  test "modifier validation keeps the picker and reports its group", %{
+    conn: conn,
+    branch: branch,
+    product: product
+  } do
+    group = Repo.insert!(%Delivest.Net.ModifierGroup{name: "Обязательный выбор", min: 1, max: 1})
+    Repo.insert!(%Delivest.Net.Modifier{group_id: group.id, name: "Вариант"})
+    Repo.insert!(%Delivest.Net.ProductModifierGroup{product_id: product.id, group_id: group.id})
+
+    {:ok, lv, _html} = live(conn, ~p"/staff/b/#{branch}/orders/new")
+    render_click(lv, "add_item", %{"product-id" => product.id})
+
+    html = render_click(lv, "pick_modifiers", %{"modifiers" => %{group.id => []}})
+
+    assert html =~ "modifier-picker"
+    assert html =~ "Выберите необходимое количество вариантов"
+    assert Repo.all(Delivest.Oms.CartItem) == []
+  end
+
   test "order without phone is accepted on creation", %{
     conn: conn,
     branch: branch,
