@@ -48,8 +48,8 @@ defmodule Delivest.Relations.OrderedLinks do
 
   def popular_reorder_entries!(repo, branch_id, ids, expected, check!) do
     branch_id = popular_lock!(repo, branch_id)
-    {scope, scope_error} = check!.(branch_id)
-    lock_reorder_branch!(repo, branch_id, scope, scope_error)
+    :ok = check!.(branch_id)
+    lock_and_validate!(repo, branch_id, [], false, :invalid_order)
 
     rows =
       repo.all(
@@ -85,28 +85,6 @@ defmodule Delivest.Relations.OrderedLinks do
       end)
 
     {length(changes), entries}
-  end
-
-  # Lock only the live branch inside the subquery. The outer join distinguishes
-  # an absent scope from a branch archived while the writer was waiting.
-  defp lock_reorder_branch!(repo, branch_id, scope, scope_error) do
-    locked =
-      from b in "branches",
-        where: b.id == type(^branch_id, :binary_id) and is_nil(b.deleted_at),
-        select: %{id: type(b.id, :binary_id)},
-        lock: "FOR NO KEY UPDATE"
-
-    query =
-      from m in subquery(scope),
-        left_join: b in subquery(locked),
-        on: b.id == m.branch_id,
-        select: not is_nil(b.id)
-
-    case repo.one(query) do
-      nil -> repo.rollback(scope_error)
-      false -> repo.rollback(:invalid_order)
-      true -> :ok
-    end
   end
 
   defp write!(repo, branch_id, action, ids, offset)
