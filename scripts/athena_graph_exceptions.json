@@ -1793,13 +1793,6 @@
   },
   {
     "consumer": "lib/delivest/delivery_measurement.ex",
-    "target": "lib/delivest/couriers/delivery.ex",
-    "reason": "internal_context",
-    "owner": "delivery_measurement",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/delivery_measurement.ex",
     "target": "lib/delivest/identity/staff.ex",
     "reason": "internal_context",
     "owner": "delivery_measurement",
@@ -4692,13 +4685,6 @@
   {
     "consumer": "lib/delivest/oms/orders/schedule_guard.ex",
     "target": "lib/delivest/identity/branch/fulfillment_settings.ex",
-    "reason": "internal_context",
-    "owner": "oms",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/oms/orders/status_change.ex",
-    "target": "lib/delivest/couriers/delivery.ex",
     "reason": "internal_context",
     "owner": "oms",
     "remove_when": "consumer uses the target context facade or shared policy"
@@ -9494,13 +9480,6 @@
   {
     "consumer": "oms",
     "target": "loyalty",
-    "reason": "context_cycle",
-    "owner": "oms",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "oms",
-    "target": "marketing",
     "reason": "context_cycle",
     "owner": "oms",
     "remove_when": "break cycle or remove direction"

@@ -17,7 +17,18 @@ CALL = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\s*\.")
 DOT = re.compile(r'^  "([^"]+)" -> "([^"]+)"(?: \[label="\(([^)]+)\)"\])?', re.M)
 
 
+# D08 transaction participants are private to the named coordinators.
+DELIVERY_PORTS = {
+    "lib/delivest/couriers/manual_delivery.ex": {"lib/delivest/oms/orders/status_change.ex"},
+    "lib/delivest/couriers/delivery_evidence.ex": {"lib/delivest/delivery_measurement.ex"},
+    "lib/delivest/oms/orders/delivery_facts.ex": {"lib/delivest/delivery_measurement.ex"},
+    "lib/delivest/completion_lock.ex": {"lib/delivest/marketing.ex", "lib/delivest/oms/orders/status_change.ex"},
+}
+
+
 def kind(source, target):
+    if target in DELIVERY_PORTS:
+        return None if source in DELIVERY_PORTS[target] else "delivery_internal"
     if source == "lib/delivest_web.ex" or source.startswith("lib/delivest_web/"):
         if target == "lib/delivest/repo.ex":
             return "web_repo"
@@ -163,6 +174,12 @@ def owner(source):
 
 
 def selftest():
+    for target, coordinators in DELIVERY_PORTS.items():
+        for source in coordinators:
+            assert kind(source, target) is None
+        for source in ("lib/delivest/oms.ex", "lib/delivest/couriers.ex",
+                       "lib/delivest_web/live/order.ex", "lib/mix/tasks/order.ex"):
+            assert kind(source, target) == "delivery_internal"
     transaction = "lib/delivest/oms/checkout/transaction.ex"
     create = "lib/delivest/oms/orders/create.ex"
     for source in ("lib/delivest/oms/order_service.ex", "lib/delivest/oms/orders.ex"):

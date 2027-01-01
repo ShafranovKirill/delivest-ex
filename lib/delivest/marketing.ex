@@ -3,6 +3,7 @@ defmodule Delivest.Marketing do
   import Ecto.Query
 
   alias Delivest.{Background, Features, Identity, Loyalty, Notifications, Repo, Segments}
+  alias Delivest.CompletionLock
   alias Delivest.Identity.{Branch, Client, Staff}
   alias Delivest.Marketing.{Issue, Lifecycle, Policy, Queries, SegmentImpact}
   alias Delivest.Oms.{Order, OrderTransition}
@@ -417,7 +418,7 @@ defmodule Delivest.Marketing do
              token,
              [{"notifications", {:branch, policy.reward_branch_id}, notifications_token}],
              fn ->
-               client_lock(client_id)
+               CompletionLock.lock(client_id)
                current = Repo.one(from p in Policy, where: p.id == ^policy.id, lock: "FOR UPDATE")
 
                if current == nil or current.status != :active or
@@ -960,18 +961,4 @@ defmodule Delivest.Marketing do
       }
     end
   end
-
-  defp client_lock(client_id) do
-    Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 17))", [
-      "marketing-client:" <> client_id
-    ])
-  end
-
-  @doc "Serialize a new completed order with an in-flight inactivity grant."
-  def lock_completion(client_id, branch_id) when is_binary(client_id) do
-    if Features.enabled?("marketing_policies", {:branch, branch_id}), do: client_lock(client_id)
-    :ok
-  end
-
-  def lock_completion(_, _), do: :ok
 end
