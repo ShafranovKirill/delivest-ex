@@ -1,8 +1,6 @@
 defmodule Delivest.Oms.OrderTiming do
   @moduledoc "Branch timing rules and a database-free calculation for an already priced cart."
 
-  import Ecto.Query, only: [from: 2, subquery: 1]
-
   alias Delivest.{Identity, Intake, Relations, Repo}
   alias Delivest.Identity.Branch.BranchInfo
   alias Delivest.Oms.OrderTiming.Settings
@@ -131,16 +129,8 @@ defmodule Delivest.Oms.OrderTiming do
             unless Enum.all?(ids, &match?({:ok, _}, Relations.uuid(&1))),
               do: Repo.rollback(:invalid_timing_override)
 
-            related =
-              Repo.all(
-                from r in subquery(Relations.edges(type)),
-                  where:
-                    r.from_id == ^branch_id and
-                      r.to_id in ^ids,
-                  select: r.to_id
-              )
-
-            if MapSet.new(ids) != MapSet.new(related), do: Repo.rollback(:foreign_timing_override)
+            unless Relations.covers?(Repo, type, [branch_id], ids),
+              do: Repo.rollback(:foreign_timing_override)
 
           _ ->
             :ok

@@ -6,7 +6,7 @@ defmodule Delivest.Net.ProductEditor do
   alias Delivest.{Audit, Gateway, Identity, Repo}
   alias Delivest.Identity.Branch
   alias Delivest.Integrations.Crm
-  alias Delivest.Net.{BranchScope, Catalogs, Combos, Modifiers, Product, ProductCrmIds, Products}
+  alias Delivest.Net.{Catalogs, Combos, Modifiers, Product, ProductCrmIds, Products}
   alias Delivest.Net.ProductEditor.Snapshot
   alias Delivest.Net.SharedOwnership
 
@@ -79,8 +79,8 @@ defmodule Delivest.Net.ProductEditor do
     attrs = Map.take(changeset.changes, @form_fields)
 
     with :ok <- Identity.authorize(staff, "products.update", branch_id),
-         true <- current && BranchScope.belongs?(Product, branch_id, current.id),
-         :ok <- compare_snapshot(snapshot, current),
+         true <- current != nil,
+         :ok <- compare_snapshot(snapshot, current, branch_id),
          :ok <- crm_edit_permission(current, branch_id, attrs),
          {:ok, group_ids} <- prepare_groups(staff, current, branch_id, attrs, group_ids),
          {:ok, group_ids} <- lock_groups(group_ids, snapshot.modifier_group_ids),
@@ -128,8 +128,10 @@ defmodule Delivest.Net.ProductEditor do
     end
   end
 
-  defp compare_snapshot(snapshot, current) do
-    if snapshot.product.owner_snapshot == SharedOwnership.branches("Product", current.id) and
+  defp compare_snapshot(snapshot, current, branch_id) do
+    owners = SharedOwnership.branches("Product", current.id)
+
+    if branch_id in owners and snapshot.product.owner_snapshot == owners and
          same_product?(snapshot, current) and
          snapshot.modifier_group_ids == Modifiers.group_ids(current.id) and
          (not current.is_combo or snapshot.combo_groups == Combos.load(current.id)),

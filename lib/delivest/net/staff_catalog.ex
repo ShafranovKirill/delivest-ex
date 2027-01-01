@@ -19,8 +19,17 @@ defmodule Delivest.Net.StaffCatalog do
 
   def category_products(staff, branch_id, category_id) do
     with true <- authorized?(staff, branch_id, "categories.read"),
-         {:ok, _category} <- BranchScope.fetch(Category, branch_id, category_id) do
-      Products.list_category_products(branch_id, category_id)
+         {:ok, branch_uuid} <- Relations.uuid(branch_id),
+         {:ok, uuid} <- Relations.uuid(category_id),
+         true <-
+           Category
+           |> where([c], c.id == ^uuid)
+           |> where(
+             [c],
+             c.id in subquery(Relations.branch_membership_query("Category", branch_uuid))
+           )
+           |> Repo.exists?() do
+      Products.list_category_products(branch_uuid, uuid)
     else
       _ -> []
     end
@@ -39,11 +48,13 @@ defmodule Delivest.Net.StaffCatalog do
   end
 
   defp scoped_snapshot(schema, branch_id, id, opts) do
-    with {:ok, uuid} <- Relations.uuid(id),
+    with {:ok, branch_uuid} <- Relations.uuid(branch_id),
+         {:ok, uuid} <- Relations.uuid(id),
          {:ok, type} <- Relations.target_type(schema.__schema__(:source)),
          record when not is_nil(record) <-
-           scoped_query(schema, type, branch_id, uuid) |> Repo.one(),
-         true <- branch_id in record.owner_snapshot do
+           scoped_query(schema, type, branch_uuid, uuid) |> Repo.one(),
+         true <- branch_id in record.owner_snapshot,
+         true <- Relations.valid_owner_snapshot?(type, uuid, record.owner_snapshot) do
       {:ok,
        Repo.preload(
          record,

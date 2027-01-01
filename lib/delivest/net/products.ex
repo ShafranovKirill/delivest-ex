@@ -259,9 +259,8 @@ defmodule Delivest.Net.Products do
   defp check_category!(changeset, owners) do
     if category_id = Ecto.Changeset.get_change(changeset, :category_id) do
       SharedOwnership.lock!(Category, [category_id])
-      category_owners = SharedOwnership.branches("Category", category_id)
 
-      unless owners != [] and Enum.all?(owners, &(&1 in category_owners)),
+      unless Relations.covers?(Repo, "Category", owners, [category_id]),
         do: Repo.rollback(:forbidden)
     end
   end
@@ -665,7 +664,7 @@ defmodule Delivest.Net.Products do
       with true <- branch_id in owners,
            :ok <-
              SharedOwnership.authorize(Identity.fresh_staff(staff), "products.update", owners),
-           true <- branch_id in SharedOwnership.branches("Category", current.category_id),
+           true <- Relations.member?(branch_id, :category, current.category_id),
            rows <- list_category_products(branch_id, current.category_id),
            {:ok, a, b} <- Neighbors.orders(rows, current.id, above, below),
            {:ok, updated} <-
