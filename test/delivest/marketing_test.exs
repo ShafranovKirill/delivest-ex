@@ -564,6 +564,9 @@ defmodule Delivest.MarketingTest do
   end
 
   test "used segment membership requires current impact and revision; no-op is idempotent", ctx do
+    assert Application.fetch_env!(:delivest, :segments_policy_impact) ==
+             Delivest.Marketing.SegmentImpact
+
     completed_order(ctx, 31)
 
     {:ok, segment} =
@@ -587,6 +590,7 @@ defmodule Delivest.MarketingTest do
              Segments.remove_member(ctx.staff, segment.id, ctx.client.id)
 
     assert Enum.any?(impact.policies, &(&1.id == policy.id))
+    assert impact == Delivest.Segments.PolicyImpact.for_segment(segment.id)
     assert Repo.reload!(segment).revision == revision
 
     assert {:error, {:policy_confirmation_required, _}} =
