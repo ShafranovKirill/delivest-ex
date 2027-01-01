@@ -759,7 +759,7 @@ defmodule Delivest.Integrations.YandexAds do
     if Accounts.can?(staff, "admin") and enabled?(:feed, branch_id) do
       branch = Repo.get!(Delivest.Identity.Branch, branch_id)
 
-      case DelivestWeb.Seo.SeoSite.origin() do
+      case Delivest.Integrations.Assembly.seo_origin() do
         origin when is_binary(origin) ->
           Api.register_feed(
             get_settings(),

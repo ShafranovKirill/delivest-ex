@@ -8,7 +8,7 @@ defmodule Delivest.Integrations.Frontpad.ReconciliationWorker do
       states: [:scheduled, :available, :executing, :retryable]
     ]
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Delivest.Integrations.Assembly
 
   import Ecto.Query
 

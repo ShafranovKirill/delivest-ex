@@ -1,5 +1,5 @@
 defmodule Delivest.Integrations.Frontpad.OrderPayload do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Delivest.Integrations.Assembly
 
   import Delivest.Integrations.Frontpad.Fields
 
@@ -263,7 +263,7 @@ defmodule Delivest.Integrations.Frontpad.OrderPayload do
   defp rubles(amount), do: amount |> Money.to_rubles() |> to_string()
 
   defp descr(order, settings) do
-    Gettext.with_locale(DelivestWeb.Gettext, "ru", fn ->
+    Gettext.with_locale(Delivest.Integrations.Assembly.gettext_backend(), "ru", fn ->
       delivery_note =
         case {order, delivery_line(order, settings)} do
           {%{delivery_amount: amount}, []} when is_integer(amount) and amount > 0 ->

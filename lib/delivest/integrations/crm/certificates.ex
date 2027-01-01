@@ -40,7 +40,7 @@ defmodule Delivest.Integrations.Crm.Certificates do
       snapshot = Map.merge(snapshot, %{"provider" => to_string(module.key()), "code" => code})
 
       token =
-        Phoenix.Token.sign(DelivestWeb.Endpoint, @salt, %{
+        Phoenix.Token.sign(Delivest.Integrations.Assembly.endpoint(), @salt, %{
           branch_id: branch_id,
           generation: settings.generation,
           snapshot: snapshot
@@ -58,7 +58,9 @@ defmodule Delivest.Integrations.Crm.Certificates do
 
   def binding(branch_id, token) when is_binary(token) do
     with {:ok, %{branch_id: ^branch_id, generation: generation, snapshot: snapshot}} <-
-           Phoenix.Token.verify(DelivestWeb.Endpoint, @salt, token, max_age: @token_age),
+           Phoenix.Token.verify(Delivest.Integrations.Assembly.endpoint(), @salt, token,
+             max_age: @token_age
+           ),
          %BranchSettings{generation: ^generation} = settings <- Crm.get_branch_settings(branch_id),
          true <- StaffAccess.allowed?(:frontpad),
          true <- BranchSettings.provider_for(settings, :app) == :frontpad,

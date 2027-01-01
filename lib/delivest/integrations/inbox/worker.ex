@@ -8,6 +8,7 @@ defmodule Delivest.Integrations.Inbox.Worker do
 
   alias Delivest.Integrations.{Inbox, Journal}
   alias Delivest.Integrations.Inbox.Message
+  alias Delivest.Integrations.Journal.Mask
   alias Delivest.Repo
 
   @impl Oban.Worker
@@ -34,20 +35,20 @@ defmodule Delivest.Integrations.Inbox.Worker do
     :ok
   end
 
-  defp result({:cancel, reason} = cancel, message, _job) do
+  defp result({:cancel, reason}, message, _job) do
     Inbox.failed(message, reason)
-    cancel
+    {:cancel, Mask.reason(reason)}
   end
 
-  defp result({:error, reason} = error, message, %Oban.Job{attempt: attempt} = job)
+  defp result({:error, reason}, message, %Oban.Job{attempt: attempt} = job)
        when attempt >= job.max_attempts do
-    Logger.error("inbox #{message.provider} #{message.event_id} failed: #{inspect(reason)}")
+    Logger.error("inbox #{message.id} failed: #{inspect(Mask.reason(reason))}")
     Inbox.failed(message, reason)
-    error
+    {:error, Mask.reason(reason)}
   end
 
-  defp result({:error, reason} = error, message, _job) do
+  defp result({:error, reason}, message, _job) do
     Inbox.retrying(message, reason)
-    error
+    {:error, Mask.reason(reason)}
   end
 end

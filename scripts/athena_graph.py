@@ -42,6 +42,14 @@ EVENT_HANDLER_INTERNALS = {
 
 
 def kind(source, target):
+    if source.startswith("lib/delivest/HTTP/") and (
+        target == "lib/delivest/integrations.ex" or target.startswith("lib/delivest/integrations/")
+    ):
+        return "transport_to_integrations"
+    if source in {"lib/delivest/net/catalogs.ex", "lib/delivest/net/stops.ex"} and (
+        target == "lib/delivest/integrations/channels.ex" or target.startswith("lib/delivest/integrations/channels/")
+    ):
+        return "catalog_to_channels"
     if source.startswith("lib/delivest/events/") and target in EVENT_HANDLER_INTERNALS:
         return "event_handler_internal"
     if ((source.startswith("lib/delivest/oms/") and target.startswith("lib/delivest/payments/")
@@ -195,6 +203,12 @@ def owner(source):
 
 
 def selftest():
+    for target in ("integrations.ex", "integrations/journal.ex", "integrations/journal/mask.ex"):
+        assert kind("lib/delivest/HTTP/client.ex", "lib/delivest/" + target) == "transport_to_integrations"
+    for source in ("catalogs.ex", "stops.ex"):
+        assert kind("lib/delivest/net/" + source, "lib/delivest/integrations/channels.ex") == "catalog_to_channels"
+    assert kind("lib/delivest/integrations/assembly.ex", "lib/delivest_web/endpoint.ex") == "core_to_web"
+    assert kind("config/config.exs", "lib/delivest/integrations/journal.ex") is None
     for source in ("lib/delivest/events/deliver_worker.ex", "lib/delivest/events/registry.ex"):
         for target in EVENT_HANDLER_INTERNALS:
             assert kind(source, target) == "event_handler_internal"

@@ -18,7 +18,7 @@ defmodule Delivest.Integrations.AtolOnline do
     now = DateTime.utc_now() |> Delivest.LocalTime.local(receipt.branch_id)
 
     url =
-      DelivestWeb.Endpoint.url() <>
+      Delivest.Integrations.Assembly.public_url() <>
         "/integrations/fiscal/atol/" <> (settings.callback_token || "")
 
     Payload.build(built, receipt.id, url, now)

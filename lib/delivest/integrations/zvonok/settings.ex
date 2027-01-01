@@ -2,7 +2,7 @@ defmodule Delivest.Integrations.Zvonok.Settings do
   use Ecto.Schema
   import Ecto.Changeset
 
-  use Gettext, backend: DelivestWeb.Gettext
+  use Delivest.Integrations.Assembly
 
   @type t :: %__MODULE__{}
 

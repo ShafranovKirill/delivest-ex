@@ -14,26 +14,26 @@ defmodule Delivest.Integrations.Crm.StopSync do
 
   @doc "Trusted scheduled sync. Staff callers must use sync/2."
   def sync(branch_id) do
-    do_sync(branch_id, Crm.get_branch_settings(branch_id).generation)
+    do_sync(branch_id, Crm.get_branch_settings(branch_id).generation, nil)
   end
 
-  def sync_generation(branch_id, generation), do: do_sync(branch_id, generation)
+  def sync_generation(branch_id, generation), do: do_sync(branch_id, generation, nil)
 
-  defp do_sync(branch_id, generation) do
+  defp do_sync(branch_id, generation, staff) do
     case branch_id |> Crm.get_branch_settings() |> source() do
       {:ok, provider, module, settings} ->
         Journal.scope([branch_id: branch_id], fn ->
-          fetch(branch_id, provider, module, settings, generation)
+          fetch(branch_id, provider, module, settings, generation, staff)
         end)
 
       :none ->
-        clear_if_disabled(branch_id, generation)
+        clear_if_disabled(branch_id, generation, staff)
     end
   end
 
   def sync(staff, branch_id) do
-    with :ok <- Identity.authorize(staff, "integrations.update", branch_id),
-         do: sync(branch_id)
+    with :ok <- Identity.authorize_fresh(staff, "integrations.update", branch_id),
+         do: do_sync(branch_id, Crm.get_branch_settings(branch_id).generation, staff)
   end
 
   def interval_ms(branch_id) do
@@ -50,12 +50,7 @@ defmodule Delivest.Integrations.Crm.StopSync do
   @doc "Remove only Frontpad stops when its synchronization is switched off."
   def clear_frontpad(branch_id) do
     with {:ok, _changed?} <- Delivest.Net.replace_external_stops(branch_id, :frontpad, []) do
-      Repo.after_commit(
-        :crm_frontpad_stops_cache,
-        MapSet.new([branch_id]),
-        &MapSet.union/2,
-        fn branch_ids -> Enum.each(branch_ids, &forget_frontpad/1) end
-      )
+      defer_cache(branch_id, :clear)
 
       :ok
     end
@@ -80,14 +75,15 @@ defmodule Delivest.Integrations.Crm.StopSync do
     end
   end
 
-  defp fetch(branch_id, provider, module, settings, generation) do
+  defp fetch(branch_id, provider, module, settings, generation, staff) do
     request_id = next_request_id(provider)
 
     with {:ok, external_ids} <- module.fetch_stops(settings) do
       Repo.transaction(fn ->
         info = lock_settings(branch_id, provider)
 
-        with :ok <- current_source(branch_id, provider, settings, generation),
+        with :ok <- authorize_staff(staff, branch_id),
+             :ok <- current_source(branch_id, provider, settings, generation),
              :ok <- check_freshness(info, request_id),
              {:ok, result} <- apply_snapshot(branch_id, provider, external_ids) do
           record_applied_request(info, request_id)
@@ -183,14 +179,21 @@ defmodule Delivest.Integrations.Crm.StopSync do
   end
 
   defp clear(branch_id) do
-    Enum.each(Registry.keys(), &Delivest.Net.replace_external_stops(branch_id, &1, []))
-    Cachex.del(@cache, {:stops, branch_id})
+    Enum.each(Registry.keys(), fn provider ->
+      case Delivest.Net.replace_external_stops(branch_id, provider, []) do
+        {:ok, _changed?} -> :ok
+        error -> Repo.rollback(error)
+      end
+    end)
+
+    defer_cache(branch_id, :clear)
     {:ok, :disabled}
   end
 
-  defp clear_if_disabled(branch_id, generation) do
+  defp clear_if_disabled(branch_id, generation, staff) do
     Repo.transaction(fn ->
       Repo.one(from(i in BranchInfo, where: i.branch_id == ^branch_id, lock: "FOR SHARE"))
+      if authorize_staff(staff, branch_id) != :ok, do: Repo.rollback({:error, :forbidden})
       current = Crm.get_branch_settings(branch_id)
 
       if current.generation == generation and source(current) == :none,
@@ -204,7 +207,24 @@ defmodule Delivest.Integrations.Crm.StopSync do
   end
 
   defp remember(branch_id, result) do
-    Cachex.put(@cache, {:stops, branch_id}, result)
+    defer_cache(branch_id, {:remember, result})
     {:ok, result}
+  end
+
+  defp authorize_staff(nil, _branch_id), do: :ok
+
+  defp authorize_staff(staff, branch_id),
+    do: Identity.authorize_fresh(staff, "integrations.update", branch_id)
+
+  defp defer_cache(branch_id, action) do
+    Repo.after_commit(
+      {:crm_stops_cache, branch_id},
+      action,
+      fn _previous, latest -> latest end,
+      fn
+        :clear -> forget_frontpad(branch_id)
+        {:remember, result} -> Cachex.put(@cache, {:stops, branch_id}, result)
+      end
+    )
   end
 end

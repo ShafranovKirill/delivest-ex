@@ -78,6 +78,34 @@ defmodule Delivest.Integrations.IikoTest do
     refute_enqueued(worker: Delivest.Integrations.Poller.Worker, args: %{"target" => branch.id})
   end
 
+  test "order webhook rejects the same event routed to another branch", %{
+    branch: branch,
+    order: order
+  } do
+    other = insert(:branch, is_active: true)
+
+    Repo.insert!(%BranchInfo{
+      branch_id: other.id,
+      crm: %BranchSettings{
+        enabled: true,
+        provider: :iiko,
+        iiko: %{@settings | webhook_token: "hook-other"}
+      }
+    })
+
+    event = %{
+      "eventType" => "DeliveryOrderUpdate",
+      "eventInfo" => %{"id" => order.id},
+      "correlationId" => "same",
+      "eventTime" => "2027-01-01T10:00:00Z"
+    }
+
+    assert {:ok, %{result: "success"}} = Iiko.Webhook.handle("hook", event)
+    assert {:error, :inbox_branch_conflict} = Iiko.Webhook.handle("hook-other", event)
+    assert [%{branch_id: branch_id}] = Inbox.list(:iiko)
+    assert branch_id == branch.id
+  end
+
   defp stub(fun) do
     test = self()
 

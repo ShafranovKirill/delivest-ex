@@ -771,6 +771,61 @@ defmodule Delivest.Integrations.CrmTest do
       assert {:error, :not_found} = Webhook.handle("wrong", params)
     end
 
+    test "equal Frontpad event values from two branches keep separate inbox messages" do
+      alias Delivest.Integrations.Inbox
+      alias Delivest.Integrations.Inbox.Worker
+
+      first = branch(frontpad(true))
+      second = branch(frontpad(true))
+
+      params = %{
+        "action" => "change_status",
+        "order_id" => "900",
+        "status" => "4",
+        "datetime" => nil
+      }
+
+      for branch <- [first, second, first, second] do
+        assert {:ok, %{result: "success"}} = Webhook.handle("token-#{branch.id}", params)
+      end
+
+      messages = Inbox.list(:frontpad)
+      assert length(messages) == 2
+      assert MapSet.new(Enum.map(messages, & &1.branch_id)) == MapSet.new([first.id, second.id])
+      assert Enum.all?(messages, &(&1.payload == Map.take(params, ~w(order_id status datetime))))
+      for message <- messages, do: assert_enqueued(worker: Worker, args: %{id: message.id})
+
+      legacy = Enum.find(messages, &(&1.event_id == "900:4:"))
+      Repo.delete!(legacy)
+      assert {:ok, %{result: "success"}} = Webhook.handle("token-#{second.id}", params)
+      assert [%{branch_id: second_id}] = Inbox.list(:frontpad)
+      assert second_id == second.id
+    end
+
+    test "inbox retry diagnostics mask provider details" do
+      alias Delivest.Integrations.Inbox
+
+      branch = branch(frontpad(true))
+      assert {:ok, :accepted} = Inbox.accept(:frontpad, "private-error", branch.id, %{})
+      [message] = Inbox.list(:frontpad)
+      assert {:ok, updated} = Inbox.retrying(message, {:http_error, 500, "secret-token"})
+      refute updated.error =~ "secret-token"
+    end
+
+    test "globally identified provider events cannot cross branches" do
+      alias Delivest.Integrations.Inbox
+
+      first = branch(frontpad(true))
+      second = branch(frontpad(true))
+      assert {:ok, :accepted} = Inbox.accept(:iiko, "same-event", first.id, %{"owner" => "first"})
+
+      assert {:error, :inbox_branch_conflict} =
+               Inbox.accept(:iiko, "same-event", second.id, %{"owner" => "second"})
+
+      assert [%{branch_id: first_id, payload: %{"owner" => "first"}}] = Inbox.list(:iiko)
+      assert first_id == first.id
+    end
+
     test "a webhook that keeps failing is marked failed on the last attempt" do
       alias Delivest.Integrations.Inbox
       alias Delivest.Integrations.Inbox.{Message, Worker}

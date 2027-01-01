@@ -472,6 +472,49 @@ defmodule Delivest.Oms.Orders do
     |> persist([:order, :updated])
   end
 
+  @doc """
+  Marks only unsent CRM orders whose former delivery jobs have stopped.
+
+  The caller cancels stale jobs in the same transaction before invoking this command.
+  The job predicate prevents a concurrent or already executing delivery from being
+  labelled safe to resend.
+  """
+  def mark_crm_route_changed(branch_id, [], sync_worker, alert)
+      when is_binary(branch_id) and is_binary(sync_worker) and is_binary(alert) do
+    unless Repo.in_transaction?(),
+      do: raise(ArgumentError, "CRM route change requires a transaction")
+
+    []
+  end
+
+  def mark_crm_route_changed(branch_id, order_ids, sync_worker, alert)
+      when is_binary(branch_id) and is_list(order_ids) and is_binary(sync_worker) and
+             is_binary(alert) do
+    unless Repo.in_transaction?(),
+      do: raise(ArgumentError, "CRM route change requires a transaction")
+
+    %{rows: rows} =
+      Repo.query!(
+        """
+        UPDATE orders
+        SET crm = jsonb_set(jsonb_set(crm, '{alert}', to_jsonb($4::text), true),
+                              '{last_error}', to_jsonb($4::text), true)
+        WHERE branch_id = $1 AND crm->>'status' = 'pending'
+          AND id::text = ANY($2::text[])
+          AND NOT EXISTS (
+            SELECT 1 FROM oban_jobs j
+            WHERE j.worker = $3
+              AND j.args->>'order_id' = orders.id::text
+              AND j.state IN ('available', 'scheduled', 'retryable', 'executing')
+          )
+        RETURNING id
+        """,
+        [Ecto.UUID.dump!(branch_id), order_ids, sync_worker, alert]
+      )
+
+    Enum.map(rows, fn [id] -> Ecto.UUID.load!(id) end)
+  end
+
   def update_order_channel(%Order{} = order, attrs) do
     order
     |> Order.channel_changeset(attrs)

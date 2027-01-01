@@ -1,5 +1,5 @@
 defmodule Delivest.Integrations.Crm.OrderNotes do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Delivest.Integrations.Assembly
 
   def text(order, max_length) do
     case order |> lines() |> Enum.join(". ") |> String.slice(0, max_length) do

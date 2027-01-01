@@ -1,5 +1,5 @@
 defmodule Delivest.Integrations.Crm.SyncState do
-  use Gettext, backend: DelivestWeb.Gettext
+  use Delivest.Integrations.Assembly
 
   import Ecto.Query, only: [from: 2]
   require Logger

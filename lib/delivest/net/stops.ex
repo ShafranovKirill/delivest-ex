@@ -3,7 +3,6 @@ defmodule Delivest.Net.Stops do
 
   alias Delivest.{Audit, Identity, Relations, Repo}
   alias Delivest.Identity.Branch
-  alias Delivest.Integrations.Channels
   alias Delivest.Net.{BranchScope, Product, ProductStop, Products, StopPeriod}
 
   @cache :stop_cache
@@ -339,6 +338,6 @@ defmodule Delivest.Net.Stops do
     end
 
     Phoenix.PubSub.broadcast(Delivest.PubSub, "branch_products:#{branch_id}", :stops_changed)
-    Channels.stops_changed(branch_id)
+    Application.fetch_env!(:delivest, :stops_channels).stops_changed(branch_id)
   end
 end

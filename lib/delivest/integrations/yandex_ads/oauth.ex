@@ -4,7 +4,7 @@ defmodule Delivest.Integrations.YandexAds.OAuth do
 
   @callback_path "/staff/integrations/yandex-ads/callback"
 
-  def redirect_uri, do: DelivestWeb.Endpoint.url() <> @callback_path
+  def redirect_uri, do: Delivest.Integrations.Assembly.public_url() <> @callback_path
 
   def authorize_url(state, %Settings{} = settings) do
     with {:ok, client_id} <- configured(settings.oauth_client_id) do

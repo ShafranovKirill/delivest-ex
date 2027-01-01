@@ -74,6 +74,19 @@ defmodule Delivest.Integrations.YandexEda.OrderIntakeTest do
     assert first.id == second.id
   end
 
+  test "an eatsId cannot replay an order from another restaurant", %{branch: branch, soup: soup} do
+    params = order_params(branch, [soup])
+    assert {:ok, first} = YandexEda.create_order(params)
+
+    other = yandex_branch()
+
+    assert {:error, :restaurant_not_found} =
+             YandexEda.create_order(Map.put(params, "restaurantId", other.id))
+
+    assert {:ok, replay} = YandexEda.create_order(params)
+    assert replay.id == first.id
+  end
+
   test "manual confirmation leaves the order new with a deadline" do
     branch = yandex_branch(accept_mode: :manual, accept_minutes: 7)
     product = menu_product(branch, menu_category(branch))

@@ -2,7 +2,6 @@ defmodule Delivest.Net.Catalogs do
   import Ecto.Query
 
   alias Delivest.Identity.Branch
-  alias Delivest.Integrations.Channels
   alias Delivest.Net
   alias Delivest.Net.{MenuView, ModifierGroup, Product, ProductModifierGroup}
   alias Delivest.{Relations, Repo}
@@ -157,7 +156,7 @@ defmodule Delivest.Net.Catalogs do
   end
 
   defp broadcast_changed(branch_id) do
-    Channels.menu_changed(branch_id)
+    Application.fetch_env!(:delivest, :catalog_channels).menu_changed(branch_id)
     Phoenix.PubSub.broadcast(Delivest.PubSub, "branch_products:#{branch_id}", :catalog_changed)
   end
 

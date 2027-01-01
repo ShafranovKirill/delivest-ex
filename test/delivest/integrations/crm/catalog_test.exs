@@ -182,6 +182,32 @@ defmodule Delivest.Integrations.Crm.CatalogTest do
     assert Catalog.get_snapshot(branch.id, :frontpad) == nil
   end
 
+  test "a response from an earlier CRM route cannot replace the catalog" do
+    branch = branch("old-key")
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      info = Repo.get_by!(BranchInfo, branch_id: branch.id)
+
+      rotated = %{
+        info.crm
+        | generation: info.crm.generation + 1,
+          frontpad: %Frontpad.Settings{api_key: "new-key"}
+      }
+
+      info |> Ecto.Changeset.change(crm: rotated) |> Repo.update!()
+
+      Req.Test.json(conn, %{
+        "result" => "success",
+        "product_id" => ["1"],
+        "name" => ["Soup"],
+        "price" => [100]
+      })
+    end)
+
+    assert {:error, :settings_changed} = Catalog.refresh(branch.id, :frontpad)
+    assert Catalog.get_snapshot(branch.id, :frontpad) == nil
+  end
+
   test "read-only staff cannot refresh through the facade" do
     branch = branch("key")
     staff = insert(:staff, role: insert(:role, permissions: ["integrations.read"]))

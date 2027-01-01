@@ -7,6 +7,16 @@
 # General application configuration
 import Config
 
+config :delivest,
+  http_journal: Delivest.Integrations.Journal,
+  http_journal_mask: Delivest.Integrations.Journal.Mask,
+  catalog_channels: Delivest.Integrations.Channels,
+  stops_channels: Delivest.Integrations.Channels,
+  integration_endpoint: DelivestWeb.Endpoint,
+  integration_seo_origin: DelivestWeb.Seo.SeoSite,
+  integration_advertising_destination: DelivestWeb.AdvertisingDestination,
+  integration_gettext_backend: DelivestWeb.Gettext
+
 config :delivest, :catalog_product_rewards_policy, Delivest.Loyalty.ProductPolicy
 
 config :delivest, ownership_policy: Delivest.Net.RelationPolicy

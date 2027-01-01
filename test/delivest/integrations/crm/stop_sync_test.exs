@@ -59,6 +59,24 @@ defmodule Delivest.Integrations.Crm.StopSyncTest do
     assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id])
   end
 
+  test "rolled back stop sync leaves the committed cache snapshot in place" do
+    {branch, _info} = branch(true)
+    insert_branch_product(branch.id, external_id: "101")
+    stub_stops(stops(["101"]))
+    assert {:ok, first} = StopSync.sync(branch.id)
+
+    stub_stops(stops([]))
+
+    assert {:error, :abort} =
+             Repo.transaction(fn ->
+               assert {:ok, %{stopped: 0}} = StopSync.sync(branch.id)
+               assert StopSync.last(branch.id) == first
+               Repo.rollback(:abort)
+             end)
+
+    assert StopSync.last(branch.id) == first
+  end
+
   test "malformed stop responses preserve the last successful snapshot" do
     {branch, _info} = branch(true)
     soup = insert_branch_product(branch.id, external_id: "101")
@@ -219,6 +237,22 @@ defmodule Delivest.Integrations.Crm.StopSyncTest do
 
     assert {:error, :forbidden} = StopSync.sync(staff, other_branch.id)
     refute_received :stops_requested
+  end
+
+  test "staff grant revoked during the provider request prevents stop writes" do
+    {branch, _info} = branch(true)
+    staff = insert(:staff, role: insert(:role, permissions: ["integrations.update"]))
+    grant = insert(:staff_branch, staff: staff, branch: branch)
+    soup = insert_branch_product(branch.id, external_id: "101")
+    {:ok, _} = Stops.replace_external(branch.id, :frontpad, [soup.id])
+
+    Req.Test.stub(Delivest.HTTP.Client, fn conn ->
+      Repo.delete!(grant)
+      Req.Test.json(conn, stops([]))
+    end)
+
+    assert {:error, :forbidden} = StopSync.sync(staff, branch.id)
+    assert Stops.stopped_ids(branch.id) == MapSet.new([soup.id])
   end
 
   test "a response arriving after Frontpad sync is disabled cannot restore old stops" do

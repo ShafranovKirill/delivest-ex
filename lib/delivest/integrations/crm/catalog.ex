@@ -22,14 +22,18 @@ defmodule Delivest.Integrations.Crm.Catalog do
     do: DateTime.add(checked_at, @refresh_interval_s)
 
   @doc "Trusted scheduled refresh. Staff callers must use refresh/3."
-  def refresh(branch_id, provider) do
+  def refresh(branch_id, provider), do: refresh_manual(nil, branch_id, provider)
+
+  defp refresh_manual(staff, branch_id, provider) do
     snapshot = Repo.get_by(CatalogSnapshot, branch_id: branch_id)
 
     with :ok <- ensure_refresh_available(snapshot, to_string(provider)),
-         {:ok, module, settings} <- source(branch_id, provider),
+         {:ok, module, context} <- refresh_source(branch_id, provider),
          {:ok, catalog} <-
-           Journal.scope([branch_id: branch_id], fn -> Provider.fetch(module, settings) end) do
-      {:ok, save(snapshot, branch_id, provider, catalog)}
+           Journal.scope([branch_id: branch_id], fn ->
+             Provider.fetch(module, context.settings)
+           end) do
+      publish(branch_id, provider, catalog, Map.merge(context, %{staff: staff, mode: :manual}))
     end
   end
 
@@ -38,12 +42,15 @@ defmodule Delivest.Integrations.Crm.Catalog do
 
     with true <- Availability.crm_allowed?(branch_id, provider, :catalog, generation),
          :ok <- ensure_refresh_available(snapshot, to_string(provider)),
-         {:ok, module, settings} <- source(branch_id, provider),
+         {:ok, module, context} <- refresh_source(branch_id, provider),
+         true <- context.generation == generation,
          true <- Availability.crm_allowed?(branch_id, provider, :catalog, generation),
          {:ok, catalog} <-
-           Journal.scope([branch_id: branch_id], fn -> Provider.fetch(module, settings) end),
+           Journal.scope([branch_id: branch_id], fn ->
+             Provider.fetch(module, context.settings)
+           end),
          true <- Availability.crm_allowed?(branch_id, provider, :catalog, generation) do
-      publish(snapshot, branch_id, provider, catalog, generation)
+      publish(branch_id, provider, catalog, Map.merge(context, %{staff: nil, mode: :scheduled}))
     else
       false -> {:error, :disabled}
       other -> other
@@ -51,8 +58,8 @@ defmodule Delivest.Integrations.Crm.Catalog do
   end
 
   def refresh(staff, branch_id, provider) do
-    with :ok <- Identity.authorize(staff, "integrations.update", branch_id),
-         do: refresh(branch_id, provider)
+    with :ok <- Identity.authorize_fresh(staff, "integrations.update", branch_id),
+         do: refresh_manual(staff, branch_id, provider)
   end
 
   @doc "Fetches the current provider catalog without changing the saved snapshot."
@@ -101,14 +108,57 @@ defmodule Delivest.Integrations.Crm.Catalog do
     end
   end
 
-  defp publish(snapshot, branch_id, provider, catalog, generation) do
-    Repo.transaction(fn ->
-      Repo.one(from(i in BranchInfo, where: i.branch_id == ^branch_id, lock: "FOR SHARE"))
+  defp refresh_source(branch_id, provider) do
+    with {:ok, name, module} <- Crm.provider_module(provider),
+         %BranchSettings{} = crm <- Crm.get_branch_settings(branch_id),
+         %{} = settings <- Map.get(crm, name) do
+      {:ok, module, %{settings: settings, generation: crm.generation, selected: crm.provider}}
+    else
+      {:error, :unknown_provider} -> {:error, :unknown_provider}
+      _ -> {:error, :missing_settings}
+    end
+  end
 
-      if Availability.crm_allowed?(branch_id, provider, :catalog, generation),
-        do: save(snapshot, branch_id, provider, catalog),
-        else: Repo.rollback(:disabled)
+  defp publish(branch_id, provider, catalog, context) do
+    Repo.transaction(fn ->
+      Repo.one(from(i in BranchInfo, where: i.branch_id == ^branch_id, lock: "FOR NO KEY UPDATE"))
+
+      with :ok <- authorize_staff(context.staff, branch_id),
+           :ok <- source_unchanged(branch_id, provider, context),
+           :ok <- allowed_mode(context.mode, branch_id, provider, context.generation),
+           snapshot = Repo.get_by(CatalogSnapshot, branch_id: branch_id),
+           :ok <- ensure_refresh_available(snapshot, to_string(provider)) do
+        save(snapshot, branch_id, provider, catalog)
+      else
+        {:error, reason} -> Repo.rollback(reason)
+        _ -> Repo.rollback(:settings_changed)
+      end
     end)
+  end
+
+  defp source_unchanged(branch_id, provider, context) do
+    case refresh_source(branch_id, provider) do
+      {:ok, _module, current} ->
+        if current == Map.take(context, [:settings, :generation, :selected]),
+          do: :ok,
+          else: {:error, :settings_changed}
+
+      _ ->
+        {:error, :settings_changed}
+    end
+  end
+
+  defp authorize_staff(nil, _branch_id), do: :ok
+
+  defp authorize_staff(staff, branch_id),
+    do: Identity.authorize_fresh(staff, "integrations.update", branch_id)
+
+  defp allowed_mode(:manual, _branch_id, _provider, _generation), do: :ok
+
+  defp allowed_mode(:scheduled, branch_id, provider, generation) do
+    if Availability.crm_allowed?(branch_id, provider, :catalog, generation),
+      do: :ok,
+      else: {:error, :disabled}
   end
 
   defp save(snapshot, branch_id, provider, catalog) do

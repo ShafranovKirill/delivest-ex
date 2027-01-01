@@ -22,6 +22,7 @@ defmodule Delivest.Oms do
   defdelegate count_client_orders(client_id), to: Orders
   defdelegate get_order(id), to: Orders
   defdelegate update_order_crm(order, attrs), to: Orders
+  defdelegate mark_crm_route_changed(branch_id, order_ids, sync_worker, alert), to: Orders
   defdelegate update_order_channel(order, attrs), to: Orders
   defdelegate ahead?(from, to), to: OrderFlow
   defdelegate next_opening(info, now, cook_by), to: ScheduleGuard

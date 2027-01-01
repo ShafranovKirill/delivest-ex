@@ -55,7 +55,7 @@ defmodule Delivest.Integrations.Crm do
   end
 
   def webhook_url(provider, token),
-    do: DelivestWeb.Endpoint.url() <> "/integrations/crm/#{provider}/" <> token
+    do: Delivest.Integrations.Assembly.public_url() <> "/integrations/crm/#{provider}/" <> token
 
   def handle_webhook(provider, token, params) do
     with {:ok, module} <- Registry.fetch(provider),
@@ -416,79 +416,69 @@ defmodule Delivest.Integrations.Crm do
          branch_id
        )
        when previous != current do
+    stale_jobs =
+      for {worker, field, poller} <- [
+            {SyncWorker, "branch_id", nil},
+            {Delivest.Integrations.Poller.Worker, "target", "crm_catalog"},
+            {Delivest.Integrations.Poller.Worker, "target", "crm_stops"},
+            {Delivest.Integrations.Crm.FrontpadStopRefresh.RefreshJob, "branch_id", nil}
+          ] do
+        query =
+          from(j in Oban.Job,
+            where:
+              j.worker == ^Oban.Worker.to_string(worker) and
+                j.state in ["available", "scheduled", "retryable"],
+            where: fragment("?->>? = ?", j.args, ^field, ^branch_id),
+            where:
+              fragment(
+                "(?->>'generation') IS NULL OR (?->>'generation')::integer < ?",
+                j.args,
+                j.args,
+                ^current
+              )
+          )
+
+        query =
+          if poller,
+            do: from(j in query, where: fragment("?->>'poller' = ?", j.args, ^poller)),
+            else: query
+
+        locked =
+          query
+          |> then(
+            &from(j in &1,
+              order_by: [asc: j.id],
+              lock: "FOR UPDATE",
+              select: %{id: j.id, args: j.args}
+            )
+          )
+          |> Repo.all()
+
+        if locked != [] do
+          ids = Enum.map(locked, & &1.id)
+          {:ok, _cancelled} = Oban.cancel_all_jobs(from(j in Oban.Job, where: j.id in ^ids))
+        end
+
+        {worker, locked}
+      end
+
     stale_order_ids =
-      Repo.all(
-        from(j in Oban.Job,
-          where: j.worker == ^Oban.Worker.to_string(SyncWorker),
-          where: j.state in ["available", "scheduled", "retryable"],
-          where: fragment("?->>'branch_id' = ?", j.args, ^branch_id),
-          where:
-            fragment(
-              "(?->>'generation') IS NULL OR (?->>'generation')::integer <> ?",
-              j.args,
-              j.args,
-              ^current
-            ),
-          select: fragment("?->>'order_id'", j.args)
-        )
-      )
+      stale_jobs
+      |> Enum.filter(fn {worker, _} -> worker == SyncWorker end)
+      |> Enum.flat_map(fn {_, jobs} -> Enum.map(jobs, & &1.args["order_id"]) end)
+      |> Enum.filter(&is_binary/1)
       |> Enum.uniq()
 
-    for {worker, field, poller} <- [
-          {SyncWorker, "branch_id", nil},
-          {Delivest.Integrations.Poller.Worker, "target", "crm_catalog"},
-          {Delivest.Integrations.Poller.Worker, "target", "crm_stops"},
-          {Delivest.Integrations.Crm.FrontpadStopRefresh.RefreshJob, "branch_id", nil}
-        ] do
-      query =
-        from(j in Oban.Job,
-          where:
-            j.worker == ^Oban.Worker.to_string(worker) and
-              j.state in ["available", "scheduled", "retryable"],
-          where: fragment("?->>? = ?", j.args, ^field, ^branch_id),
-          where:
-            fragment(
-              "(?->>'generation') IS NULL OR (?->>'generation')::integer <> ?",
-              j.args,
-              j.args,
-              ^current
-            )
-        )
-
-      query =
-        if poller,
-          do: from(j in query, where: fragment("?->>'poller' = ?", j.args, ^poller)),
-          else: query
-
-      query
-      |> Oban.cancel_all_jobs()
-    end
-
-    %{rows: rows} =
-      Repo.query!(
-        """
-        UPDATE orders
-        SET crm = jsonb_set(jsonb_set(crm, '{alert}', to_jsonb($2::text), true),
-                              '{last_error}', to_jsonb($2::text), true)
-        WHERE branch_id = $1 AND crm->>'status' = 'pending'
-          AND id::text = ANY($3::text[])
-          AND NOT EXISTS (
-            SELECT 1 FROM oban_jobs j
-            WHERE j.worker = 'Delivest.Integrations.Crm.SyncWorker'
-              AND j.args->>'order_id' = orders.id::text
-              AND j.state IN ('available', 'scheduled', 'retryable', 'executing')
-          )
-        RETURNING id
-        """,
-        [
-          Ecto.UUID.dump!(branch_id),
-          "CRM settings changed. This order was not sent; send it explicitly after checking the route.",
-          stale_order_ids
-        ]
+    changed_ids =
+      Oms.mark_crm_route_changed(
+        branch_id,
+        stale_order_ids,
+        Oban.Worker.to_string(SyncWorker),
+        "CRM settings changed. This order was not sent; send it explicitly after checking the route."
       )
 
-    Enum.each(rows, fn [id] ->
-      if order = Repo.get(Order, Ecto.UUID.load!(id)),
+    Enum.each(changed_ids, fn id ->
+      if order = Repo.get(Order, id),
         do: Delivest.Audit.record(:system, "order.crm_queued_cancelled", order)
     end)
 

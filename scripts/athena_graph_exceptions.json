@@ -1,12 +1,5 @@
 [
   {
-    "consumer": "HTTP",
-    "target": "integrations",
-    "reason": "context_cycle",
-    "owner": "HTTP",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
     "consumer": "Web",
     "target": "advertising",
     "reason": "context_cycle",
@@ -925,20 +918,6 @@
   },
   {
     "consumer": "integrations",
-    "target": "HTTP",
-    "reason": "context_cycle",
-    "owner": "integrations",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "integrations",
-    "target": "Web",
-    "reason": "context_cycle",
-    "owner": "integrations",
-    "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "integrations",
     "target": "advertising",
     "reason": "context_cycle",
     "owner": "integrations",
@@ -1069,20 +1048,6 @@
     "reason": "context_cycle",
     "owner": "integrations",
     "remove_when": "break cycle or remove direction"
-  },
-  {
-    "consumer": "lib/delivest/HTTP/client.ex",
-    "target": "lib/delivest/integrations/journal.ex",
-    "reason": "internal_context",
-    "owner": "HTTP",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/HTTP/client.ex",
-    "target": "lib/delivest/integrations/journal/mask.ex",
-    "reason": "internal_context",
-    "owner": "HTTP",
-    "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
     "consumer": "lib/delivest/advertising/links.ex",
@@ -2387,13 +2352,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/atol_online.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/atol_online/api.ex",
     "target": "lib/delivest/HTTP/client.ex",
     "reason": "internal_context",
@@ -2450,13 +2408,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/crm.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/crm/accept_price.ex",
     "target": "lib/delivest/net/product_crm_ids.ex",
     "reason": "internal_context",
@@ -2488,13 +2439,6 @@
     "consumer": "lib/delivest/integrations/crm/catalog.ex",
     "target": "lib/delivest/net/product_crm_ids.ex",
     "reason": "internal_context",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/integrations/crm/certificates.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
     "owner": "integrations",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -2551,13 +2495,6 @@
     "consumer": "lib/delivest/integrations/crm/lookup.ex",
     "target": "lib/delivest/oms/order.ex",
     "reason": "internal_context",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/integrations/crm/order_notes.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
     "owner": "integrations",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -2660,13 +2597,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/crm/sync_state.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/dadata/api.ex",
     "target": "lib/delivest/HTTP/client.ex",
     "reason": "internal_context",
@@ -2712,13 +2642,6 @@
     "consumer": "lib/delivest/integrations/frontpad/order_payload.ex",
     "target": "lib/delivest/oms/order.ex",
     "reason": "internal_context",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/integrations/frontpad/order_payload.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
     "owner": "integrations",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -2779,23 +2702,9 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/frontpad/reconciliation_worker.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/frontpad/tag_codes.ex",
     "target": "lib/delivest/oms/order_source.ex",
     "reason": "internal_context",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/integrations/frontpad/warnings.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
     "owner": "integrations",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -2940,13 +2849,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/yandex_ads.ex",
-    "target": "lib/delivest_web/controllers/seo/seo_site.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/yandex_ads/api.ex",
     "target": "lib/delivest/HTTP/client.ex",
     "reason": "internal_context",
@@ -2996,23 +2898,9 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/yandex_ads/conversion_worker.ex",
-    "target": "lib/delivest_web/advertising_destination.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/yandex_ads/oauth.ex",
     "target": "lib/delivest/HTTP/client.ex",
     "reason": "internal_context",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/integrations/yandex_ads/oauth.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
     "owner": "integrations",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -3122,13 +3010,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/yandex_eda.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/yandex_eda/accept_deadline_worker.ex",
     "target": "lib/delivest/oms/order.ex",
     "reason": "internal_context",
@@ -3178,13 +3059,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/yandex_eda/order_comment.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/yandex_eda/order_confirmation.ex",
     "target": "lib/delivest/oms/order.ex",
     "reason": "internal_context",
@@ -3195,13 +3069,6 @@
     "consumer": "lib/delivest/integrations/yandex_eda/order_events.ex",
     "target": "lib/delivest/oms/order.ex",
     "reason": "internal_context",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/integrations/yandex_eda/order_events.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
     "owner": "integrations",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -3304,13 +3171,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/yandex_eda/token.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/yandex_eda/zones.ex",
     "target": "lib/delivest/delivery/geometry.ex",
     "reason": "internal_context",
@@ -3342,13 +3202,6 @@
     "consumer": "lib/delivest/integrations/yookassa.ex",
     "target": "lib/delivest/features/gate.ex",
     "reason": "internal_context",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/integrations/yookassa.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
     "owner": "integrations",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -3388,30 +3241,9 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/integrations/zvonok.ex",
-    "target": "lib/delivest_web/endpoint.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/integrations/zvonok.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/integrations/zvonok/api.ex",
     "target": "lib/delivest/HTTP/client.ex",
     "reason": "internal_context",
-    "owner": "integrations",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/integrations/zvonok/settings.ex",
-    "target": "lib/delivest_web/gettext.ex",
-    "reason": "core_to_web",
     "owner": "integrations",
     "remove_when": "consumer uses the target context facade or shared policy"
   },
@@ -3927,13 +3759,6 @@
     "remove_when": "consumer uses the target context facade or shared policy"
   },
   {
-    "consumer": "lib/delivest/net/catalogs.ex",
-    "target": "lib/delivest/integrations/channels.ex",
-    "reason": "internal_context",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
     "consumer": "lib/delivest/net/categories.ex",
     "target": "lib/delivest/identity/staff.ex",
     "reason": "internal_context",
@@ -4069,13 +3894,6 @@
   {
     "consumer": "lib/delivest/net/stops.ex",
     "target": "lib/delivest/identity/branch.ex",
-    "reason": "internal_context",
-    "owner": "net",
-    "remove_when": "consumer uses the target context facade or shared policy"
-  },
-  {
-    "consumer": "lib/delivest/net/stops.ex",
-    "target": "lib/delivest/integrations/channels.ex",
     "reason": "internal_context",
     "owner": "net",
     "remove_when": "consumer uses the target context facade or shared policy"
