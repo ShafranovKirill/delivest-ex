@@ -81,6 +81,7 @@ defmodule Delivest.Net do
 
   defdelegate create_product(staff, branch_id, attrs), to: Products
   defdelegate import_products(staff, branch_id, rows), to: Products
+  defdelegate available_product_combo_flags(ids, branch_id), to: Products
   defdelegate product_available_in_branch?(product_id, branch_id), to: Products
   defdelegate update_product(staff, product, attrs), to: Products
   defdelegate soft_delete_product(staff, product), to: Products

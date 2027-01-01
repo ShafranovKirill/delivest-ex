@@ -158,35 +158,7 @@ defmodule Delivest.Oms.CartLockOrderTest do
   end
 
   test "waiting remove, context, and repeat reject a detached cart" do
-    {branch, product, client, historical, order} =
-      Sandbox.unboxed_run(Repo, fn ->
-        branch = insert(:branch)
-        product = insert_branch_product(branch.id, price: 100)
-        client = insert(:client)
-        {:ok, historical} = Carts.create_cart(%{branch_id: branch.id, session_id: "historic"})
-
-        order =
-          Repo.insert!(%Order{
-            number: "RACE-#{System.unique_integer([:positive])}",
-            daily_number: 1,
-            business_date: Date.utc_today(),
-            branch_id: branch.id,
-            cart_id: historical.id,
-            client_id: client.id
-          })
-
-        Repo.insert!(%OrderItem{
-          order_id: order.id,
-          product_id: product.id,
-          title: "Product",
-          price: 100,
-          quantity: 1
-        })
-
-        {branch, product, client, historical, order}
-      end)
-
-    try do
+    with_historical_order(fn branch, product, client, order ->
       for command <- [:remove, :context, :repeat] do
         cart =
           Sandbox.unboxed_run(Repo, fn ->
@@ -281,6 +253,123 @@ defmodule Delivest.Oms.CartLockOrderTest do
           Cachex.del(:cart_cache, cart.id)
         end
       end
+    end)
+  end
+
+  test "checkout waits for repeat and rejects the stale revision and then the stale amount" do
+    with_historical_order(fn branch, product, client, order ->
+      session = Ecto.UUID.generate()
+
+      Sandbox.unboxed_run(Repo, fn ->
+        {:ok, cart} = Carts.create_cart(%{branch_id: branch.id, session_id: session})
+
+        try do
+          {:ok, _, initial} = Carts.add_item_for_session(cart.id, product.id, 1, nil, session)
+          assert initial.total_amount == 100
+
+          attrs = %{
+            "cart_id" => cart.id,
+            "branch_id" => branch.id,
+            "fulfillment_type" => "pickup",
+            "payment_method" => "cash",
+            "cart_revision" => initial.revision,
+            "expected_total" => initial.total_amount
+          }
+
+          owner = self()
+
+          {:ok, {repeated, checkout}} =
+            Repo.transaction(fn ->
+              {:ok, repeated} =
+                Carts.repeat_order_for_session(cart.id, session, client.id, order.id)
+
+              checkout =
+                Task.async(fn ->
+                  Sandbox.unboxed_run(Repo, fn ->
+                    [[pid]] = Repo.query!("SELECT pg_backend_pid()").rows
+                    send(owner, {:checkout_backend, pid})
+                    Delivest.Checkout.create(attrs, client, session, nil)
+                  end)
+                end)
+
+              assert_receive {:checkout_backend, pid}, 10_000
+              assert_blocking_checkout(pid, System.monotonic_time(:millisecond) + 10_000)
+              {repeated, checkout}
+            end)
+
+          assert {:error, :cart, :cart_changed} = Task.await(checkout, 10_000)
+          refute repeated.revision == initial.revision
+          assert repeated.total_amount == 200
+
+          assert {:error, :pricing, :price_changed} =
+                   Delivest.Checkout.create(
+                     %{attrs | "cart_revision" => repeated.revision},
+                     client,
+                     session,
+                     nil
+                   )
+
+          refute Repo.exists?(from o in Order, where: o.cart_id == ^cart.id)
+          persisted = Carts.get_cart_by_id(cart.id, force: true)
+          assert persisted.session_id == session
+          assert persisted.revision == repeated.revision
+          assert persisted.total_amount == 200
+          assert [%{quantity: 2, product_id: id}] = persisted.items
+          assert id == product.id
+        after
+          Repo.delete_all(from ci in CartItem, where: ci.cart_id == ^cart.id)
+          Repo.delete!(Repo.get!(Cart, cart.id))
+          Cachex.del(:cart_cache, cart.id)
+        end
+      end)
+    end)
+  end
+
+  defp assert_blocking_checkout(pid, deadline) do
+    [[blocked]] = Repo.query!("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))", [pid]).rows
+
+    unless blocked do
+      if System.monotonic_time(:millisecond) >= deadline,
+        do: flunk("checkout did not wait for repeat")
+
+      receive do
+      after
+        10 -> assert_blocking_checkout(pid, deadline)
+      end
+    end
+  end
+
+  defp with_historical_order(fun) do
+    {branch, product, client, historical, order} =
+      Sandbox.unboxed_run(Repo, fn ->
+        branch = insert(:branch, is_active: true)
+        product = insert_branch_product(branch.id, price: 100)
+        client = insert(:client)
+        {:ok, historical} = Carts.create_cart(%{branch_id: branch.id, session_id: "historic"})
+
+        order =
+          Repo.insert!(%Order{
+            number: "RACE-#{System.unique_integer([:positive])}",
+            daily_number: 1,
+            business_date: Date.utc_today(),
+            branch_id: branch.id,
+            cart_id: historical.id,
+            client_id: client.id
+          })
+
+        Repo.insert!(%OrderItem{
+          order_id: order.id,
+          product_id: product.id,
+          title: "Product",
+          price: 100,
+          quantity: 1
+        })
+
+        {branch, product, client, historical, order}
+      end)
+
+    try do
+      fun.(branch, product, client, order)
     after
       Sandbox.unboxed_run(Repo, fn ->
         Repo.delete_all(from oi in OrderItem, where: oi.order_id == ^order.id)
