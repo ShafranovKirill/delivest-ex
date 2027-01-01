@@ -8,6 +8,7 @@
 import Config
 
 config :delivest,
+  attribution_provider: Delivest.Integrations.YandexAds,
   http_journal: Delivest.Integrations.Journal,
   http_journal_mask: Delivest.Integrations.Journal.Mask,
   catalog_channels: Delivest.Integrations.Channels,

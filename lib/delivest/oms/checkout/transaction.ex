@@ -18,7 +18,7 @@ defmodule Delivest.Checkout.Transaction do
     StopGuard
   }
 
-  alias Delivest.{Analytics, Loyalty, Payments, Promo, Repo, Storefront}
+  alias Delivest.{Attribution, Loyalty, Payments, Promo, Repo, Storefront}
   alias Ecto.Multi
 
   def run(attrs, opts \\ []) do
@@ -161,13 +161,13 @@ defmodule Delivest.Checkout.Transaction do
   defp persist_order(multi, attrs, opts, proof) do
     multi
     |> Multi.run(:number, fn repo, %{cart: cart} -> Create.next_number(repo, cart) end)
-    |> Multi.run(:analytics_cutoff, fn _, _ -> {:ok, Analytics.checkout_receipts_cutoff()} end)
+    |> Multi.run(:analytics_cutoff, fn _, _ -> {:ok, Attribution.cutoff()} end)
     |> Create.insert(attrs, opts)
     |> Multi.run(:certificate_export, fn _, %{order: order} ->
       Promo.verify_checkout_certificate(order, proof)
     end)
     |> Multi.run(:analytics_receipts, fn _, %{order: order, analytics_cutoff: as_of_at} ->
-      Analytics.capture_checkout_receipts(order, opts, as_of_at)
+      Attribution.capture(order, opts, as_of_at)
     end)
     |> Multi.run(:points, fn _, %{order: order} -> Loyalty.spend(order) end)
     |> Multi.run(:payments, fn repo, %{order: order} ->

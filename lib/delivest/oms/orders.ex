@@ -30,6 +30,10 @@ defmodule Delivest.Oms.Orders do
   defdelegate revert_order_status(order, staff, reason), to: StatusChange, as: :revert
   defdelegate acknowledge_cancel(order, staff), to: StatusChange
   defdelegate courier_changed(order_id), to: Notifier
+  defdelegate sold_orders(query), to: OrderScopes, as: :sold
+  defdelegate sold_filter(), to: OrderScopes, as: :sold
+  defdelegate cancelled_filter(), to: OrderScopes, as: :cancelled
+  defdelegate lost_filter(), to: OrderScopes, as: :lost
 
   def payment_confirmed(%Order{id: id}, change) when change in [:authorized, :paid] do
     order = Repo.get!(Order, id)

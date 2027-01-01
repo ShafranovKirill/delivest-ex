@@ -3,7 +3,8 @@ defmodule Delivest.Analytics do
 
   alias Delivest.LocalTime
   alias Delivest.Analytics.BranchComparison
-  alias Delivest.Oms.{Order, OrderItem, OrderScopes}
+  alias Delivest.Oms.{Order, OrderItem}
+  alias Delivest.Oms
   alias Delivest.Repo
 
   @type branch_scope :: binary() | [binary()]
@@ -421,7 +422,7 @@ defmodule Delivest.Analytics do
     base =
       Order
       |> where([o], o.client_id == ^client_id and is_nil(o.deleted_at))
-      |> OrderScopes.sold()
+      |> Oms.sold_orders()
       |> scope_branches(branch_ids)
 
     totals_query =
@@ -490,7 +491,7 @@ defmodule Delivest.Analytics do
   defp sales_orders(branch_id, period) do
     branch_id
     |> period_orders(period)
-    |> OrderScopes.sold()
+    |> Oms.sold_orders()
   end
 
   defp crm_totals do
@@ -523,13 +524,13 @@ defmodule Delivest.Analytics do
   end
 
   defp period_totals do
-    sold = OrderScopes.sold()
+    sold = Oms.sold_filter()
 
     %{
       revenue: dynamic([o], coalesce(filter(sum(o.total_amount), ^sold), 0)),
       orders_count: dynamic([o], filter(count(o.id), ^sold)),
-      cancelled_count: dynamic([o], filter(count(o.id), ^OrderScopes.cancelled())),
-      lost_count: dynamic([o], filter(count(o.id), ^OrderScopes.lost()))
+      cancelled_count: dynamic([o], filter(count(o.id), ^Oms.cancelled_filter())),
+      lost_count: dynamic([o], filter(count(o.id), ^Oms.lost_filter()))
     }
   end
 
@@ -570,4 +571,19 @@ defmodule Delivest.Analytics do
 
   defp parse_date(value) when is_binary(value), do: Date.from_iso8601(value)
   defp parse_date(_), do: :error
+end
+
+defmodule Delivest.Attribution do
+  @moduledoc "Local order attribution and registered advertising hooks."
+
+  defdelegate cutoff(), to: Delivest.Attribution.Receipts
+  defdelegate capture(order, opts, as_of_at), to: Delivest.Attribution.Receipts
+
+  def capture_order(order, opts, as_of_at),
+    do: provider().capture_order(order, opts, as_of_at)
+
+  def record_transition(order, from, to),
+    do: provider().record_transition(order, from, to)
+
+  defp provider, do: Application.fetch_env!(:delivest, :attribution_provider)
 end
