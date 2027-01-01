@@ -11,6 +11,7 @@ defmodule Delivest.Identity do
   alias Delivest.Identity.{
     Staffs,
     Staff,
+    StaffBranch,
     Roles,
     Acl,
     Branches,
@@ -45,6 +46,34 @@ defmodule Delivest.Identity do
   end
 
   def fresh_staff(_), do: nil
+
+  @doc "Check current write permissions for one branch without loading unrelated grants."
+  def authorize_fresh(%Staff{id: id}, permission, branch_id),
+    do: authorize_fresh(id, permission, branch_id)
+
+  def authorize_fresh(id, permission, branch_id) do
+    with {:ok, id} <- Ecto.UUID.cast(id),
+         {:ok, branch_id} <- Ecto.UUID.cast(branch_id),
+         {permissions, assigned} <-
+           Repo.one(
+             from s in Staff,
+               join: role in assoc(s, :role),
+               left_join: grant in StaffBranch,
+               on: grant.staff_id == s.id and grant.branch_id == ^branch_id,
+               where: s.id == ^id and is_nil(s.deleted_at),
+               select: {role.permissions, grant.branch_id}
+           ) do
+      branches = if assigned, do: [%{id: assigned}], else: []
+
+      Acl.authorize(
+        %{role: %{permissions: permissions}, branches: branches},
+        permission,
+        branch_id
+      )
+    else
+      _ -> {:error, :forbidden}
+    end
+  end
 
   @doc "Lock ownership branches inside the caller's transaction."
   def ownership_lock_branches(repo, ids, allow_archived) do

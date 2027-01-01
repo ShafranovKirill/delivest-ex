@@ -23,7 +23,10 @@ defmodule Delivest.PopularBatchTest do
       assert {:ok, _} = Popular.replace_products(admin, branch.id, ids)
       reverse = Enum.reverse(ids)
 
-      for {command, order} <- [{&Popular.reorder/3, reverse}, {&Popular.replace_products/3, ids}] do
+      for {action, command, order} <- [
+            {:reorder, &Popular.reorder/3, reverse},
+            {:replace, &Popular.replace_products/3, ids}
+          ] do
         # A single product can still need renumbering after a previous removal.
         if length(order) == 1 do
           Repo.update_all(
@@ -35,13 +38,72 @@ defmodule Delivest.PopularBatchTest do
         end
 
         write = fn -> command.(admin, branch.id, order) end
-        assert ["UPDATE"] = relation_writes(write)
+        {result, trace} = capture_write(write)
+        assert_writes(trace, action, ["UPDATE"])
         entries = Popular.list_entries(branch.id)
         assert Enum.map(entries, &{&1.product_id, &1.position}) == Enum.with_index(order)
-        assert [] = relation_writes(write)
+        if action == :reorder, do: assert(result == entries)
+        {repeat, trace} = capture_write(write)
+        assert_writes(trace, action, [])
+        if action == :reorder, do: assert(repeat == entries)
         assert Popular.list_entries(branch.id) == entries
       end
     end
+  end
+
+  test "reorder distinguishes missing manual settings from an archived manual branch", %{
+    branch: branch,
+    admin: admin
+  } do
+    unconfigured = insert(:branch)
+    assert {:error, :invalid_mode} = Popular.reorder(admin, Ecto.UUID.generate(), [])
+    assert {:error, :invalid_mode} = Popular.reorder(admin, unconfigured.id, [])
+
+    Repo.update!(Ecto.Changeset.change(branch, deleted_at: DateTime.utc_now(:second)))
+    assert {:error, :invalid_order} = Popular.reorder(admin, branch.id, [])
+  end
+
+  test "reorder uses live branch grants and preserves unchanged entries", %{
+    branch: branch,
+    admin: admin
+  } do
+    [a, b, c] = products(branch.id, 3)
+    {:ok, _} = Popular.replace_products(admin, branch.id, [a, b, c])
+    old = ~N[2020-01-01 00:00:00]
+
+    {3, _} =
+      Repo.update_all(
+        from(r in EntityRelation,
+          where: r.to_id == ^branch.id and r.from_entity_type == "Product"
+        ),
+        set: [inserted_at: old, updated_at: old]
+      )
+
+    [fixed, left, right] = Popular.list_entries(branch.id)
+
+    role = insert(:role, permissions: ["products.update"])
+    editor = insert(:staff, role: role)
+    insert(:staff_branch, staff: editor, branch: branch)
+    other = insert(:branch)
+    assert {:error, :forbidden} = Popular.reorder(editor, other.id, [])
+
+    assert {:ok, [^fixed, moved_right, moved_left] = entries} =
+             Popular.reorder(editor.id, branch.id, [a, c, b], [a, b, c])
+
+    assert entries == Popular.list_entries(branch.id)
+
+    for {before, moved} <- [{left, moved_left}, {right, moved_right}] do
+      assert moved.id == before.id
+      assert moved.inserted_at == before.inserted_at
+      assert DateTime.after?(moved.updated_at, before.updated_at)
+    end
+
+    editor = Repo.preload(editor, [:role, :branches])
+    Repo.update!(Ecto.Changeset.change(role, permissions: []))
+    assert {:error, :forbidden} = Popular.reorder(editor, branch.id, [a, b, c])
+    Repo.update!(Ecto.Changeset.change(admin, deleted_at: DateTime.utc_now(:second)))
+    assert {:error, :forbidden} = Popular.reorder(admin, branch.id, [a, b, c])
+    assert Popular.list_entries(branch.id) == entries
   end
 
   test "replacement keeps the identity and creation time of survivors and only dates moves", %{
@@ -81,7 +143,12 @@ defmodule Delivest.PopularBatchTest do
     reader = insert(:staff, role: insert(:role, permissions: ["products.read"]))
     {:ok, _} = Popular.replace_products(admin, branch.id, [a, b])
     before = Popular.list_entries(branch.id)
-    assert {:error, :invalid_order} = Popular.reorder(admin, branch.id, [a, c])
+
+    for expected <- [:any, [a, b]], invalid <- [[a, c], [a, a], [a, "invalid"]] do
+      assert {:error, :invalid_order} = Popular.reorder(admin, branch.id, invalid, expected)
+    end
+
+    assert {:error, :invalid_order} = Popular.reorder(admin, branch.id, [b, a], [a, "invalid"])
     assert {:error, :forbidden} = Popular.reorder(reader, branch.id, [b, a])
     assert {:error, :forbidden} = Popular.replace_products(reader, branch.id, [c])
     assert Popular.list_entries(branch.id) == before
@@ -132,13 +199,21 @@ defmodule Delivest.PopularBatchTest do
     ids
   end
 
-  defp relation_writes(write) do
+  defp assert_writes(trace, action, expected) do
+    assert Enum.filter(trace, &is_binary/1) == expected
+
+    if action == :reorder do
+      assert Enum.filter(trace, &is_atom/1) == [:lock, :authorize, :selection, :authorize]
+    end
+  end
+
+  defp capture_write(write) do
     ref = make_ref()
     :ok = :telemetry.attach(ref, [:delivest, :repo, :query], &__MODULE__.capture/4, {self(), ref})
 
     try do
-      assert {:ok, _} = write.()
-      collect(ref)
+      assert {:ok, result} = write.()
+      {result, collect(ref)}
     after
       :telemetry.detach(ref)
     end
@@ -146,8 +221,24 @@ defmodule Delivest.PopularBatchTest do
 
   def capture(_, _, %{query: query}, {pid, ref}) when pid == self() do
     case Regex.run(~r/\b(UPDATE|DELETE FROM|INSERT INTO)\s+"?entity_relations"?\b/i, query) do
-      [_, operation] -> send(pid, {ref, String.upcase(operation)})
-      nil -> :ok
+      [_, operation] ->
+        send(pid, {ref, String.upcase(operation)})
+
+      nil ->
+        cond do
+          query =~ "pg_advisory_xact_lock(hashtext($1))" ->
+            send(pid, {ref, :lock})
+
+          query =~ ~s(FROM "staff") and query =~ ~s(JOIN "staff_branches") and
+              query =~ ~s(JOIN "roles") ->
+            send(pid, {ref, :authorize})
+
+          query =~ ~s(FROM "entity_relations") and query =~ "position" ->
+            send(pid, {ref, :selection})
+
+          true ->
+            :ok
+        end
     end
   end
 
