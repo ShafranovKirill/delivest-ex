@@ -14,6 +14,7 @@ defmodule Delivest.Integrations.YandexAds.CampaignsTest do
   @zero "00000000-0000-0000-0000-000000000000"
 
   setup do
+    Delivest.Franchise.SettingsStore.invalidate_cache()
     branch = insert(:branch, is_active: true)
     admin = insert(:staff, role: build(:role, permissions: ["admin"]))
     previous = Application.get_env(:delivest, :yandex_ads_encryption_key)
