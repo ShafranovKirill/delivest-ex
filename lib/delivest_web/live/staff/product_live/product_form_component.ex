@@ -243,7 +243,7 @@ defmodule DelivestWeb.Staff.ProductLive.ProductFormComponent do
 
     %{current_staff: staff, branch_id: branch_id, snapshot: snapshot} = socket.assigns
 
-    case ProductEditor.save(staff, branch_id, snapshot, %{
+    case Net.save_product_editor(staff, branch_id, snapshot, %{
            attrs: params,
            modifier_group_ids: socket.assigns.modifier_group_ids,
            combo_groups: socket.assigns.combo_groups

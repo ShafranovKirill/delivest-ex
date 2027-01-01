@@ -5,6 +5,15 @@ defmodule Delivest.Net.ProductCrmIds do
   alias Delivest.Net.{Product, ProductExternalId}
   alias Delivest.Repo
 
+  def product_external_id?(branch_id, product_id, provider) do
+    Repo.exists?(
+      from(e in ProductExternalId,
+        where: e.entity_type == "product" and e.entity_id == ^product_id,
+        where: e.branch_id == ^branch_id and e.provider == ^to_string(provider)
+      )
+    )
+  end
+
   def by_product(product_ids, provider, branch_id) do
     from(e in ProductExternalId,
       where:

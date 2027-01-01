@@ -1,6 +1,7 @@
 defmodule DelivestWeb.Staff.ProductLive.Operations do
   use DelivestWeb, :live_view
-  alias Delivest.{Features, Identity, Net.ProductOperations}
+  alias Delivest.{Features, Identity, Net}
+  alias Delivest.Net.ProductOperations
   alias Delivest.Net.ProductWorkbook
   import DelivestWeb.Staff.FoundationComponents, only: [status_badge: 1]
 
@@ -131,7 +132,7 @@ defmodule DelivestWeb.Staff.ProductLive.Operations do
         end
       end)
 
-    case ProductOperations.apply_changes(
+    case Net.apply_product_operations(
            Identity.fresh_staff(socket.assigns.current_staff),
            socket.assigns.preview,
            choices

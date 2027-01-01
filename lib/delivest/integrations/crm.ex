@@ -403,7 +403,7 @@ defmodule Delivest.Integrations.Crm do
       if provider == :frontpad do
         StopSync.clear_frontpad(branch_id)
       else
-        Delivest.Net.Stops.replace_external(branch_id, provider, [])
+        Delivest.Net.replace_external_stops(branch_id, provider, [])
       end
     end
   end
@@ -577,13 +577,7 @@ defmodule Delivest.Integrations.Crm do
     with %BranchSettings{menu_source: :crm} = crm <- get_branch_settings(branch_id),
          provider when not is_nil(provider) <- BranchSettings.active_provider(crm),
          true <- menu_source?(provider),
-         true <-
-           Repo.exists?(
-             from(e in Delivest.Net.ProductExternalId,
-               where: e.entity_type == "product" and e.entity_id == ^product_id,
-               where: e.branch_id == ^branch_id and e.provider == ^to_string(provider)
-             )
-           ) do
+         true <- Delivest.Net.product_external_id?(branch_id, product_id, provider) do
       provider_name(provider)
     else
       _ -> nil

@@ -1,4 +1,5 @@
 defmodule Delivest.Net do
+  @moduledoc "Catalog facade for product, category, stock and ownership commands."
   import Ecto.Query
 
   @doc "Read active products in a demo branch through catalog ownership."
@@ -54,6 +55,36 @@ defmodule Delivest.Net do
     to: Delivest.Net.MenuImport,
     as: :apply
 
+  defdelegate save_product_editor(staff, branch_id, snapshot, attrs),
+    to: Delivest.Net.ProductEditor,
+    as: :save
+
+  defdelegate apply_product_operations(staff, preview, choices),
+    to: Delivest.Net.ProductOperations,
+    as: :apply_changes
+
+  defdelegate accept_crm_price(staff, branch_id, product_id, external_id, price),
+    to: Delivest.Net.Products
+
+  defdelegate put_modifier_crm_id(staff, modifier, branch_id, provider, value),
+    to: Delivest.Net.Modifiers,
+    as: :put_crm_id
+
+  defdelegate set_product_stars(staff, branch_id, product_id, attrs),
+    to: Delivest.Net.ProductRewards,
+    as: :set_product
+
+  defdelegate set_products_stars(staff, branch_id, products),
+    to: Delivest.Net.ProductRewards,
+    as: :set_products
+
+  defdelegate replace_external_stops(branch_id, provider, product_ids),
+    to: Delivest.Net.Stops,
+    as: :replace_external
+
+  def product_external_id?(branch_id, product_id, provider),
+    do: Delivest.Net.ProductCrmIds.product_external_id?(branch_id, product_id, provider)
+
   defdelegate snapshot_lock_catalog!(product_ids, group_ids, category_ids),
     to: Delivest.Net.SnapshotCatalog,
     as: :lock_catalog!
@@ -65,6 +96,19 @@ defmodule Delivest.Net do
   defdelegate snapshot_put_product(staff, item, fields, branch_ids),
     to: Delivest.Net.SnapshotCatalog,
     as: :put_product
+
+  defdelegate snapshot_put_group(item, fields), to: Delivest.Net.SnapshotCatalog, as: :put_group
+  defdelegate snapshot_put_tag(item, fields), to: Delivest.Net.SnapshotCatalog, as: :put_tag
+  defdelegate snapshot_put_modifier(item, fields), to: Delivest.Net.SnapshotCatalog, as: :put_modifier
+  defdelegate snapshot_put_link(item), to: Delivest.Net.SnapshotCatalog, as: :put_link
+
+  defdelegate snapshot_put_frontpad_id(branch_id, binding),
+    to: Delivest.Net.SnapshotCatalog,
+    as: :put_frontpad_id
+
+  defdelegate snapshot_attach(branch_id, type, id),
+    to: Delivest.Net.SnapshotCatalog,
+    as: :attach
 
   defdelegate list_category_for_branch(branch_id, opts \\ []), to: Categories
   defdelegate list_staff_categories_for_branch(staff, branch_id, opts \\ []), to: Categories

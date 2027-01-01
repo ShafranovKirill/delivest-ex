@@ -7,7 +7,7 @@ defmodule Delivest.Integrations.Crm.StopSync do
   alias Delivest.Integrations.Availability
   alias Delivest.Integrations.Crm.{BranchSettings, Registry}
   alias Delivest.Integrations.Journal
-  alias Delivest.Net.{ProductCrmIds, Stops}
+  alias Delivest.Net.ProductCrmIds
   alias Delivest.Repo
 
   @cache :crm_cache
@@ -49,7 +49,7 @@ defmodule Delivest.Integrations.Crm.StopSync do
 
   @doc "Remove only Frontpad stops when its synchronization is switched off."
   def clear_frontpad(branch_id) do
-    with {:ok, _changed?} <- Stops.replace_external(branch_id, :frontpad, []) do
+    with {:ok, _changed?} <- Delivest.Net.replace_external_stops(branch_id, :frontpad, []) do
       forget_frontpad(branch_id)
       :ok
     end
@@ -126,7 +126,7 @@ defmodule Delivest.Integrations.Crm.StopSync do
     {linked, unlinked} = Enum.split_with(external_ids, &Map.has_key?(index, &1))
 
     with {:ok, _changed?} <-
-           Stops.replace_external(branch_id, provider, Enum.map(linked, &Map.fetch!(index, &1))) do
+           Delivest.Net.replace_external_stops(branch_id, provider, Enum.map(linked, &Map.fetch!(index, &1))) do
       {:ok,
        %{
          provider: provider,
@@ -173,7 +173,7 @@ defmodule Delivest.Integrations.Crm.StopSync do
   end
 
   defp clear(branch_id) do
-    Enum.each(Registry.keys(), &Stops.replace_external(branch_id, &1, []))
+    Enum.each(Registry.keys(), &Delivest.Net.replace_external_stops(branch_id, &1, []))
     Cachex.del(@cache, {:stops, branch_id})
     {:ok, :disabled}
   end
